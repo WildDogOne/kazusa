@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { MODELS_CONFIG } from "../models/config.ts";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
-import { DecisionModelsResponseSchema } from "@kazusa/client";
+import { DecisionModelsResponseSchema, type ModelOption } from "@kazusa/client";
 import {
   createModelSelection,
   type ModelSelection,
@@ -12,7 +12,19 @@ import { registerDecisionModelsHttp } from "./http.ts";
 
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
 
-function setup(keys: readonly string[]) {
+const chat = (ref: string, available = true): ModelOption =>
+  ({
+    ref,
+    provider: ref.split("/")[0],
+    id: ref.split("/").slice(1).join("/"),
+    name: ref.split("/").at(-1)!,
+    available,
+  }) as ModelOption;
+
+function setup(
+  keys: readonly string[],
+  chatModels?: () => Promise<readonly ModelOption[]>,
+) {
   const routes: Record<string, Handler> = {};
   const rows = new Map<string, ModelSelection>();
   const api = {
@@ -32,6 +44,7 @@ function setup(keys: readonly string[]) {
     selection,
     keyConfigured: (provider) => keys.includes(provider),
     config: MODELS_CONFIG.parse({}),
+    ...(chatModels ? { chatModels } : {}),
   });
   return { routes, selection };
 }
@@ -116,5 +129,55 @@ describe("decision model routes", () => {
     );
     expect(none.current).toBeUndefined();
     expect((await both.selection.read()).decision).toBe("off");
+  });
+
+  it("offers the catalog's chat models as LLM judges after Jev", async () => {
+    const { routes } = setup(["openrouter"], async () => [
+      chat("openrouter/local-pool"),
+      chat("openrp/gemma", false),
+    ]);
+    const { body } = await call(routes["/kazusa/models/decision"], "GET");
+    const state = DecisionModelsResponseSchema.parse(body);
+    expect(state.options.slice(3)).toEqual([
+      {
+        ref: "llm:openrouter/local-pool",
+        provider: "openrouter",
+        name: "local-pool (LLM)",
+        available: true,
+      },
+      {
+        ref: "llm:openrp/gemma",
+        provider: "openrp",
+        name: "gemma (LLM)",
+        available: false,
+      },
+    ]);
+  });
+
+  it("picks a chat model as judge, refusing an unknown or keyless one", async () => {
+    const world = setup(["openrouter"], async () => [
+      chat("openrouter/local-pool"),
+      chat("openrp/gemma", false),
+    ]);
+    const pick = (ref: string) =>
+      call(world.routes["/kazusa/models/decision/select"], "POST", { ref });
+    expect((await pick("llm:openrouter/nope")).status).toBe(404);
+    expect((await pick("llm:openrp/gemma")).status).toBe(409);
+    const { status, body } = await pick("llm:openrouter/local-pool");
+    expect(status).toBe(200);
+    expect(DecisionModelsResponseSchema.parse(body).current).toBe(
+      "llm:openrouter/local-pool",
+    );
+    expect((await world.selection.read()).decision).toBe(
+      "llm:openrouter/local-pool",
+    );
+  });
+
+  it("still offers Jev when the catalog can't be read", async () => {
+    const { routes } = setup(["openrouter"], async () => {
+      throw new Error("gateway down");
+    });
+    const { body } = await call(routes["/kazusa/models/decision"], "GET");
+    expect(DecisionModelsResponseSchema.parse(body).options).toHaveLength(3);
   });
 });

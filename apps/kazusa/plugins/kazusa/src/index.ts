@@ -27,11 +27,16 @@ import { registerContextHttp } from "./context-engine/http.ts";
 import { directDecisions } from "./decisions/direct.ts";
 import { createJevProvider, gatewayJevDeps } from "./decisions/jev.ts";
 import {
+  createSwitchingDecisionProvider,
+  gatewayLlmDecisionDeps,
+} from "./decisions/llm.ts";
+import {
   createDecisionUsage,
   type DecisionUsageBucket,
 } from "./decisions/usage.ts";
 import { registerDecisionModelsHttp } from "./decisions/http.ts";
 import { modelsConfig } from "./models/config.ts";
+import { catalogModels } from "./models/http.ts";
 import { DIALOGUE } from "./context-engine/config.ts";
 import { modelSelection } from "./models/selection.ts";
 import { registerPerception } from "./perception/register.ts";
@@ -55,7 +60,7 @@ import { registerModels } from "./models/register.ts";
 import { registerGeneral } from "./world/general.ts";
 import { registerWikiEditor } from "./editor/register.ts";
 import { registerCharacterCard } from "./characters/card.ts";
-import { registerProvidersHttp } from "./providers/http.ts";
+import { adminCall, registerProvidersHttp } from "./providers/http.ts";
 import { openPauseSetting, registerProviderPause } from "./providers/pause.ts";
 import { registerSkills } from "./skills/register.ts";
 import { registerTaskman } from "./taskman/register.ts";
@@ -113,13 +118,26 @@ export default definePluginEntry({
       ...jev,
       onUsage: decisionUsage.record,
     });
+    // Jev, or a chat model when the world's decision pick is an `llm:` ref.
+    const decisionProvider = createSwitchingDecisionProvider({
+      jev: jevProvider,
+      llm: gatewayLlmDecisionDeps(api),
+      decision: async () => (await modelSelection(api).read()).decision,
+    });
     // Still OpenClaw's configured decision model, but Kazusa calls it itself.
-    api.registerDecisionProvider(jevProvider);
-    const decide = directDecisions(jevProvider);
+    api.registerDecisionProvider(decisionProvider);
+    const decide = directDecisions(decisionProvider);
     registerDecisionModelsHttp(api, {
       selection: modelSelection(api),
       keyConfigured: jev.keyConfigured,
       config: modelsConfig(api.pluginConfig),
+      chatModels: async () =>
+        catalogModels(
+          await adminCall(api)("models.list", {
+            view: "all",
+            includeDetails: true,
+          }),
+        ),
     });
     const getConfig = () => currentConfig(api);
     const systemConsole = createConsole(api);
