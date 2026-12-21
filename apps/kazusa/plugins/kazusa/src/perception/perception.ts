@@ -1425,6 +1425,20 @@ export class Perception {
         await this.save(agentId, state);
         continue;
       }
+      // Someone who already decided to react in a conversation face to face,
+      // and is only taking their moment (reactionDelayMs), hears what is said
+      // there meanwhile as part of that reaction: no judgment per line, which
+      // was one decision per listener for every line of a lively room.
+      if (!busy && !systemAgent) {
+        const joined = await this.joinScheduled(agentId, available, happened);
+        if (joined) {
+          this.api?.logger.info(
+            `Perception ${agentId}: ${joined} lines join a reaction already scheduled`,
+          );
+          await this.save(agentId, state);
+          continue;
+        }
+      }
       const reviewed = !busy
         ? available.filter(
             (item) =>
@@ -1721,6 +1735,40 @@ export class Perception {
       (item) => !gone.has(stimulusKey(item)),
     );
     return bundle.filter((item) => !gone.has(stimulusKey(item)));
+  }
+
+  /**
+   * Gives each line in `happened` the timing of a reaction already scheduled in
+   * its conversation face to face (an idle wake waiting out its delay), so it
+   * is heard with that reaction rather than judged on its own. Returns how many
+   * lines joined. Foreseen lines and deadlines are judged as ever.
+   */
+  private async joinScheduled(
+    agentId: string,
+    available: readonly PendingItem[],
+    happened: readonly PendingItem[],
+  ): Promise<number> {
+    const now = this.deps.clock.time();
+    const scheduled = new Map<string, NonNullable<PendingItem["until"]>>();
+    for (const item of available)
+      if (
+        item.action === "QUEUE_NEXT" &&
+        item.until?.notBefore !== undefined &&
+        item.until.notBefore > now &&
+        !scheduled.has(item.sessionKey)
+      )
+        scheduled.set(item.sessionKey, item.until);
+    if (!scheduled.size) return 0;
+    let joined = 0;
+    for (const item of happened) {
+      const until = scheduled.get(item.sessionKey);
+      if (!until || item.foreseen || item.deadline) continue;
+      if (!(await this.deps.realtime?.(agentId, item))) continue;
+      item.action = "QUEUE_NEXT";
+      item.until = { ...until };
+      joined++;
+    }
+    return joined;
   }
 
   /**

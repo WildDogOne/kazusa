@@ -2974,6 +2974,45 @@ describe("Human reply timing and task boundaries", () => {
     await vi.waitFor(() => expect(h.deliveries[0]?.ids).toEqual(["hey"]));
   });
 
+  it("hears what is said during the moment to react with that reaction, unjudged", async () => {
+    const h = setup({
+      assembleDecisionContext,
+      readinessPollMs: 10,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      reactionDelayMs: {
+        inPerson: { minMs: 4_000, maxMs: 4_000 },
+        remote: { minMs: 30_000, maxMs: 30_000 },
+      },
+    });
+    // Two people, so the lines are not folded into one burst.
+    const said = (id: string, sender: string) => ({
+      ...stimulus(id),
+      sessionKey: "agent:alice:chat:huddle:cafe",
+      sender,
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
+    await h.router.receive("alice", said("hey", "natsu"));
+    h.setTime(NOW + 1_000);
+    await h.router.receive("alice", {
+      ...said("and", "yoshimi"),
+      timestamp: NOW + 1_000,
+    });
+    expect(h.evaluateDecision).toHaveBeenCalledOnce();
+    expect(h.snapshot().pending.map(({ until }) => until)).toEqual([
+      { notBefore: NOW + 4_000 },
+      { notBefore: NOW + 4_000 },
+    ]);
+    h.setTime(NOW + 4_000);
+    await vi.waitFor(() =>
+      expect(h.deliveries[0]?.ids).toEqual(["hey", "and"]),
+    );
+
+    // A text is judged on its own: a reply there may be an hour off.
+    await h.router.receive("alice", stimulus("text"));
+    await h.router.receive("alice", stimulus("text-2"));
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(3);
+  });
+
   it("holds a remote wake for at least the reaction delay", async () => {
     const h = setup({
       assembleDecisionContext,
