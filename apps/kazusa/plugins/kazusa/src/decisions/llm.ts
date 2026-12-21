@@ -125,6 +125,17 @@ export const SYSTEM_PROMPT = [
   "lean away when it is chatter between others, repeats what was already said,",
   "or pulls them from something they care about more.",
   "",
+  "In a group (conversations[].members above 2) a line usually draws one or two",
+  "reactions, not one from everyone. othersAboutToReply says how many there have",
+  "already decided to answer: when others are about to reply and the line is not",
+  "addressed to this character by name, letting it pass (IGNORE, or WAIT for the",
+  "floor) is the natural choice; the more are answering, the more so.",
+  "",
+  "Conversations run their course. quietIn.minutesIn is how long they have been",
+  "in this one. When its topic is exhausted, it goes in circles, or they have",
+  "been in it a long time with nothing new for them, drifting out (TUNED_OUT) is",
+  "natural, even for someone who has been talking a lot.",
+  "",
   "Reply with one JSON object only, no prose and no code fence.",
 ].join("\n");
 

@@ -3013,6 +3013,40 @@ describe("Human reply timing and task boundaries", () => {
     expect(h.evaluateDecision).toHaveBeenCalledTimes(3);
   });
 
+  it("tells a listener how many others in the group are about to reply", async () => {
+    const h = setup({
+      assembleDecisionContext,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      reactionDelayMs: {
+        inPerson: { minMs: 4_000, maxMs: 4_000 },
+        remote: { minMs: 0, maxMs: 0 },
+      },
+    });
+    const line = (agent: string, id: string): Stimulus => ({
+      ...stimulus(id, agent),
+      sessionKey: `agent:${agent}:chat:huddle:office`,
+      sender: "natsu",
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
+    await h.router.receive("bob", line("bob", "hey"));
+    expect(requests.at(-1)?.othersReplying).toBeUndefined();
+    await h.router.receive("alice", line("alice", "hey"));
+    expect(requests.at(-1)?.othersReplying).toEqual({
+      "agent:alice:chat:huddle:office": 1,
+    });
+    await h.router.receive("carol", line("carol", "hey"));
+    expect(requests.at(-1)?.othersReplying).toEqual({
+      "agent:carol:chat:huddle:office": 2,
+    });
+    // Bob's turn is over: he no longer counts.
+    await h.router.started("bob", "run");
+    await h.router.ended("bob", "run", false);
+    await h.router.receive("dave", line("dave", "hey"));
+    expect(requests.at(-1)?.othersReplying).toEqual({
+      "agent:dave:chat:huddle:office": 2,
+    });
+  });
+
   it("holds a remote wake for at least the reaction delay", async () => {
     const h = setup({
       assembleDecisionContext,

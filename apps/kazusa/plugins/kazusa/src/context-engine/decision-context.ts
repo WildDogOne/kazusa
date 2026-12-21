@@ -34,6 +34,12 @@ export interface DecisionContextRequest {
    * cut in, take the next pause or wait.
    */
   readonly speech?: SpeechFacts;
+  /**
+   * By the bundle's session keys: how many others in that group conversation
+   * already decided to answer and have not finished, as someone in the room
+   * sees people drawing breath to speak.
+   */
+  readonly othersReplying?: Readonly<Record<string, number>>;
   readonly signal?: AbortSignal;
 }
 
@@ -217,6 +223,9 @@ export function assembleDecisionContext(
       kind: chat.kind,
       title: chat.title ? truncateText(chat.title, 32) : null,
       members: chat.memberCount,
+      ...(params.othersReplying?.[chat.sessionKey]
+        ? { othersAboutToReply: params.othersReplying[chat.sessionKey] }
+        : {}),
       youLastSpokeMinutesAgo:
         chat.lastSpokeAt === null ? null : minutesAgo(chat.lastSpokeAt),
       unansweredMessages: chat.unanswered,

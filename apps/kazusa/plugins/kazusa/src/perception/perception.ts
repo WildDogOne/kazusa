@@ -466,6 +466,15 @@ function formatDeliveryMessage(
 /** Times someone waiting for the floor recomposes per brain run (`reconsiders`). */
 const MAX_RECONSIDERATIONS = 2;
 
+/** Longest an answer someone decided on counts as "about to reply" (wall). */
+const REPLYING_TTL_MS = 180_000;
+
+/** A huddle's or group chat's address shared by everyone in it, else undefined. */
+const groupConversation = (sessionKey: string): string | undefined =>
+  /:chat:(huddle|group):/.test(sessionKey)
+    ? formatSessionHeader(sessionKey)
+    : undefined;
+
 export class Perception {
   private readonly serial: KeyedAsyncQueue;
   private readonly slots: BrainSlots;
@@ -479,6 +488,12 @@ export class Perception {
   private readonly taskStore: Pick<TaskStore, "lookup">;
   private readonly lifetime = new AbortController();
   private readonly debounceTimers = new Map<string, () => void>();
+  /**
+   * Group conversations (`chat:huddle:…`) to the people who decided to answer
+   * there and have not finished, each with when that stops counting (wall
+   * time), for `othersReplying`.
+   */
+  private readonly replying = new Map<string, Map<string, number>>();
   /** Reconsiderations before speaking, per brain run (`reconsiders`). */
   private readonly reconsidered = new Map<
     string,
@@ -922,6 +937,7 @@ export class Perception {
   }
 
   async ended(agentId: string, runId: string, stopped: boolean): Promise<void> {
+    for (const people of this.replying.values()) people.delete(agentId);
     let queued = 0;
     let changed = false;
     await this.change(agentId, (state) => {
@@ -1609,6 +1625,8 @@ export class Perception {
         ...(left ? { tunedOut } : {}),
       };
       const { action, delayMs } = effective;
+      if (action === "STEER" && !busy && !systemAgent)
+        this.noteReplying(agentId, heard);
       // start_task/delay_task can execute while Jev is evaluating.
       const currentTask = await this.taskStore.lookup(agentId);
       const current = heard.filter((item) => this.isCurrent(item, currentTask));
@@ -1735,6 +1753,44 @@ export class Perception {
       (item) => !gone.has(stimulusKey(item)),
     );
     return bundle.filter((item) => !gone.has(stimulusKey(item)));
+  }
+
+  /**
+   * `agentId` decided to answer `items`: until their turn ends (or
+   * REPLYING_TTL_MS passes, should it never start), others in those group
+   * conversations are told someone is about to reply.
+   */
+  private noteReplying(agentId: string, items: readonly PendingItem[]): void {
+    const until = Date.now() + REPLYING_TTL_MS;
+    for (const item of items) {
+      const conversation = groupConversation(item.sessionKey);
+      if (!conversation) continue;
+      let people = this.replying.get(conversation);
+      if (!people)
+        this.replying.set(conversation, (people = new Map<string, number>()));
+      people.set(agentId, until);
+    }
+  }
+
+  /** How many others are about to reply, by the bundle's session keys. */
+  private othersReplying(
+    agentId: string,
+    items: readonly PendingItem[],
+  ): Record<string, number> {
+    const now = Date.now();
+    const counts: Record<string, number> = {};
+    for (const item of items) {
+      const conversation = groupConversation(item.sessionKey);
+      const people = conversation && this.replying.get(conversation);
+      if (!people || item.sessionKey in counts) continue;
+      let others = 0;
+      for (const [id, until] of people) {
+        if (until <= now) people.delete(id);
+        else if (id !== agentId) others++;
+      }
+      if (others) counts[item.sessionKey] = others;
+    }
+    return counts;
   }
 
   /**
@@ -1865,6 +1921,10 @@ export class Perception {
           brainContext: state.brainContext,
           queuedReview,
           ...(speech ? { currentSpeech: speech } : {}),
+          ...(() => {
+            const others = this.othersReplying(agentId, bundle);
+            return Object.keys(others).length ? { othersReplying: others } : {};
+          })(),
           incomingBundle: bundle,
           pendingQueue: state.pending
             .filter(

@@ -170,6 +170,26 @@ describe("Bounded decision evidence", () => {
     });
   });
 
+  it("says how many others in a conversation are about to reply", () => {
+    const chat = {
+      kind: "huddle" as const,
+      title: null,
+      memberCount: 5,
+      lastSpokeAt: null,
+      unanswered: 1,
+      waitingSince: NOW,
+    };
+    const result = assemble({
+      othersReplying: { "agent:alice:chat:huddle:office": 2 },
+      chats: [
+        { ...chat, sessionKey: "agent:alice:chat:huddle:office" },
+        { ...chat, sessionKey: "agent:alice:chat:huddle:hall" },
+      ],
+    }) as { conversations: Record<string, unknown>[] };
+    expect(result.conversations[0]).toMatchObject({ othersAboutToReply: 2 });
+    expect(result.conversations[1]).not.toHaveProperty("othersAboutToReply");
+  });
+
   it("says which lines are meant for them, and how often the sender has tried", () => {
     const office = {
       sessionKey: "agent:kazusa:chat:group:office",
