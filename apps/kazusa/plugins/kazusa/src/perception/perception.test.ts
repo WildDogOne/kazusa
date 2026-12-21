@@ -54,6 +54,7 @@ type SetupOptions = Partial<PerceptionConfig> & {
   onstage?: PerceptionDeps["onstage"];
   played?: PerceptionDeps["played"];
   realtime?: PerceptionDeps["realtime"];
+  attended?: PerceptionDeps["attended"];
   systemAgentId?: string;
 };
 
@@ -62,6 +63,7 @@ type Judged = Parameters<NonNullable<PerceptionDeps["onDecision"]>>[1];
 /** Most tests steer at once; the reaction delay has tests of its own. */
 const NO_REACTION_DELAY = {
   inPerson: { minMs: 0, maxMs: 0 },
+  unattended: { minMs: 0, maxMs: 0 },
   remote: { minMs: 0, maxMs: 0 },
 };
 
@@ -129,6 +131,7 @@ function setup(options: SetupOptions = {}) {
     onstage,
     played,
     realtime,
+    attended,
     systemAgentId,
     ...configOptions
   } = options;
@@ -200,6 +203,7 @@ function setup(options: SetupOptions = {}) {
     ...(onstage ? { onstage } : {}),
     ...(played ? { played } : {}),
     ...(realtime ? { realtime } : {}),
+    ...(attended ? { attended } : {}),
     api: {
       lifecycle: { runInBackgroundContext: backgroundWork },
       runtime: {
@@ -2958,6 +2962,7 @@ describe("Human reply timing and task boundaries", () => {
       realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
       reactionDelayMs: {
         inPerson: { minMs: 4_000, maxMs: 4_000 },
+        unattended: { minMs: 0, maxMs: 0 },
         remote: { minMs: 0, maxMs: 0 },
       },
     });
@@ -2981,6 +2986,7 @@ describe("Human reply timing and task boundaries", () => {
       realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
       reactionDelayMs: {
         inPerson: { minMs: 4_000, maxMs: 4_000 },
+        unattended: { minMs: 0, maxMs: 0 },
         remote: { minMs: 30_000, maxMs: 30_000 },
       },
     });
@@ -3019,6 +3025,7 @@ describe("Human reply timing and task boundaries", () => {
       realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
       reactionDelayMs: {
         inPerson: { minMs: 4_000, maxMs: 4_000 },
+        unattended: { minMs: 0, maxMs: 0 },
         remote: { minMs: 0, maxMs: 0 },
       },
     });
@@ -3047,12 +3054,37 @@ describe("Human reply timing and task boundaries", () => {
     });
   });
 
+  it("takes longer to react among characters only than with a person there", async () => {
+    const people = new Set<string>();
+    const h = setup({
+      assembleDecisionContext,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      attended: async (_id, item) => people.has(item.sessionKey),
+      reactionDelayMs: {
+        inPerson: { minMs: 4_000, maxMs: 4_000 },
+        unattended: { minMs: 40_000, maxMs: 40_000 },
+        remote: { minMs: 0, maxMs: 0 },
+      },
+    });
+    const line = (agent: string, room: string): Stimulus => ({
+      ...stimulus(`${agent}-${room}`, agent),
+      sessionKey: `agent:${agent}:chat:huddle:${room}`,
+      sender: "natsu",
+    });
+    people.add("agent:alice:chat:huddle:office");
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
+    await h.router.receive("alice", line("alice", "office"));
+    await h.router.receive("bob", line("bob", "club"));
+    expect(h.judged.map(({ delayMs }) => delayMs)).toEqual([4_000, 40_000]);
+  });
+
   it("holds a remote wake for at least the reaction delay", async () => {
     const h = setup({
       assembleDecisionContext,
       readinessPollMs: 10,
       reactionDelayMs: {
         inPerson: { minMs: 0, maxMs: 0 },
+        unattended: { minMs: 0, maxMs: 0 },
         remote: { minMs: 30_000, maxMs: 30_000 },
       },
     });
@@ -3066,6 +3098,7 @@ describe("Human reply timing and task boundaries", () => {
       assembleDecisionContext,
       reactionDelayMs: {
         inPerson: { minMs: 0, maxMs: 0 },
+        unattended: { minMs: 0, maxMs: 0 },
         remote: { minMs: 30_000, maxMs: 30_000 },
       },
     });

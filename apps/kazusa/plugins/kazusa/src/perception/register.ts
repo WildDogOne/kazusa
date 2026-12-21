@@ -93,6 +93,7 @@ export function registerPerception(
     /** Whether a person plays them; their input goes to that person. */
     readonly played?: PerceptionDeps["played"];
     readonly realtime?: PerceptionDeps["realtime"];
+    readonly attended?: PerceptionDeps["attended"];
     /** Starts a turn's memory embedding at handoff (Memory). */
     readonly warm?: PerceptionDeps["warm"];
     /** The reasoning level each brain turn runs at (Models). */
@@ -145,6 +146,7 @@ export function registerPerception(
     ...(deps.played ? { played: deps.played } : {}),
     speaksAs: (agentId) => systemConsole.speaksAs(agentId),
     ...(deps.realtime ? { realtime: deps.realtime } : {}),
+    ...(deps.attended ? { attended: deps.attended } : {}),
     ...(deps.warm ? { warm: deps.warm } : {}),
     host: () => HOSTS.current(),
     forgetHost: () => {

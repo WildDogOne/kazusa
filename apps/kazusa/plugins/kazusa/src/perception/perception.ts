@@ -392,6 +392,11 @@ export interface PerceptionDeps {
   /** Live in-person conversation, validated against current membership. */
   readonly realtime?: (agentId: string, item: Stimulus) => Promise<boolean>;
   /**
+   * Whether a person is in that conversation (plays someone in it). Absent:
+   * always, so in person keeps a person's pace.
+   */
+  readonly attended?: (agentId: string, item: Stimulus) => Promise<boolean>;
+  /**
    * A brain is about to be handed this message to start a turn on: begin what
    * its first build will wait for (the memory embedding). Must not block.
    */
@@ -1614,9 +1619,19 @@ export class Perception {
               await Promise.all(heard.map((item) => inPerson(agentId, item)))
             ).some(Boolean)
           : false;
+      // Among characters only, nobody waits on them: they take their time.
+      const attended = this.deps.attended;
+      const someone =
+        realtime && reacts && attended
+          ? (
+              await Promise.all(heard.map((item) => attended(agentId, item)))
+            ).some(Boolean)
+          : true;
       const reaction = reacts
         ? reactionMs(
-            this.config.reactionDelayMs[realtime ? "inPerson" : "remote"],
+            this.config.reactionDelayMs[
+              !realtime ? "remote" : someone ? "inPerson" : "unattended"
+            ],
           )
         : 0;
       const effective: AttentionDecision & DecisionTrace = {

@@ -1,5 +1,6 @@
 import { castOf, createConsole } from "./console.ts";
 import { createHandBack } from "./stage/hand-back.ts";
+import { conversationId } from "./messaging/conversations.ts";
 import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
 import { readdirSync } from "node:fs";
@@ -346,6 +347,23 @@ export default definePluginEntry({
           item.sessionKey,
         )) ??
           false),
+      attended: async (agentId, item) => {
+        const messaging = messagingRef.current;
+        if (!messaging) return true;
+        let chatId: string;
+        try {
+          chatId = conversationId(
+            systemConsole.speaksAs(agentId),
+            item.sessionKey,
+          );
+        } catch {
+          return true;
+        }
+        const members = await messaging.membersOf(chatId);
+        return (
+          await Promise.all(members.map((id) => stage.isPlayed(id)))
+        ).some(Boolean);
+      },
       thinking: async (agentId) => (await models.read(agentId)).thinking,
       model: models.model,
       // The turn's first build waits for this embedding; start it at handoff.

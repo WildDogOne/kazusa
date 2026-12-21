@@ -64,13 +64,16 @@ export const PERCEPTION_CONFIG = z.object({
    * Sim time an idle character takes to react to lines they chose to attend to,
    * drawn evenly from each range: nobody answers the instant a line ends. In
    * person it is the whole delay (the latency answer is a phone-check delay and
-   * does not apply there); otherwise a floor under that delay. Automatic wakes
-   * (the console, task check-ins) and busy characters are not delayed. 0..0
-   * reacts at once.
+   * does not apply there): `inPerson` with a person in the conversation,
+   * `unattended` among characters only, who need not keep a person's pace and
+   * cost a model call per line; otherwise (`remote`) a floor under that delay.
+   * Automatic wakes (the console, task check-ins) and busy characters are not
+   * delayed. 0..0 reacts at once.
    */
   reactionDelayMs: z
     .object({
       inPerson: REACTION_RANGE({ minMs: 2_000, maxMs: 6_000 }),
+      unattended: REACTION_RANGE({ minMs: 20_000, maxMs: 60_000 }),
       remote: REACTION_RANGE({ minMs: 15_000, maxMs: 45_000 }),
     })
     .prefault({}),
