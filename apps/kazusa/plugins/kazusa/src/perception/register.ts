@@ -28,6 +28,7 @@ import type { ThinkingLevel } from "@kazusa/client";
 import { adoptedByBrain, registerBrainChannel } from "./brain-channel.ts";
 import { registerBrainRunLimits } from "./run-limits.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
+import { settledUnsaid, takeUnsaid } from "./unsaid.ts";
 import {
   contextSettings,
   contextSettingsBase,
@@ -403,6 +404,7 @@ export function registerPerception(
         // Only here is the run truly over: `agent_end` also fires for each of
         // the host's retries, and what arrives then joins the expired run.
         const note = takeContinuation(owner.agentId);
+        const unsaid = takeUnsaid(owner.agentId);
         const error = data.data.error ?? runErrors.get(event.runId);
         runErrors.delete(event.runId);
         const stoppedOnPurpose =
@@ -431,6 +433,28 @@ export function registerPerception(
             });
           } catch (err: unknown) {
             api.logger.warn(`Perception: continue_work failed: ${String(err)}`);
+          }
+        }
+        // They wrote out what to say and never said it: one turn to say it.
+        // A run that failed or was stopped has nothing to hand back.
+        if (failed || stoppedOnPurpose) settledUnsaid(owner.agentId);
+        else if (unsaid) {
+          api.logger.info(
+            `Perception ${owner.agentId}: handing back speech never said`,
+          );
+          try {
+            await perception.receive(owner.agentId, {
+              id: `unsaid:${owner.agentId}:${event.runId}`,
+              sessionKey: `agent:${owner.agentId}:tasks`,
+              sender: "kazusa:taskman",
+              text: unsaidPrompt(unsaid),
+              idle: true,
+              timestamp: deps.clock.time(),
+            });
+          } catch (err: unknown) {
+            api.logger.warn(
+              `Perception: unsaid speech not handed back: ${String(err)}`,
+            );
           }
         }
       }
@@ -489,4 +513,15 @@ export function registerPerception(
     }
   });
   return perception;
+}
+
+/** The turn that hands back speech written out and never said. */
+export function unsaidPrompt(text: string): string {
+  // Most of it quoted back: enough to recognise it.
+  const quoted = text.length > 600 ? `${text.slice(0, 599).trimEnd()}…` : text;
+  return [
+    "Your last turn ended on this, written out but never said, so nobody heard it:",
+    quoted,
+    "Writing speech or actions out does nothing. If you still mean it, say it now with `speak` (or `send_message` to someone who isn't with you), and act with your tools; if it no longer fits, end with NO_REPLY.",
+  ].join("\n\n");
 }

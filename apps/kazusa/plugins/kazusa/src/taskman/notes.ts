@@ -79,7 +79,13 @@ function closingText(messages: readonly unknown[]): string | undefined {
 
 /** Whether a run ended on speech that was written out but never said. */
 export const endedOnUnsaidSpeech = (messages: readonly unknown[]): boolean =>
-  SPEECH_MARKUP.test(closingText(messages) ?? "");
+  unsaidSpeech(messages) !== undefined;
+
+/** The speech a run wrote out instead of saying, if it ended on that. */
+export function unsaidSpeech(messages: readonly unknown[]): string | undefined {
+  const text = closingText(messages);
+  return text && SPEECH_MARKUP.test(text) ? text : undefined;
+}
 
 /**
  * The note a run's messages end on: the text of its last assistant message,

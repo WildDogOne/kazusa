@@ -2,7 +2,8 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetStateCaches } from "../state.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
-import { registerPerception } from "./register.ts";
+import { registerPerception, unsaidPrompt } from "./register.ts";
+import { noteUnsaid, takeUnsaid } from "./unsaid.ts";
 
 const NOW = Date.parse("2026-10-24T12:00:00Z");
 
@@ -272,6 +273,52 @@ describe("Perception host integration", () => {
       expect((await failure("bob"))?.error).toBe("billing error");
       await event({ phase: "error", error: "stopped", aborted: true });
       expect(await failure()).toBeUndefined();
+    });
+  });
+
+  describe("speech never said", () => {
+    const run = () => {
+      const h = setup();
+      const { handle } = h.subscription.mock.calls[0][0];
+      const event = (data: Record<string, unknown>) =>
+        handle({ sessionKey: "agent:alice:brain", runId: "run-1", data });
+      return { h, event };
+    };
+
+    it("is handed back for one turn more once the run ends", async () => {
+      const { h, event } = run();
+      await event({ phase: "start" });
+      noteUnsaid("alice", "[face=happy] Hi Bob!");
+      await event({ phase: "end" });
+      await vi.waitFor(() =>
+        expect(h.dispatchBrain).toHaveBeenCalledWith(
+          expect.objectContaining({
+            ctx: expect.objectContaining({
+              Body: expect.stringContaining("[face=happy] Hi Bob!"),
+              SessionKey: "agent:alice:brain",
+            }),
+          }),
+        ),
+      );
+      expect(takeUnsaid("alice")).toBeUndefined();
+    });
+
+    it("is not handed back after a run that failed", async () => {
+      const { h, event } = run();
+      await event({ phase: "start" });
+      noteUnsaid("alice", "[face=happy] Hi Bob!");
+      await event({ phase: "error", error: "billing error" });
+      expect(h.dispatchBrain).not.toHaveBeenCalled();
+      // Nor kept as a second chance used up.
+      expect(noteUnsaid("alice", "again")).toBe(true);
+      expect(takeUnsaid("alice")).toBe("again");
+    });
+
+    it("quotes most of it back", () => {
+      expect(unsaidPrompt("[face=happy] Hi!")).toContain("[face=happy] Hi!");
+      const long = unsaidPrompt(`[face=happy] ${"a".repeat(2_000)}`);
+      expect(long).toContain(`${"a".repeat(500)}`);
+      expect(long).not.toContain("a".repeat(600));
     });
   });
 
