@@ -347,9 +347,9 @@ export default definePluginEntry({
           item.sessionKey,
         )) ??
           false),
-      attended: async (agentId, item) => {
+      company: async (agentId, item) => {
         const messaging = messagingRef.current;
-        if (!messaging) return true;
+        if (!messaging) return undefined;
         let chatId: string;
         try {
           chatId = conversationId(
@@ -357,12 +357,17 @@ export default definePluginEntry({
             item.sessionKey,
           );
         } catch {
-          return true;
+          return undefined;
         }
         const members = await messaging.membersOf(chatId);
-        return (
-          await Promise.all(members.map((id) => stage.isPlayed(id)))
-        ).some(Boolean);
+        const played = await Promise.all(
+          members.map((id) => stage.isPlayed(id)),
+        );
+        // Only characters crowd a conversation; a person in it does not.
+        return {
+          characters: played.filter((p) => !p).length,
+          attended: played.some(Boolean),
+        };
       },
       thinking: async (agentId) => (await models.read(agentId)).thinking,
       model: models.model,

@@ -73,11 +73,35 @@ export const PERCEPTION_CONFIG = z.object({
   reactionDelayMs: z
     .object({
       inPerson: REACTION_RANGE({ minMs: 2_000, maxMs: 6_000 }),
-      unattended: REACTION_RANGE({ minMs: 20_000, maxMs: 60_000 }),
+      unattended: REACTION_RANGE({ minMs: 10_000, maxMs: 30_000 }),
       remote: REACTION_RANGE({ minMs: 15_000, maxMs: 45_000 }),
     })
     .prefault({}),
+  /**
+   * The reaction delay grows with the characters in the conversation (people
+   * playing in it are not counted): each one beyond two adds
+   * `perExtraCharacter` of it, up to `max` times. With many characters
+   * listening the quickest would otherwise answer sooner than one listener
+   * does, and a slower group lets the first reply land before the rest react.
+   */
+  groupReactionScale: z
+    .object({
+      perExtraCharacter: z.number().min(0).max(10).default(0.5),
+      max: z.number().min(1).max(20).default(3),
+    })
+    .prefault({}),
 });
+
+/** How many times the reaction delay a conversation of `characters` takes. */
+export function groupScale(
+  characters: number,
+  scale: { readonly perExtraCharacter: number; readonly max: number },
+): number {
+  return Math.min(
+    scale.max,
+    1 + scale.perExtraCharacter * Math.max(0, characters - 2),
+  );
+}
 export type PerceptionConfig = z.infer<typeof PERCEPTION_CONFIG>;
 export type AttentionAction = "STEER" | "QUEUE_NEXT" | "DEFER" | "IGNORE";
 

@@ -54,7 +54,7 @@ type SetupOptions = Partial<PerceptionConfig> & {
   onstage?: PerceptionDeps["onstage"];
   played?: PerceptionDeps["played"];
   realtime?: PerceptionDeps["realtime"];
-  attended?: PerceptionDeps["attended"];
+  company?: PerceptionDeps["company"];
   systemAgentId?: string;
 };
 
@@ -131,7 +131,7 @@ function setup(options: SetupOptions = {}) {
     onstage,
     played,
     realtime,
-    attended,
+    company,
     systemAgentId,
     ...configOptions
   } = options;
@@ -203,7 +203,7 @@ function setup(options: SetupOptions = {}) {
     ...(onstage ? { onstage } : {}),
     ...(played ? { played } : {}),
     ...(realtime ? { realtime } : {}),
-    ...(attended ? { attended } : {}),
+    ...(company ? { company } : {}),
     api: {
       lifecycle: { runInBackgroundContext: backgroundWork },
       runtime: {
@@ -3059,7 +3059,10 @@ describe("Human reply timing and task boundaries", () => {
     const h = setup({
       assembleDecisionContext,
       realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
-      attended: async (_id, item) => people.has(item.sessionKey),
+      company: async (_id, item) => ({
+        characters: 2,
+        attended: people.has(item.sessionKey),
+      }),
       reactionDelayMs: {
         inPerson: { minMs: 4_000, maxMs: 4_000 },
         unattended: { minMs: 40_000, maxMs: 40_000 },
@@ -3076,6 +3079,42 @@ describe("Human reply timing and task boundaries", () => {
     await h.router.receive("alice", line("alice", "office"));
     await h.router.receive("bob", line("bob", "club"));
     expect(h.judged.map(({ delayMs }) => delayMs)).toEqual([4_000, 40_000]);
+  });
+
+  it("takes longer to react the more characters are in the conversation", async () => {
+    const sizes: Record<string, number> = {
+      "agent:alice:chat:huddle:pair": 2,
+      "agent:bob:chat:huddle:trio": 3,
+      "agent:carol:chat:huddle:crowd": 5,
+      "agent:dave:chat:huddle:hall": 12,
+    };
+    const h = setup({
+      assembleDecisionContext,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      company: async (_id, item) => ({
+        characters: sizes[item.sessionKey] ?? 2,
+        attended: true,
+      }),
+      reactionDelayMs: {
+        inPerson: { minMs: 4_000, maxMs: 4_000 },
+        unattended: { minMs: 0, maxMs: 0 },
+        remote: { minMs: 0, maxMs: 0 },
+      },
+    });
+    const line = (agent: string, room: string): Stimulus => ({
+      ...stimulus(`${agent}-${room}`, agent),
+      sessionKey: `agent:${agent}:chat:huddle:${room}`,
+      sender: "natsu",
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
+    await h.router.receive("alice", line("alice", "pair"));
+    await h.router.receive("bob", line("bob", "trio"));
+    await h.router.receive("carol", line("carol", "crowd"));
+    await h.router.receive("dave", line("dave", "hall"));
+    // 1x, 1.5x, 2.5x, then capped at 3x.
+    expect(h.judged.map(({ delayMs }) => delayMs)).toEqual([
+      4_000, 6_000, 10_000, 12_000,
+    ]);
   });
 
   it("holds a remote wake for at least the reaction delay", async () => {

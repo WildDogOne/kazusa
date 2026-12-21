@@ -45,6 +45,7 @@ import {
   STIMULUS,
   latencyMs,
   reactionMs,
+  groupScale,
   type AttentionDecision,
   type DecisionTrace,
   type PerceptionConfig,
@@ -325,6 +326,14 @@ function inCustody(state: PerceptionState): Set<string> {
   );
 }
 
+/** Who is in a conversation, as the reaction delay sees it. */
+export interface Company {
+  /** Members no person plays. */
+  readonly characters: number;
+  /** A person plays one of the members. */
+  readonly attended: boolean;
+}
+
 export interface PerceptionDeps {
   readonly clock: Pick<Clock, "time" | "now">;
   readonly api?: OpenClawPluginApi;
@@ -392,10 +401,14 @@ export interface PerceptionDeps {
   /** Live in-person conversation, validated against current membership. */
   readonly realtime?: (agentId: string, item: Stimulus) => Promise<boolean>;
   /**
-   * Whether a person is in that conversation (plays someone in it). Absent:
-   * always, so in person keeps a person's pace.
+   * Who is in that conversation: how many members, and whether a person plays
+   * one of them. Absent or undefined: two, with a person, so the reaction keeps
+   * a person's pace and is not scaled.
    */
-  readonly attended?: (agentId: string, item: Stimulus) => Promise<boolean>;
+  readonly company?: (
+    agentId: string,
+    item: Stimulus,
+  ) => Promise<Company | undefined>;
   /**
    * A brain is about to be handed this message to start a turn on: begin what
    * its first build will wait for (the memory embedding). Must not block.
@@ -1620,18 +1633,23 @@ export class Perception {
             ).some(Boolean)
           : false;
       // Among characters only, nobody waits on them: they take their time.
-      const attended = this.deps.attended;
+      // The more characters in the conversation, the longer each one takes.
+      const company = this.deps.company;
+      const around =
+        reacts && company
+          ? await Promise.all(heard.map((item) => company(agentId, item)))
+          : [];
       const someone =
-        realtime && reacts && attended
-          ? (
-              await Promise.all(heard.map((item) => attended(agentId, item)))
-            ).some(Boolean)
-          : true;
+        around.length === 0 || around.some((c) => c?.attended ?? true);
+      const characters = Math.max(2, ...around.map((c) => c?.characters ?? 2));
       const reaction = reacts
-        ? reactionMs(
-            this.config.reactionDelayMs[
-              !realtime ? "remote" : someone ? "inPerson" : "unattended"
-            ],
+        ? Math.round(
+            groupScale(characters, this.config.groupReactionScale) *
+              reactionMs(
+                this.config.reactionDelayMs[
+                  !realtime ? "remote" : someone ? "inPerson" : "unattended"
+                ],
+              ),
           )
         : 0;
       const effective: AttentionDecision & DecisionTrace = {
