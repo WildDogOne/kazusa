@@ -19,8 +19,8 @@ import { noteCall } from "../recorder/calls.ts";
  * One call per batch. Probabilities a chat model states are its own estimate,
  * not a calibrated distribution: Perception mostly acts on the chosen label
  * (the argmax), so that is what matters. `responseFormat` asks providers that
- * support it to constrain the output to the schema; the parser does not rely
- * on it and takes the first JSON object in the reply.
+ * support it to constrain the output to the schema; the parser does not rely on
+ * it and takes the first JSON object in the reply.
  */
 export const LLM_DECISION_PREFIX = "llm:";
 
@@ -48,7 +48,6 @@ export type LlmComplete = (params: {
   readonly temperature: number;
   readonly reasoning: "off";
   readonly purpose: string;
-  readonly agentId?: string;
   readonly signal: AbortSignal;
 }) => Promise<{
   readonly text: string;
@@ -62,6 +61,8 @@ export type LlmComplete = (params: {
 
 export interface LlmDecisionDeps {
   readonly complete: LlmComplete;
+  /** Where a failed completion's message goes; the outcome only names a reason. */
+  readonly warn?: (message: string) => void;
 }
 
 export function gatewayLlmDecisionDeps(
@@ -71,6 +72,7 @@ export function gatewayLlmDecisionDeps(
     complete: async (params) =>
       // The host types these more loosely; the shapes above are a subset.
       await api.runtime.llm.complete(params),
+    warn: (message) => api.logger.warn(message),
   };
 }
 
@@ -171,7 +173,10 @@ export function responseFormat(batch: DecisionBatch): Record<string, unknown> {
   };
 }
 
-/** The first balanced JSON object in `text`, parsed; fences and prose around it are skipped. */
+/**
+ * The first balanced JSON object in `text`, parsed; fences and prose around it
+ * are skipped.
+ */
 export function firstJsonObject(text: string): unknown {
   const start = text.indexOf("{");
   if (start < 0) return undefined;
@@ -200,8 +205,8 @@ export function firstJsonObject(text: string): unknown {
 }
 
 /**
- * Probabilities for `labels` from what the model said: numbers only, clamped
- * to [0, 1] (percentages, all above 1, are read as such), normalized to sum to
+ * Probabilities for `labels` from what the model said: numbers only, clamped to
+ * [0, 1] (percentages, all above 1, are read as such), normalized to sum to
  * one. Missing labels count 0; none at all, or all 0, is no answer.
  */
 export function distribution(
@@ -253,13 +258,14 @@ export function toAnswers(
   return answers;
 }
 
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
 /** Why a completion failed, as the decision contract names it. */
 export function failureReason(
   error: unknown,
 ): "authentication" | "rate-limited" | "transport" {
-  const text = String(
-    (error as { message?: unknown } | null)?.message ?? error,
-  ).toLowerCase();
+  const text = errorMessage(error).toLowerCase();
   if (/\b(401|402|403)\b|unauthori[sz]ed|forbidden|api key|credit/.test(text))
     return "authentication";
   if (/\b429\b|rate.?limit|too many requests/.test(text)) return "rate-limited";
@@ -301,13 +307,19 @@ export async function evaluateWithLlm(
       temperature: 0,
       reasoning: "off",
       purpose: "Judge what a character notices (decision model)",
-      ...(context.agentId ? { agentId: context.agentId } : {}),
+      // No agentId: decisions run outside any agent's session, and naming
+      // one is an agent override, which Kazusa's llm policy does not allow
+      // (only allowModelOverride). The call log still records the agent.
       signal: context.signal,
     });
   } catch (error) {
     note(context.signal.aborted ? "aborted" : "transport");
     context.signal.throwIfAborted();
-    return { status: "unavailable", reason: failureReason(error) };
+    const reason = failureReason(error);
+    deps.warn?.(
+      `LLM decision via ${modelRef} failed (${reason}): ${errorMessage(error)}`,
+    );
+    return { status: "unavailable", reason };
   }
   const usage = {
     input: result.usage?.inputTokens ?? 0,
@@ -333,9 +345,9 @@ export async function evaluateWithLlm(
 /**
  * The decision provider Kazusa registers: Jev, unless the world's pick is a
  * chat model (`llm:`), read per call like Jev's route so a switch reloads
- * nothing. `isReady` is left out: it must not do I/O and the pick needs a
- * store read; an unusable pick answers `credentials-unavailable`, which trips
- * no breaker.
+ * nothing. `isReady` is left out: it must not do I/O and the pick needs a store
+ * read; an unusable pick answers `credentials-unavailable`, which trips no
+ * breaker.
  */
 export function createSwitchingDecisionProvider(deps: {
   readonly jev: DecisionProviderV1;

@@ -197,8 +197,8 @@ describe("evaluateWithLlm", () => {
       model: "openrouter/local-pool",
       temperature: 0,
       reasoning: "off",
-      agentId: "airi",
     });
+    expect(complete.mock.calls[0][0]).not.toHaveProperty("agentId");
     expect(calls).toEqual([
       expect.objectContaining({
         kind: "decision",
@@ -229,18 +229,23 @@ describe("evaluateWithLlm", () => {
     });
   });
 
-  it("maps a failed call to a reason", async () => {
+  it("maps a failed call to a reason, and says why", async () => {
+    const warn = vi.fn();
     const outcome = await evaluateWithLlm(
       {
         complete: async () => {
           throw new Error("429 rate limit");
         },
+        warn,
       },
       "p/m",
       batch,
       context(),
     );
     expect(outcome).toEqual({ status: "unavailable", reason: "rate-limited" });
+    expect(warn).toHaveBeenCalledWith(
+      "LLM decision via p/m failed (rate-limited): 429 rate limit",
+    );
   });
 
   it("does not call past the deadline", async () => {
