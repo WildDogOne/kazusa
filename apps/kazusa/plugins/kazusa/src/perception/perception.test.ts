@@ -3375,6 +3375,83 @@ describe("Human reply timing and task boundaries", () => {
     });
   });
 
+  describe("reconsidering before speaking", () => {
+    const ROOM = "agent:alice:chat:huddle:k3x9p2m0qa";
+    /** Alice composed a reply and waits for the floor, nothing said yet. */
+    const waiting = () => {
+      const current = vi.fn<SpeechSource["current"]>(() => ({
+        sessionKey: ROOM,
+        medium: "speaking",
+        state: "waiting_for_floor",
+        said: [],
+        unsaid: ["Same here!"],
+      }));
+      return { ...speaking(ROOM), current };
+    };
+
+    it("drops a queued reply to take in what someone else said first", async () => {
+      const h = setup({ assembleDecisionContext });
+      const speech = waiting();
+      h.router.attachSpeech(speech);
+      await h.router.started("alice", "run");
+      await h.router.receive("alice", huddle("first"));
+      expect(h.evaluateDecision).not.toHaveBeenCalled();
+      expect(speech.interrupt).toHaveBeenCalledExactlyOnceWith("alice", {
+        message: expect.stringContaining("first"),
+        atPause: false,
+      });
+      expect(h.judged.at(-1)).toMatchObject({
+        action: "STEER",
+        source: "automatic",
+        note: "reconsidering before speaking",
+      });
+    });
+
+    it("reconsiders twice per brain run, then lets the model judge", async () => {
+      const h = setup({ assembleDecisionContext });
+      const speech = waiting();
+      h.router.attachSpeech(speech);
+      await h.router.started("alice", "run");
+      await h.router.receive("alice", huddle("one"));
+      await h.router.receive("alice", huddle("two"));
+      expect(speech.interrupt).toHaveBeenCalledTimes(2);
+      expect(h.evaluateDecision).not.toHaveBeenCalled();
+      h.evaluateDecision.mockResolvedValueOnce(answer("QUEUE_NEXT"));
+      await h.router.receive("alice", huddle("three"));
+      expect(h.evaluateDecision).toHaveBeenCalledOnce();
+      expect(speech.interrupt).toHaveBeenCalledTimes(2);
+
+      // A new run may reconsider again.
+      await h.router.ended("alice", "run", false);
+      await h.router.started("alice", "run-2");
+      await h.router.receive("alice", huddle("four"));
+      expect(speech.interrupt).toHaveBeenCalledTimes(3);
+    });
+
+    it("keeps to the model once part of the reply is said, or for another conversation", async () => {
+      const h = setup({ assembleDecisionContext });
+      const speech = waiting();
+      h.router.attachSpeech(speech);
+      await h.router.started("alice", "run");
+      h.evaluateDecision.mockResolvedValue(answer("QUEUE_NEXT"));
+      await h.router.receive("alice", {
+        ...stimulus("elsewhere"),
+        sessionKey: "agent:alice:chat:huddle:otherroom",
+      });
+      expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+      speech.current.mockReturnValue({
+        sessionKey: ROOM,
+        medium: "speaking",
+        state: "waiting_for_floor",
+        said: ["Same"],
+        unsaid: ["here!"],
+      });
+      await h.router.receive("alice", huddle("later"));
+      expect(h.evaluateDecision).toHaveBeenCalledTimes(2);
+      expect(speech.interrupt).not.toHaveBeenCalled();
+    });
+  });
+
   it("hands a steer still waiting for the host to a send that begins", async () => {
     const h = setup({ assembleDecisionContext });
     // The host holds the steer until the next tool boundary.

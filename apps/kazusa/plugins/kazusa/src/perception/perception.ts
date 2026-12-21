@@ -463,6 +463,9 @@ function formatDeliveryMessage(
  * TypeSafe AI's Jev Decision Model against the agent's current activity for
  * both idle and busy states.
  */
+/** Times someone waiting for the floor recomposes per brain run (`reconsiders`). */
+const MAX_RECONSIDERATIONS = 2;
+
 export class Perception {
   private readonly serial: KeyedAsyncQueue;
   private readonly slots: BrainSlots;
@@ -476,6 +479,11 @@ export class Perception {
   private readonly taskStore: Pick<TaskStore, "lookup">;
   private readonly lifetime = new AbortController();
   private readonly debounceTimers = new Map<string, () => void>();
+  /** Reconsiderations before speaking, per brain run (`reconsiders`). */
+  private readonly reconsidered = new Map<
+    string,
+    { readonly run: string; count: number }
+  >();
   private readonly debounceReadyAt = new Map<string, number>();
   private readonly readinessTimers = new Map<string, NodeJS.Timeout>();
   private speech?: SpeechSource;
@@ -1540,14 +1548,21 @@ export class Perception {
         systemAgent ||
         (!busy && fresh.every((item) => item.deadline || item.idle))
           ? { action: "STEER", delayMs: 0, source: "automatic" }
-          : await this.classify(
-              agentId,
-              state,
-              task,
-              fresh,
-              busy,
-              queuedReview,
-            );
+          : busy && this.reconsiders(agentId, state, fresh)
+            ? {
+                action: "STEER",
+                delayMs: 0,
+                source: "automatic",
+                note: "reconsidering before speaking",
+              }
+            : await this.classify(
+                agentId,
+                state,
+                task,
+                fresh,
+                busy,
+                queuedReview,
+              );
       this.assertCurrent();
       // Out of a conversation they stopped following before anything else, so
       // what is left is judged on its own. Only a leave that happened counts.
@@ -1706,6 +1721,42 @@ export class Perception {
       (item) => !gone.has(stimulusKey(item)),
     );
     return bundle.filter((item) => !gone.has(stimulusKey(item)));
+  }
+
+  /**
+   * Someone waiting for the floor with nothing of their reply said yet takes in
+   * what others say there before they speak, as people in a conversation do:
+   * the queued line is dropped (the steer interrupts the send) and the brain
+   * answers what was said meanwhile, or says nothing. Without this, several
+   * people who each composed a reply to one line all said it, in turn, after
+   * the talk had moved on. At most MAX_RECONSIDERATIONS per brain run, so a
+   * lively room cannot keep someone recomposing forever; after that the model
+   * judges as usual.
+   */
+  private reconsiders(
+    agentId: string,
+    state: PerceptionState,
+    fresh: readonly PendingItem[],
+  ): boolean {
+    const run = state.brainRun;
+    const speech = this.speech?.current(agentId);
+    if (
+      !run ||
+      !speech?.sessionKey ||
+      speech.medium !== "speaking" ||
+      speech.state !== "waiting_for_floor" ||
+      speech.said.length > 0 ||
+      !fresh.length ||
+      !fresh.every(
+        (item) => item.sessionKey === speech.sessionKey && !item.deadline,
+      )
+    )
+      return false;
+    const seen = this.reconsidered.get(agentId);
+    const count = seen?.run === run ? seen.count : 0;
+    if (count >= MAX_RECONSIDERATIONS) return false;
+    this.reconsidered.set(agentId, { run, count: count + 1 });
+    return true;
   }
 
   private async classify(
