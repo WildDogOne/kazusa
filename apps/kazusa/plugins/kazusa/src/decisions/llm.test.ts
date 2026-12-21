@@ -7,6 +7,7 @@ import { setCallSink, type OwnCall } from "../recorder/calls.ts";
 import {
   buildPrompt,
   createSwitchingDecisionProvider,
+  describeAnswers,
   distribution,
   evaluateWithLlm,
   failureReason,
@@ -160,6 +161,26 @@ describe("toAnswers", () => {
   });
 });
 
+describe("describeAnswers", () => {
+  it("lists each question's spread, leaving out options at 0", () => {
+    expect(describeAnswers(batch, toAnswers(batch, reply)!)).toBe(
+      "wake WAKE=.80 IGNORE=.20; latency 0=.50 1=.50 -> 0.50; urgent true=.25",
+    );
+  });
+
+  it("counts a certainty as 1", () => {
+    expect(
+      describeAnswers(
+        batch,
+        toAnswers(batch, {
+          ...reply,
+          wake: { WAKE: 1, IGNORE: 0 },
+        })!,
+      ),
+    ).toMatch(/^wake WAKE=1.00;/);
+  });
+});
+
 describe("failureReason", () => {
   it("names authentication, rate limits and the rest", () => {
     expect(failureReason(new Error("401 Unauthorized"))).toBe("authentication");
@@ -179,13 +200,17 @@ describe("evaluateWithLlm", () => {
       model: "local-pool",
       usage: { inputTokens: 100, outputTokens: 20 },
     }));
+    const info = vi.fn();
     const outcome = await evaluateWithLlm(
-      { complete },
+      { complete, info },
       "openrouter/local-pool",
       batch,
       context(),
     );
     setCallSink(undefined);
+    expect(info).toHaveBeenCalledWith(
+      "LLM decision airi via openrouter/local-pool: wake WAKE=.80 IGNORE=.20; latency 0=.50 1=.50 -> 0.50; urgent true=.25",
+    );
     expect(outcome.status).toBe("ok");
     if (outcome.status !== "ok") return;
     expect(outcome.result.answers.wake).toMatchObject({ choice: "WAKE" });

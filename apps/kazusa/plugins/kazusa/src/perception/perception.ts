@@ -44,6 +44,7 @@ import {
   PERCEPTION_CONFIG,
   STIMULUS,
   latencyMs,
+  reactionMs,
   type AttentionDecision,
   type DecisionTrace,
   type PerceptionConfig,
@@ -1557,16 +1558,25 @@ export class Perception {
       const left = tunedOut !== undefined && heard !== fresh;
       // In-person attention has no simulated phone-check delay. Keep Jev's
       // choice: a person may still decline to engage or finish an activity.
+      // An idle character still takes a moment to react (reactionDelayMs):
+      // all of the delay in person, a floor under the phone-check otherwise.
+      const reacts =
+        judged.action === "STEER" && !busy && judged.source !== "automatic";
       const inPerson = this.deps.realtime;
       const realtime =
-        judged.delayMs > 0 && inPerson
+        (judged.delayMs > 0 || reacts) && inPerson
           ? (
               await Promise.all(heard.map((item) => inPerson(agentId, item)))
             ).some(Boolean)
           : false;
+      const reaction = reacts
+        ? reactionMs(
+            this.config.reactionDelayMs[realtime ? "inPerson" : "remote"],
+          )
+        : 0;
       const effective: AttentionDecision & DecisionTrace = {
         ...judged,
-        ...(realtime ? { delayMs: 0 } : {}),
+        delayMs: realtime ? reaction : Math.max(judged.delayMs, reaction),
         ...(left ? { tunedOut } : {}),
       };
       const { action, delayMs } = effective;

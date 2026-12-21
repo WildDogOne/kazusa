@@ -1,6 +1,23 @@
 import { z } from "zod";
 export { STIMULUS, type Stimulus } from "../stimulus.ts";
 
+const REACTION_RANGE = (defaults: { minMs: number; maxMs: number }) =>
+  z
+    .object({
+      minMs: z.number().int().min(0).max(3_600_000).default(defaults.minMs),
+      maxMs: z.number().int().min(0).max(3_600_000).default(defaults.maxMs),
+    })
+    .refine(({ minMs, maxMs }) => minMs <= maxMs, "minMs must not exceed maxMs")
+    .prefault({});
+
+/** A reaction delay drawn evenly from `range`. */
+export function reactionMs(
+  range: { readonly minMs: number; readonly maxMs: number },
+  random: () => number = Math.random,
+): number {
+  return Math.round(range.minMs + (range.maxMs - range.minMs) * random());
+}
+
 export const PERCEPTION_CONFIG = z.object({
   maxModelCalls: z.number().int().min(1).max(100).default(6),
   maxToolCalls: z.number().int().min(1).max(100).default(12),
@@ -43,6 +60,20 @@ export const PERCEPTION_CONFIG = z.object({
    * brain transcript and, if the brain never got it, handed over again.
    */
   handoffRetryMs: z.number().int().min(0).max(600_000).default(30_000),
+  /**
+   * Sim time an idle character takes to react to lines they chose to attend to,
+   * drawn evenly from each range: nobody answers the instant a line ends. In
+   * person it is the whole delay (the latency answer is a phone-check delay and
+   * does not apply there); otherwise a floor under that delay. Automatic wakes
+   * (the console, task check-ins) and busy characters are not delayed. 0..0
+   * reacts at once.
+   */
+  reactionDelayMs: z
+    .object({
+      inPerson: REACTION_RANGE({ minMs: 2_000, maxMs: 6_000 }),
+      remote: REACTION_RANGE({ minMs: 15_000, maxMs: 45_000 }),
+    })
+    .prefault({}),
 });
 export type PerceptionConfig = z.infer<typeof PERCEPTION_CONFIG>;
 export type AttentionAction = "STEER" | "QUEUE_NEXT" | "DEFER" | "IGNORE";

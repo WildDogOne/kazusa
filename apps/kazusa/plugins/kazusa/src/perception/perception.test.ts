@@ -59,6 +59,12 @@ type SetupOptions = Partial<PerceptionConfig> & {
 
 type Judged = Parameters<NonNullable<PerceptionDeps["onDecision"]>>[1];
 
+/** Most tests steer at once; the reaction delay has tests of its own. */
+const NO_REACTION_DELAY = {
+  inPerson: { minMs: 0, maxMs: 0 },
+  remote: { minMs: 0, maxMs: 0 },
+};
+
 function setup(options: SetupOptions = {}) {
   // The inbox namespace, and kept decisions keyed `<agentId>:decision:<n>`.
   const states = new Map<string, PerceptionState>();
@@ -129,6 +135,7 @@ function setup(options: SetupOptions = {}) {
   const config = PERCEPTION_CONFIG.parse({
     coalesceWindowMs: 0, // synchronous draining for most tests
     midTurnGatherMs: 0,
+    reactionDelayMs: NO_REACTION_DELAY,
     ...configOptions,
   });
 
@@ -2538,6 +2545,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
         config: PERCEPTION_CONFIG.parse({
           coalesceWindowMs: 0,
           midTurnGatherMs: 0,
+          reactionDelayMs: NO_REACTION_DELAY,
         }),
         assertCurrent: vi.fn(),
         deliver: h.deliver,
@@ -2941,6 +2949,56 @@ describe("Human reply timing and task boundaries", () => {
     h.tasks.set("alice", study("snack", NOW + 2 * HOUR)); // start_task
     await h.router.drain("alice");
     expect(h.deliveries[0].ids).toEqual(["text"]);
+  });
+
+  it("gives an idle wake in person a moment to react, instead of none", async () => {
+    const h = setup({
+      assembleDecisionContext,
+      readinessPollMs: 10,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      reactionDelayMs: {
+        inPerson: { minMs: 4_000, maxMs: 4_000 },
+        remote: { minMs: 0, maxMs: 0 },
+      },
+    });
+    // An hour's phone-check latency does not apply in person; the reaction does.
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 1));
+    await h.router.receive("alice", {
+      ...stimulus("hey"),
+      sessionKey: "agent:alice:chat:huddle:cafe",
+      sender: "natsu",
+    });
+    expect(h.deliver).not.toHaveBeenCalled();
+    expect(h.snapshot().pending[0].until).toEqual({ notBefore: NOW + 4_000 });
+    h.setTime(NOW + 4_000);
+    await vi.waitFor(() => expect(h.deliveries[0]?.ids).toEqual(["hey"]));
+  });
+
+  it("holds a remote wake for at least the reaction delay", async () => {
+    const h = setup({
+      assembleDecisionContext,
+      readinessPollMs: 10,
+      reactionDelayMs: {
+        inPerson: { minMs: 0, maxMs: 0 },
+        remote: { minMs: 30_000, maxMs: 30_000 },
+      },
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
+    await h.router.receive("alice", stimulus("text"));
+    expect(h.snapshot().pending[0].until).toEqual({ notBefore: NOW + 30_000 });
+  });
+
+  it("keeps a longer scored latency over the reaction delay", async () => {
+    const h = setup({
+      assembleDecisionContext,
+      reactionDelayMs: {
+        inPerson: { minMs: 0, maxMs: 0 },
+        remote: { minMs: 30_000, maxMs: 30_000 },
+      },
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 1));
+    await h.router.receive("alice", stimulus("text"));
+    expect(h.snapshot().pending[0].until).toEqual({ notBefore: NOW + HOUR });
   });
 
   it("delays an idle wake by the scored latency, then wakes on its own", async () => {
