@@ -3117,6 +3117,58 @@ describe("Human reply timing and task boundaries", () => {
     ]);
   });
 
+  it("tires of a conversation among characters only", async () => {
+    let person = false;
+    const h = setup({
+      assembleDecisionContext,
+      readinessPollMs: 10,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      company: async () => ({ characters: 2, attended: person }),
+      reactionDelayMs: {
+        inPerson: { minMs: 4_000, maxMs: 4_000 },
+        unattended: { minMs: 10_000, maxMs: 10_000 },
+        remote: { minMs: 0, maxMs: 0 },
+      },
+      conversationFatigue: { windowMs: 900_000, perReply: 2, max: 3 },
+    });
+    const key = "agent:alice:chat:huddle:office";
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
+    let at = NOW;
+    const react = async (id: string) => {
+      h.setTime(at);
+      await h.router.receive("alice", {
+        ...stimulus(id, "alice"),
+        sessionKey: key,
+        sender: "natsu",
+        timestamp: at,
+      });
+      const delayMs = h.judged.at(-1)?.delayMs ?? 0;
+      at += delayMs;
+      h.setTime(at);
+      await vi.waitFor(() => expect(h.deliveries.at(-1)?.ids).toEqual([id]));
+      await h.router.started("alice", `run-${id}`);
+      await h.router.ended("alice", `run-${id}`, false);
+      return { delayMs, youReplied: requests.at(-1)?.ownReplies?.[key] };
+    };
+    expect(await react("a")).toEqual({
+      delayMs: 10_000,
+      youReplied: undefined,
+    });
+    expect(await react("b")).toEqual({ delayMs: 20_000, youReplied: 1 });
+    // 2 * 2 would be 4: capped at 3.
+    expect(await react("c")).toEqual({ delayMs: 30_000, youReplied: 2 });
+    // With a person there, the pace is theirs.
+    person = true;
+    expect(await react("d")).toEqual({ delayMs: 4_000, youReplied: 3 });
+    // A quarter of an hour later it is a fresh conversation again.
+    person = false;
+    at += 900_000;
+    expect(await react("e")).toEqual({
+      delayMs: 10_000,
+      youReplied: undefined,
+    });
+  });
+
   it("holds a remote wake for at least the reaction delay", async () => {
     const h = setup({
       assembleDecisionContext,

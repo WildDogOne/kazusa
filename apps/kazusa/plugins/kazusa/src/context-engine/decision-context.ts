@@ -40,6 +40,11 @@ export interface DecisionContextRequest {
    * sees people drawing breath to speak.
    */
   readonly othersReplying?: Readonly<Record<string, number>>;
+  /**
+   * By the bundle's session keys: how often this character reacted in that
+   * group conversation lately (perception.conversationFatigue.windowMs).
+   */
+  readonly ownReplies?: Readonly<Record<string, number>>;
   readonly signal?: AbortSignal;
 }
 
@@ -225,6 +230,9 @@ export function assembleDecisionContext(
       members: chat.memberCount,
       ...(params.othersReplying?.[chat.sessionKey]
         ? { othersAboutToReply: params.othersReplying[chat.sessionKey] }
+        : {}),
+      ...(params.ownReplies?.[chat.sessionKey]
+        ? { youReplied: params.ownReplies[chat.sessionKey] }
         : {}),
       youLastSpokeMinutesAgo:
         chat.lastSpokeAt === null ? null : minutesAgo(chat.lastSpokeAt),

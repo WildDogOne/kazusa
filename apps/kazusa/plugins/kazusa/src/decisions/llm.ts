@@ -134,7 +134,10 @@ export const SYSTEM_PROMPT = [
   "Conversations run their course. quietIn.minutesIn is how long they have been",
   "in this one. When its topic is exhausted, it goes in circles, or they have",
   "been in it a long time with nothing new for them, drifting out (TUNED_OUT) is",
-  "natural, even for someone who has been talking a lot.",
+  "natural, even for someone who has been talking a lot. youReplied is how many",
+  "times they have answered there in the last quarter of an hour: someone who",
+  "has answered several times has had their say, and usually lets others carry",
+  "it, lets lines pass, or drifts out.",
   "",
   "Reply with one JSON object only, no prose and no code fence.",
 ].join("\n");

@@ -190,6 +190,26 @@ describe("Bounded decision evidence", () => {
     expect(result.conversations[1]).not.toHaveProperty("othersAboutToReply");
   });
 
+  it("says how often the character has replied in a conversation lately", () => {
+    const chat = {
+      kind: "huddle" as const,
+      title: null,
+      memberCount: 5,
+      lastSpokeAt: null,
+      unanswered: 1,
+      waitingSince: NOW,
+    };
+    const result = assemble({
+      ownReplies: { "agent:alice:chat:huddle:office": 4 },
+      chats: [
+        { ...chat, sessionKey: "agent:alice:chat:huddle:office" },
+        { ...chat, sessionKey: "agent:alice:chat:huddle:hall" },
+      ],
+    }) as { conversations: Record<string, unknown>[] };
+    expect(result.conversations[0]).toMatchObject({ youReplied: 4 });
+    expect(result.conversations[1]).not.toHaveProperty("youReplied");
+  });
+
   it("says which lines are meant for them, and how often the sender has tried", () => {
     const office = {
       sessionKey: "agent:kazusa:chat:group:office",

@@ -46,6 +46,7 @@ import {
   latencyMs,
   reactionMs,
   groupScale,
+  fatigueScale,
   type AttentionDecision,
   type DecisionTrace,
   type PerceptionConfig,
@@ -512,6 +513,11 @@ export class Perception {
    * time), for `othersReplying`.
    */
   private readonly replying = new Map<string, Map<string, number>>();
+  /**
+   * Group conversations to who reacted there and when (sim time), for
+   * conversationFatigue and `youReplied`.
+   */
+  private readonly replied = new Map<string, Map<string, number[]>>();
   /** Reconsiderations before speaking, per brain run (`reconsiders`). */
   private readonly reconsidered = new Map<
     string,
@@ -1642,9 +1648,19 @@ export class Perception {
       const someone =
         around.length === 0 || around.some((c) => c?.attended ?? true);
       const characters = Math.max(2, ...around.map((c) => c?.characters ?? 2));
+      // Among characters only, each recent reaction there slows the next.
+      const tired =
+        reacts && realtime && !someone
+          ? fatigueScale(
+              Math.max(0, ...Object.values(this.ownReplies(agentId, heard))),
+              this.config.conversationFatigue,
+            )
+          : 1;
+      if (reacts) this.noteReplied(agentId, heard);
       const reaction = reacts
         ? Math.round(
-            groupScale(characters, this.config.groupReactionScale) *
+            tired *
+              groupScale(characters, this.config.groupReactionScale) *
               reactionMs(
                 this.config.reactionDelayMs[
                   !realtime ? "remote" : someone ? "inPerson" : "unattended"
@@ -1805,6 +1821,45 @@ export class Perception {
     }
   }
 
+  /** `agentId` reacted to `items`: counts towards conversationFatigue. */
+  private noteReplied(agentId: string, items: readonly PendingItem[]): void {
+    const now = this.deps.clock.time();
+    const seen = new Set<string>();
+    for (const item of items) {
+      const conversation = groupConversation(item.sessionKey);
+      if (!conversation || seen.has(conversation)) continue;
+      seen.add(conversation);
+      let people = this.replied.get(conversation);
+      if (!people)
+        this.replied.set(conversation, (people = new Map<string, number[]>()));
+      people.set(agentId, [...(people.get(agentId) ?? []), now]);
+    }
+  }
+
+  /**
+   * How often `agentId` reacted within conversationFatigue.windowMs, by the
+   * bundle's session keys (group conversations they reacted in only).
+   */
+  private ownReplies(
+    agentId: string,
+    items: readonly PendingItem[],
+  ): Record<string, number> {
+    const since =
+      this.deps.clock.time() - this.config.conversationFatigue.windowMs;
+    const counts: Record<string, number> = {};
+    for (const item of items) {
+      const conversation = groupConversation(item.sessionKey);
+      const people = conversation && this.replied.get(conversation);
+      const times = people && people.get(agentId);
+      if (!people || !times || item.sessionKey in counts) continue;
+      const recent = times.filter((at) => at > since);
+      if (recent.length) people.set(agentId, recent);
+      else people.delete(agentId);
+      if (recent.length) counts[item.sessionKey] = recent.length;
+    }
+    return counts;
+  }
+
   /** How many others are about to reply, by the bundle's session keys. */
   private othersReplying(
     agentId: string,
@@ -1957,6 +2012,10 @@ export class Perception {
           ...(() => {
             const others = this.othersReplying(agentId, bundle);
             return Object.keys(others).length ? { othersReplying: others } : {};
+          })(),
+          ...(() => {
+            const own = this.ownReplies(agentId, bundle);
+            return Object.keys(own).length ? { ownReplies: own } : {};
           })(),
           incomingBundle: bundle,
           pendingQueue: state.pending

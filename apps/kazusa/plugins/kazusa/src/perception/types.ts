@@ -90,7 +90,29 @@ export const PERCEPTION_CONFIG = z.object({
       max: z.number().min(1).max(20).default(3),
     })
     .prefault({}),
+  /**
+   * Among characters only, in person, conversations tire: each time a character
+   * reacted there within `windowMs` (sim time) multiplies their next reaction
+   * delay by `perReply`, up to `max` times, so a conversation nobody plays in
+   * trails off instead of running forever. With a person in it, the pace is
+   * theirs. The same count is shown to the decision as `youReplied`.
+   */
+  conversationFatigue: z
+    .object({
+      windowMs: z.number().int().min(0).max(86_400_000).default(900_000),
+      perReply: z.number().min(1).max(10).default(1.5),
+      max: z.number().min(1).max(100).default(8),
+    })
+    .prefault({}),
 });
+
+/** How many times the reaction delay `replies` recent reactions make it. */
+export function fatigueScale(
+  replies: number,
+  fatigue: { readonly perReply: number; readonly max: number },
+): number {
+  return Math.min(fatigue.max, fatigue.perReply ** replies);
+}
 
 /** How many times the reaction delay a conversation of `characters` takes. */
 export function groupScale(
