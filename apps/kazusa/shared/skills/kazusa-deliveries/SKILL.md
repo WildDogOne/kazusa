@@ -44,7 +44,8 @@ You have no scheduled activity right now and should pick something to do.
 
 ## with-you
 
-Talked with since then: {people}.
+Talked with since then: {people}. The talk may have moved things on: if this
+activity no longer says what you're doing now, start that with `start_task`.
 
 ## noted
 

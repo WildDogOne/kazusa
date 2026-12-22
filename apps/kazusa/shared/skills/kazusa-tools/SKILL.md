@@ -24,6 +24,8 @@ What kind
 
 What you're doing, as a logbook would put it: plain words, what and where. E.g.
 "Reading in the library", "Sorting the club's mail", "Walking to the station".
+Name what fills the whole time, not its first step: "Lunch with Sensei at the
+market", not "Walking to the ramen stall".
 
 ## start_task.duration
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRepeats, lineKey, REPEAT_WINDOW } from "./repeats.ts";
+import { createRepeats, lineKey, REPEAT_WINDOW, replayed } from "./repeats.ts";
 
 describe("repeats", () => {
   const momoi =
@@ -43,5 +43,13 @@ describe("repeats", () => {
     expect(lineKey("[face=happy] Waaah! A star-stamp! ☆")).toBe(
       "waaah a star stamp",
     );
+  });
+
+  it("calls a speak call mostly said before a replay", () => {
+    expect(replayed(10, 8)).toBe(true);
+    expect(replayed(3, 2)).toBe(true);
+    expect(replayed(4, 2)).toBe(false);
+    expect(replayed(5, 1)).toBe(false);
+    expect(replayed(1, 0)).toBe(false);
   });
 });

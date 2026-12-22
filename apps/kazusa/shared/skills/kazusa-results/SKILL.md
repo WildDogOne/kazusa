@@ -158,6 +158,12 @@ Stickers are for texting, so nothing was said.
 You said exactly that a moment ago, so it wasn't said again. If there's
 something new to add, say that; if not, it's fine to say nothing.
 
+## speak-replay
+
+Most of that you already said a moment ago, so none of it was said. Look at
+where the conversation is now and answer that: if something new is worth
+saying, say only that; if not, it's fine to say nothing.
+
 ## speech-lines
 
 That's more than {maxBubbles} lines at once, so none of it went out. Say the

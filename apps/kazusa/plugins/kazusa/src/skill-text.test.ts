@@ -209,6 +209,7 @@ describe("skill text", () => {
       "kazusa-results#chats-none",
       "kazusa-results#speak-empty",
       "kazusa-results#speak-repeat",
+      "kazusa-results#speak-replay",
       "kazusa-deliveries#check-in",
       "kazusa-deliveries#tuned-out",
       "kazusa-deliveries#idle-check-in",

@@ -9,6 +9,16 @@
 /** How long a line counts as just said, in sim milliseconds. */
 export const REPEAT_WINDOW = 30 * 60_000;
 
+/**
+ * Whether a `speak` call is a replay: more than half of its lines were just
+ * said. Gemma 4 pastes a stretch of its own earlier turns back, a few lines
+ * reworded (live: Arona re-ran her walk to the ramen stall after the order,
+ * eight lines held as repeats and two reworded ones said). All of it is then
+ * held back, not only the exact copies.
+ */
+export const replayed = (lines: number, repeats: number): boolean =>
+  repeats > 0 && repeats * 2 > lines;
+
 /** Lines with fewer words than this are never a repeat. */
 const MIN_WORDS = 4;
 

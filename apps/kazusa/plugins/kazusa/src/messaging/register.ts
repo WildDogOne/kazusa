@@ -61,7 +61,7 @@ import {
   type ChatSummary,
 } from "./conversations.ts";
 import { COMPOSING_RATES } from "./composing.ts";
-import { createRepeats } from "./repeats.ts";
+import { createRepeats, replayed } from "./repeats.ts";
 import { appendLedgerEntry } from "../ledger.ts";
 import { appendToLedger } from "../ledger-reads.ts";
 
@@ -811,14 +811,21 @@ export function registerMessaging(
                   ),
                 );
               // A line they just said, said again word for word, is held
-              // back; if that is all of it, they are told (`repeats.ts`).
+              // back; if that is all of it, they are told. Mostly lines just
+              // said is a replay, and none of it is said (`repeats.ts`).
               const now = deps.clock.time();
               const fresh = messages.filter(
                 (bubble) => !repeats.repeated(agentId, bubble.text, now),
               );
-              if (!fresh.length)
+              if (replayed(messages.length, messages.length - fresh.length))
                 throw new Error(
-                  text("kazusa-results#speak-repeat", {}, { agentId }),
+                  text(
+                    fresh.length
+                      ? "kazusa-results#speak-replay"
+                      : "kazusa-results#speak-repeat",
+                    {},
+                    { agentId },
+                  ),
                 );
               // To whoever they turn to; else the conversation they are in
               // here, or, in none, to themselves (`startHuddle`).
