@@ -63,8 +63,8 @@ const textOf = (content: unknown): string =>
 const SPEECH_MARKUP =
   /\[(?:face|sticker)\s*=|`(?:speak|send_message)`|\b(?:speak|send_message)[({]|<\|?[\w"]*\|>/u;
 
-/** The text of a run's last assistant message, without `NO_REPLY`. */
-function closingText(messages: readonly unknown[]): string | undefined {
+/** The text of a run's last assistant message, as written. */
+function lastAssistantText(messages: readonly unknown[]): string {
   const last = [...messages]
     .reverse()
     .find(
@@ -73,18 +73,30 @@ function closingText(messages: readonly unknown[]): string | undefined {
         message !== null &&
         (message as { role?: unknown }).role === "assistant",
     ) as { content?: unknown } | undefined;
-  if (!last) return undefined;
-  return textOf(last.content).replace(SILENT, "").replace(/\s+/g, " ").trim();
+  return last ? textOf(last.content) : "";
+}
+
+/** The text of a run's last assistant message, without `NO_REPLY`. */
+function closingText(messages: readonly unknown[]): string | undefined {
+  const text = lastAssistantText(messages);
+  return text
+    ? text.replace(SILENT, "").replace(/\s+/g, " ").trim()
+    : undefined;
 }
 
 /** Whether a run ended on speech that was written out but never said. */
 export const endedOnUnsaidSpeech = (messages: readonly unknown[]): boolean =>
   unsaidSpeech(messages) !== undefined;
 
-/** The speech a run wrote out instead of saying, if it ended on that. */
+/**
+ * The speech a run wrote out instead of saying, if it ended on that. Not when
+ * it ends on `NO_REPLY` too: they chose to say nothing, and what they wrote is
+ * their own (live, a yawn while falling asleep).
+ */
 export function unsaidSpeech(messages: readonly unknown[]): string | undefined {
   const text = closingText(messages);
-  return text && SPEECH_MARKUP.test(text) ? text : undefined;
+  if (!text || !SPEECH_MARKUP.test(text)) return undefined;
+  return /\bNO_REPLY\b/.test(lastAssistantText(messages)) ? undefined : text;
 }
 
 /**

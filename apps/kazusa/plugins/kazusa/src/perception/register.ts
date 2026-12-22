@@ -449,6 +449,9 @@ export function registerPerception(
               sender: "kazusa:taskman",
               text: unsaidPrompt(unsaid),
               idle: true,
+              // Now, not when what they are doing ends: live, one in bed
+              // waited the night to say goodnight.
+              resume: true,
               timestamp: deps.clock.time(),
             });
           } catch (err: unknown) {

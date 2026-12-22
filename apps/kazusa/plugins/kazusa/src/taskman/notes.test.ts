@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StateStore } from "../state.ts";
 import {
   endedOnUnsaidSpeech,
+  unsaidSpeech,
   keepNote,
   noteOf,
   notesOf,
@@ -73,6 +74,18 @@ describe("turn notes", () => {
       expect(noteOf(ended(text))).toBe(text);
       expect(endedOnUnsaidSpeech(ended(text))).toBe(false);
     }
+  });
+
+  it("is not unsaid speech when they also chose to say nothing", () => {
+    const ended = (text: string) => [{ role: "assistant", content: text }];
+    expect(
+      unsaidSpeech(
+        ended("[face=sleepy] *yawn* Finally... ...Zzz...\n\nNO_REPLY"),
+      ),
+    ).toBeUndefined();
+    expect(unsaidSpeech(ended("[face=sleepy] *yawn* Finally..."))).toBe(
+      "[face=sleepy] *yawn* Finally...",
+    );
   });
 
   it("keeps the current activity's notes, a retried run replacing its own", async () => {
