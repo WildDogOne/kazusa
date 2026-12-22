@@ -74,7 +74,7 @@ export const PERCEPTION_CONFIG = z.object({
    */
   reactionDelayMs: z
     .object({
-      inPerson: REACTION_RANGE({ minMs: 2_000, maxMs: 6_000 }),
+      inPerson: REACTION_RANGE({ minMs: 4_000, maxMs: 12_000 }),
       unattended: REACTION_RANGE({ minMs: 10_000, maxMs: 30_000 }),
       remote: REACTION_RANGE({ minMs: 15_000, maxMs: 45_000 }),
     })
@@ -93,17 +93,24 @@ export const PERCEPTION_CONFIG = z.object({
     })
     .prefault({}),
   /**
-   * Among characters only, in person, conversations tire: each time a character
-   * reacted there within `windowMs` (sim time) multiplies their next reaction
-   * delay by `perReply`, up to `max` times, so a conversation nobody plays in
-   * trails off instead of running forever. With a person in it, the pace is
-   * theirs. The same count is shown to the decision as `youReplied`.
+   * In person, conversations tire: each time a character reacted there within
+   * `windowMs` (sim time) multiplies their next reaction delay by `perReply`,
+   * up to `max` times, so a conversation nobody plays in trails off instead of
+   * running forever. With a person in it, gently (`attended`): a quick
+   * back-and-forth slows a little, never so much they seem not to listen. The
+   * same count is shown to the decision as `youReplied`.
    */
   conversationFatigue: z
     .object({
       windowMs: z.number().int().min(0).max(86_400_000).default(900_000),
       perReply: z.number().min(1).max(10).default(1.5),
       max: z.number().min(1).max(100).default(8),
+      attended: z
+        .object({
+          perReply: z.number().min(1).max(10).default(1.2),
+          max: z.number().min(1).max(100).default(2),
+        })
+        .prefault({}),
     })
     .prefault({}),
 });

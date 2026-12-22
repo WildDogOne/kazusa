@@ -3264,7 +3264,12 @@ describe("Human reply timing and task boundaries", () => {
         unattended: { minMs: 10_000, maxMs: 10_000 },
         remote: { minMs: 0, maxMs: 0 },
       },
-      conversationFatigue: { windowMs: 900_000, perReply: 2, max: 3 },
+      conversationFatigue: {
+        windowMs: 900_000,
+        perReply: 2,
+        max: 3,
+        attended: { perReply: 1.5, max: 2 },
+      },
     });
     const key = "agent:alice:chat:huddle:office";
     h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
@@ -3292,9 +3297,9 @@ describe("Human reply timing and task boundaries", () => {
     expect(await react("b")).toEqual({ delayMs: 20_000, youReplied: 1 });
     // 2 * 2 would be 4: capped at 3.
     expect(await react("c")).toEqual({ delayMs: 30_000, youReplied: 2 });
-    // With a person there, the pace is theirs.
+    // With a person there, it tires only gently: 1.5^3 capped at 2.
     person = true;
-    expect(await react("d")).toEqual({ delayMs: 4_000, youReplied: 3 });
+    expect(await react("d")).toEqual({ delayMs: 8_000, youReplied: 3 });
     // A quarter of an hour later it is a fresh conversation again.
     person = false;
     at += 900_000;

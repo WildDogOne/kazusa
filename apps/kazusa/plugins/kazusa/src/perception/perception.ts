@@ -1673,12 +1673,15 @@ export class Perception {
       const someone =
         around.length === 0 || around.some((c) => c?.attended ?? true);
       const characters = Math.max(2, ...around.map((c) => c?.characters ?? 2));
-      // Among characters only, each recent reaction there slows the next.
+      // In person, each recent reaction there slows the next: among
+      // characters only, until the conversation trails off; with a person in
+      // it, gently.
+      const fatigue = this.config.conversationFatigue;
       const tired =
-        reacts && realtime && !someone
+        reacts && realtime
           ? fatigueScale(
               Math.max(0, ...Object.values(this.ownReplies(agentId, heard))),
-              this.config.conversationFatigue,
+              someone ? fatigue.attended : fatigue,
             )
           : 1;
       if (reacts) this.noteReplied(agentId, heard);
