@@ -61,6 +61,7 @@ import {
   type ChatSummary,
 } from "./conversations.ts";
 import { COMPOSING_RATES } from "./composing.ts";
+import { createRepeats } from "./repeats.ts";
 import { appendLedgerEntry } from "../ledger.ts";
 import { appendToLedger } from "../ledger-reads.ts";
 
@@ -255,6 +256,9 @@ export function registerMessaging(
 ): Messaging {
   const getConfig = () => currentConfig(api);
   const release = deps.release ?? shutdownSignal();
+  // What each character said aloud lately: `speak` holds back a line said
+  // again word for word.
+  const repeats = createRepeats();
   const messagingConfig = MESSAGING_CONFIG.parse(
     api.pluginConfig?.messaging ?? {},
   );
@@ -806,24 +810,38 @@ export function registerMessaging(
                     { agentId },
                   ),
                 );
+              // A line they just said, said again word for word, is held
+              // back; if that is all of it, they are told (`repeats.ts`).
+              const now = deps.clock.time();
+              const fresh = messages.filter(
+                (bubble) => !repeats.repeated(agentId, bubble.text, now),
+              );
+              if (!fresh.length)
+                throw new Error(
+                  text("kazusa-results#speak-repeat", {}, { agentId }),
+                );
               // To whoever they turn to; else the conversation they are in
               // here, or, in none, to themselves (`startHuddle`).
-              return replied(
-                await messaging.speak(
-                  agentId,
-                  senderName,
-                  {
-                    aloud: true,
-                    ...(to?.length ? { members: to } : {}),
-                    messages,
-                    requestId: generateSecureUuid(),
-                  },
-                  context.assertInvocationCurrent,
-                  agents,
-                  console,
-                  signal,
-                ),
+              const result = await messaging.speak(
+                agentId,
+                senderName,
+                {
+                  aloud: true,
+                  ...(to?.length ? { members: to } : {}),
+                  messages: fresh,
+                  requestId: generateSecureUuid(),
+                },
+                context.assertInvocationCurrent,
+                agents,
+                console,
+                signal,
               );
+              repeats.note(
+                agentId,
+                fresh.slice(0, result.said.length).map((bubble) => bubble.text),
+                now,
+              );
+              return replied(result);
             },
           },
           {

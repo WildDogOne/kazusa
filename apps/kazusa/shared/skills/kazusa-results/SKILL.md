@@ -153,6 +153,11 @@ There was nothing to say in that, so nothing was said.
 
 Stickers are for texting, so nothing was said.
 
+## speak-repeat
+
+You said exactly that a moment ago, so it wasn't said again. If there's
+something new to add, say that; if not, it's fine to say nothing.
+
 ## speech-lines
 
 That's more than {maxBubbles} lines at once, so none of it went out. Say the

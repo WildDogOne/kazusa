@@ -88,15 +88,78 @@ function closingText(messages: readonly unknown[]): string | undefined {
 export const endedOnUnsaidSpeech = (messages: readonly unknown[]): boolean =>
   unsaidSpeech(messages) !== undefined;
 
+/** Tools whose string arguments are things said. */
+const SAYING = new Set(["speak", "send_message"]);
+
+/** Every string in a tool call's arguments, however deep. */
+const stringsOf = (value: unknown): string[] =>
+  typeof value === "string"
+    ? [value]
+    : Array.isArray(value)
+      ? value.flatMap(stringsOf)
+      : typeof value === "object" && value !== null
+        ? Object.values(value).flatMap(stringsOf)
+        : [];
+
+/** What the run said with `speak` or `send_message`, since its last prompt. */
+function saidInRun(messages: readonly unknown[]): string[] {
+  const said: string[] = [];
+  for (const message of messages) {
+    if (typeof message !== "object" || message === null) continue;
+    const { role, content } = message as { role?: unknown; content?: unknown };
+    if (role === "user") said.length = 0;
+    if (role !== "assistant" || !Array.isArray(content)) continue;
+    for (const block of content as unknown[]) {
+      if (typeof block !== "object" || block === null) continue;
+      const call = block as {
+        type?: unknown;
+        name?: unknown;
+        arguments?: unknown;
+      };
+      if (
+        call.type === "toolCall" &&
+        typeof call.name === "string" &&
+        SAYING.has(call.name)
+      )
+        said.push(...stringsOf(call.arguments));
+    }
+  }
+  return said;
+}
+
+/**
+ * The words of speech, without faces, tool syntax or who it went to: what stays
+ * the same when a line is said, then written out again.
+ */
+const wordsOf = (text: string): string[] =>
+  text
+    .replace(/\bto\s*:\s*\[[^\]]*\]/gu, " ")
+    .replace(/<\|[^|]*\|>/gu, " ")
+    .replace(/\[[^\]]*\]/gu, " ")
+    .replace(/\b(?:speak|send_message|text)\b\s*:?/gu, " ")
+    .toLowerCase()
+    .match(/[\p{L}\p{N}']+/gu) ?? [];
+
+/** Share of the closing text's words already said: above it, a repeat. */
+const REPEAT_SHARE = 0.8;
+
 /**
  * The speech a run wrote out instead of saying, if it ended on that. Even when
  * `NO_REPLY` follows it: the model writes that after speech it means to have
  * said (live: "[face=happy] Waaah! A star stamp! ☆ … NO_REPLY" to Sensei).
- * Handed back once, they can still choose to say nothing.
+ * Handed back once, they can still choose to say nothing. Not when it repeats
+ * what the run already said with a tool: Gemma 4 echoes its `speak` in the
+ * closing text, and handed back, that line was said twice (live: Arona).
  */
 export function unsaidSpeech(messages: readonly unknown[]): string | undefined {
   const text = closingText(messages);
-  return text && SPEECH_MARKUP.test(text) ? text : undefined;
+  if (!text || !SPEECH_MARKUP.test(text)) return undefined;
+  const words = wordsOf(text);
+  const said = new Set(saidInRun(messages).flatMap(wordsOf));
+  const repeated = words.filter((word) => said.has(word)).length;
+  return words.length && repeated / words.length >= REPEAT_SHARE
+    ? undefined
+    : text;
 }
 
 /**

@@ -94,6 +94,57 @@ describe("turn notes", () => {
     ).toBeUndefined();
   });
 
+  it("is no unsaid speech when it repeats what the run said", () => {
+    const run = (said: string, closing: string, before: unknown[] = []) => [
+      ...before,
+      { role: "user", content: "Nonomi-san?" },
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "toolCall",
+            id: "c1",
+            name: "speak",
+            arguments: { text: said, to: ["nonomi-izayoi"] },
+          },
+        ],
+      },
+      { role: "toolResult", content: "said" },
+      { role: "assistant", content: closing },
+    ];
+    const line =
+      "[face=cheerful] *flips a digital file over with a flourish* Well, Nonomi-san! Shall we make some progress on these memos? ♩";
+    // Live: Arona's closing text echoed her speak, and was said twice.
+    expect(unsaidSpeech(run(line, `${line} NO_REPLY`))).toBeUndefined();
+    expect(
+      unsaidSpeech(
+        run(
+          line,
+          'speak{text:<|"|>' +
+            line +
+            '<|"|>,to:[<|"|>nonomi-izayoi<|"|>]} NO_REPLY',
+        ),
+      ),
+    ).toBeUndefined();
+    // Something new written out is still handed back.
+    const other =
+      "[face=happy] *waves* See you at lunch, Sensei! Don't skip it this time!";
+    expect(unsaidSpeech(run(line, other))).toBe(other);
+    // Only this run's speech counts: what an earlier run said doesn't.
+    expect(
+      unsaidSpeech([
+        {
+          role: "assistant",
+          content: [
+            { type: "toolCall", name: "speak", arguments: { text: other } },
+          ],
+        },
+        { role: "user", content: "Arona?" },
+        { role: "assistant", content: other },
+      ]),
+    ).toBe(other);
+  });
+
   it("keeps the current activity's notes, a retried run replacing its own", async () => {
     const store = memoryStore();
     await keepNote(store, "alice", "t1", { runId: "r1", at: 1, text: "one" });
