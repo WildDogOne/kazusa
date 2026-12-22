@@ -67,6 +67,9 @@ describe("gestures", () => {
     expect(gestureOf("*slams a digital folder shut* \u{1F4A2}")).toBe("slams");
     expect(gestureOf("slams both hands onto the console", true)).toBe("slams");
     expect(gestureOf("Slam it, then!")).toBeUndefined();
+    expect(gestureOf("*I sit down at my desk*")).toBe("sit");
+    expect(gestureOf("*I begin scrolling through the logs*")).toBe("begin");
+    expect(gestureOf("she then slams the door", true)).toBe("slams");
   });
 
   it("holds the third of the same gesture lately, counting within a call", () => {

@@ -34,23 +34,22 @@ describe("openQuestions", () => {
     ]);
   });
 
-  it("lets a question go once old or talked well past, and elsewhere", () => {
+  it("lets a question go once old, once they have spoken after it, and elsewhere", () => {
     const asked = line("sensei", "you here to help?", 0);
     expect(
       openQuestions({ ...base, lines: [asked], now: QUESTION_WINDOW }),
     ).toEqual([]);
-    const after = Array.from({ length: 6 }, (_, at) =>
-      line("momoi", `Quip ${at}`, 1_000 + at),
-    );
+    // Others talking after it leave it open; a line of their own closes it.
+    const banter = line("arona", "A boss fight?!", 1_000);
+    expect(
+      openQuestions({ ...base, lines: [asked, banter], now: 10_000 }),
+    ).toHaveLength(1);
     expect(
       openQuestions({
         ...base,
-        lines: [asked, ...after.slice(0, 5)],
+        lines: [asked, banter, line("momoi", "It's a deal!", 2_000)],
         now: 10_000,
       }),
-    ).toHaveLength(1);
-    expect(
-      openQuestions({ ...base, lines: [asked, ...after], now: 10_000 }),
     ).toEqual([]);
     expect(
       openQuestions({ ...base, chats: new Set(), lines: [asked], now: 1_000 }),

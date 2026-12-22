@@ -25,16 +25,15 @@ export interface OpenQuestion {
 
 /** How long a question stays open, in sim milliseconds. */
 export const QUESTION_WINDOW = 10 * 60_000;
-/** Lines the character says after a question before it counts as had. */
-const ANSWER_LINES = 6;
 /** Questions shown at most, the newest. */
 const SHOWN = 2;
 
 /**
  * The person's newest questions in `chats` within the window, oldest first: a
  * line of theirs with a question mark that isn't an action. One is dropped once
- * the character has said `ANSWER_LINES` lines after it there: whether they
- * answered is theirs to judge until then.
+ * the character has said anything there after it: they had their turn to
+ * answer, and kept in view it is answered again (live: Arona agreed to "so
+ * that's a deal?", then agreed again when her activity ran out).
  */
 export function openQuestions(params: {
   readonly lines: readonly QuestionLine[];
@@ -55,12 +54,12 @@ export function openQuestions(params: {
       now - line.timestamp < QUESTION_WINDOW &&
       !line.text.trim().startsWith("*") &&
       line.text.includes("?") &&
-      inChats
+      !inChats
         .slice(at + 1)
-        .filter(
+        .some(
           (later) =>
             later.sender === self && later.sessionKey === line.sessionKey,
-        ).length < ANSWER_LINES,
+        ),
   );
   return open.slice(-SHOWN).map(({ sender, senderName, timestamp, text }) => ({
     sender,

@@ -77,8 +77,31 @@ const GESTURE_LIMIT = 2;
  */
 export const gestureOf = (line: string, action = false): string | undefined => {
   const words = (action ? line : /^\*([^*]+)\*/u.exec(line.trim())?.[1]) ?? "";
-  return /^\s*([\p{L}']+)/u.exec(words)?.[1]?.toLowerCase();
+  // Who does it is no gesture: `*I sit down*` is sitting (live: a third
+  // first-person action line in ten minutes was held as a third "I").
+  return (words.toLowerCase().match(/[\p{L}']+/gu) ?? []).find(
+    (word) => !DOERS.has(word),
+  );
 };
+
+/** Words an action line can open with before its gesture. */
+const DOERS = new Set([
+  "i",
+  "i'm",
+  "me",
+  "my",
+  "we",
+  "you",
+  "he",
+  "she",
+  "they",
+  "his",
+  "her",
+  "their",
+  "then",
+  "and",
+  "just",
+]);
 
 export interface Gestures {
   /**
