@@ -655,6 +655,7 @@ export function registerVoices(
     const input = line.trim();
     const cue = speakingCue(
       profile.style,
+      voice,
       mood,
       /gemini/i.test(model.option.ref),
     );
@@ -797,7 +798,7 @@ export function registerVoices(
       if (authProfileKeys.read(SPEECH_CPP) === undefined)
         return "speech.cpp isn't connected. Connect it under Providers.";
     } else if (entry && !providerKeyConfigured(api, provider))
-      return `Add a ${entry.label} key under Providers to hear it.`;
+      return `Add a key for ${entry.label} under Providers to hear it.`;
     return `${picked} isn't offered any more. Pick another voice model.`;
   };
 
@@ -1066,7 +1067,7 @@ export function registerVoices(
     name: "character_voice",
     label: "Character Voice",
     description:
-      "How a character sounds when their lines are heard in scenes, on the voice model in force (Settings → Voice). A voice is a provider's voice (by id, good on all its models; on OpenRP, on all of one maker's), their recording (on models that clone) or one made from words (which becomes their recording). `show`: the model, what it speaks and can do, their voice on it, and the first of its `voices`. `search`: on ElevenLabs' own models, its Voice Library's most used voices matching `query` (English words of a voice's name or description, such as 'cute anime girl' or 'calm deep'), in the language lines are spoken in. `pick`: a voice by `voice` id, one of the model's `voices`, one `search` found, or an id from its `library` site. `describe`: a new voice from `description`, only where the model can (`describe: true`), replacing their recording; write it in the model's language, about the voice itself (age, pitch, texture). `style`: how they speak, a few English words ('cheerful, energetic') that open every line as a cue with the face's mood, which the voice follows without saying; empty clears it. `remove`: their voice on the model in force only: the one picked there, else, on a model that clones, their recording (which every model that clones uses). Recordings are given by the user on the Voice tab.",
+      "How a character sounds when their lines are heard in scenes, on the voice model in force (Settings → Voice). A voice is a provider's voice (by id, good on all its models; on OpenRP, on all of one maker's), their recording (on models that clone) or one made from words (which becomes their recording). `show`: the model, what it speaks and can do, their voice on it, and the first of its `voices`. `search`: on ElevenLabs' own models, its Voice Library's most used voices matching `query` (English words of a voice's name or description, such as 'cute anime girl' or 'calm deep'), in the language lines are spoken in. `pick`: a voice by `voice` id, one of the model's `voices`, one `search` found, or an id from its `library` site. `describe`: a new voice from `description`, only where the model can (`describe: true`), replacing their recording; write it in the model's language, about the voice itself (age, pitch, texture). `style`: how they speak, a few English words ('cheerful, energetic') that open every line as a cue with the face's mood, which the voice follows without saying, only with a provider's voice: a recording already sounds like them and is given the mood alone; empty clears it. `remove`: their voice on the model in force only: the one picked there, else, on a model that clones, their recording (which every model that clones uses). Recordings are given by the user on the Voice tab.",
     parameters: {
       type: "object",
       properties: {

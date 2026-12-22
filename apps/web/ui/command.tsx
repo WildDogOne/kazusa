@@ -104,7 +104,7 @@ export function CommandDialog({
   title: string;
   label: string;
   placeholder: string;
-  empty: string;
+  empty: ReactNode;
   footer?: ReactNode;
   /** With a query, the caller ranks and renders the matches itself. */
   query?: string;

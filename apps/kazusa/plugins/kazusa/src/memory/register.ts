@@ -4,6 +4,7 @@ import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
 import {
+  CUSTOM_PROVIDER_IDS,
   WikiDeletePayloadSchema,
   WikiIdSchema,
   WikiKindSchema,
@@ -54,6 +55,7 @@ import {
   type Embedder,
 } from "./embeddings.ts";
 import { modelsConfig } from "../models/config.ts";
+import { customKey } from "../providers/custom.ts";
 import { modelSelection } from "../models/selection.ts";
 import {
   configuredChoice,
@@ -491,11 +493,13 @@ export function registerMemory(
         baseUrl: choice.baseUrl,
         model: choice.model,
         apiKey: async () =>
-          (
-            await api.runtime.modelAuth.resolveApiKeyForProvider({
-              provider: choice.provider,
-            })
-          ).apiKey,
+          CUSTOM_PROVIDER_IDS.includes(choice.provider)
+            ? customKey(choice.provider, choice.baseUrl)
+            : (
+                await api.runtime.modelAuth.resolveApiKeyForProvider({
+                  provider: choice.provider,
+                })
+              ).apiKey,
       }),
       vectors: choice.vectors,
     };

@@ -40,7 +40,6 @@ import {
 import type { ChatInfo, PendingMessage } from "@/lib/source/chats/types";
 import { requestInspector } from "@/lib/state/ui-store";
 import { Avatar } from "@/ui/avatar";
-import { Button } from "@/ui/button";
 import { ContextMenu, type ContextAction } from "@/ui/context-menu";
 import { LineActions } from "@/ui/line-actions";
 import {
@@ -258,6 +257,13 @@ export function Transcript({
         label={`Messages in ${chat.name}`}
         className={className}
         contentClassName="mx-auto w-full max-w-3xl gap-3 px-4 pt-6 pb-6 motion-safe:animate-ui-thread-in"
+        history={{
+          first: messages[0]?.id,
+          hasMore,
+          isLoading: isLoadingOlder,
+          load: onLoadOlder,
+          lineAttribute: "data-shot-id",
+        }}
         overlay={
           shot.range ? (
             <>
@@ -296,18 +302,6 @@ export function Transcript({
                 excluded={shot.excluded}
                 onChange={shot.select}
               />
-            ) : null}
-            {hasMore ? (
-              <div className="flex justify-center">
-                <Button
-                  tone="ghost"
-                  size="sm"
-                  pending={isLoadingOlder}
-                  onClick={onLoadOlder}
-                >
-                  Load earlier messages
-                </Button>
-              </div>
             ) : null}
             {isLoading ? <MessagesLoading /> : null}
             {error && !isLoading ? <Note>{error.message}</Note> : null}

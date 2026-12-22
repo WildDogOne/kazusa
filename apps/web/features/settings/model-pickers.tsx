@@ -21,7 +21,6 @@ import {
   CommandItem,
   CommandTrigger,
 } from "@/ui/command";
-import { ProviderLogo } from "@/ui/provider-logo";
 import { Callout } from "@/ui/settings";
 import {
   Select,
@@ -38,6 +37,7 @@ import {
   refName,
   thinkingLabel,
 } from "./model-labels";
+import { ProviderMark } from "./provider-mark";
 
 const INHERIT = "__inherit";
 
@@ -125,7 +125,7 @@ export function ModelPicker({
         onClick={() => setOpen(true)}
         className={className}
         icon={
-          current ? <ProviderLogo provider={current.provider} /> : undefined
+          current ? <ProviderMark provider={current.provider} /> : undefined
         }
         hint={current ? providerLabel(current.provider) : undefined}
       >
@@ -199,7 +199,7 @@ export function ModelPicker({
                   disabled={!model.available}
                   checked={own && model.ref === data?.current}
                   icon={
-                    <ProviderLogo
+                    <ProviderMark
                       provider={model.provider}
                       className="text-ui-soft"
                     />
@@ -359,7 +359,7 @@ export function RolePicker({
         onClick={() => setOpen(true)}
         className={className}
         icon={
-          selected ? <ProviderLogo provider={selected.provider} /> : undefined
+          selected ? <ProviderMark provider={selected.provider} /> : undefined
         }
         hint={selected ? providerLabel(selected.provider) : undefined}
       >
@@ -405,7 +405,7 @@ export function RolePicker({
                 disabled={!option.available}
                 checked={option.ref === current}
                 icon={
-                  <ProviderLogo
+                  <ProviderMark
                     provider={option.provider}
                     className="text-ui-soft"
                   />
@@ -432,9 +432,41 @@ export function RolePicker({
   );
 }
 
-/** A model role besides chat: its name, what it does, and its picker. */
-export function RoleField({
+/**
+ * One model setting in a SettingsGroup: what it's for on the left, its pickers
+ * on the right, and under them what's wrong or worth knowing.
+ */
+export function ModelRow({
   title,
+  description,
+  note,
+  children,
+}: {
+  title: string;
+  description: string;
+  note?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:pt-0.5">
+        <span className="text-sm font-bold text-ui-ink">{title}</span>
+        <span className="text-xs leading-normal text-pretty text-ui-soft">
+          {description}
+        </span>
+      </div>
+      <div className="flex flex-col gap-2 sm:w-72 sm:shrink-0">
+        {children}
+        {note}
+      </div>
+    </li>
+  );
+}
+
+/** A model role besides chat, as a row: its name, what it does, its picker. */
+export function RoleRow({
+  title,
+  model,
   description,
   options,
   current,
@@ -446,6 +478,8 @@ export function RoleField({
   trailing,
 }: {
   title: string;
+  /** What its picker is called: "Decision model". */
+  model: string;
   description: string;
   options: readonly RoleModelOption[];
   current: string | undefined;
@@ -457,27 +491,20 @@ export function RoleField({
   trailing?: (option: RoleModelOption) => string | undefined;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-sm font-bold text-ui-ink">{title}</span>
-        <span className="text-xs leading-normal text-ui-soft">
-          {description}
-        </span>
-      </div>
+    <ModelRow title={title} description={description} note={note}>
       {error && loading ? (
         <Callout tone="danger">{error.message}</Callout>
-      ) : null}
-      <RolePicker
-        title={title}
-        options={options}
-        current={current}
-        loading={loading && !error}
-        onSelect={onSelect}
-        none={none}
-        trailing={trailing}
-        className="max-w-md"
-      />
-      {note}
-    </div>
+      ) : (
+        <RolePicker
+          title={model}
+          options={options}
+          current={current}
+          loading={loading}
+          onSelect={onSelect}
+          none={none}
+          trailing={trailing}
+        />
+      )}
+    </ModelRow>
   );
 }

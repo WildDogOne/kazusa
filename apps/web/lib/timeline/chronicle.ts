@@ -153,7 +153,17 @@ export type ChronicleRow =
       readonly events: readonly JournalEvent[];
       readonly dayStart: number;
       readonly phase: DayPhase;
+    }
+  | {
+      /** Messages the people followed only heard, whatever chats they were in. */
+      readonly type: "heard";
+      readonly key: string;
+      readonly events: readonly MessageSentEvent[];
+      readonly dayStart: number;
+      readonly phase: DayPhase;
     };
+
+export type MessageSentEvent = Extract<JournalEvent, { kind: "message.sent" }>;
 
 function burstSignature(event: JournalEvent): {
   readonly category: "task" | "message";
@@ -183,9 +193,16 @@ function burstSignature(event: JournalEvent): {
  * Groups newest-first events by sim day and phase of day, collapsing
  * consecutive quiet task starts of the same category or message bursts in the
  * same chat.
+ *
+ * With `following`, chats where none of them said anything fold together into
+ * one row until something of theirs comes: what they said is what stands out.
+ *
+ * A folded row is named by its oldest event, so it stays the same row, open if
+ * it was opened, as new ones join it.
  */
 export function buildChronicle(
   events: readonly JournalEvent[],
+  following?: ReadonlySet<string>,
 ): ChronicleRow[] {
   const countsByDay = new Map<number, number>();
   for (const event of events) {
@@ -241,10 +258,36 @@ export function buildChronicle(
         nextIndex += 1;
       }
 
-      if (group.length >= 2) {
+      const messages = group.filter((e) => e.kind === "message.sent");
+      if (
+        following?.size &&
+        messages.length > 0 &&
+        !messages.some((e) => following.has(e.payload.senderId))
+      ) {
+        const above = rows.at(-1);
+        if (above?.type === "heard")
+          rows[rows.length - 1] = {
+            ...above,
+            key: `heard-${messages[messages.length - 1].seq}`,
+            events: [...above.events, ...messages],
+          };
+        else
+          rows.push({
+            type: "heard",
+            key: `heard-${messages[messages.length - 1].seq}`,
+            events: messages,
+            dayStart,
+            phase,
+          });
+        index = nextIndex;
+        continue;
+      }
+
+      // Even one line of theirs shows whole, as a burst does.
+      if (group.length >= 2 || (following?.size && messages.length > 0)) {
         rows.push({
           type: "burst",
-          key: `burst-${event.seq}`,
+          key: `burst-${group[group.length - 1].seq}`,
           category: sig.category,
           label: sig.label,
           chatId: sig.chatId,

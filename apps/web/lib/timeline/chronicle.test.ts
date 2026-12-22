@@ -108,6 +108,33 @@ const names: EventNameLookup = {
 };
 
 describe("chronicle helpers", () => {
+  it("keeps a row the same row as new messages join it", () => {
+    const message = (seq: number, chatId: string): JournalEvent => ({
+      seq,
+      simTime: DAY_1 + 9 * HOUR + seq * MINUTE,
+      kind: "message.sent",
+      actors: ["natsu", "airi"],
+      chatId,
+      payload: {
+        messageId: `m${seq}`,
+        sequence: seq,
+        senderId: "natsu",
+        preview: "Hi",
+      },
+    });
+    const older = [message(2, "huddle:a"), message(1, "huddle:a")];
+    const keyOf = (
+      events: readonly JournalEvent[],
+      following?: ReadonlySet<string>,
+    ) => buildChronicle(events, following).at(-1)?.key;
+    // Heard, from another chat; and a burst, in the same one.
+    const airi = new Set(["airi"]);
+    expect(keyOf([message(3, "huddle:b"), ...older], airi)).toBe(
+      keyOf(older, airi),
+    );
+    expect(keyOf([message(3, "huddle:a"), ...older])).toBe(keyOf(older));
+  });
+
   it("groups by day and phase and collapses consecutive quiet task bursts", () => {
     const rows = buildChronicle(events);
     expect(
@@ -118,7 +145,9 @@ describe("chronicle helpers", () => {
             ? `phase:${r.phase}`
             : r.type === "burst"
               ? `burst:${r.label}:${r.events.length}`
-              : `event:${r.event.seq}`,
+              : r.type === "heard"
+                ? `heard:${r.events.length}`
+                : `event:${r.event.seq}`,
       ),
     ).toEqual([
       "day:4",

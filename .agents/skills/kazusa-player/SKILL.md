@@ -129,15 +129,20 @@ Check these in order:
 
 ## Models, keys and cost
 
-- **API key:** **Settings → Models → Providers**. Paste a key for any provider,
+- **API key:** **Settings → Models → Add provider**. Pick one, paste its key,
   and its models are ready at once. The key is kept where the world runs: on the
   player's computer for a world they run themselves, on the server for a world
   hosted elsewhere (such as Kazusa Cloud).
-- **Model:** **Settings → Models → Chat model** sets everyone's model. Below it
-  are optional helpers: **Decision model** (decides whether someone should
-  reply; without one, characters react to everything, slower and costlier),
-  **Memory search model**, **Picture model**. One character's model: their
-  details panel → **Model**.
+- **Their own server** (vLLM, llama.cpp, KoboldCpp, TabbyAPI, a proxy, any
+  OpenAI-compatible API): **Add provider → OpenAI-compatible provider**. Enter
+  its address and a key if it needs one, press **Find models**, or type model
+  ids by hand. Open a model to set what it's used for (chat, memory search or
+  decisions), its context length, and whether it sees pictures or reasons.
+- **Model:** **Settings → Models → Characters** sets everyone's model, and
+  **Console** yours. Below are optional helpers: **Decisions** (whether
+  something is worth reacting to; without one, characters react to everything,
+  slower and costlier), **Memory search**, **Pictures**, **Voice**. One
+  character's model: their details panel → **Model**.
 - **Cost:** everything characters think costs tokens from the player's own
   provider. More active characters, faster speed and skipping ahead all cost
   more. **Settings → Usage** shows tokens used and an estimated cost. While time

@@ -102,6 +102,22 @@ describe("observed chat lists, kept by the stream", () => {
     expect(h.ids(carols)).toEqual([[]]);
   });
 
+  it("keeps live DMs and groups in separate lists even with the same members", async () => {
+    const h = harness();
+    const direct = h.texts(textsFilterKey({ kind: "direct" }));
+    const group = h.texts(textsFilterKey({ kind: "group" }));
+    for (const key of [h.texts(), direct, group])
+      h.store.set(key, { data: [{ chats: [], hasMore: false }] });
+    vi.mocked(fetchObservedChat)
+      .mockResolvedValueOnce(chat("direct:a", 1))
+      .mockResolvedValueOnce({ ...chat("group:b", 2), type: "group" });
+    await applyObservedMessage(h.cache, h.mutate, "direct:a", line(3));
+    await applyObservedMessage(h.cache, h.mutate, "group:b", line(4));
+    expect(h.ids(h.texts())).toEqual([["group:b", "direct:a"]]);
+    expect(h.ids(direct)).toEqual([["direct:a"]]);
+    expect(h.ids(group)).toEqual([["group:b"]]);
+  });
+
   it("reads nothing when no list of that kind is kept", async () => {
     const h = harness();
     await applyObservedMessage(h.cache, h.mutate, "direct:x", line(1));

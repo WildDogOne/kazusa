@@ -40,13 +40,59 @@ describe("Clock", () => {
     await restored.close();
   });
 
+  it("knows whether time ever ran, across a restart", async () => {
+    const store = createInMemoryStore();
+    const fresh = new Clock({ store, initialTime: 1_000, defaultSpeed: 0 });
+    await fresh.init();
+    expect(fresh.hasRun()).toBe(false);
+    await fresh.advance(1);
+    await fresh.close();
+
+    const paused = new Clock({ store, initialTime: 1_000, startPaused: true });
+    await paused.init();
+    expect(paused.hasRun()).toBe(true);
+
+    const running = new Clock({
+      store: createInMemoryStore(),
+      initialTime: 1_000,
+      defaultSpeed: 1,
+    });
+    await running.init();
+    expect(running.hasRun()).toBe(true);
+  });
+
+  it("knows time ran in a world without a configured start", async () => {
+    const store = createInMemoryStore();
+    const fresh = new Clock({ store, defaultSpeed: 0 });
+    await fresh.init();
+    expect(fresh.hasRun()).toBe(false);
+    await fresh.setSpeed(1);
+    await fresh.setSpeed(0);
+    await fresh.close();
+
+    const restored = new Clock({ store, defaultSpeed: 0 });
+    await restored.init();
+    expect(restored.hasRun()).toBe(true);
+
+    // Kept before `ran` was, and running then: it ran.
+    const kept = createInMemoryStore();
+    await kept.register("primary", { simTime: 5_000, speed: 2 });
+    const legacy = new Clock({ store: kept, startPaused: true });
+    await legacy.init();
+    expect(legacy.hasRun()).toBe(true);
+  });
+
   it("starts paused when asked, at the time it kept", async () => {
     const store = createInMemoryStore();
     await store.register("primary", { simTime: 1_000, speed: 10 });
     const clock = new Clock({ store, startPaused: true });
     await clock.init();
     expect(clock.now()).toMatchObject({ simTime: 1_000, speed: 0 });
-    expect(await store.lookup("primary")).toEqual({ simTime: 1_000, speed: 0 });
+    expect(await store.lookup("primary")).toEqual({
+      simTime: 1_000,
+      speed: 0,
+      ran: true,
+    });
   });
 
   it("holds the world for a reason until time runs again, across a restart", async () => {

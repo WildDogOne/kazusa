@@ -102,11 +102,13 @@ export function AddPicker({
   onAdd,
   onCreate,
   createLabel = (query) => `New “${query}”`,
+  disabled,
   className,
 }: {
   label: string;
   placeholder: string;
   options: readonly PickOption[];
+  disabled?: boolean;
   onAdd: (value: string) => void;
   onCreate?: ((name: string) => Promise<void>) | undefined;
   createLabel?: (query: string) => string;
@@ -128,6 +130,7 @@ export function AddPicker({
       }}
       filter={false}
       autoHighlight
+      disabled={disabled}
     >
       <div className={cx("relative max-w-72", className)}>
         <PlusIcon
@@ -142,7 +145,11 @@ export function AddPicker({
       </div>
       <ComboboxContent sideOffset={6} className={COMBOBOX_LIST}>
         <ComboboxEmpty className="px-2.5 py-2 text-sm text-ui-soft not-data-empty:hidden">
-          {onCreate ? "Nothing by that name yet." : "Nothing by that name."}
+          {!onCreate
+            ? "Nothing by that name."
+            : query.trim()
+              ? "Nothing by that name yet."
+              : "Type to add one."}
         </ComboboxEmpty>
         <ComboboxList className="flex flex-col gap-0.5">
           {shown.map((option) => (

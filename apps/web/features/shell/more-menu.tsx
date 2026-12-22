@@ -66,7 +66,7 @@ export function MoreMenu({
   const show = useStatusAccess();
   const you = useYouAre();
   const activity = useActivity();
-  const { failing } = useFailures();
+  const { failing, urgent } = useFailures();
   const held = useHold();
   const hold = show.hold ? held : undefined;
   const holdTitle = useHoldTitle(hold);
@@ -77,9 +77,7 @@ export function MoreMenu({
   const install = useInstall();
   const [iosSteps, setIosSteps] = useState(false);
   const attention =
-    hold !== undefined ||
-    (show.failures && failing.length > 0) ||
-    status === "error";
+    hold !== undefined || (show.failures && urgent) || status === "error";
   const then = (act: () => void) => () => {
     setOpen(false);
     act();
@@ -139,7 +137,11 @@ export function MoreMenu({
                     value="failed"
                     title="Failed turns"
                     summary={`${failing.length} failed`}
-                    icon={<CircleAlertIcon className="text-ui-danger" />}
+                    icon={
+                      <CircleAlertIcon
+                        className={urgent ? "text-ui-danger" : "text-ui-soft"}
+                      />
+                    }
                   >
                     <div className="flex flex-col gap-2">
                       <FailureList onPicked={() => setOpen(false)} />

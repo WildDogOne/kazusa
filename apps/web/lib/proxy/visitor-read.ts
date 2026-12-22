@@ -1,5 +1,6 @@
 import { VIEWER_ROLE_HEADER } from "@kazusa/client";
 import { cacheLife } from "next/cache";
+import { readGateway } from "./gateway-fetch";
 
 /** The Gateway's answer, whole: 200 or its refusal, passed on as it is. */
 export interface Answer {
@@ -31,7 +32,7 @@ export async function readShared(
   ).replace(/\/+$/, "");
   const token = process.env.OPENCLAW_GATEWAY_TOKEN?.trim();
   if (!token) throw new Error("The Kazusa Gateway credential is missing.");
-  const response = await fetch(new URL(`${base}/kazusa/${path}`), {
+  const response = await readGateway(new URL(`${base}/kazusa/${path}`), {
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,

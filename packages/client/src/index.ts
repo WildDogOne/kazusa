@@ -7,6 +7,7 @@ import {
   WikiIdSchema,
   WikiKindSchema,
 } from "./wiki-editor.ts";
+export * from "./custom-model.ts";
 export * from "./saves.ts";
 export * from "./speech.ts";
 export * from "./stats.ts";
@@ -692,6 +693,33 @@ export const ClockResponseSchema = z.object({ clock: ClockStateSchema });
 export type ClockResponse = z.infer<typeof ClockResponseSchema>;
 
 /* ========================================================================== */
+/* Read model: milestones (GET /kazusa/milestones)                            */
+/* ========================================================================== */
+
+/**
+ * Firsts in a world's life, each kept once: when they happened, never what was
+ * said. Its owner's, and whoever hosts the world for them (`/status`).
+ */
+export const MILESTONES = [
+  /** The system agent's written welcome reached the player. */
+  "welcome",
+  /** Someone pressed play: the clock first set running from the client. */
+  "firstPlay",
+  /** A character's turn first finished. */
+  "firstTurn",
+  /** The owner first sent a message. */
+  "firstOwnerMessage",
+] as const;
+export type Milestone = (typeof MILESTONES)[number];
+
+export const MilestonesResponseSchema = z.object(
+  Object.fromEntries(
+    MILESTONES.map((name) => [name, z.iso.datetime().nullable()]),
+  ) as Record<Milestone, z.ZodNullable<z.ZodISODateTime>>,
+);
+export type MilestonesResponse = z.infer<typeof MilestonesResponseSchema>;
+
+/* ========================================================================== */
 /* Read model: models (GET /kazusa/models, POST /kazusa/model|thinking)       */
 /* ========================================================================== */
 
@@ -801,6 +829,33 @@ export const ProviderKeySourceSchema = z.enum([
 ]);
 export type ProviderKeySource = z.infer<typeof ProviderKeySourceSchema>;
 
+/**
+ * The provider ids a player's own providers take, first free first. Fixed,
+ * because OpenClaw only asks for models of ids a plugin's manifest declares
+ * (`plugins/custom-providers/openclaw.plugin.json`, which lists the same
+ * ones).
+ */
+export const CUSTOM_PROVIDER_IDS: readonly string[] = Array.from(
+  { length: 8 },
+  (_, index) => `custom-${index + 1}`,
+);
+
+/**
+ * One model on a player's own provider. `use` is the API it answers: `chat`,
+ * `memory` (`/embeddings`) or `decision` (`/systemone`, TypeSafe's, which Kev
+ * serves too).
+ */
+export const CustomModelSchema = z.object({
+  id: z.string().trim().regex(/^\S+$/, "A model id has no spaces.").max(200),
+  name: z.string().trim().min(1).max(100),
+  use: z.enum(["chat", "memory", "decision"]),
+  /** Tokens it reads at once; absent, OpenClaw estimates. */
+  contextWindow: z.number().int().positive().optional(),
+  pictures: z.boolean().optional(),
+  reasoning: z.boolean().optional(),
+});
+export type CustomModel = z.infer<typeof CustomModelSchema>;
+
 export const ProviderSummarySchema = z.object({
   /** OpenClaw's provider id, as in model refs (`openrouter/...`). */
   id: z.string(),
@@ -818,6 +873,10 @@ export const ProviderSummarySchema = z.object({
   defaultAddress: z.string().optional(),
   /** It only speaks lines: its models are voice models. */
   speech: z.boolean().optional(),
+  /** One the player added: its model list, and whether it has a key. */
+  custom: z
+    .object({ models: z.array(CustomModelSchema), keyed: z.boolean() })
+    .optional(),
 });
 export type ProviderSummary = z.infer<typeof ProviderSummarySchema>;
 
@@ -855,7 +914,44 @@ export const ProviderKeyPayloadSchema = z.object({
 });
 export type ProviderKeyPayload = z.infer<typeof ProviderKeyPayloadSchema>;
 
-/** POST /kazusa/providers/remove. Forgets the key Kazusa saved, and only that. */
+/** How many models one provider of a player's own holds. */
+export const CUSTOM_MODELS_MAX = 500;
+
+/**
+ * POST /kazusa/providers/custom. Adds an OpenAI-compatible provider, or changes
+ * the one `provider` names. Answers with it.
+ */
+export const CustomProviderPayloadSchema = z.object({
+  provider: z.string().optional(),
+  label: z.string().trim().min(1).max(60),
+  /** Its base URL, as `https://api.example.com/v1`. */
+  address: z.string().trim().min(1).max(500),
+  /** Absent keeps the key it has; a server may need none. */
+  key: z.string().trim().optional(),
+  models: z.array(CustomModelSchema).min(1).max(CUSTOM_MODELS_MAX),
+});
+export type CustomProviderPayload = z.infer<typeof CustomProviderPayloadSchema>;
+
+/** POST /kazusa/providers/custom/models. Asks an address what it serves. */
+export const CustomModelsPayloadSchema = CustomProviderPayloadSchema.pick({
+  provider: true,
+  address: true,
+  key: true,
+});
+export type CustomModelsPayload = z.infer<typeof CustomModelsPayloadSchema>;
+
+export const CustomModelsResponseSchema = z.object({
+  /** The base URL that answered, with `/v1` added when it was missing. */
+  address: z.string(),
+  /** Empty when it answers but lists nothing: its ids can still be typed. */
+  models: z.array(CustomModelSchema),
+});
+export type CustomModelsResponse = z.infer<typeof CustomModelsResponseSchema>;
+
+/**
+ * POST /kazusa/providers/remove. Forgets the key Kazusa saved, and only that; a
+ * player's own provider goes with it.
+ */
 export const ProviderRemovePayloadSchema = z.object({
   provider: z.string().min(1),
 });
@@ -1482,6 +1578,11 @@ export const ContextSettingsSchema = z.object({
    * Others wait in line; a character's own choice is ignored.
    */
   maxConcurrentBrains: z.number().int().min(1).max(200),
+  /**
+   * Whoever is answering a player goes ahead in that line. The world's alone,
+   * too.
+   */
+  answerPlayersFirst: z.boolean(),
 });
 export type ContextSettings = z.infer<typeof ContextSettingsSchema>;
 
@@ -1573,6 +1674,23 @@ export const BrainStepSchema = z.discriminatedUnion("type", [
 ]);
 export type BrainStep = z.infer<typeof BrainStepSchema>;
 
+/** Why a brain run failed. `at` is real time. */
+export const RunFailureSchema = z.object({
+  /** The host's own text: written for its tools, not for a player. */
+  error: z.string(),
+  at: z.number(),
+  /**
+   * Why, when it's known: OpenClaw's failover reason (`billing`, `auth`,
+   * `rate_limit`, `overloaded`, `server_error`, `timeout`, `context_overflow`,
+   * `model_not_found`, …), or `no_key` (nothing saved for the provider) or
+   * `tool_loop` (stopped repeating a failing tool).
+   */
+  reason: z.string().optional(),
+  /** The provider of the model that failed, by its id. */
+  provider: z.string().optional(),
+});
+export type RunFailure = z.infer<typeof RunFailureSchema>;
+
 /** One LLM call. Times here are real time: this is a debug view of the host. */
 export const BrainCallSchema = z.object({
   id: z.string(),
@@ -1595,6 +1713,8 @@ export const BrainTurnSchema = z.object({
   usage: BrainUsageSchema.optional(),
   /** Why the run failed, when no LLM call recorded it. */
   error: z.string().optional(),
+  /** Why the run failed, whatever recorded it, when it's the latest failure. */
+  failure: RunFailureSchema.optional(),
 });
 export type BrainTurn = z.infer<typeof BrainTurnSchema>;
 
@@ -1670,8 +1790,8 @@ export const CharacterStatusSchema = z.object({
    * think nothing of their own: no activity, desires holding still.
    */
   playedBy: z.string().optional(),
-  /** Why the latest run failed, until one gets through. `at` is real time. */
-  failure: z.object({ error: z.string(), at: z.number() }).optional(),
+  /** Why the latest run failed, until one gets through. */
+  failure: RunFailureSchema.optional(),
 });
 export type CharacterStatus = z.infer<typeof CharacterStatusSchema>;
 

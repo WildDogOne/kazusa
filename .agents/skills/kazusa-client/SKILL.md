@@ -97,9 +97,10 @@ on top.
 **Wiki**: pick a wiki, world page beside a character's page, depth and why,
 diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 
-**Settings**: Connection, Models (chat, decision, memory search), Context,
-States, General (the world's `package.json`: name, who the system agent appears
-as, new games), Usage, Updates (Kazusa and the world).
+**Settings**: Connection, Models (providers, including a player's own
+OpenAI-compatible servers, and a model for each job), Context, States, General
+(the world's `package.json`: name, who the system agent appears as, new games),
+Usage, Updates (Kazusa and the world).
 
 **Visitors** (no `play`): always observers, told once what this is
 (`shell/visitor-welcome.tsx`).

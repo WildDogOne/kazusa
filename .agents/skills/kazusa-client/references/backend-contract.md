@@ -255,6 +255,19 @@ names, so each provider needs at least one pinned model before its other models
 appear (`venice/zai-org-glm-4.7` pins Venice). `decisionModel` is not part of
 this route. The picker hides without a Gateway.
 
+#### Providers
+
+| Route                                  | Request / response                                                                                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /kazusa/providers`                | `ProvidersResponse`: every provider with where its key comes from, and `pauseOnProblem`. A player's own come first and carry `custom` (`models`, `keyed`) and `address`                                                        |
+| `POST /kazusa/providers/key`           | `ProviderKeyPayload` → `ProviderSummary`; 422 says why the provider won't serve with it                                                                                                                                        |
+| `POST /kazusa/providers/custom/models` | `CustomModelsPayload` (`address`, `key?`, `provider?` to use its saved key) → `CustomModelsResponse`: the address as it worked and the models it lists (none if it has no list). Saves nothing; 422 says why it can't be asked |
+| `POST /kazusa/providers/custom`        | `CustomProviderPayload` (`provider?` to change one, `label`, `address`, `key?`, `models`) → `ProviderSummary`. No `key` keeps the saved one. 404 unknown, 409 when all eight are used, 422 as above                            |
+| `POST /kazusa/providers/remove`        | `{ provider }` → `ProviderSummary` with key `none`; a player's own is gone from the list                                                                                                                                       |
+| `POST /kazusa/providers/pause`         | `{ enabled }` → `{ pauseOnProblem }`                                                                                                                                                                                           |
+
+All need `manage`. The design is in `implementation.md` of the `kazusa` skill.
+
 #### OpenClaw limitation: the pick does not live in `openclaw.json`
 
 OpenClaw reloads every plugin when a configured model ref changes. Its reload

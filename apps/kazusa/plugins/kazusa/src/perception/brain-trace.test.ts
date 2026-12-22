@@ -150,4 +150,16 @@ describe("withFailure", () => {
     const turns = withFailure([turn("run-2", "401")], failure);
     expect(turns[0].error).toBeUndefined();
   });
+  it("says why on the failed turn, recorded on a call or not", () => {
+    const why = { ...failure, reason: "billing", provider: "openrp" };
+    const told = {
+      error: "No API key",
+      at: 9,
+      reason: "billing",
+      provider: "openrp",
+    };
+    expect(withFailure([turn("run-2", "402")], why)[0].failure).toEqual(told);
+    expect(withFailure([turn("run-1")], why)[1].failure).toEqual(told);
+    expect(withFailure([turn("run-1")], why)[0].failure).toBeUndefined();
+  });
 });

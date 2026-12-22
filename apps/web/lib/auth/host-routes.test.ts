@@ -4,6 +4,7 @@ import {
   POST as connectionPost,
 } from "../../app/connection/route";
 import { POST as setupPost } from "../../app/setup/route";
+import { POST as stepPost } from "../../app/setup/step/route";
 import { POST as worldPost } from "../../app/setup/world/route";
 import { POST as revealPost } from "../../app/reveal/route";
 import { GET as updateGet, POST as updatePost } from "../../app/update/route";
@@ -39,6 +40,7 @@ const ROUTES = [
   { path: "connection", method: "POST", handler: connectionPost },
   { path: "setup", method: "POST", handler: setupPost },
   { path: "setup/world", method: "POST", handler: worldPost },
+  { path: "setup/step", method: "POST", handler: stepPost },
   { path: "reveal", method: "POST", handler: revealPost },
   { path: "update", method: "POST", handler: updatePost },
   { path: "update?fresh=1", method: "GET", handler: updateGet },

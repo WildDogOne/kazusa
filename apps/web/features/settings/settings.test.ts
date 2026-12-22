@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { createAgent } from "@/ui/agent";
 import { createElement } from "react";
@@ -165,6 +166,7 @@ vi.mock("@/hooks/use-context-settings", () => {
     peopleLimit: 20,
     placesLimit: 10,
     maxConcurrentBrains: 16,
+    answerPlayersFirst: true,
   };
   return {
     useContextSettings: (agentId?: string) => {
@@ -791,7 +793,7 @@ describe("GeneralSettings and ContextSettings", () => {
   it("lets an agent change how many characters think at once", async () => {
     mocks.saveContext.mockResolvedValue(true);
     render(wrapSWR(createElement(ContextSettings)));
-    expect(screen.getByText(/line up in the order they asked/)).toBeTruthy();
+    expect(screen.getByText(/characters wait in line/)).toBeTruthy();
 
     let result = await agent.act({
       steps: [
@@ -811,6 +813,19 @@ describe("GeneralSettings and ContextSettings", () => {
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
     expect(mocks.saveContext).toHaveBeenCalledWith({ maxConcurrentBrains: 6 });
+  });
+  it("turns off answering players first", async () => {
+    mocks.saveContext.mockResolvedValue(true);
+    render(wrapSWR(createElement(ContextSettings)));
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Answer players first" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(mocks.saveContext).toHaveBeenCalledWith({
+        answerPlayersFirst: false,
+      }),
+    );
   });
   it("validates cleared numeric fields in ContextSettings and ignores hidden limits when unlimited", async () => {
     mocks.saveContext.mockResolvedValue(true);

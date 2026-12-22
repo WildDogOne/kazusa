@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import type {
+  CustomProviderPayload,
   ProviderKeyPayload,
   ProviderSummary,
   ProvidersResponse,
@@ -12,13 +13,14 @@ import {
   PROVIDERS_KEY,
   fetchProviders,
   removeProviderKey,
+  saveCustomProvider,
   saveProviderKey,
   setPauseOnProblem,
 } from "@/lib/source/models/http";
 import { useAccess } from "@/hooks/use-access";
 import { useSources } from "@/lib/source/provider";
 import { isRoleModelsKey } from "./use-model-roles";
-import { useModels } from "./use-models";
+import { followsWorldKey, useModels } from "./use-models";
 
 function useProvidersResource() {
   const { resolved } = useSources();
@@ -32,8 +34,17 @@ function useProvidersResource() {
   return { enabled, resource, canManage };
 }
 
-const isModelsKey = (key: unknown): boolean =>
-  Array.isArray(key) && key[0] === MODELS_KEY;
+/** The list with `summary` in it: a player's own goes when its key does. */
+export function withProvider(
+  providers: readonly ProviderSummary[],
+  summary: ProviderSummary,
+): ProviderSummary[] {
+  if (summary.custom && summary.key === "none")
+    return providers.filter((entry) => entry.id !== summary.id);
+  if (!providers.some((entry) => entry.id === summary.id))
+    return [summary, ...providers];
+  return providers.map((entry) => (entry.id === summary.id ? summary : entry));
+}
 
 /**
  * Every provider the Gateway can use and where its key comes from. Saving or
@@ -59,9 +70,7 @@ export function useProviders() {
           (data) =>
             data && {
               ...data,
-              providers: data.providers.map((entry) =>
-                entry.id === summary.id ? summary : entry,
-              ),
+              providers: withProvider(data.providers, summary),
             },
           { revalidate: false },
         );
@@ -69,9 +78,12 @@ export function useProviders() {
       } finally {
         // A key decides which decision and memory search models can run too.
         await Promise.all([
-          refreshed ? mutateMatching(isModelsKey) : refresh(),
+          refreshed ? mutateMatching([MODELS_KEY, ""]) : refresh(),
           mutateMatching(isRoleModelsKey),
         ]);
+        // Reading the world's models settles the starting one, so what runs it
+        // unpicked is read after.
+        await mutateMatching(followsWorldKey);
       }
     },
     [mutate, mutateMatching, refresh],
@@ -83,6 +95,16 @@ export function useProviders() {
         throw new Error("You do not have permission to manage provider keys.");
       }
       return settle(saveProviderKey(payload), true);
+    },
+    [canManage, settle],
+  );
+
+  const saveCustom = useCallback(
+    (payload: CustomProviderPayload) => {
+      if (!canManage) {
+        throw new Error("You do not have permission to manage providers.");
+      }
+      return settle(saveCustomProvider(payload), true);
     },
     [canManage, settle],
   );
@@ -115,6 +137,7 @@ export function useProviders() {
     data: resource.data,
     error: resource.error,
     saveKey,
+    saveCustom,
     removeKey,
     setPause,
   };

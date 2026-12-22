@@ -5,6 +5,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
 import {
   ChatSettingsPayloadSchema,
+  ChatTypeSchema,
   OpenGroupPayloadSchema,
   SentPictureSendPayloadSchema,
   type Agent,
@@ -60,12 +61,14 @@ const LIST = z.string().transform((value) => value.split(",").filter(Boolean));
  * `GET /kazusa/observe/chats`: chats by `ids`, the talks going on now
  * (`type=huddle`), or a page of text chats (`type=text`, the default), newest
  * first, after the `before` cursor. Filters, all optional and all applied:
- * `member` is in it, one of `anyOf` is, and `query` is in its title or latest
- * line, or one of `named` (the people a client found by that query) is in it.
+ * `kind` narrows texts to direct or group chats, `member` is in it, one of
+ * `anyOf` is, and `query` is in its title or latest line, or one of `named`
+ * (the people a client found by that query) is in it.
  */
 const OBSERVED_CHATS = z.object({
   ids: LIST.optional(),
   type: z.enum(["text", "huddle"]).optional(),
+  kind: ChatTypeSchema.exclude(["huddle"]).optional(),
   member: z.string().min(1).optional(),
   anyOf: LIST.optional(),
   query: z.string().optional(),
@@ -81,6 +84,7 @@ function matchesObserved(
   { chat, members, latest }: ObservedConversation,
   query: ObservedChatsQuery,
 ): boolean {
+  if (query.kind && chat.kind !== query.kind) return false;
   if (query.member && !members.includes(query.member)) return false;
   if (query.anyOf && !members.some((id) => query.anyOf?.includes(id)))
     return false;
@@ -201,6 +205,8 @@ export function registerMessagingHttp(
     readonly observer?: boolean;
     /** Serve `/kazusa/sent-picture/send`, describing each picture first. */
     readonly pictures?: SentPictures;
+    /** The person at the keyboard sent something. */
+    readonly onSent?: () => Promise<void>;
   },
 ): void {
   const getConfig = () => currentConfig(api);
@@ -416,6 +422,7 @@ export function registerMessagingHttp(
       roster(),
       actor.id !== operator.id,
     );
+    await options?.onSent?.();
     sendJson(res, 200, {
       chatId: result.chatId,
       sessionKey: result.sessionKey,
@@ -449,6 +456,8 @@ export function registerMessagingHttp(
         roster(),
         byPlayer,
       );
+      // The picture was sent, whatever happens to its words.
+      await options?.onSent?.();
       // Its words go in the same request, so they follow it into the chat it
       // went to, said by whoever sent it, even if the player switches meanwhile.
       const words = caption?.trim();

@@ -15,11 +15,21 @@ import { useProviderLabel } from "@/hooks/use-providers";
 import { useSources } from "@/lib/source/provider";
 import { Button } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
-import { Callout, SettingsPage, SettingsSection } from "@/ui/settings";
-import { ModelPicker, RoleField, ThinkingPicker } from "./model-pickers";
-import { ProviderSettings } from "./provider-settings";
+import {
+  Callout,
+  SettingsGroup,
+  SettingsPage,
+  SettingsSection,
+} from "@/ui/settings";
+import {
+  ModelPicker,
+  ModelRow,
+  RoleRow,
+  ThinkingPicker,
+} from "./model-pickers";
+import { ProviderSettings, useProviderRows } from "./provider-settings";
 import { Unavailable } from "./unavailable";
-import { VoiceModelSettings } from "./voice-settings";
+import { VoiceModelRows } from "./voice-settings";
 
 const count = new Intl.NumberFormat("en");
 
@@ -62,59 +72,46 @@ function ConfigFiles() {
   );
 }
 
-function SystemAgentModel({ agentId }: { agentId: string }) {
-  const { data, select } = useModels(agentId);
+function ConsoleRow({ agentId }: { agentId: string }) {
   return (
-    <SettingsSection
-      title="System console"
-      action={
-        data?.overrides?.model ? (
-          <Button tone="link" size="sm" onClick={() => void select(null)}>
-            Use console default
-          </Button>
-        ) : undefined
-      }
+    <ModelRow
+      title="Console"
+      description="Answers you in the console and builds the world. It needs a model that is good with tools."
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-bold text-ui-ink">Model</span>
-          <ModelPicker
-            agentId={agentId}
-            label="Console model"
-            className="max-w-md"
-            ownDefault="Console default"
-          />
-        </div>
-        <ThinkingPicker
-          agentId={agentId}
-          label="Console reasoning"
-          className="max-w-md"
-        />
-      </div>
-    </SettingsSection>
+      <ModelPicker
+        agentId={agentId}
+        label="Console model"
+        ownDefault="Console default"
+      />
+      <ThinkingPicker agentId={agentId} label="Console reasoning" />
+    </ModelRow>
   );
 }
 
-function DecisionSettings() {
+function DecisionRow() {
   const { data, error, select } = useDecisionModels();
   const providerLabel = useProviderLabel();
   const options = data?.options ?? [];
   const current = options.find((option) => option.ref === data?.current);
   const missing =
     current && !current.available
-      ? `Add a ${providerLabel(current.provider)} key under Providers to use this.`
+      ? `Add a key for ${providerLabel(current.provider)} under Providers to use this.`
       : undefined;
 
   return (
-    <RoleField
-      title="Decision model"
-      description="Quick judge that decides whether a character should reply. Without one, characters react to everything (slower and higher token cost)."
+    <RoleRow
+      title="Decisions"
+      model="Decision model"
+      description="Judges whether something is worth a character's attention, so they don't react to everything."
       options={options}
       current={data?.current}
       loading={!data}
       error={error}
       onSelect={(ref) => void select(ref)}
-      none={{ label: "None", hint: "Characters react to everything" }}
+      none={{
+        label: "None",
+        hint: "Characters react to everything, which costs more",
+      }}
       note={
         missing ? <p className="text-xs text-ui-danger">{missing}</p> : null
       }
@@ -122,7 +119,7 @@ function DecisionSettings() {
   );
 }
 
-function MemorySearchSettings() {
+function MemorySearchRow() {
   const { data, error, select } = useEmbeddingModels();
   const providerLabel = useProviderLabel();
   const [pending, setPending] = useState<EmbeddingModelOption>();
@@ -141,16 +138,17 @@ function MemorySearchSettings() {
   const status = !current
     ? undefined
     : !current.available
-      ? `Add a ${providerLabel(current.provider)} key under Providers to use this.`
+      ? `Add a key for ${providerLabel(current.provider)} under Providers to use this.`
       : progress && progress.embedded < progress.total
         ? `Indexing ${count.format(progress.embedded)} of ${count.format(progress.total)} passages.`
         : undefined;
 
   return (
     <>
-      <RoleField
-        title="Memory search model"
-        description="Finds memories by meaning instead of exact keywords alone."
+      <RoleRow
+        title="Memory search"
+        model="Memory search model"
+        description="Finds memories by what they mean, not only by their words."
         options={options}
         current={data?.current}
         loading={!data}
@@ -184,7 +182,7 @@ function MemorySearchSettings() {
   );
 }
 
-function PictureSettings() {
+function PictureRow() {
   const { data, error, select } = usePictureModels();
   const providerLabel = useProviderLabel();
   const options = data?.options ?? [];
@@ -196,13 +194,14 @@ function PictureSettings() {
       : !data.current
         ? "No model here can look at pictures, so none can be sent. Add a key for a provider whose models do."
         : current && !current.available
-          ? `Add a ${providerLabel(current.provider)} key under Providers to use this.`
+          ? `Add a key for ${providerLabel(current.provider)} under Providers to use this.`
           : undefined;
 
   return (
-    <RoleField
-      title="Picture model"
-      description="Describes each picture you send. Characters only ever read its description."
+    <RoleRow
+      title="Pictures"
+      model="Picture model"
+      description="Describes each picture you send. Characters read the description."
       options={options}
       current={data?.current}
       loading={!data}
@@ -218,13 +217,11 @@ export function ModelSettings() {
   const { enabled, data, error } = useModels();
   const { world } = useSources();
   const console = world?.console?.agent;
-  const current = data?.models.find((model) => model.ref === data.current);
+  // With no provider there is nothing to pick, so only the way to add one shows.
+  const { phase } = useProviderRows();
 
   return (
-    <SettingsPage
-      title="Models"
-      description="Models for your characters and provider API keys."
-    >
+    <SettingsPage title="Models">
       {!enabled ? (
         <>
           <Unavailable
@@ -235,47 +232,41 @@ export function ModelSettings() {
         </>
       ) : (
         <>
-          <SettingsSection
-            title="Chat model"
-            description="Powers character speech, actions, and thoughts. You can override this per character in their details."
-          >
-            {error && !data ? (
-              <Callout tone="danger">{error.message}</Callout>
-            ) : null}
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-bold text-ui-ink">Model</span>
-                <ModelPicker label="Chat model" className="max-w-md" />
-              </div>
-              {current && current.thinkingLevels.length >= 2 ? (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-bold text-ui-ink">
-                    Reasoning
-                  </span>
-                  <ThinkingPicker label="Reasoning" className="max-w-md" />
-                </div>
-              ) : null}
-            </div>
-          </SettingsSection>
-
-          {console ? <SystemAgentModel agentId={console} /> : null}
-
-          <SettingsSection
-            title="Background models"
-            description="Optional helper models that reduce unnecessary replies, improve memory recall and let you send pictures."
-          >
-            <div className="flex flex-col gap-5">
-              <DecisionSettings />
-              <MemorySearchSettings />
-              <PictureSettings />
-            </div>
-          </SettingsSection>
-
-          <VoiceModelSettings />
-
           <ProviderSettings />
 
-          <ConfigFiles />
+          {phase === "ready" ? (
+            <>
+              <SettingsSection title="Main models">
+                {error && !data ? (
+                  <Callout tone="danger">{error.message}</Callout>
+                ) : null}
+                <SettingsGroup>
+                  <ModelRow
+                    title="Characters"
+                    description="Runs what characters say, do and think. A character can have a model of their own."
+                  >
+                    <ModelPicker label="Chat model" />
+                    <ThinkingPicker label="Reasoning" />
+                  </ModelRow>
+                  {console ? <ConsoleRow agentId={console} /> : null}
+                </SettingsGroup>
+              </SettingsSection>
+
+              <SettingsSection
+                title="Helpers"
+                description="Each is optional and does one small job."
+              >
+                <SettingsGroup>
+                  <DecisionRow />
+                  <MemorySearchRow />
+                  <PictureRow />
+                  <VoiceModelRows />
+                </SettingsGroup>
+              </SettingsSection>
+            </>
+          ) : null}
+
+          {phase === "loading" ? null : <ConfigFiles />}
         </>
       )}
     </SettingsPage>

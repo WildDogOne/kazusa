@@ -48,6 +48,16 @@ describe("startingModel", () => {
     ).toBe("zai/glm-5.3-flash");
   });
 
+  it("falls back to a model of the player's own provider", () => {
+    const own = model("custom-1", "my-tune", "My tune");
+    expect(startingModel([...CATALOG, own], config)).toBe(
+      "openrp/zai/glm-5.3-flash",
+    );
+    const alone = [model("venice", "other", "Other"), own];
+    expect(startingModel(alone, config)).toBe("custom-1/my-tune");
+    expect(startingModel(alone, config, "console")).toBeUndefined();
+  });
+
   it("matches by name where ids differ, and moves down the list", () => {
     const noGlm = CATALOG.filter(({ id }) => !id.includes("glm"));
     expect(startingModel(noGlm, config)).toBe("venice/xiaomi-mimo-v2-6-flash");

@@ -1,10 +1,9 @@
 "use client";
 
-import type { CharacterSummary } from "@kazusa/client";
+import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import {
   BookOpenIcon,
   BrainIcon,
-  CircleAlertIcon,
   EllipsisIcon,
   EyeIcon,
   HistoryIcon,
@@ -51,6 +50,7 @@ import { wikiPatch } from "../wiki/open";
 import { StageDialog, type StageRequest } from "./stage-dialog";
 import { PRESENCE_TEXT } from "./presence";
 import { profilePatch } from "./search-params";
+import { FailureCard } from "../shell/status/failure-card";
 
 /**
  * Talk, go, stop, then look: the old inspector's rank, with the rarely used in
@@ -421,23 +421,13 @@ export function StatusLine({
 }
 
 /**
- * Errors can run to a paragraph of paths and hints; the whole text opens on
- * demand.
+ * Why their last turn failed, in a player's words, whole; the host's own text
+ * opens on demand, since it can run to a paragraph of paths and hints.
  */
-export function FailureLine({ error }: { error: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <button
-      type="button"
-      className="group/failure flex items-start gap-2 rounded-xl bg-[color-mix(in_oklch,var(--ui-accent),transparent_88%)] px-2.5 py-2 text-start text-[0.8125rem] leading-[1.45] text-ui-accent [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0"
-      aria-expanded={open}
-      onClick={() => setOpen((v) => !v)}
-    >
-      <CircleAlertIcon aria-hidden />
-      <span className="min-w-0 truncate wrap-anywhere group-aria-expanded/failure:max-h-48 group-aria-expanded/failure:overflow-y-auto group-aria-expanded/failure:whitespace-normal">
-        <strong>Latest turn failed: </strong>
-        {error}
-      </span>
-    </button>
-  );
+export function FailureLine({
+  failure,
+}: {
+  failure: NonNullable<CharacterStatus["failure"]>;
+}) {
+  return <FailureCard title="Latest turn failed" failure={failure} details />;
 }

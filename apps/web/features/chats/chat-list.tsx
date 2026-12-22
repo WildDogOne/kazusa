@@ -2,13 +2,13 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import { EyeIcon, SquarePenIcon, TerminalIcon } from "lucide-react";
-import { parseAsStringLiteral, useQueryStates } from "nuqs";
+import { useQueryStates } from "nuqs";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import { useChats } from "@/hooks/use-chats";
-import { useCanObserve, useObservedTexts } from "@/hooks/use-observed-chats";
+import { useObservedTexts } from "@/hooks/use-observed-chats";
 import { usePlay } from "@/hooks/use-play";
 import { useSelfIn } from "@/hooks/use-self";
 import { formatListTimestamp } from "@/lib/format";
@@ -38,17 +38,17 @@ import { NO_FAVORITES } from "../characters/favorites";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { chatIcon } from "../entities/chat-meta";
 import { CharacterAvatar } from "../characters/character-avatar";
-import { CONSOLE_DM, chatsParsers } from "./search-params";
+import { CHAT_FILTERS, CONSOLE_DM, chatsParsers } from "./search-params";
 import { NewChat } from "./new-chat";
 import { conversationParsers, conversationPatch } from "./open";
 
-const SHOWS = ["yours", "all", "favorites"] as const;
-type Show = (typeof SHOWS)[number];
+type Show = (typeof CHAT_FILTERS)[number];
 
-const LABEL: Record<Show, string> = {
-  yours: "Yours",
-  all: "Everyone",
-  favorites: "Favorites",
+const FILTERS: Record<Show, { label: string; placeholder: string }> = {
+  all: { label: "All", placeholder: "Search all chats" },
+  direct: { label: "DMs", placeholder: "Search DMs" },
+  group: { label: "Group Chats", placeholder: "Search group chats" },
+  favorites: { label: "Favorites", placeholder: "Search favorites" },
 };
 
 interface Row {
@@ -57,15 +57,12 @@ interface Row {
 }
 
 /**
- * Texts, newest first, as a phone lists them. Someone playing sees theirs, and
- * can widen it to everyone's; someone watching sees everyone's; either can
- * narrow it to chats with their favorites in them. Search finds chats by name,
- * by what was said, or by someone in them; a character's "Their chats" narrows
- * it to theirs. Others' read along, and nobody in them can tell: their rows
- * carry an eye.
+ * Texts, newest first. Each filter includes both the player's own chats and
+ * those they can read along with. A character's "Their chats" temporarily
+ * replaces the filter with that character's conversations.
  */
 export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
-  const { player, world } = useSources();
+  const { world } = useSources();
   const { canManage } = useAccess();
   const selfOf = useSelfIn();
   const { canAct } = usePlay();
@@ -77,38 +74,18 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
     ...conversationParsers,
     "chats.member": chatsParsers["chats.member"],
     "chats.dm": chatsParsers["chats.dm"],
-    "chats.show": parseAsStringLiteral(SHOWS),
+    "chats.show": chatsParsers["chats.show"],
   });
   const [query, setQuery] = useState("");
   const [newChatOpen, setNewChatOpen] = useState(false);
   const member = params["chats.member"];
-  const playing = Boolean(player.id);
-  const canObserve = useCanObserve();
-  // Yours while playing, everyone's where there's more to read, and always
-  // your favorites': what isn't offered falls back to the first that is.
-  const offered: Show[] = [
-    ...(playing ? (["yours"] as const) : []),
-    ...(canObserve || !playing ? (["all"] as const) : []),
-    "favorites",
-  ];
-  const asked = params["chats.show"];
-  const show: Show = asked && offered.includes(asked) ? asked : offered[0];
+  const show = member ? "all" : params["chats.show"];
+  const kind = show === "direct" || show === "group" ? show : undefined;
   const watchlist = useWatchlist();
   const favorite = new Set(watchlist);
   const q = query.trim().toLowerCase();
   // Others' chats are many: the server filters them and sends a page at a time.
   const searched = useDeferredValue(q);
-  const filter = useMemo(
-    () =>
-      member
-        ? { member, query: searched }
-        : show === "favorites"
-          ? { anyOf: watchlist, query: searched }
-          : show === "all"
-            ? { query: searched }
-            : null,
-    [member, show, watchlist, searched],
-  );
   const named = useMemo(
     () =>
       searched
@@ -117,7 +94,15 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
     [characters, searched],
   );
   const observed = useObservedTexts(
-    filter && filter.anyOf?.length !== 0 ? { ...filter, named } : null,
+    show === "favorites" && !favorite.size
+      ? null
+      : {
+          kind,
+          member: member || undefined,
+          anyOf: show === "favorites" ? watchlist : undefined,
+          query: searched,
+          named,
+        },
   );
 
   const all = useMemo((): Row[] => {
@@ -137,7 +122,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
           ? row.chat.members.includes(member)
           : show === "favorites"
             ? row.chat.members.some((m) => favorite.has(m))
-            : show === "all" || row.mine) &&
+            : !kind || row.chat.type === kind) &&
         (!q ||
           row.chat.name.toLowerCase().includes(q) ||
           row.chat.lastMessage?.text.toLowerCase().includes(q) ||
@@ -159,22 +144,26 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
     onNavigated?.();
   }
 
-  const scope = member
-    ? `${byId.get(member)?.name ?? member}'s`
-    : show === "yours"
-      ? "your"
-      : show === "favorites"
-        ? "your favorites'"
-        : "everyone's";
+  const loadError = error ?? observed.error;
+  function retry() {
+    if (error) void reload();
+    if (observed.error) void observed.reload();
+  }
+
+  const placeholder = member
+    ? `Search ${byId.get(member)?.name ?? member}'s chats`
+    : FILTERS[show].placeholder;
   const empty = q
     ? `No chats match “${query}”.`
     : isLoading || observed.isLoading
       ? "Loading chats…"
       : member
         ? "They haven't texted anyone yet."
-        : show === "yours"
-          ? "No conversations yet. Start one with the pen above."
-          : "No texts yet. They show up here as people start messaging.";
+        : show === "direct"
+          ? "No direct messages yet."
+          : show === "group"
+            ? "No group chats yet."
+            : "No texts yet. They show up here as people start messaging.";
 
   return (
     <ListPane
@@ -182,7 +171,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
         <>
           <SearchInput
             aria-label="Search chats"
-            placeholder={`Search ${scope} chats`}
+            placeholder={placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -218,19 +207,20 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
           </FilterChip>
         ) : (
           <Segmented<Show>
-            aria-label="Whose chats"
+            aria-label="Filter chats"
             value={show}
             onValueChange={(next) =>
-              next &&
-              void setParams({
-                "chats.show": next === offered[0] ? null : next,
-              })
+              next && void setParams({ "chats.show": next })
             }
             className="flex-1"
           >
-            {offered.map((value) => (
-              <SegmentedItem key={value} value={value}>
-                {LABEL[value]}
+            {CHAT_FILTERS.map((value) => (
+              <SegmentedItem
+                key={value}
+                value={value}
+                className="flex-auto px-1.5 whitespace-nowrap"
+              >
+                {FILTERS[value].label}
               </SegmentedItem>
             ))}
           </Segmented>
@@ -238,20 +228,22 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
       </div>
 
       <ListPaneScroll>
-        {error ? (
+        {loadError ? (
           <Note
             inset="list"
             action={
-              <Button tone="link" onClick={() => void reload()}>
+              <Button tone="link" onClick={retry}>
                 Retry
               </Button>
             }
           >
-            {"Can't reach the Kazusa server, so your chats aren't loaded."}
+            {rows.length > 0
+              ? "Some chats couldn't be loaded."
+              : "Can't reach the Kazusa server, so your chats aren't loaded."}
           </Note>
         ) : null}
-        {rows.length === 0 ? (
-          show === "favorites" && !q && !member && !isLoading ? (
+        {rows.length === 0 && !loadError ? (
+          show === "favorites" && !q && !isLoading && !observed.isLoading ? (
             favorite.size ? (
               <EmptySeats title="No chats with favorites">
                 None of your favorites have texted anyone yet.
@@ -262,7 +254,8 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
           ) : (
             <Note inset="list">{empty}</Note>
           )
-        ) : (
+        ) : null}
+        {rows.length > 0 ? (
           <ListRows>
             {rows.map(({ chat, mine: own }) => (
               <li key={chat.id}>
@@ -278,14 +271,14 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
                 />
               </li>
             ))}
-            {observed.hasMore ? (
+            {observed.hasMore && !observed.error ? (
               <MoreChats
                 loading={observed.isLoadingMore}
                 onMore={observed.loadMore}
               />
             ) : null}
           </ListRows>
-        )}
+        ) : null}
       </ListPaneScroll>
 
       <NewChat

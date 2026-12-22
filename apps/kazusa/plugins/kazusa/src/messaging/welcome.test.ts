@@ -22,7 +22,7 @@ function fakeMessaging(chats: readonly { kind: string }[]) {
 describe("sendWelcome", () => {
   it("opens the direct chat with the world's words", async () => {
     const messaging = fakeMessaging([]);
-    await sendWelcome(messaging, welcome);
+    expect(await sendWelcome(messaging, welcome)).toBe(true);
     expect(messaging.listChats).toHaveBeenCalledWith("user:player");
     expect(messaging.speak).toHaveBeenCalledWith(
       "arona",
@@ -42,7 +42,7 @@ describe("sendWelcome", () => {
     // One with someone the console wore before counts: the words are for the
     // world's first start.
     const messaging = fakeMessaging([{ kind: "direct" }]);
-    await sendWelcome(messaging, welcome);
+    expect(await sendWelcome(messaging, welcome)).toBe(false);
     expect(messaging.speak).not.toHaveBeenCalled();
   });
 });

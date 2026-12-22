@@ -105,14 +105,18 @@ the command to start it), and the spoken language and translation.
   and voice checks; the SSRF guard allows the configured host), with
   `responseFormat: wav` and a fixed seed where its model takes one.
 - **Moods:** a cue that opens the line, `[style, mood]` (`speakingCue`:
-  `[cheerful, shy] べ、別に…`), added after any translation. Expressive models
-  read a short English cue in square brackets and don't say it (ElevenLabs v3
-  and v4, Irodori v5, Fish); Gemini's cues are in angle brackets, the one
-  exception (`gemini` in the model ref). ElevenLabs multilingual v2 and older
-  say it aloud, and OpenAI's speech models take only `instructions` and shut
-  down 6 January 2027: both are let go. The mood is the face's portrait's
-  (`swimsuit-shy` is `shy`), looked up by the face's name, never read from it;
-  an unknown face gives no mood. Nothing is sent as `instructions`.
+  `[cheerful, shy] べ、別に…`), added after any translation. The style goes only
+  with a provider's voice, which it steers. A recording or a designed voice
+  already sounds like them and opens with the mood alone: words about the voice
+  (`low`) fight the recording, and can turn a short line into someone else's.
+  Expressive models read a short English cue in square brackets and don't say
+  it (ElevenLabs v3 and v4, Irodori v5, Fish); Gemini's cues are in angle
+  brackets, the one exception (`gemini` in the model ref). ElevenLabs
+  multilingual v2 and older say it aloud, and OpenAI's speech models take only
+  `instructions` and shut down 6 January 2027: both are let go. The mood is the
+  face's portrait's (`swimsuit-shy` is `shy`), looked up by the face's name,
+  never read from it; an unknown face gives no mood. Nothing is sent as
+  `instructions`.
 
 ## Profiles
 
@@ -150,8 +154,9 @@ voice, text, style and the language it was translated into. The system agent's
 The character Voice tab, top to bottom: their voice (hear it; a menu removes it,
 after asking), one field that finds one of the model's voices or takes a pasted
 library id or link, recording and words where the model takes them, then
-speaking style and a test line with moods (their faces' moods, else a few
-defaults).
+speaking style (its note says whether the voice in use takes it: a recording or
+a designed voice doesn't) and a test line with moods (their faces' moods, else a
+few defaults).
 
 ## Provider addresses
 

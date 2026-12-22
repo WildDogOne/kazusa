@@ -330,6 +330,141 @@ describe("Brain slots", () => {
     expect(h.deliveries[1].ids).toEqual(["first", "second"]);
   });
 
+  it.each([
+    { answerPlayersFirst: true, order: ["dave", "carol", "alice"] },
+    { answerPlayersFirst: false, order: ["alice", "carol", "dave"] },
+  ])(
+    "answers players first: $answerPlayersFirst",
+    async ({ answerPlayersFirst, order }) => {
+      const h = setupWake({ maxConcurrentBrains: 1, answerPlayersFirst });
+      const finish: (() => void)[] = [];
+      h.deliver.mockImplementation(async (delivery, lifecycle) => {
+        h.deliveries.push(structuredClone(delivery));
+        await lifecycle.onAdopted();
+        await new Promise<void>((resolve) => finish.push(resolve));
+      });
+      const says = async (
+        agentId: string,
+        player?: { readonly oneToOne: boolean },
+      ): Promise<void> => {
+        await h.router.receive(agentId, {
+          ...stimulus(`to-${agentId}`),
+          sessionKey: `agent:${agentId}:chat:group:lounge`,
+          ...(player ? { byPlayer: true, ...player } : {}),
+        });
+        await vi.waitFor(() =>
+          expect(
+            h.deliveries.some((sent) => sent.agentId === agentId) ||
+              h.snapshot(agentId).pending[0]?.action,
+          ).toBeTruthy(),
+        );
+      };
+      await says("bob");
+      await says("alice");
+      await says("carol", { oneToOne: false });
+      await says("dave", { oneToOne: true });
+      for (let turn = 1; turn <= order.length; turn++) {
+        finish[turn - 1]();
+        await vi.waitFor(() => expect(h.deliveries).toHaveLength(turn + 1));
+      }
+      expect(h.deliveries.map((sent) => sent.agentId)).toEqual([
+        "bob",
+        ...order,
+      ]);
+    },
+  );
+
+  it("keeps a player's line in the turn when more is waiting than fits", async () => {
+    const h = setupWake({ maxConcurrentBrains: 1, maxBatchSize: 2 });
+    let finishBob = (): void => {};
+    h.deliver.mockImplementationOnce(async (delivery, lifecycle) => {
+      h.deliveries.push(structuredClone(delivery));
+      await lifecycle.onAdopted();
+      await new Promise<void>((resolve) => {
+        finishBob = resolve;
+      });
+    });
+    await h.router.receive("bob", {
+      ...stimulus("bob-1"),
+      sessionKey: "agent:bob:tasks",
+    });
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+    for (const id of ["first", "second", "third"])
+      await h.router.receive("alice", stimulus(id));
+    await h.router.receive("alice", {
+      ...stimulus("player"),
+      byPlayer: true,
+      oneToOne: true,
+    });
+    await vi.waitFor(() =>
+      expect(h.snapshot().pending.map((item) => Boolean(item.action))).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]),
+    );
+
+    finishBob();
+    await vi.waitFor(() =>
+      expect(h.deliveries[1]?.ids).toEqual(["first", "player"]),
+    );
+  });
+
+  it("keeps a player's line in the turn when newer lines are being judged", async () => {
+    const h = setupWake({ maxConcurrentBrains: 1, maxBatchSize: 2 });
+    let finishBob = (): void => {};
+    h.deliver.mockImplementationOnce(async (delivery, lifecycle) => {
+      h.deliveries.push(structuredClone(delivery));
+      await lifecycle.onAdopted();
+      await new Promise<void>((resolve) => {
+        finishBob = resolve;
+      });
+    });
+    await h.router.receive("bob", {
+      ...stimulus("bob-1"),
+      sessionKey: "agent:bob:tasks",
+    });
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+    await h.router.receive("alice", {
+      ...stimulus("player"),
+      byPlayer: true,
+      oneToOne: true,
+    });
+    await vi.waitFor(() =>
+      expect(h.snapshot().pending[0]?.action).toBe("QUEUE_NEXT"),
+    );
+
+    // Two more arrive, and her place opens while she is still judging them.
+    const judge = h.evaluateDecision.getMockImplementation();
+    let judged = (): void => {};
+    const judging = new Promise<void>((resolve) => {
+      judged = resolve;
+    });
+    h.evaluateDecision.mockImplementation(async (...args) => {
+      await judging;
+      return await judge!(...args);
+    });
+    const calls = h.evaluateDecision.mock.calls.length;
+    const arriving = [
+      h.router.receive("alice", stimulus("fourth")),
+      h.router.receive("alice", stimulus("fifth")),
+    ];
+    await vi.waitFor(() =>
+      expect(h.evaluateDecision.mock.calls.length).toBeGreaterThan(calls),
+    );
+    finishBob();
+    judged();
+    await Promise.all(arriving);
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(2));
+    expect(h.deliveries[1].ids).toContain("player");
+    expect(h.deliveries[1].ids).toHaveLength(2);
+    // The one left out keeps what was decided of it.
+    expect(h.snapshot().pending.map((item) => item.action)).toContain(
+      "QUEUE_NEXT",
+    );
+  });
+
   it("gives the slot back when there is nothing to hand over", async () => {
     const slots = new BrainSlots();
     expect(slots.acquire("a", 1, () => {})).toBe(true);

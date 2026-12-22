@@ -1,6 +1,7 @@
 import {
   MessagesResponseSchema,
   ObservedChatsResponseSchema,
+  type ChatType,
   type MessagesResponse,
   type ObservedChat,
   type ObservedChatsResponse,
@@ -17,6 +18,7 @@ export const OBSERVED_MESSAGES_KEY = "kazusa/observe/messages";
  * found by that query, as the server can't read names.
  */
 export interface ObservedTextsFilter {
+  readonly kind?: Exclude<ChatType, "huddle">;
   readonly member?: string;
   readonly anyOf?: readonly string[];
   readonly query?: string;
@@ -45,8 +47,9 @@ export function textsFilterKey(filter: ObservedTextsFilter): string {
   const named = filter.named?.length ? [...filter.named].sort() : undefined;
   const anyOf = filter.anyOf ? [...filter.anyOf].sort() : undefined;
   const query = filter.query?.trim() || undefined;
-  if (!filter.member && !anyOf && !query) return "";
+  if (!filter.kind && !filter.member && !anyOf && !query) return "";
   return JSON.stringify({
+    kind: filter.kind,
     member: filter.member,
     anyOf,
     query,
@@ -83,6 +86,7 @@ export function textsFilterOfCacheKey(key: string): string | undefined {
 }
 
 const filterParams = (filter: ObservedTextsFilter) => ({
+  kind: filter.kind,
   member: filter.member,
   anyOf: filter.anyOf?.length ? filter.anyOf.join(",") : undefined,
   query: filter.query?.trim() || undefined,

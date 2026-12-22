@@ -16,7 +16,8 @@ import { contextSettings, contextSettingsBase } from "./settings.ts";
 /**
  * Serves the world's and each character's context settings (`GET
  * /kazusa/context/settings[?agentId=]`, `POST /kazusa/context/settings/save`).
- * A world save of how many think at once applies to the queue at once.
+ * A world save of how many think at once applies to the queue at once; of
+ * whether answering players comes first, to whoever joins it from then on.
  */
 export function registerContextHttp(api: OpenClawPluginApi): void {
   const route = createRouteRegistrar(api);
@@ -67,12 +68,14 @@ export function registerContextHttp(api: OpenClawPluginApi): void {
       return;
     }
     const saved = await settings.save(overrides, agentId);
-    // Those waiting for a turn get one now if the limit went up.
-    if (agentId === undefined)
+    if (agentId === undefined) {
+      sharedBrainSlots().choosePlayersFirst(saved.answerPlayersFirst);
+      // Those waiting for a turn get one now if the limit went up.
       sharedBrainSlots().choose(
         saved.maxConcurrentBrains,
         base().maxConcurrentBrains,
       );
+    }
     sendJson(res, 200, await read(agentId));
   });
 }

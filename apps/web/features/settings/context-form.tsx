@@ -37,6 +37,7 @@ const FormSchema = z
     peopleLimit: whole(0, 200, "characters"),
     placesLimit: whole(0, 50, "places"),
     maxConcurrentBrains: whole(1, 200, "characters"),
+    answerPlayersFirst: z.boolean(),
   })
   .superRefine((values, ctx) => {
     if (!values.contextUnlimited) {
@@ -53,7 +54,7 @@ const FormSchema = z
 
 type FormValues = z.infer<typeof FormSchema>;
 type FieldName = keyof FormValues;
-type SwitchName = "contextUnlimited";
+type SwitchName = "contextUnlimited" | "answerPlayersFirst";
 type NumberName = Exclude<FieldName, SwitchName>;
 type DraftValues = {
   [K in FieldName]: K extends NumberName ? number | null : boolean;
@@ -66,6 +67,7 @@ const SETTING_OF: Record<FieldName, SettingKey> = {
   peopleLimit: "peopleLimit",
   placesLimit: "placesLimit",
   maxConcurrentBrains: "maxConcurrentBrains",
+  answerPlayersFirst: "answerPlayersFirst",
 };
 
 export const SETTING_LABELS: Record<SettingKey, string> = {
@@ -74,6 +76,7 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   peopleLimit: "Characters",
   placesLimit: "Places",
   maxConcurrentBrains: "Thinking at once",
+  answerPlayersFirst: "Answer players first",
 };
 
 const NUMBERS: Record<
@@ -133,6 +136,8 @@ export function describeSetting(
       return `${value} places`;
     case "maxConcurrentBrains":
       return `${value} at once`;
+    case "answerPlayersFirst":
+      return value ? "On" : "Off";
     case "maxContextTokens":
       if (value === "unlimited") return "The model's whole window";
       return `${numbers.format(Number(value))} tokens`;
@@ -153,6 +158,7 @@ function valuesOf(settings: ContextConfig): FormValues {
     peopleLimit: settings.peopleLimit,
     placesLimit: settings.placesLimit,
     maxConcurrentBrains: settings.maxConcurrentBrains,
+    answerPlayersFirst: settings.answerPlayersFirst,
   };
 }
 
@@ -165,6 +171,7 @@ function settingsOf(values: FormValues): ContextConfig {
     peopleLimit: values.peopleLimit,
     placesLimit: values.placesLimit,
     maxConcurrentBrains: values.maxConcurrentBrains,
+    answerPlayersFirst: values.answerPlayersFirst,
   };
 }
 
@@ -426,9 +433,17 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
       {draft.character ? null : (
         <SettingsSection
           title="Model requests"
-          description="Each thinking character waits on one chat model request at a time, so this limits requests in flight. When every place is taken, characters line up in the order they asked, and what reaches them while they wait joins the turn they then take. Quick checks on whether to respond aren't counted."
+          description="Each thinking character waits on one chat model request at a time, so this limits requests in flight. When every place is taken, characters wait in line, and what reaches them while they wait joins the turn they then take. Quick checks on whether to respond aren't counted."
         >
-          <NumberSetting draft={draft} name="maxConcurrentBrains" />
+          <div className="flex flex-col gap-4">
+            <NumberSetting draft={draft} name="maxConcurrentBrains" />
+            <SwitchRow
+              label={SETTING_LABELS.answerPlayersFirst}
+              hint="Characters replying to you or another player get a head start in line, a longer one when it's one-to-one. Off, everyone goes in the order they asked. Those already in line keep their place."
+              checked={draft.values.answerPlayersFirst}
+              onCheckedChange={(on) => draft.update("answerPlayersFirst", on)}
+            />
+          </div>
         </SettingsSection>
       )}
     </>

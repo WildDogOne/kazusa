@@ -67,7 +67,7 @@ import { createScrollAreaController, ScrollFeed } from "@/ui/scroll-log";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { Chronicle, ChronicleDay, ChroniclePhase } from "@/ui/timeline";
 import { NO_FAVORITES } from "../characters/favorites";
-import { BurstRow, EventRow } from "./event-row";
+import { BurstRow, EventRow, HeardRow } from "./event-row";
 import { timelineFilterParsers } from "./search-params";
 import { PaneListButton } from "@/ui/pane-nav";
 
@@ -186,7 +186,18 @@ export function TimelineStage() {
     [unpaused, query, names],
   );
 
-  const rows = useMemo(() => buildChronicle(filtered), [filtered]);
+  // A search shows what it found, whoever said it.
+  const searching = query.trim().length > 0;
+  const { previousActors } = timeline;
+  const following = useMemo(
+    () =>
+      searching ? undefined : new Set([...actors, ...(previousActors ?? [])]),
+    [searching, actors, previousActors],
+  );
+  const rows = useMemo(
+    () => buildChronicle(filtered, following),
+    [filtered, following],
+  );
 
   const handleScroll = useCallback(
     (event: React.UIEvent<HTMLDivElement>) => {
@@ -223,7 +234,7 @@ export function TimelineStage() {
     );
   }, [watchOnly, actorParam, characters, pageName]);
 
-  const following = watchOnly
+  const followingLabel = watchOnly
     ? "Favorites"
     : matchedGroup
       ? matchedGroup
@@ -256,9 +267,9 @@ export function TimelineStage() {
               Paused
             </span>
           ) : null}
-          {following ? (
+          {followingLabel ? (
             <span className="min-w-0 truncate rounded-full bg-ui-tint px-2.5 py-0.5 text-xs font-bold text-ui-ink">
-              {following}
+              {followingLabel}
             </span>
           ) : null}
           <PaneListButton className="ms-auto" />
@@ -328,7 +339,7 @@ export function TimelineStage() {
           />
         ) : timeline.isLoading ? (
           <TimelineSkeleton />
-        ) : timeline.error ? (
+        ) : timeline.error && timeline.events.length === 0 ? (
           <div className="m-auto max-w-96 p-6">
             <Note>
               {`Couldn't load the timeline: ${timeline.error.message}`}
@@ -342,6 +353,7 @@ export function TimelineStage() {
               watchOnly={watchOnly}
               watchlistCount={watchlist.length}
               hasMore={timeline.hasMore}
+              error={timeline.error}
               isLoadingMore={timeline.isLoadingMore}
               onLoadMore={() => void timeline.loadMore()}
               onReset={() =>
@@ -413,7 +425,19 @@ export function TimelineStage() {
                       label={row.label}
                       chatId={row.chatId}
                       events={row.events}
+                      following={following}
                       enter={isNew}
+                    />
+                  );
+                }
+                if (row.type === "heard") {
+                  return (
+                    <HeardRow
+                      key={row.key}
+                      events={row.events}
+                      enter={
+                        openedSeq !== null && row.events[0].seq > openedSeq
+                      }
                     />
                   );
                 }
@@ -430,7 +454,21 @@ export function TimelineStage() {
             </Chronicle>
 
             <footer className="flex flex-col items-center gap-2 px-5 pt-6 pb-8 text-center">
-              {timeline.hasMore ? (
+              {timeline.error ? (
+                <>
+                  <p className="text-xs font-semibold text-ui-soft">
+                    {`Couldn't load earlier events: ${timeline.error.message}`}
+                  </p>
+                  <Button
+                    tone="soft"
+                    size="sm"
+                    pending={timeline.isLoadingMore}
+                    onClick={() => void timeline.loadMore()}
+                  >
+                    Try again
+                  </Button>
+                </>
+              ) : timeline.hasMore ? (
                 <Button
                   tone="soft"
                   size="sm"
@@ -579,6 +617,7 @@ function EmptyChronicle({
   watchOnly,
   watchlistCount,
   hasMore,
+  error,
   isLoadingMore,
   onLoadMore,
   onReset,
@@ -588,6 +627,7 @@ function EmptyChronicle({
   watchOnly: boolean;
   watchlistCount: number;
   hasMore: boolean;
+  error?: Error;
   isLoadingMore: boolean;
   onLoadMore: () => void;
   onReset: () => void;
@@ -606,14 +646,14 @@ function EmptyChronicle({
           title={`Nothing matches “${query.trim()}”`}
           action={
             <div className="flex flex-wrap justify-center gap-2 pt-1">
-              {hasMore ? (
+              {hasMore || error ? (
                 <Button
                   tone="soft"
                   size="sm"
                   pending={isLoadingMore}
                   onClick={onLoadMore}
                 >
-                  Search earlier events
+                  {error ? "Try again" : "Search earlier events"}
                 </Button>
               ) : null}
               <Button tone="primary" size="sm" onClick={onReset}>
@@ -622,7 +662,9 @@ function EmptyChronicle({
             </div>
           }
         >
-          Search checks loaded events. Try another word or load earlier history.
+          {error
+            ? `Couldn't load earlier events: ${error.message}`
+            : "Search checks loaded events. Try another word or load earlier history."}
         </EmptySeats>
       </div>
     );

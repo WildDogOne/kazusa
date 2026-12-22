@@ -1,11 +1,13 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
+  CUSTOM_PROVIDER_IDS,
   MODEL_OFF,
   EmbeddingModelSelectPayloadSchema,
   type EmbeddingModelOption,
   type EmbeddingModelsResponse,
 } from "@kazusa/client";
 import { preferred, type ModelsConfig } from "../models/config.ts";
+import { customModels } from "../providers/custom.ts";
 import { providerKeyConfigured } from "../providers/keys.ts";
 import type { ModelSelectionStore } from "../models/selection.ts";
 import {
@@ -147,12 +149,28 @@ export function registerEmbeddingModels(
     readonly fillIn: () => void;
     /** Whether the provider has a key right now. */
     readonly keyConfigured?: (provider: string) => boolean;
+    /** Memory search models on players' own providers. */
+    readonly custom?: () => ReturnType<typeof customModels>;
   },
 ): EmbeddingModels {
-  const choices = (): EmbeddingChoice[] =>
-    EMBEDDING_MODELS.some((choice) => refOf(choice) === refOf(deps.configured))
-      ? [...EMBEDDING_MODELS]
-      : [...EMBEDDING_MODELS, deps.configured];
+  const own = deps.custom ?? (() => customModels("memory"));
+  const choices = (): EmbeddingChoice[] => [
+    ...EMBEDDING_MODELS,
+    ...(EMBEDDING_MODELS.some(
+      (choice) => refOf(choice) === refOf(deps.configured),
+    )
+      ? []
+      : [deps.configured]),
+    // Filed by server too: a model id there is whatever its owner called it,
+    // like `default`, so two servers' may be different models.
+    ...own().map(({ provider, id, name, address }) => ({
+      provider,
+      model: id,
+      name,
+      baseUrl: address,
+      vectors: `${id}@${address}`,
+    })),
+  ];
   const keyConfigured =
     deps.keyConfigured ??
     ((provider: string) => providerKeyConfigured(api, provider));
@@ -160,17 +178,21 @@ export function registerEmbeddingModels(
     keyConfigured(choice.provider);
   const unpicked = (): EmbeddingChoice => {
     const { configured } = deps;
-    const own = !EMBEDDING_MODELS.some(
+    const byHand = !EMBEDDING_MODELS.some(
       (choice) => refOf(choice) === refOf(configured),
     );
-    if (own && usable(configured)) return configured;
+    if (byHand && usable(configured)) return configured;
+    const ready = choices().filter(usable);
     return (
       preferred(
-        choices().filter(usable),
+        ready,
         deps.config.embedding,
         deps.config.providers,
         (choice) => ({ ...choice, id: choice.model }),
-      ) ?? configured
+      ) ??
+      // A player who adds a memory search model means it to be used.
+      ready.find((choice) => CUSTOM_PROVIDER_IDS.includes(choice.provider)) ??
+      configured
     );
   };
   const current = async (): Promise<EmbeddingChoice | undefined> => {

@@ -21,12 +21,12 @@ const scopeKey = (agentId?: string): string =>
   agentId === undefined ? WORLD_KEY : `agent:${agentId}`;
 
 /** The world's alone: one queue for the whole cast. */
-const WORLD_ONLY = ["maxConcurrentBrains"] as const;
+const WORLD_ONLY = ["maxConcurrentBrains", "answerPlayersFirst"] as const;
 
 /**
  * The settings a scope can choose, as the plugin config sets them: the context
  * engine's, memory's and location's parts of a turn, and Perception's limit on
- * brains thinking at once.
+ * brains thinking at once and who goes first.
  */
 export function contextSettingsBase(
   pluginConfig: OpenClawPluginApi["pluginConfig"],
@@ -34,14 +34,15 @@ export function contextSettingsBase(
   const config = pluginConfig ?? {};
   const context = CONTEXT_ENGINE_CONFIG.parse(config.contextEngine ?? {});
   const memory = MEMORY_CONFIG.parse(config.memory ?? {});
+  const perception = PERCEPTION_CONFIG.parse(config.perception ?? {});
   const location = LOCATION_CONFIG.parse(config.location ?? {});
   return {
     maxContextTokens: context.maxContextTokens,
     onYourMindTokens: memory.maxTokens,
     peopleLimit: memory.rosterLimit,
     placesLimit: location.listLimit,
-    maxConcurrentBrains: PERCEPTION_CONFIG.parse(config.perception ?? {})
-      .maxConcurrentBrains,
+    maxConcurrentBrains: perception.maxConcurrentBrains,
+    answerPlayersFirst: perception.answerPlayersFirst,
   };
 }
 

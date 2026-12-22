@@ -11,12 +11,10 @@ import {
   isAllowedHost,
   resolveViewer,
 } from "../../../lib/auth/access";
+import { readGateway } from "../../../lib/proxy/gateway-fetch";
 import { readShared } from "../../../lib/proxy/visitor-read";
-import {
-  noteEvent,
-  watchEvents,
-  worldChanges,
-} from "../../../lib/proxy/world-changes";
+import { readInTurn } from "../../../lib/proxy/visitor-turns";
+import { noteEvent, watchEvents } from "../../../lib/proxy/world-changes";
 import { isSameOrigin } from "../../../lib/same-origin";
 
 /**
@@ -96,10 +94,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
     !PASSED_THROUGH.has(route)
   ) {
     try {
-      const answer = await readShared(
-        `${route}${target.search}`,
-        worldChanges(),
-      );
+      const answer = await readInTurn(`${route}${target.search}`, readShared);
       return new Response(answer.body, {
         status: answer.status,
         headers: {
@@ -124,7 +119,8 @@ async function forward(request: Request, context: Context): Promise<Response> {
     body = bytes;
   } else if (method === "POST") body = await request.text();
   try {
-    const response = await fetch(target, {
+    const ask = method === "GET" ? readGateway : fetch;
+    const response = await ask(target, {
       method,
       headers,
       cache: "no-store",

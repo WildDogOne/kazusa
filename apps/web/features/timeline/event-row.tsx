@@ -4,6 +4,7 @@ import type { JournalEvent } from "@kazusa/client";
 import {
   BanIcon,
   ClockIcon,
+  EarIcon,
   EyeIcon,
   MessageSquareDashedIcon,
   MessageSquareTextIcon,
@@ -17,6 +18,7 @@ import { Fragment, memo, type ReactNode } from "react";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSources } from "@/lib/source/provider";
 import { taskIcon, taskLabel } from "@/lib/state/task-icon";
+import type { MessageSentEvent } from "@/lib/timeline/chronicle";
 import { TaskChip } from "../entities/task-chip";
 import {
   formatSimDuration,
@@ -26,6 +28,7 @@ import {
 } from "@/lib/time/sim";
 import { AvatarStack } from "@/ui/avatar";
 import { ClampText } from "@/ui/clamp-text";
+import { cx } from "@/ui/cx";
 import {
   ChronicleEntry,
   ChronicleMilestone,
@@ -604,17 +607,110 @@ export const EventRow = memo(function EventRow({
   );
 });
 
+/** One line of a conversation: when, who, and what they said. */
+function SaidLine({
+  event,
+  named = true,
+  own = false,
+}: {
+  event: MessageSentEvent;
+  /** Whether to say who: not when the row's title already does. */
+  named?: boolean;
+  /** Said by someone followed: the text itself, not context. */
+  own?: boolean;
+}) {
+  const { text, isAction } = formatMessagePreview(event.payload.preview);
+  return (
+    <div className="flex items-baseline gap-2">
+      <span className="shrink-0 text-xs font-semibold text-ui-soft tabular-nums">
+        {formatSimTime(event.simTime)}
+      </span>
+      <p className="min-w-0 flex-1 text-pretty">
+        {named ? (
+          <CharacterChip
+            id={event.payload.senderId}
+            showAvatar={false}
+            className="-ms-1 me-1 align-baseline"
+          />
+        ) : null}
+        <span
+          className={cx(
+            own ? "text-ui-ink" : "text-ui-soft",
+            isAction && "italic",
+          )}
+        >
+          {text}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** Chats the people followed took in without a word of their own. */
+export const HeardRow = memo(function HeardRow({
+  events,
+  enter = false,
+}: {
+  events: readonly MessageSentEvent[];
+  enter?: boolean;
+}) {
+  const newest = events[0];
+  const chatIds = [
+    ...new Set(events.flatMap((event) => (event.chatId ? [event.chatId] : []))),
+  ];
+  const count = events.length === 1 ? "1 message" : `${events.length} messages`;
+  return (
+    <ChronicleEntry
+      value={`heard-${events[events.length - 1].seq}`}
+      time={formatSimTime(newest.simTime)}
+      dateTime={new Date(newest.simTime).toISOString()}
+      icon={<EarIcon aria-hidden />}
+      variant="quiet"
+      enter={enter}
+      title={
+        <span className="text-ui-soft">
+          {chatIds.length > 1
+            ? `Others talked in ${chatIds.length} chats`
+            : "Others talked"}
+        </span>
+      }
+      trailing={
+        chatIds.length === 1 ? (
+          <OpenConversationButton chatId={chatIds[0]} />
+        ) : null
+      }
+      description={
+        <ChronicleMore summary={`Show ${count}`}>
+          {events.map((event, index) => (
+            <Fragment key={event.seq}>
+              {event.chatId && event.chatId !== events[index - 1]?.chatId ? (
+                <div>
+                  <ChatChip id={event.chatId} />
+                </div>
+              ) : null}
+              <SaidLine event={event} />
+            </Fragment>
+          ))}
+        </ChronicleMore>
+      }
+    />
+  );
+});
+
 export const BurstRow = memo(function BurstRow({
   category,
   label,
   chatId,
   events,
+  following,
   enter = false,
 }: {
   category: "task" | "message";
   label: string;
   chatId?: string;
   events: readonly JournalEvent[];
+  /** Who is followed: what they said shows without unfolding. */
+  following?: ReadonlySet<string>;
   enter?: boolean;
 }) {
   const { byId } = useCharacters();
@@ -650,9 +746,12 @@ export const BurstRow = memo(function BurstRow({
   );
 
   if (category === "message" && chatId) {
+    const said = events.filter((event) => event.kind === "message.sent");
+    const own = said.filter((event) => following?.has(event.payload.senderId));
+    const speakers = new Set(own.map((event) => event.payload.senderId));
     return (
       <ChronicleEntry
-        value={`burst-${newest.seq}`}
+        value={`burst-${events[events.length - 1].seq}`}
         time={time}
         dateTime={dateTime}
         icon={<MessageSquareTextIcon aria-hidden />}
@@ -661,30 +760,46 @@ export const BurstRow = memo(function BurstRow({
         title={
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {avatars}
+            {speakers.size === 1 ? (
+              <>
+                <CharacterChip
+                  id={own[0].payload.senderId}
+                  showAvatar={false}
+                />
+                <span className="text-ui-soft">in</span>
+              </>
+            ) : null}
             <ChatChip id={chatId} />
           </span>
         }
-        trailing={<OpenConversationButton chatId={chatId} />}
+        trailing={
+          <OpenConversationButton
+            chatId={chatId}
+            messageId={own[0]?.payload.messageId}
+          />
+        }
         description={
-          <ChronicleMore summary="Show conversation">
-            {events.map((event) =>
-              event.kind === "message.sent" ? (
-                <div key={event.seq} className="flex items-baseline gap-2">
-                  <span className="shrink-0 text-xs font-semibold tabular-nums">
-                    {formatSimTime(event.simTime)}
-                  </span>
-                  <p className="min-w-0 flex-1 text-pretty">
-                    <CharacterChip
-                      id={event.payload.senderId}
-                      showAvatar={false}
-                      className="-ms-1 me-1 align-baseline"
-                    />
-                    <PreviewLine preview={event.payload.preview} />
-                  </p>
-                </div>
-              ) : null,
-            )}
-          </ChronicleMore>
+          <>
+            {own.length > 0 ? (
+              <div className="flex flex-col gap-1 text-[0.8125rem] leading-relaxed">
+                {own.map((event) => (
+                  <SaidLine
+                    key={event.seq}
+                    event={event}
+                    named={speakers.size > 1}
+                    own
+                  />
+                ))}
+              </div>
+            ) : null}
+            {own.length < said.length ? (
+              <ChronicleMore summary="Show conversation">
+                {said.map((event) => (
+                  <SaidLine key={event.seq} event={event} />
+                ))}
+              </ChronicleMore>
+            ) : null}
+          </>
         }
       />
     );
@@ -695,7 +810,7 @@ export const BurstRow = memo(function BurstRow({
 
   return (
     <ChronicleEntry
-      value={`burst-${newest.seq}`}
+      value={`burst-${events[events.length - 1].seq}`}
       time={time}
       dateTime={dateTime}
       icon={<Icon aria-hidden />}

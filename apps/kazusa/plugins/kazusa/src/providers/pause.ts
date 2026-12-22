@@ -62,7 +62,8 @@ export function problemOf(
 }
 
 /** The id OpenClaw keeps a key written into `openclaw.json` under. */
-const inlineKeyId = (provider: string): string => `inline-api-key:${provider}`;
+export const inlineKeyId = (provider: string): string =>
+  `inline-api-key:${provider}`;
 
 /**
  * Why `provider` can't serve the world, when every key it has is set aside for

@@ -25,7 +25,7 @@ function isAgentModelsKey(key: unknown): boolean {
  * What follows the world's chat model: characters without their own, and the
  * picture model when it falls back to the world's.
  */
-function followsWorldKey(key: unknown): boolean {
+export function followsWorldKey(key: unknown): boolean {
   return (
     isAgentModelsKey(key) ||
     (Array.isArray(key) && key[0] === PICTURE_MODELS_KEY)

@@ -175,6 +175,28 @@ describe("Kazusa browser proxy", () => {
     expect(upstream).toHaveBeenCalledTimes(1);
   });
 
+  it("asks again when the Gateway closed the connection, but never writes twice", async () => {
+    const closed = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("read ECONNRESET"), {
+        code: "ECONNRESET",
+      }),
+    });
+    upstream.mockRejectedValueOnce(closed);
+    upstream.mockResolvedValueOnce(new Response('{"events":[]}'));
+    const read = await call("timeline?limit=5");
+    expect(read.status).toBe(200);
+    expect(await read.json()).toEqual({ events: [] });
+    expect(upstream).toHaveBeenCalledTimes(2);
+
+    vi.stubEnv("KAZUSA_AUTH_MODE", "local");
+    const local = "http://localhost:3000";
+    upstream.mockReset();
+    upstream.mockRejectedValue(closed);
+    const write = await call("clock", "POST", { origin: local }, local);
+    expect(write.status).toBe(502);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
   it("never holds the world's clock, a stream or a picture", async () => {
     upstream.mockImplementation(async () => new Response("{}"));
     for (const path of ["world", "avatar?id=a", "portrait?id=a&name=b"])

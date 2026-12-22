@@ -122,6 +122,23 @@ export function openModelStore(
   );
 }
 
+/** The providers of every model picked, for the world or a character. */
+export async function pickedProviders(
+  store: Pick<StateStore<ModelSelection>, "entries">,
+): Promise<ReadonlySet<string>> {
+  return new Set(
+    (await store.entries())
+      .flatMap(({ value }) => [
+        value.model,
+        value.decision,
+        value.embedding,
+        value.picture,
+        value.translation,
+      ])
+      .flatMap((ref) => splitModelRef(ref ?? "")?.provider ?? []),
+  );
+}
+
 /** `venice/qwen3-235b` → `{ provider: "venice", model: "qwen3-235b" }`. */
 export function splitModelRef(
   ref: string,

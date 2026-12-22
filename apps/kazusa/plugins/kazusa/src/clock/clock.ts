@@ -16,6 +16,8 @@ export interface ClockCell {
   speed: number;
   /** Why the world paused itself; cleared when time runs again. */
   hold?: ClockHold;
+  /** Time has run, or been skipped forward, at least once. */
+  ran?: boolean;
   initPromise?: Promise<void>;
   readonly listeners: Set<ClockChangeListener>;
 }
@@ -50,6 +52,8 @@ export class Clock {
   private readonly store: ClockStore;
   private readonly cell: ClockCell;
   private readonly startPaused: boolean;
+  /** Where the world's time begins, when its config says. */
+  private readonly start: number | undefined;
 
   constructor(options: ClockOptions) {
     if (options.defaultSpeed !== undefined && options.defaultSpeed < 0) {
@@ -60,6 +64,12 @@ export class Clock {
 
     this.store = options.store;
     this.startPaused = options.startPaused ?? false;
+    this.start =
+      typeof options.initialTime === "number"
+        ? options.initialTime
+        : options.initialTime
+          ? new Date(options.initialTime).getTime()
+          : undefined;
     this.cell = options.cell ?? {
       simTime: 0,
       anchorTime: 0,
@@ -86,6 +96,8 @@ export class Clock {
           if (loaded) {
             cell.simTime = loaded.simTime;
             cell.speed = loaded.speed;
+            // A clock kept before `ran` was: running then means it ran.
+            cell.ran = loaded.ran === true || loaded.speed > 0;
             // A loaded save's reason is stale: the provider may be fine now.
             cell.hold =
               loaded.speed === 0 && !this.startPaused ? loaded.hold : undefined;
@@ -122,6 +134,21 @@ export class Clock {
     };
   }
 
+  /**
+   * Whether time has ever run in this world: it runs now, it was kept as having
+   * run, or it has moved past where the world's time begins. A clock kept
+   * before `ran` was, paused, and without a configured start can't tell, and
+   * counts as not run.
+   */
+  hasRun(): boolean {
+    const { simTime, speed } = this.now();
+    return (
+      speed > 0 ||
+      this.cell.ran === true ||
+      (this.start !== undefined && simTime > this.start)
+    );
+  }
+
   onClockChange(listener: ClockChangeListener): () => void {
     this.cell.listeners.add(listener);
     return (): void => {
@@ -140,7 +167,10 @@ export class Clock {
     this.cell.anchorTime = Date.now();
     this.cell.speed = speed;
     // Running again is the owner's answer to whatever paused it.
-    if (speed > 0) this.cell.hold = undefined;
+    if (speed > 0) {
+      this.cell.hold = undefined;
+      this.cell.ran = true;
+    }
     await this.persist();
     return await this.notifyListeners(previous);
   }
@@ -182,6 +212,7 @@ export class Clock {
     const previous = this.now();
     this.cell.simTime = this.time() + Math.round(minutes * 60_000);
     this.cell.anchorTime = Date.now();
+    this.cell.ran = true;
     await this.persist();
     return await this.notifyListeners(previous);
   }
@@ -191,6 +222,7 @@ export class Clock {
       simTime: this.time(),
       speed: this.cell.speed,
       ...(this.cell.hold ? { hold: this.cell.hold } : {}),
+      ...(this.cell.ran || this.cell.speed > 0 ? { ran: true } : {}),
     };
     await this.store.register("primary", record);
   }

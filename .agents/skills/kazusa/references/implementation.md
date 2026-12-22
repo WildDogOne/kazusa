@@ -205,8 +205,9 @@ apps/kazusa/
   Studio) are OpenClaw's bundled plugins, which list a server's live models at
   its usual port once any key is saved; their key may be left empty, which saves
   the word `local` (`LOCAL_KEY`). Not the plugin's own marker, `ollama-local`:
-  as a profile it leaves the models unavailable. Another address is a
-  `models.providers.<id>.baseUrl` in `openclaw.json`, by hand.
+  as a profile it leaves the models unavailable. Another address for one of
+  these (the form's address field) is a `models.providers.<id>.baseUrl` in
+  `openclaw.json`, and writing it reloads every plugin.
   `scripts/plugin-startup.mjs` (`allowNewBundledPlugins`, also called from
   `dev.mjs`) allows a bundled plugin `base.json` allows that the world's
   `openclaw.json` doesn't list yet. A save is kept only if a fresh catalog then
@@ -214,6 +215,24 @@ apps/kazusa/
   back, or none, and the route answers 422 with why. It uses Gateway auth, since
   `models.list` runs as the caller. TypeSafe (Jev only, in no catalog) isn't
   checked.
+- **Players' own providers** are OpenAI-compatible servers added in Settings →
+  Models (`src/providers/custom.ts`): up to eight, `custom-1` to `custom-8`
+  (`CUSTOM_PROVIDER_IDS` in `@kazusa/client`). Each is one auth profile like any
+  key, with its name, address and models as JSON in the profile's
+  `metadata.kazusa`, so adding or changing one reloads nothing (about 0.2 s).
+  OpenClaw only asks a plugin for the catalogs of providers its manifest names,
+  hence the fixed ids and a separate plugin, `kazusa-custom-providers`
+  (`apps/kazusa/plugins/custom-providers`), which reads the profile and gives
+  OpenClaw the chat models. Made-up ids are dropped, and putting them in the
+  Kazusa plugin could reload it. Models have a `use`: `chat` goes through
+  OpenClaw; `memory` joins the embedding choices (`<address>/embeddings`) and
+  `decision` the decision routes (`<address>/systemone`), both read straight
+  from the profile. `customModel` guesses the use from a model's id. `lookUp`
+  asks `<address>/models`, trying `/v1` too; a save is kept only if that
+  answers, though a server without a list may still have its models typed.
+  Decision calls may go to this computer or network for these providers only. A
+  saved key is only ever sent to the server it was saved for, and an id that a
+  pick still names is reused last.
 - **Gateway token**: required even on loopback, because without it any website
   can POST to the Gateway. `scripts/dev.mjs` makes it once, keeps it in that
   `.env`, and hands it to the frontend's proxy. Plugin routes read it from
@@ -230,7 +249,8 @@ apps/kazusa/
   `openrouter/z-ai/glm-5.3-flash` and `zai/glm-5.3-flash`), through the first
   provider in `models.providers` that has it:
   - **Chat**: a pick, else an agent's own model in `openclaw.json`, else the
-    world's starting model (`src/models/starting.ts`), else the configured
+    world's starting model (`src/models/starting.ts`; where none of the list is
+    served, the first model of a provider the player added), else the configured
     primary. Matching needs the catalog, so the starting model is kept in the
     `"models"` store under `starting`, worked out again at `gateway_start`
     (`models.list` through `callGatewayFromCli`, re-read for ~10 s while a new

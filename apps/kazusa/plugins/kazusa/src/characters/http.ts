@@ -177,6 +177,12 @@ export async function resolveCharacterStatus(
           failure: {
             error: brainState.failure.error,
             at: brainState.failure.at,
+            ...(brainState.failure.reason
+              ? { reason: brainState.failure.reason }
+              : {}),
+            ...(brainState.failure.provider
+              ? { provider: brainState.failure.provider }
+              : {}),
           },
         }
       : {}),

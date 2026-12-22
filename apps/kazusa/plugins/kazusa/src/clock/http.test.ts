@@ -1,3 +1,5 @@
+import { Socket } from "node:net";
+import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { registerClockHttp, worldConfigOf } from "./http.ts";
@@ -180,5 +182,56 @@ describe("registerClockHttp", () => {
     };
     expect(await holdSeenBy("owner")).toMatchObject({ problem: "credit" });
     expect(await holdSeenBy("visitor")).toBeUndefined();
+  });
+
+  it("counts a speed above nothing from the client as pressing play", async () => {
+    const routes: Record<
+      string,
+      (req: unknown, res: unknown) => Promise<boolean>
+    > = {};
+    const api = {
+      config: { gateway: { auth: { token: "test-service-token" } } },
+      pluginConfig: { user: { id: "user:test", name: "Tester" } },
+      registerHttpRoute: vi.fn((opts) => {
+        routes[opts.path] = opts.handler;
+      }),
+    } as unknown as OpenClawPluginApi;
+    const clock = new Clock({
+      store: createMockStore() as never,
+      initialTime: 100_000,
+      defaultSpeed: 0,
+    });
+    await clock.init();
+    const onPlay = vi.fn(async () => {});
+    registerClockHttp(api, clock, { onPlay });
+    const setSpeed = async (speed: number): Promise<number> => {
+      let status = 0;
+      await routes["/kazusa/clock"]?.(
+        Object.assign(
+          Readable.from([
+            Buffer.from(JSON.stringify({ action: "set_speed", speed })),
+          ]),
+          {
+            method: "POST",
+            url: "/kazusa/clock",
+            headers: { authorization: "Bearer test-service-token" },
+            socket: new Socket(),
+          },
+        ),
+        {
+          writeHead: (code: number) => {
+            status = code;
+          },
+          setHeader: vi.fn(),
+          end: vi.fn(),
+        },
+      );
+      return status;
+    };
+
+    expect(await setSpeed(0)).toBe(200);
+    expect(onPlay).not.toHaveBeenCalled();
+    expect(await setSpeed(2)).toBe(200);
+    expect(onPlay).toHaveBeenCalledOnce();
   });
 });

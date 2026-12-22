@@ -102,6 +102,13 @@ export function registerTimelineHttp(
     const wants = (kind: JournalKind): boolean =>
       !kindsFilter?.length || kindsFilter.includes(kind);
     const wantsMessages = wants("message.sent");
+    const inWindow = (row: {
+      readonly simTime: number;
+      readonly kind: JournalKind;
+    }): boolean =>
+      wants(row.kind) &&
+      (before === undefined || row.simTime < before) &&
+      (after === undefined || row.simTime > after);
 
     const allAgentIds = castOf(getConfig());
     const targetAgents = actorsFilter
@@ -165,7 +172,7 @@ export function registerTimelineHttp(
       try {
         await loadLedgerJournal(agentId, () => readLedger(agentId));
         for (const row of ledgerJournal(agentId))
-          rawEvents.push({ ...row, actors: [agentId] });
+          if (inWindow(row)) rawEvents.push({ ...row, actors: [agentId] });
       } catch (error: unknown) {
         // Continue querying other agents if one fails, but say why.
         api.logger.warn(
@@ -210,26 +217,22 @@ export function registerTimelineHttp(
       }
     }
 
-    // Apply filtering
-    let filtered = rawEvents;
-    if (kindsFilter?.length) {
-      filtered = filtered.filter((e) => kindsFilter.includes(e.kind));
-    }
-    if (before !== undefined) {
-      filtered = filtered.filter((e) => e.simTime < before);
-    }
-    if (after !== undefined) {
-      filtered = filtered.filter((e) => e.simTime > after);
-    }
-
-    // A row read while the same row was appended is listed twice.
+    // Newest first, and only as far as the page reaches: the ledgers hold the
+    // whole history, and naming every row of it (`journalKey`) costs far more
+    // than the page. Rows of one millisecond stay together, as `seq` orders
+    // them. A row read while the same row was appended is listed twice.
     const unique = new Map<string, RawJournalItem>();
-    for (const e of filtered) {
+    let last = Infinity;
+    for (const e of rawEvents
+      .filter(inWindow)
+      .sort((a, b) => b.simTime - a.simTime)) {
+      const at = Math.floor(e.simTime);
+      if (unique.size > limit && at < last) break;
       const key = journalKey(e);
       if (!unique.has(key)) unique.set(key, e);
+      last = at;
     }
 
-    // Newest first.
     const journalEvents = [...unique.values()]
       .map((e) => withJournalSeq(e))
       .sort((a, b) => b.seq - a.seq) as JournalEvent[];

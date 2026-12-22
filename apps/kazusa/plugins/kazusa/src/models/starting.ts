@@ -1,4 +1,4 @@
-import type { ModelOption } from "@kazusa/client";
+import { CUSTOM_PROVIDER_IDS, type ModelOption } from "@kazusa/client";
 import type { StateStore } from "../state.ts";
 import { preferred, type ModelsConfig } from "./config.ts";
 import type { ModelSelection } from "./selection.ts";
@@ -11,18 +11,24 @@ export type StartingRole = "chat" | "console";
 
 /**
  * The best model of `config[role]` that a provider with a working key serves,
- * as a ref.
+ * as a ref. Where none does, the world starts on the first model of a provider
+ * the player added themself; the console then follows the world.
  */
 export function startingModel(
   models: readonly ModelOption[],
   config: ModelsConfig,
   role: StartingRole = "chat",
 ): string | undefined {
-  return preferred(
-    models.filter((model) => model.available),
+  const available = models.filter((model) => model.available);
+  const best = preferred(
+    available,
     config[role],
     config.providers,
     (model) => model,
+  );
+  if (best || role === "console") return best?.ref;
+  return available.find(({ provider }) =>
+    CUSTOM_PROVIDER_IDS.some((id) => id === provider),
   )?.ref;
 }
 

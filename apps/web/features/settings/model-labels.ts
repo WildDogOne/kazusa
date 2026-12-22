@@ -1,7 +1,8 @@
-import type {
-  ModelOption,
-  ModelProviderStatus,
-  ThinkingLevel,
+import {
+  CUSTOM_PROVIDER_IDS,
+  type ModelOption,
+  type ModelProviderStatus,
+  type ThinkingLevel,
 } from "@kazusa/client";
 import { KazusaApiError } from "@/lib/source/http";
 
@@ -29,7 +30,12 @@ export function modelName(model: ModelOption): string {
 
 export function refName(models: readonly ModelOption[], ref: string): string {
   const model = models.find((option) => option.ref === ref);
-  return model ? modelName(model) : ref;
+  if (model) return modelName(model);
+  // Players never see the ids their own providers are kept under.
+  const slash = ref.indexOf("/");
+  return CUSTOM_PROVIDER_IDS.includes(ref.slice(0, slash))
+    ? ref.slice(slash + 1)
+    : ref;
 }
 
 export function formatContext(tokens: number): string {

@@ -225,6 +225,8 @@ export function registerMessaging(
     readonly observer?: boolean;
     /** Lets people send pictures, described by the world's picture model. */
     readonly pictures?: SentPictures;
+    /** The person at the keyboard sent something. */
+    readonly onSent?: () => Promise<void>;
     /** The outfit word a character wears, or nothing in the usual clothes. */
     readonly wearing?: (agentId: string) => string | undefined;
     /** Where a participant stands, for speaking aloud. */
@@ -1003,6 +1005,7 @@ export function registerMessaging(
       getStatuses: deps.getStatuses,
       ...(deps.observer ? { observer: true } : {}),
       ...(deps.pictures ? { pictures: deps.pictures } : {}),
+      ...(deps.onSent ? { onSent: deps.onSent } : {}),
     },
   );
   return messaging;

@@ -57,6 +57,7 @@ function patch<T>(
 /** The server's filter (`matchesObserved`), for a chat that just moved up. */
 export function matchesTextsFilter(chat: ObservedChat, key: string): boolean {
   const filter = parseTextsFilterKey(key);
+  if (filter.kind && chat.type !== filter.kind) return false;
   if (filter.member && !chat.members.includes(filter.member)) return false;
   if (filter.anyOf && !chat.members.some((id) => filter.anyOf?.includes(id)))
     return false;

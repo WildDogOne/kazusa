@@ -3028,7 +3028,14 @@ export class Messaging {
         senderName: delivery.senderName,
         text: heardAs(delivery.params),
         timestamp: delivery.timestamp,
-        ...(delivery.byPlayer ? { byPlayer: true } : {}),
+        ...(delivery.byPlayer
+          ? {
+              byPlayer: true,
+              oneToOne: delivery.audience.every(
+                (id) => id === delivery.sender || id === copy.agentId,
+              ),
+            }
+          : {}),
       });
       await this.serial.enqueue("messages", async () => {
         await this.updateCopy(delivery, copy, { notified: true });

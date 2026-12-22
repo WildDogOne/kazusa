@@ -8,10 +8,14 @@ import {
   getRuntimeConfigSourceSnapshot,
 } from "openclaw/plugin-sdk/runtime-config-snapshot";
 import {
+  CUSTOM_PROVIDER_IDS,
+  CustomModelsPayloadSchema,
+  CustomProviderPayloadSchema,
   PROVIDERS,
   ProviderKeyPayloadSchema,
   ProviderPausePayloadSchema,
   ProviderRemovePayloadSchema,
+  type CustomModelsResponse,
   type ProviderEntry,
   type ProviderKeySource,
   type ProviderSummary,
@@ -24,7 +28,19 @@ import {
   sendJson,
 } from "../http/helpers.ts";
 import { providerInCatalog } from "../models/http.ts";
-import { modelSelection } from "../models/selection.ts";
+import {
+  modelSelection,
+  openModelStore,
+  pickedProviders,
+} from "../models/selection.ts";
+import {
+  baseUrls,
+  customProviders,
+  lookUp,
+  type CustomProvider,
+  type CustomProviders,
+  type Lookup,
+} from "./custom.ts";
 import { authProfileKeys, type ProviderKeys } from "./keys.ts";
 import { openPauseSetting, type PauseSetting } from "./pause.ts";
 
@@ -54,6 +70,15 @@ export interface ProvidersDeps {
     address: string,
     key: string,
   ) => Promise<string | undefined>;
+  /** The providers the player added. */
+  readonly custom: CustomProviders;
+  /** Providers that the world or a character is set to a model of. */
+  readonly picked: () => Promise<ReadonlySet<string>>;
+  /** Asks an address what it serves. */
+  readonly lookUp: (
+    address: string,
+    key: string | undefined,
+  ) => Promise<Lookup>;
   /** A key for `provider` was saved and kept. */
   readonly saved: (provider: string) => void;
   /** Whether the world pauses itself when a provider stops serving it. */
@@ -63,8 +88,8 @@ export interface ProvidersDeps {
 /**
  * A provider's address, kept where whatever speaks to it reads it: OpenClaw's
  * providers (Ollama, LM Studio, LiteLLM) in `openclaw.json`'s
- * `models.providers.<id>.baseUrl`, a change OpenClaw takes without reloading
- * plugins; Kazusa's own (speech.cpp) in Kazusa's model selection.
+ * `models.providers.<id>.baseUrl`, a change that reloads every plugin (live,
+ * 2026-12-21); Kazusa's own (speech.cpp) in Kazusa's model selection.
  */
 export interface ProviderAddresses {
   readonly read: (entry: ProviderEntry) => Promise<string | undefined>;
@@ -81,6 +106,33 @@ export function normalizeProviderAddress(raw: string): string {
   const url = new URL(/^https?:\/\//.test(text) ? text : `http://${text}`);
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
+
+/**
+ * Whether both addresses mean one API. Its path counts: a proxy may send each
+ * path to a different server.
+ */
+const sameServer = (one: string, other: string): boolean => {
+  try {
+    const known = baseUrls(other);
+    return baseUrls(one).some((url) => known.includes(url));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * An id for a new provider of the player's. One that a character or the world
+ * is still set to comes last, or they would move to the new server unasked.
+ */
+const freeId = (
+  taken: readonly CustomProvider[],
+  picked: ReadonlySet<string>,
+): string | undefined => {
+  const free = CUSTOM_PROVIDER_IDS.filter(
+    (id) => !taken.some((provider) => provider.id === id),
+  );
+  return free.find((id) => !picked.has(id)) ?? free[0];
+};
 
 /** How long a key check waits for the Gateway to ask the provider for models. */
 const DISCOVERY_WAIT_MS = 60_000;
@@ -124,6 +176,24 @@ function summary(
       ? { address: address ?? entry.address, defaultAddress: entry.address }
       : {}),
     ...(entry.speech ? { speech: true } : {}),
+  };
+}
+
+function customSummary(
+  provider: CustomProvider,
+  keys: ProviderKeys,
+): ProviderSummary {
+  const key = keys.read(provider.id);
+  return {
+    id: provider.id,
+    label: provider.label,
+    keyName: "",
+    key: key === undefined ? "none" : "profile",
+    address: provider.address,
+    custom: {
+      models: provider.models,
+      keyed: key !== undefined && key !== LOCAL_KEY,
+    },
   };
 }
 
@@ -205,8 +275,8 @@ export function keyProblem(
 
 /**
  * Addresses as the Gateway keeps them: OpenClaw's providers' in
- * `openclaw.json`, written through the runtime so the Gateway takes them hot;
- * Kazusa's own in its model selection.
+ * `openclaw.json`, written through the runtime so the Gateway takes them
+ * without a restart; Kazusa's own in its model selection.
  */
 export function gatewayAddresses(
   api: OpenClawPluginApi,
@@ -272,6 +342,9 @@ export function registerProvidersHttp(
     addresses:
       overrides.addresses ?? gatewayAddresses(api, () => deps.readConfig()),
     checkOwn: async () => undefined,
+    custom: customProviders,
+    picked: () => pickedProviders(openModelStore(api)),
+    lookUp,
     saved: () => undefined,
     pause: overrides.pause ?? openPauseSetting(api),
     ...overrides,
@@ -400,9 +473,14 @@ export function registerProvidersHttp(
     const entries = availableProviders(config);
     const addresses = await Promise.all(entries.map(addressOf));
     sendJson(res, 200, {
-      providers: entries.map((entry, index) =>
-        summary(config, entry, env, deps.keys, addresses[index]),
-      ),
+      providers: [
+        ...deps.custom
+          .list()
+          .map((provider) => customSummary(provider, deps.keys)),
+        ...entries.map((entry, index) =>
+          summary(config, entry, env, deps.keys, addresses[index]),
+        ),
+      ],
       pauseOnProblem: await deps.pause.read(),
     } satisfies ProvidersResponse);
   });
@@ -461,10 +539,108 @@ export function registerProvidersHttp(
     await respond(res, entry);
   });
 
+  const findCustom = (id: string) =>
+    deps.custom.list().find((provider) => provider.id === id);
+
+  /**
+   * Asks a player's own server, with the key given or else the one saved for
+   * it. A saved key goes only to the server it was given for, so nobody can
+   * have it sent to another address.
+   */
+  const askOwn = async (
+    { address, key: given }: { address: string; key?: string },
+    own: CustomProvider | undefined,
+  ): Promise<{ found: Lookup; key?: string }> => {
+    const saved = own && deps.keys.read(own.id);
+    const key = given || (saved === LOCAL_KEY ? undefined : saved);
+    if (own && key && !given && !sameServer(address, own.address))
+      return {
+        found: { problem: "That's a different server. Enter its API key too." },
+      };
+    return { found: await deps.lookUp(address, key), key };
+  };
+
+  route("providers/custom/models", "POST", async (req, res) => {
+    const payload = CustomModelsPayloadSchema.parse(await readJsonBody(req));
+    const own = payload.provider ? findCustom(payload.provider) : undefined;
+    if (payload.provider && !own) {
+      sendJson(res, 404, { error: `Unknown provider: ${payload.provider}.` });
+      return;
+    }
+    const { found } = await askOwn(payload, own);
+    if ("problem" in found) sendJson(res, 422, { error: found.problem });
+    else sendJson(res, 200, found satisfies CustomModelsResponse);
+  });
+
+  gatewayRoute("providers/custom", "POST", async (req, res) => {
+    const payload = CustomProviderPayloadSchema.parse(await readJsonBody(req));
+    // All of it in turn: a save that read the old key and then waited for the
+    // server would undo a key saved, or a removal made, in the meantime.
+    const saved = await oneAtATime(
+      async (): Promise<CustomProvider | readonly [number, string]> => {
+        const all = deps.custom.list();
+        const own = all.find(({ id }) => id === payload.provider);
+        if (payload.provider && !own)
+          return [404, `Unknown provider: ${payload.provider}.`];
+        const id = own?.id ?? freeId(all, await deps.picked());
+        if (!id)
+          return [
+            409,
+            `You can add ${CUSTOM_PROVIDER_IDS.length} providers of your own. Remove one first.`,
+          ];
+        // Its server has to answer and take the key; what it serves is the
+        // player's to say, since not every server lists its models.
+        const { found, key } = await askOwn(payload, own);
+        if ("problem" in found) return [422, found.problem];
+        const provider: CustomProvider = {
+          id,
+          label: payload.label,
+          address: found.address,
+          models: payload.models,
+        };
+        await deps.custom.save(provider, key ?? LOCAL_KEY);
+        await refreshAuth(deps.call, warn);
+        // The new list shows as soon as this answers.
+        if (
+          [...payload.models, ...(own?.models ?? [])].some(
+            (model) => model.use === "chat",
+          )
+        )
+          await settledCatalog(id).catch((error: unknown) =>
+            warn(`Models of ${provider.label} not read yet: ${String(error)}`),
+          );
+        return provider;
+      },
+    );
+    if (!("id" in saved)) {
+      sendJson(res, saved[0], { error: saved[1] });
+      return;
+    }
+    deps.saved(saved.id);
+    sendJson(
+      res,
+      200,
+      customSummary(saved, deps.keys) satisfies ProviderSummary,
+    );
+  });
+
   route("providers/remove", "POST", async (req, res) => {
     const { provider } = ProviderRemovePayloadSchema.parse(
       await readJsonBody(req),
     );
+    const own = findCustom(provider);
+    if (own) {
+      await oneAtATime(async () => {
+        await deps.keys.remove(own.id, deps.readConfig());
+        await refreshAuth(deps.call, warn);
+      });
+      sendJson(
+        res,
+        200,
+        customSummary(own, deps.keys) satisfies ProviderSummary,
+      );
+      return;
+    }
     const entry = find(provider);
     if (!entry) {
       sendJson(res, 404, { error: `Unknown provider: ${provider}.` });

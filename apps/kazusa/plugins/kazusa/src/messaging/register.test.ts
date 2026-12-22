@@ -1142,6 +1142,20 @@ describe("send_message SDK integration", () => {
       (await list("query=Bobby&named=bob")).chats.map((c) => c.id),
     ).toEqual([theirs.chatId]);
     expect((await list("type=huddle")).chats).toEqual([]);
+    const group = await h.messaging.send("alice", "Alice", {
+      requestId: "study-group",
+      members: ["bob", "user:sensei"],
+      title: "Study",
+      text: "After lunch?",
+    });
+    // The newer group must not take the only slot on a page of DMs.
+    const direct = await list("type=text&kind=direct&limit=1");
+    expect(direct.chats.map((c) => c.id)).toEqual([older.chatId]);
+    expect(direct.hasMore).toBe(true);
+    expect(
+      (await list("kind=group&member=bob")).chats.map((c) => c.id),
+    ).toEqual([group.chatId]);
+    expect((await list("kind=group&query=between")).chats).toEqual([]);
     expect(
       (await list(`ids=${theirs.chatId},nope`)).chats.map((c) => c.id),
     ).toEqual([theirs.chatId]);

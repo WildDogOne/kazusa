@@ -141,7 +141,7 @@ export function CharacterDetail({
         onClose={onClose}
       />
 
-      {failure ? <FailureLine error={failure.error} /> : null}
+      {failure ? <FailureLine failure={failure} /> : null}
 
       <CharacterActions character={character} />
 

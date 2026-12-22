@@ -1,7 +1,23 @@
 "use client";
 
-import { ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon, CloudIcon } from "lucide-react";
 import { Tooltip } from "@/ui/tooltip";
+
+/** Where anyone gets a hosted world of their own. */
+export const KAZUSA_CLOUD = {
+  title: "Kazusa Cloud",
+  href: "https://openrp.ai/kazusa",
+} as const;
+
+/** Kazusa Cloud's mark: a cloud, filled in its colour. */
+export function CloudGlyph({ className = "size-4" }: { className?: string }) {
+  return (
+    <CloudIcon aria-hidden className={`${className} shrink-0 fill-current`} />
+  );
+}
+
+const ROUND_LINK =
+  "grid size-8 place-items-center rounded-full transition-colors hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary";
 
 /** Glyphs from Simple Icons (CC0), 24x24 viewBox. */
 export const SOCIAL_LINKS = [
@@ -59,11 +75,31 @@ export function SocialGlyph({
 
 /**
  * Community links: muted glyphs that light up under the pointer, with the
- * external-link arrow in the tooltip.
+ * external-link arrow in the tooltip. Kazusa Cloud leads, a filled cloud in the
+ * accent (pink), so whoever wants a world like this one finds it.
  */
 export function SocialLinks({ className }: { className?: string }) {
   return (
     <nav aria-label="Community" className={className ?? "flex items-center"}>
+      <Tooltip
+        label={
+          <>
+            <span>Run your own in {KAZUSA_CLOUD.title}</span>
+            <ArrowUpRightIcon aria-hidden className="size-3 opacity-75" />
+          </>
+        }
+        side="bottom"
+      >
+        <a
+          href={KAZUSA_CLOUD.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Run your own in ${KAZUSA_CLOUD.title} (opens in a new tab)`}
+          className={`${ROUND_LINK} text-ui-accent hover:text-ui-accent`}
+        >
+          <CloudGlyph className="size-5" />
+        </a>
+      </Tooltip>
       {SOCIAL_LINKS.map((link) => (
         <Tooltip
           key={link.title}
@@ -80,7 +116,7 @@ export function SocialLinks({ className }: { className?: string }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`${link.title} (opens in a new tab)`}
-            className="grid size-8 place-items-center rounded-full text-ui-soft transition-colors hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
+            className={`${ROUND_LINK} text-ui-soft`}
           >
             <SocialGlyph link={link} />
           </a>

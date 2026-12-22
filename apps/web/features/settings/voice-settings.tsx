@@ -16,7 +16,6 @@ import { useProviderLabel, useProviders } from "@/hooks/use-providers";
 import { VOICE_CAST_KEY } from "@/lib/source/voice/http";
 import { Button } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
-import { ProviderLogo } from "@/ui/provider-logo";
 import { SelectField } from "@/ui/select";
 import {
   Callout,
@@ -26,7 +25,8 @@ import {
   SettingsSection,
 } from "@/ui/settings";
 import { modelName, refName } from "./model-labels";
-import { RoleField } from "./model-pickers";
+import { RoleRow } from "./model-pickers";
+import { ProviderMark } from "./provider-mark";
 import { useOpenSettings } from "./search-params";
 import { Unavailable } from "./unavailable";
 
@@ -108,10 +108,10 @@ function useVoiceModel() {
 }
 
 /**
- * The Models tab's voice models: what speaks lines, and what translates them
+ * The Models tab's voice rows: what speaks lines, and what translates them
  * first. How lines are spoken is the Voice tab's.
  */
-export function VoiceModelSettings() {
+export function VoiceModelRows() {
   const { data, error, select, options, picked } = useVoiceModel();
   const settings = useVoiceSettings();
   const chat = useModels();
@@ -135,44 +135,44 @@ export function VoiceModelSettings() {
   );
 
   return (
-    <SettingsSection title="Voice" description="More settings under Voice.">
-      <div className="flex flex-col gap-5">
-        <RoleField
-          title="Voice model"
-          description="Voices are kept per provider: switching provider can leave characters silent."
-          options={options}
-          current={picked}
-          loading={!data}
-          error={error}
-          onSelect={choose}
-          none={{ label: "None", hint: "Scenes are silent" }}
-          trailing={capabilities}
-          note={
-            data?.problem ? (
-              <p className="text-xs text-ui-danger">{data.problem}</p>
-            ) : null
-          }
-        />
-        <RoleField
-          title="Translation model"
-          description="Used when Voice has a target language."
-          options={translators}
-          current={settings.data?.translationModel}
-          loading={!settings.data || !chat.data}
-          error={settings.error}
-          onSelect={(ref) =>
-            void settings.save({
-              translationModel: ref === MODEL_OFF ? "" : ref,
-            })
-          }
-          none={{
-            label: "World chat model",
-            ...(world && chat.data
-              ? { hint: refName(chat.data.models, world) }
-              : {}),
-          }}
-        />
-      </div>
+    <>
+      <RoleRow
+        title="Voice"
+        model="Voice model"
+        description="Speaks lines aloud. Voices are kept per provider, so a switch can leave characters silent."
+        options={options}
+        current={picked}
+        loading={!data}
+        error={error}
+        onSelect={choose}
+        none={{ label: "None", hint: "Scenes are silent" }}
+        trailing={capabilities}
+        note={
+          data?.problem ? (
+            <p className="text-xs text-ui-danger">{data.problem}</p>
+          ) : null
+        }
+      />
+      <RoleRow
+        title="Translation"
+        model="Translation model"
+        description="Translates lines before they are spoken, when Voice has a target language."
+        options={translators}
+        current={settings.data?.translationModel}
+        loading={!settings.data || !chat.data}
+        error={settings.error}
+        onSelect={(ref) =>
+          void settings.save({
+            translationModel: ref === MODEL_OFF ? "" : ref,
+          })
+        }
+        none={{
+          label: "World chat model",
+          ...(world && chat.data
+            ? { hint: refName(chat.data.models, world) }
+            : {}),
+        }}
+      />
 
       <AlertDialog
         open={pending !== undefined}
@@ -196,7 +196,7 @@ export function VoiceModelSettings() {
           }}
         />
       </AlertDialog>
-    </SettingsSection>
+    </>
   );
 }
 
@@ -287,7 +287,7 @@ export function VoiceSettings() {
           <SettingsRow
             icon={
               provider ? (
-                <ProviderLogo provider={provider} className="text-ui-soft" />
+                <ProviderMark provider={provider} className="text-ui-soft" />
               ) : undefined
             }
             title="Voice"
@@ -302,7 +302,7 @@ export function VoiceSettings() {
           <SettingsRow
             icon={
               translator ? (
-                <ProviderLogo
+                <ProviderMark
                   provider={translator.slice(0, translator.indexOf("/"))}
                   className="text-ui-soft"
                 />

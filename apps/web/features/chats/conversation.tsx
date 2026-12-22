@@ -1,5 +1,6 @@
 "use client";
 
+import type { BrainTurn } from "@kazusa/client";
 import { EyeIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAccess } from "@/hooks/use-access";
@@ -27,6 +28,20 @@ const ADMIN_TURNS = 20;
  * A text conversation you're in: who it's with, the transcript, and the reply
  * box floating over its foot. A draft becomes real on its first send.
  */
+/**
+ * The console's latest run failure. Turns are newest first; a message sent as a
+ * run failed waits after it, unanswered, and the failure is still the news.
+ */
+function latestFailure(
+  turns: readonly BrainTurn[] | undefined,
+): BrainTurn["failure"] {
+  const [newest, before] = turns ?? [];
+  return (
+    newest?.failure ??
+    (newest?.id.startsWith("waiting:") ? before?.failure : undefined)
+  );
+}
+
 export function Conversation({
   chat,
   onSent,
@@ -92,7 +107,20 @@ export function Conversation({
         onShooting={setShooting}
       />
       <div className={cx("shrink-0", COMPOSER_DOCK, shooting && "hidden")}>
-        <ChatFailure members={others} />
+        <ChatFailure
+          members={others}
+          own={
+            admin && console
+              ? {
+                  id: console.member,
+                  // A run under way hasn't failed yet.
+                  failure: adminThinking
+                    ? undefined
+                    : latestFailure(trace?.turns),
+                }
+              : undefined
+          }
+        />
         <ReplyBox
           {...reply}
           placeholder={`Message ${chat.name}`}

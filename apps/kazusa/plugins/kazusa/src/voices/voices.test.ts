@@ -103,13 +103,25 @@ describe("voice profiles", () => {
 
 describe("what is said", () => {
   it("opens a line with how they speak and the face's mood, as a cue", () => {
-    expect(speakingCue(" cheerful ", "soft-smile")).toBe(
+    const preset = { source: "preset" } as const;
+    expect(speakingCue(" cheerful ", preset, "soft-smile")).toBe(
       "[cheerful, soft smile]",
     );
-    expect(speakingCue(undefined, "shy")).toBe("[shy]");
-    expect(speakingCue("calm", "shy", true)).toBe("<calm, shy>");
-    expect(speakingCue("[loud]", undefined)).toBe("[loud]");
-    expect(speakingCue("", undefined)).toBe(undefined);
+    expect(speakingCue(undefined, preset, "shy")).toBe("[shy]");
+    expect(speakingCue("calm", preset, "shy", true)).toBe("<calm, shy>");
+    expect(speakingCue("[loud]", preset, undefined)).toBe("[loud]");
+    expect(speakingCue("", preset, undefined)).toBe(undefined);
+  });
+
+  it("gives a recording the mood alone: it already sounds like them", () => {
+    for (const source of ["recording", "description"] as const) {
+      expect(speakingCue("calm, low, flat", { source }, "annoyed")).toBe(
+        "[annoyed]",
+      );
+      expect(speakingCue("calm, low, flat", { source }, undefined)).toBe(
+        undefined,
+      );
+    }
   });
 
   it("takes only WAVE files", () => {

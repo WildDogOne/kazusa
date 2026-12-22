@@ -19,6 +19,30 @@ describe("BrainSlots", () => {
     expect(granted).toEqual(["alice", "carol"]);
   });
 
+  it("puts whoever has a head start ahead, but only by that much", () => {
+    let now = 0;
+    const slots = new BrainSlots(() => now);
+    const granted: string[] = [];
+    const ask = (id: string, headStart = 0) =>
+      slots.acquire(id, 1, () => granted.push(id), headStart);
+    ask("thinking");
+    ask("early");
+    now = 50;
+    ask("late");
+    now = 90;
+    ask("group", 60);
+    now = 120;
+    ask("alone", 100);
+    // Already in line when a player writes: they move up, never back.
+    ask("late", 110);
+    ask("late");
+
+    for (const id of ["thinking", "early", "late", "alone", "group"])
+      slots.release(id, 1);
+    // "early" asked more than 100 before "alone" did, so keeps its place.
+    expect(granted).toEqual(["early", "late", "alone", "group"]);
+  });
+
   it("lets turns already thinking finish when the limit drops", () => {
     const slots = new BrainSlots();
     const onGrant = vi.fn();

@@ -2,6 +2,7 @@ import { parseAsString, parseAsStringLiteral } from "nuqs/server";
 
 /** How a huddle is drawn: as people in a place, or as the transcript. */
 const CHAT_RENDERINGS = ["scene", "list"] as const;
+export const CHAT_FILTERS = ["all", "direct", "group", "favorites"] as const;
 
 /**
  * `chats.dm` for the operator's console: their chat with whoever it wears now,
@@ -14,6 +15,7 @@ export const CONSOLE_DM = ":console";
 export const chatsParsers = {
   "chats.id": parseAsString,
   "chats.member": parseAsString,
+  "chats.show": parseAsStringLiteral(CHAT_FILTERS).withDefault("all"),
   "chats.dm": parseAsString,
   "chats.talk": parseAsString,
   "chats.msg": parseAsString,

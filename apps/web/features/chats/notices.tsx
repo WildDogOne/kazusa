@@ -1,97 +1,84 @@
 "use client";
 
-import { CircleAlertIcon, XIcon } from "lucide-react";
-import { parseAsString, useQueryStates } from "nuqs";
+import type { RunFailure } from "@kazusa/client";
 import { useShallow } from "zustand/react/shallow";
 import { useCharacters } from "@/hooks/use-characters";
+import { firstName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
 import type { Chat } from "@/lib/source/chats/types";
 import { dismissFailures, useUiStore } from "@/lib/state/ui-store";
-import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { EmptySeats } from "@/ui/empty-seats";
+import { FailureCard } from "../shell/status/failure-card";
+import { useFailureText } from "../shell/status/failure-text";
 import { AddPeople, aloneCopy } from "./chat-controls";
 
-const keyOf = (id: string, error: string): string => `${id}\n${error}`;
+const others = (n: number): string =>
+  n === 0 ? "" : ` and ${n} ${n === 1 ? "other" : "others"}`;
+
+// The failure's time, so the same text failing again shows again.
+const keyOf = (id: string, at: number): string => `${id}\n${at}`;
 
 /**
  * Why nobody is answering, for as long as that stays true, until it's closed.
- * `onScene` draws it on a scene's scrim instead of the page.
+ * `onScene` draws it on a scene's scrim instead of the page. The console isn't
+ * a character with a status, so its chat hands in its failure (`own`): who it
+ * speaks as, and why its latest run failed.
  */
 export function ChatFailure({
   members,
+  own,
   onScene = false,
 }: {
   members: readonly string[];
+  own?: { readonly id: string; readonly failure?: RunFailure };
   onScene?: boolean;
 }) {
   const closed = useUiStore((state) => state.dismissedFailures);
   const { byId } = useCharacters();
-  const [, setParams] = useQueryStates({
-    view: parseAsString,
-    "settings.tab": parseAsString,
-  });
-  const failures = useLiveStore(
+  const statusFailures = useLiveStore(
     useShallow(
       (state) =>
         new Map(
-          members.flatMap((id) => {
+          (own ? [] : members).flatMap((id) => {
             const status = state.statuses.get(id);
-            return status?.failure &&
-              status.brain !== "thinking" &&
-              !closed.has(keyOf(id, status.failure.error))
-              ? [[id, status.failure.error] as const]
+            return status?.failure && status.brain !== "thinking"
+              ? [[id, status.failure] as const]
               : [];
           }),
         ),
     ),
   );
-  const failing = [...failures];
-  const first = failing[0];
+  const failing = (
+    own
+      ? own.failure
+        ? [[own.id, own.failure] as const]
+        : []
+      : [...statusFailures]
+  ).filter(([id, failure]) => !closed.has(keyOf(id, failure.at)));
+  // With several, the one the owner can fix speaks for them.
+  const describe = useFailureText();
+  const first =
+    failing.find(([, failure]) => describe(failure).fix) ?? failing[0];
   if (!first) return null;
-  const name = byId.get(first[0])?.name ?? first[0];
-  const title =
-    failing.length > 1
-      ? `${failing.length} people here couldn't respond`
-      : `${name} couldn't respond`;
-
+  const name = firstName(byId.get(first[0])?.name ?? first[0]);
   return (
-    <div
-      role="status"
+    <FailureCard
+      // Named, since the reason under it is theirs.
+      title={`${name}${others(failing.length - 1)} couldn't respond`}
+      failure={first[1]}
+      // The console answers when it's spoken to, not on a turn of its own.
+      again={own ? "Send another message to try again." : undefined}
+      onDismiss={() =>
+        dismissFailures(failing.map(([id, failure]) => keyOf(id, failure.at)))
+      }
       className={cx(
-        "flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[1.125rem] py-2 ps-3.5 pe-1.5 text-[0.8125rem] motion-safe:animate-ui-enter",
+        "motion-safe:animate-ui-enter",
         onScene
-          ? "bg-ui-surface/88 inset-ring inset-ring-ui-danger/40"
-          : "mx-auto mb-2 w-[calc(100%-2rem)] max-w-3xl bg-ui-surface inset-ring inset-ring-ui-danger/40",
+          ? "bg-ui-surface/88"
+          : "mx-auto mb-2 w-[calc(100%-2rem)] max-w-3xl bg-ui-surface",
       )}
-    >
-      <CircleAlertIcon aria-hidden className="size-4 shrink-0 text-ui-danger" />
-      <span className="font-bold text-ui-danger">{title}</span>
-      <span
-        className="min-w-0 flex-1 basis-40 truncate text-ui-soft"
-        title={first[1]}
-      >
-        {first[1]}
-      </span>
-      <Button
-        tone="link"
-        size="sm"
-        onClick={() =>
-          void setParams({ view: "settings", "settings.tab": "models" })
-        }
-      >
-        Check model settings
-      </Button>
-      <IconButton
-        label="Dismiss"
-        size="sm"
-        onClick={() =>
-          dismissFailures(failing.map(([id, error]) => keyOf(id, error)))
-        }
-      >
-        <XIcon aria-hidden />
-      </IconButton>
-    </div>
+    />
   );
 }
 

@@ -5,6 +5,7 @@ import { inBackground } from "../background.ts";
 import { createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { characterName, operatorOf } from "../identity.ts";
+import type { Milestones } from "../milestones/milestones.ts";
 import type { Messaging } from "./messaging.ts";
 
 /** `plugins.entries.kazusa.config.welcome`: a world's first words to the player. */
@@ -25,9 +26,9 @@ export async function sendWelcome(
     readonly messages: readonly string[];
     readonly agents: ReadonlySet<string>;
   },
-): Promise<void> {
+): Promise<boolean> {
   const { agentId, agentName, userId, messages, agents } = welcome;
-  if ((await messaging.listChats(userId)).length) return;
+  if ((await messaging.listChats(userId)).length) return false;
   await messaging.speak(
     agentId,
     agentName,
@@ -36,11 +37,13 @@ export async function sendWelcome(
     agents,
     true,
   );
+  return true;
 }
 
 export function registerWelcome(
   api: OpenClawPluginApi,
   messaging: Messaging,
+  milestones?: Pick<Milestones, "reach">,
 ): void {
   const messages = WELCOME.parse(api.pluginConfig?.welcome);
   if (!messages) return;
@@ -54,13 +57,14 @@ export function registerWelcome(
           const config = currentConfig(api);
           const agentId = createConsole(api).member();
           if (!agentId) return;
-          await sendWelcome(messaging, {
+          const sent = await sendWelcome(messaging, {
             agentId,
             agentName: await characterName(api, config, agentId),
             userId: operatorOf(api).id,
             messages,
             agents: new Set(listAgentIds(config)),
           });
+          if (sent) await milestones?.reach("welcome");
         },
         (error) => api.logger.warn(`Welcome message failed: ${String(error)}`),
       );

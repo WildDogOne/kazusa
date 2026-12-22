@@ -208,13 +208,22 @@ export function removeVoice(
  * short English cue in square brackets at the start of a line and don't say it
  * (ElevenLabs v3 and v4, Irodori v5, Fish); Gemini's are in angle brackets.
  * `mood` is a portrait's mood, never its name, which may carry an outfit.
+ *
+ * How they speak goes only with a provider's voice, which it was written to
+ * steer. A recording, or a voice made from words, already sounds like them:
+ * words about the voice (`low`, `husky`) fight it, and on a short line can turn
+ * it into someone else's, so it opens with the mood alone.
  */
 export function speakingCue(
   style: string | undefined,
+  voice: Pick<CharacterVoice, "source">,
   mood: string | undefined,
   angle = false,
 ): string | undefined {
-  const words = [style, mood?.replace(/[-_]+/g, " ")]
+  const words = [
+    voice.source === "preset" ? style : undefined,
+    mood?.replace(/[-_]+/g, " "),
+  ]
     .map((part) => part?.replace(/[[\]<>]/g, "").trim())
     .filter(Boolean)
     .join(", ");

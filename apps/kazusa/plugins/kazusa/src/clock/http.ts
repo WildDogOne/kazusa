@@ -81,6 +81,8 @@ export function registerClockHttp(
     readonly player?: Player;
     /** The system agent: who it is in its chat, and its own agent. */
     readonly console?: () => WorldMeta["console"];
+    /** Someone set the clock running from the client: pressed play. */
+    readonly onPlay?: () => Promise<void>;
   },
 ): void {
   const operator = options?.player?.operator ?? operatorOf(api);
@@ -128,6 +130,7 @@ export function registerClockHttp(
     const body = ClockActionPayloadSchema.parse(await readJsonBody(req));
     if (body.action === "set_speed") {
       await clock.setSpeed(body.speed);
+      if (body.speed > 0) await options?.onPlay?.();
     } else if (body.action === "advance") {
       await clock.advance(body.minutes);
     }

@@ -92,12 +92,14 @@ it("keeps previous events visible without re-entering skeleton loading when filt
   rerender({ actors: ["bob"] });
   expect(result.current.isLoading).toBe(false);
   expect(result.current.isSwitching).toBe(true);
+  expect(result.current.previousActors).toEqual(["alice"]);
   expect(result.current.events.map((e) => e.seq)).toEqual([10]);
 
   await act(async () => {
     resolveSecond({ events: [], hasMore: false });
   });
   await waitFor(() => expect(result.current.isSwitching).toBe(false));
+  expect(result.current.previousActors).toBeUndefined();
   expect(result.current.events).toEqual([]);
 });
 
@@ -154,4 +156,61 @@ it("adds from the live tail only what is newer than the pages loaded", async () 
   const { result } = renderHook(() => useTimeline({}), { wrapper });
   await waitFor(() => expect(result.current.isLoading).toBe(false));
   expect(result.current.events.map((event) => event.seq)).toEqual([21, 20, 19]);
+});
+
+it("asks again for only the page that failed", async () => {
+  const page = (seq: number) => ({
+    events: [
+      {
+        seq,
+        simTime: seq,
+        kind: "clock.changed" as const,
+        actors: [],
+        payload: { speed: 1 },
+      },
+    ],
+    hasMore: true,
+    nextCursor: seq,
+  });
+  vi.mocked(fetchTimeline).mockReset();
+  vi.mocked(fetchTimeline)
+    .mockResolvedValueOnce(page(20))
+    .mockRejectedValueOnce(new Error("Request failed (502)"))
+    .mockResolvedValueOnce(page(10));
+  const { result } = renderHook(() => useTimeline({}), { wrapper });
+  await waitFor(() => expect(result.current.events).toHaveLength(1));
+
+  act(() => void result.current.loadMore());
+  await waitFor(() => expect(result.current.error).toBeDefined());
+  expect(result.current.events.map((event) => event.seq)).toEqual([20]);
+
+  act(() => void result.current.loadMore());
+  await waitFor(() => expect(result.current.error).toBeUndefined());
+  expect(result.current.events.map((event) => event.seq)).toEqual([20, 10]);
+  expect(
+    vi.mocked(fetchTimeline).mock.calls.map(([query]) => query.before),
+  ).toEqual([undefined, 20, 20]);
+});
+
+it("never shows one person's history as another's when theirs fails", async () => {
+  const event = {
+    seq: 10,
+    simTime: 10,
+    kind: "clock.changed" as const,
+    actors: ["alice"],
+    payload: { speed: 1 },
+  };
+  vi.mocked(fetchTimeline).mockReset();
+  vi.mocked(fetchTimeline)
+    .mockResolvedValueOnce({ events: [event], hasMore: false })
+    .mockRejectedValueOnce(new Error("Request failed (502)"));
+  const { result, rerender } = renderHook(
+    ({ actors }: { actors: string[] }) => useTimeline({ actors }),
+    { initialProps: { actors: ["alice"] }, wrapper },
+  );
+  await waitFor(() => expect(result.current.events).toHaveLength(1));
+
+  rerender({ actors: ["bob"] });
+  await waitFor(() => expect(result.current.error).toBeDefined());
+  expect(result.current.events).toEqual([]);
 });

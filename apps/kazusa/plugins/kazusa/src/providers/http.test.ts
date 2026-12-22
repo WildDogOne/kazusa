@@ -5,7 +5,12 @@ import type {
   OpenClawConfig,
   OpenClawPluginApi,
 } from "openclaw/plugin-sdk/core";
-import { ProviderSummarySchema, ProvidersResponseSchema } from "@kazusa/client";
+import {
+  CUSTOM_PROVIDER_IDS,
+  ProviderSummarySchema,
+  ProvidersResponseSchema,
+} from "@kazusa/client";
+import type { CustomProvider } from "./custom.ts";
 import { registerProvidersHttp, type ProvidersDeps } from "./http.ts";
 
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
@@ -72,6 +77,18 @@ function setup(
       }),
     },
     checkOwn: vi.fn(async () => undefined as string | undefined),
+    custom: {
+      list: () => [...own.values()].filter(({ id }) => profiles.has(id)),
+      save: vi.fn(async (provider: CustomProvider, key: string) => {
+        profiles.set(provider.id, key);
+        own.set(provider.id, provider);
+      }),
+    },
+    picked: vi.fn(async () => new Set<string>()),
+    lookUp: vi.fn<ProvidersDeps["lookUp"]>(async (address) => ({
+      address,
+      models: [],
+    })),
     saved: vi.fn(),
     pause: {
       read: async () => pausing.enabled,
@@ -80,6 +97,7 @@ function setup(
       }),
     },
   } satisfies ProvidersDeps;
+  const own = new Map<string, CustomProvider>();
   const pausing = { enabled: true };
   const addresses = new Map<string, string>();
   const clock = { ms: 0 };
@@ -521,5 +539,155 @@ describe("registerProvidersHttp", () => {
     expect(removed.status).toBe(200);
     expect(ProviderSummarySchema.parse(removed.body).key).toBe("none");
     expect(profiles.has("venice")).toBe(false);
+  });
+});
+
+describe("a player's own provider", () => {
+  const RIG = {
+    label: "My rig",
+    address: "http://127.0.0.1:8000/v1",
+    models: [{ id: "qwen3", name: "Qwen3", use: "chat" as const }],
+  };
+  const add = (routes: ReturnType<typeof setup>["routes"], body: object) =>
+    call(routes["/kazusa/providers/custom"], "POST", body);
+
+  it("is added without a key, listed, changed in place and removed", async () => {
+    const { routes, deps, profiles } = setup(WORLD);
+    const added = ProviderSummarySchema.parse((await add(routes, RIG)).body);
+    expect(added).toMatchObject({
+      id: "custom-1",
+      label: "My rig",
+      key: "profile",
+      custom: { models: RIG.models, keyed: false },
+    });
+    expect(deps.call).toHaveBeenCalledWith("models.authRefresh", {
+      operation: "login",
+    });
+    expect(deps.addresses.write).not.toHaveBeenCalled();
+    expect(deps.saved).toHaveBeenCalledWith("custom-1");
+
+    await add(routes, { ...RIG, provider: "custom-1", key: "sk-1" });
+    // No key given: it keeps the one it has.
+    const renamed = await add(routes, {
+      ...RIG,
+      provider: "custom-1",
+      label: "Rig 2",
+    });
+    expect(renamed.body).toMatchObject({
+      label: "Rig 2",
+      custom: { keyed: true },
+    });
+    expect(profiles.get("custom-1")).toBe("sk-1");
+    expect(deps.lookUp).toHaveBeenLastCalledWith(RIG.address, "sk-1");
+
+    const { providers } = ProvidersResponseSchema.parse(
+      (await call(routes["/kazusa/providers"], "GET")).body,
+    );
+    expect(providers[0]?.label).toBe("Rig 2");
+    const removed = await call(routes["/kazusa/providers/remove"], "POST", {
+      provider: "custom-1",
+    });
+    expect(removed.body).toMatchObject({ id: "custom-1", key: "none" });
+    expect(profiles.has("custom-1")).toBe(false);
+  });
+
+  it("isn't saved when its server doesn't answer or refuses the key", async () => {
+    const { routes, deps, profiles } = setup(WORLD);
+    deps.lookUp.mockResolvedValueOnce({ problem: "Couldn't reach it." });
+    expect(await add(routes, RIG)).toEqual({
+      status: 422,
+      body: { error: "Couldn't reach it." },
+    });
+    expect(profiles.size).toBe(0);
+  });
+
+  it("sends a saved key only to the server it was saved for", async () => {
+    const { routes, deps, profiles } = setup(WORLD);
+    profiles.set("openrouter", "sk-or-SECRET");
+    const models = (body: object) =>
+      call(routes["/kazusa/providers/custom/models"], "POST", body);
+    const elsewhere = "http://elsewhere.example/v1";
+    expect(
+      (await models({ provider: "openrouter", address: elsewhere })).status,
+    ).toBe(404);
+    expect(deps.lookUp).not.toHaveBeenCalled();
+
+    await add(routes, { ...RIG, key: "sk-1" });
+    deps.lookUp.mockClear();
+    const moved = { ...RIG, provider: "custom-1", address: elsewhere };
+    expect((await models(moved)).status).toBe(422);
+    expect((await add(routes, moved)).status).toBe(422);
+    expect(deps.lookUp).not.toHaveBeenCalled();
+    expect((await add(routes, { ...moved, key: "sk-2" })).status).toBe(200);
+    expect(deps.lookUp).toHaveBeenLastCalledWith(elsewhere, "sk-2");
+    // A proxy may send another path to another server.
+    const path = { ...moved, address: "http://elsewhere.example/b/v1" };
+    expect((await models(path)).status).toBe(422);
+    expect((await add(routes, path)).status).toBe(422);
+    // The same server, written another way.
+    await models({ provider: "custom-1", address: "http://elsewhere.example" });
+    expect(deps.lookUp).toHaveBeenLastCalledWith(
+      "http://elsewhere.example",
+      "sk-2",
+    );
+    await models({ provider: "custom-1", address: elsewhere + "/models" });
+    expect(deps.lookUp).toHaveBeenLastCalledWith(elsewhere + "/models", "sk-2");
+  });
+
+  it("doesn't undo a key saved, or a removal made, while it asks", async () => {
+    const { routes, deps, profiles } = setup(WORLD);
+    await add(routes, { ...RIG, key: "old" });
+    const slowRename = async () => {
+      const asked = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<void>();
+      deps.lookUp.mockImplementationOnce(async (address) => {
+        asked.resolve();
+        await answer.promise;
+        return { address, models: [] };
+      });
+      const renamed = add(routes, { ...RIG, provider: "custom-1" });
+      await asked.promise;
+      return { renamed, answer: answer.resolve };
+    };
+    const first = await slowRename();
+    const newer = add(routes, { ...RIG, provider: "custom-1", key: "new" });
+    first.answer();
+    await Promise.all([first.renamed, newer]);
+    expect(profiles.get("custom-1")).toBe("new");
+
+    const second = await slowRename();
+    const removal = call(routes["/kazusa/providers/remove"], "POST", {
+      provider: "custom-1",
+    });
+    second.answer();
+    await Promise.all([second.renamed, removal]);
+    expect(profiles.has("custom-1")).toBe(false);
+  });
+
+  it("reuses an id that a pick still names last", async () => {
+    const { routes, deps } = setup(WORLD);
+    deps.picked.mockResolvedValue(new Set(["custom-1"]));
+    expect((await add(routes, RIG)).body).toMatchObject({ id: "custom-2" });
+  });
+
+  it("says what is wrong with a request in words", async () => {
+    const { routes } = setup(WORLD);
+    const { status, body } = await add(routes, { ...RIG, label: "" });
+    expect(status).toBe(400);
+    expect((body as { error: string }).error).not.toContain("{");
+  });
+
+  it("takes the first free id, up to the last", async () => {
+    const { routes } = setup(WORLD);
+    for (const id of CUSTOM_PROVIDER_IDS)
+      expect((await add(routes, RIG)).body).toMatchObject({ id });
+    expect((await add(routes, RIG)).status).toBe(409);
+    await call(routes["/kazusa/providers/remove"], "POST", {
+      provider: "custom-3",
+    });
+    expect((await add(routes, RIG)).body).toMatchObject({ id: "custom-3" });
+    expect((await add(routes, { ...RIG, provider: "custom-9" })).status).toBe(
+      404,
+    );
   });
 });

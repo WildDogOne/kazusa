@@ -19,6 +19,7 @@ import {
   createModelSelection,
   type ModelSelection,
 } from "../models/selection.ts";
+import type { customModels } from "../providers/custom.ts";
 import { MemoryIndex } from "./index.ts";
 
 type Handler = (req: unknown, res: unknown) => Promise<boolean>;
@@ -32,6 +33,7 @@ const OPENROUTER_SMALL = configuredChoice({
 function setup(
   keys: readonly string[],
   configured: EmbeddingChoice = OPENROUTER_SMALL,
+  custom: ReturnType<typeof customModels> = [],
 ) {
   const routes: Record<string, Handler> = {};
   const rows = new Map<string, ModelSelection>();
@@ -62,6 +64,7 @@ function setup(
     progress: () => ({ embedded: 3, total: 4 }),
     fillIn: vi.fn(),
     keyConfigured: (provider: string) => keys.includes(provider),
+    custom: () => custom,
   };
   const models = registerEmbeddingModels(api, deps);
   return { routes, deps, models };
@@ -188,6 +191,33 @@ describe("embedding models", () => {
     expect((await setup(["openrouter"], custom).models.current())?.model).toBe(
       "openai/text-embedding-3-small",
     );
+  });
+
+  it("offers a player's own model, and runs it when nothing listed can", async () => {
+    const own = {
+      id: "bge-m3",
+      name: "bge-m3",
+      use: "memory" as const,
+      provider: "custom-1",
+      address: "http://127.0.0.1:8000/v1",
+    };
+    const alone = setup(["custom-1"], OPENROUTER_SMALL, [own]);
+    expect(await alone.models.current()).toEqual({
+      provider: "custom-1",
+      model: "bge-m3",
+      name: "bge-m3",
+      baseUrl: "http://127.0.0.1:8000/v1",
+      vectors: "bge-m3@http://127.0.0.1:8000/v1",
+    });
+    const beside = setup(["custom-1", "openrouter"], OPENROUTER_SMALL, [own]);
+    expect((await beside.models.current())?.provider).toBe("openrouter");
+    const { status } = await call(
+      beside.routes["/kazusa/models/embedding/select"],
+      "POST",
+      { ref: "custom-1/bge-m3" },
+    );
+    expect(status).toBe(200);
+    expect((await beside.models.current())?.provider).toBe("custom-1");
   });
 
   it("goes back to the default by clearing the pick", async () => {

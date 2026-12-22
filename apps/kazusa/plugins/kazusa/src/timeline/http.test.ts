@@ -10,7 +10,11 @@ import {
   type LogWindow,
 } from "../messaging/message-database.ts";
 import type { Clock } from "../clock/clock.ts";
-import { resetLedgerJournal, withJournalSeq } from "../realtime.ts";
+import {
+  recordLedgerRows,
+  resetLedgerJournal,
+  withJournalSeq,
+} from "../realtime.ts";
 
 beforeEach(resetLedgerJournal);
 
@@ -367,6 +371,36 @@ describe("registerTimelineHttp", () => {
     const parsed = JSON.parse(resJson ?? "{}");
     expect(parsed.events.length).toBe(1);
     expect(parsed.events[0].payload.taskId).toBe("t1");
+
+    // A page is cut by the whole history's order, without a row listed twice.
+    const row = (simTime: number, taskId: string) => ({
+      simTime,
+      kind: "task.started" as const,
+      payload: { taskId },
+    });
+    recordLedgerRows("alice", [
+      row(500, "t5"),
+      row(400, "t4"),
+      row(400, "t4b"),
+      row(500, "t5"),
+    ]);
+    const page = async (query: string) => {
+      await routes["/kazusa/timeline"]?.(
+        {
+          method: "GET",
+          headers: { authorization: "Bearer test-service-token" },
+          url: `/kazusa/timeline?${query}`,
+        },
+        res,
+      );
+      return JSON.parse(resJson ?? "{}");
+    };
+    const newest = await page("limit=2");
+    const whole = await page("limit=50");
+    expect(whole.events).toHaveLength(6);
+    expect(newest.events).toEqual(whole.events.slice(0, 2));
+    expect(newest).toMatchObject({ hasMore: true, nextCursor: 400 });
+    expect(whole.hasMore).toBe(false);
   });
 
   it("pages through messages to the oldest, reading only a window each time", async () => {

@@ -19,6 +19,8 @@ export interface ClockPersistedRecord {
   /** Simulation speed multiplier. */
   readonly speed: number;
   readonly hold?: ClockHold;
+  /** Time has run, or been skipped forward, in this world at least once. */
+  readonly ran?: boolean;
 }
 
 /** Minimal persistence boundary used by the clock and its tests. */

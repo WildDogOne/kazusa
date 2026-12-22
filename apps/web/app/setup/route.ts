@@ -1,4 +1,5 @@
 import { requireMaintainer } from "../../lib/auth/access";
+import { setupProgress } from "../../lib/setup/progress";
 import { setup, SetupRequestSchema } from "../../lib/setup/setup";
 
 /** Costs nothing. Undefined means OpenRouter couldn't be reached to say. */
@@ -35,5 +36,10 @@ export async function POST(request: Request): Promise<Response> {
       { status: 400 },
     );
   await setup.apply(parsed.data);
+  try {
+    await setupProgress().reach("starting");
+  } catch {
+    // Kept for whoever hosts the world; setup is done without it.
+  }
   return Response.json({ ok: true });
 }

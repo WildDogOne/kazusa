@@ -115,9 +115,13 @@ describe("recorder", () => {
     expect(lines(log)).toMatchObject([
       { path: "workspaces/kirara/MEMORY.md", simTime: 42, bytes: 5 },
     ]);
-    writeFileSync(path.join(world, "kirara/wiki/days/2026-11-22.md"), "day");
-    writeFileSync(path.join(world, "kirara/MEMORY.md"), "second");
-    await until(() => lines(log).length >= 3);
+    // macOS starts watching a moment late and never reports what came before,
+    // so write until it is seen; the same text again isn't kept twice.
+    for (let i = 0; i < 5 && lines(log).length < 3; i++) {
+      writeFileSync(path.join(world, "kirara/wiki/days/2026-11-22.md"), "day");
+      writeFileSync(path.join(world, "kirara/MEMORY.md"), "second");
+      await until(() => lines(log).length >= 3);
+    }
     const kept = lines(log);
     expect(kept.map((entry) => entry.path).sort()).toEqual([
       "workspaces/kirara/MEMORY.md",
@@ -133,7 +137,7 @@ describe("recorder", () => {
       ).toString(),
     ).toBe("second");
     recorder.close();
-  });
+  }, 15_000);
 });
 
 describe("memory written by Kazusa", () => {

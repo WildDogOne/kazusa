@@ -278,6 +278,22 @@ export function SetupGuide({
     prevStepIndex.current = stepIndex;
   }, [stepIndex]);
 
+  // Where the owner is, for whoever hosts the world (`/setup/step`). One at a
+  // time, so the server keeps the step they moved to last; one that hangs is
+  // given up after ten seconds, so the next still goes.
+  const reported = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => {
+    if (!introDone || starting) return;
+    reported.current = reported.current.then(() =>
+      fetch("/setup/step", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step: activeStep }),
+        signal: AbortSignal.timeout(10_000),
+      }).catch(() => null),
+    );
+  }, [introDone, starting, activeStep]);
+
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === steps.length - 1;
   const canAdvance = Boolean(world?.downloaded) && !downloading && !revealing;

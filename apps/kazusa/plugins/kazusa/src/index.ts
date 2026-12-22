@@ -73,6 +73,7 @@ import {
   speechCppProblem,
 } from "./voices/register.ts";
 import { registerWelcome } from "./messaging/welcome.ts";
+import { registerMilestones } from "./milestones/milestones.ts";
 import { registerBridges } from "./bridges/register.ts";
 import {
   registerCharactersHttp,
@@ -144,6 +145,23 @@ export default definePluginEntry({
     const systemConsole = createConsole(api);
     const broadcaster = sharedBroadcaster();
     const clock = registerClock(api);
+    const milestones = registerMilestones(api);
+    // A world played before milestones were kept, or whose clock runs without
+    // anyone pressing play, has been played: say so once it's loaded.
+    api.registerService({
+      id: "kazusa-first-play",
+      start: () => {
+        inBackground(
+          api,
+          async () => {
+            await clock.init();
+            if (clock.hasRun()) await milestones.reach("firstPlay");
+          },
+          (error) =>
+            api.logger.warn(`First play not checked: ${String(error)}`),
+        );
+      },
+    });
 
     // Forward clock ticks and journal events to observer clients. The listener
     // only touches process-wide state, so it outlives this registration.
@@ -248,6 +266,7 @@ export default definePluginEntry({
     // A world without places has no positions to serve.
     registerClockHttp(api, clock, {
       player,
+      onPlay: () => milestones.reach("firstPlay"),
       console: () => {
         const agent = systemConsole.agent();
         const member = systemConsole.member();
@@ -485,6 +504,7 @@ export default definePluginEntry({
       player,
       embedder: memory.embedder,
       pictures: sentPictures,
+      onSent: () => milestones.reach("firstOwnerMessage"),
     });
     voices.follow(messaging);
     messagingRef.current = messaging;
@@ -511,7 +531,7 @@ export default definePluginEntry({
           });
       }),
     );
-    registerWelcome(api, messaging);
+    registerWelcome(api, messaging, milestones);
     // Groups linked to Discord channels: guests in, the group's lines out.
     registerBridges(api, { messaging, player, pictures: sentPictures });
 

@@ -37,6 +37,16 @@ export function checkOwnerToken(token: string): boolean {
   return secret !== undefined && same(token.trim(), secret);
 }
 
+/**
+ * Whether `token` is the Gateway token, which is the owner's token a hosted
+ * world was given (`KAZUSA_OWNER_TOKEN`, `scripts/dev.mjs`), whether or not
+ * owner sign-in is on: for a server outside the world that already holds it.
+ */
+export function checkGatewayToken(token: string): boolean {
+  const secret = process.env.OPENCLAW_GATEWAY_TOKEN?.trim();
+  return Boolean(secret) && same(token.trim(), secret!);
+}
+
 /** Behind a tunnel the hop to Next is plain HTTP; the browser's isn't. */
 function secure(request: Request): boolean {
   const forwarded = request.headers

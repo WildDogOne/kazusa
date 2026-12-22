@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 const PICTURE = `${"a".repeat(64)}.png`;
 
-function setup(earlier?: SendMessageParams) {
+function setup(earlier?: SendMessageParams, onSent?: () => Promise<void>) {
   const routes = new Map<string, Route>();
   const api = {
     config: { gateway: { auth: { token: "token" } } },
@@ -47,7 +47,7 @@ function setup(earlier?: SendMessageParams) {
       playing,
       actorIn: vi.fn(),
     } as never,
-    { pictures: { describe } },
+    { pictures: { describe }, ...(onSent ? { onSent } : {}) },
   );
   const post = async (body: unknown) => {
     const route = routes.get("/kazusa/sent-picture/send");
@@ -111,6 +111,26 @@ describe("sent-picture/send", () => {
       message: { id: "r1" },
       caption: { id: "r1:caption", text: "my cat" },
     });
+  });
+
+  it("counts the picture as sent even when its words fail", async () => {
+    const onSent = vi.fn(async () => {});
+    const h = setup(undefined, onSent);
+    const delivered = h.send.getMockImplementation();
+    if (!delivered) throw new Error("No send.");
+    h.send
+      .mockImplementationOnce(delivered)
+      .mockRejectedValueOnce(new Error("Not delivered."));
+    await h
+      .post({
+        requestId: "r1",
+        picture: PICTURE,
+        caption: "my cat",
+        members: ["shiroko"],
+      })
+      .catch(() => undefined);
+    expect(h.send).toHaveBeenCalledTimes(2);
+    expect(onSent).toHaveBeenCalledTimes(1);
   });
 
   it("retries with the words it was first sent with, not a new description", async () => {

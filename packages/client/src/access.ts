@@ -107,6 +107,8 @@ const upload = (permission: Permission, maxBytes: number): RoutePolicy => ({
 export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["world", policy("GET", "observe")],
   ["clock", policy("POST", "manage")],
+  // When the world first did things: its owner's, like its usage.
+  ["milestones", policy("GET", "manage")],
   ["characters", policy("GET", "observe")],
   ["character", policy("GET", "observe")],
   ["agents", policy("GET", "observe")],
@@ -179,6 +181,8 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["voice/cast", policy("GET", "observe")],
   ["providers", policy("GET", "manage")],
   ["providers/key", policy("POST", "manage")],
+  ["providers/custom", policy("POST", "manage")],
+  ["providers/custom/models", policy("POST", "manage")],
   ["providers/remove", policy("POST", "manage")],
   ["providers/pause", policy("POST", "manage")],
   ["brain/abort", policy("POST", "manage")],

@@ -38,10 +38,10 @@ What the import must get right:
 - **Recording.** One speaker, a few seconds to about 15, in their usual voice,
   mono 16-bit WAV. `voice.json` is
   `{ style?, recording: { source: "recording", file }, voices: { <provider>: { id, name, source: "preset" } } }`.
-  `style` is the character's own cue, read before every line, so describe the
-  voice in it, not a mood. Keep the clip's words (original and translation)
-  beside it: a voice that will say those same words is how you compare
-  candidates.
+  `style` is the character's own cue, read before every line in a provider's
+  voice, so describe the voice in it, not a mood. Lines in their recording get
+  the mood alone. Keep the clip's words (original and translation) beside it: a
+  voice that will say those same words is how you compare candidates.
 
 ## 2. Where the tools live: the world's repository
 

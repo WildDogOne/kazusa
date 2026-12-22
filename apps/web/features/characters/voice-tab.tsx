@@ -605,7 +605,12 @@ export function VoiceTab({ character }: { character: CharacterSummary }) {
           <TextField
             label="Speaking style"
             placeholder="cheerful, energetic"
-            description="Optional."
+            // A recording already sounds like them: it's given the mood alone.
+            description={
+              voice.source === "preset"
+                ? "Optional. Said before each line, with the face's mood."
+                : `Not used with a ${voice.source === "description" ? "designed voice" : "recording"}, which already sounds like ${called}: lines get only the face's mood. Used with a picked voice.`
+            }
             value={style ?? data.style ?? ""}
             onValueChange={setStyle}
             onBlur={saveStyle}

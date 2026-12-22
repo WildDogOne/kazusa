@@ -38,6 +38,8 @@ export const PERCEPTION_CONFIG = z.object({
    * and what reaches them meanwhile joins the one turn they then take.
    */
   maxConcurrentBrains: z.number().int().min(1).max(200).default(16),
+  /** Whoever is answering a player goes ahead in that line. */
+  answerPlayersFirst: z.boolean().default(true),
   coalesceWindowMs: z.number().int().min(0).max(60_000).default(10_000),
   /**
    * Sim time a line heard mid-turn waits for what follows it, then is judged

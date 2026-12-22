@@ -73,6 +73,23 @@ describe("the visitor welcome", () => {
     expect(within(dialog).getByRole("link", { name: "Discord" })).toBeDefined();
   });
 
+  it("points at Kazusa Cloud for a world of one's own, note or not", async () => {
+    for (const note of [
+      undefined,
+      { title: "Hello", text: "Welcome in." } satisfies VisitorNote,
+    ]) {
+      mocks.note = note;
+      render(createElement(VisitorWelcome));
+      const dialog = await screen.findByRole("dialog");
+      const link = within(dialog).getByRole("link", {
+        name: "Run on Kazusa Cloud",
+      });
+      expect(link.getAttribute("href")).toBe("https://openrp.ai/kazusa");
+      cleanup();
+      window.localStorage.clear();
+    }
+  });
+
   it("is never shown to someone who can play", () => {
     mocks.visitor = false;
     render(createElement(VisitorWelcome));
