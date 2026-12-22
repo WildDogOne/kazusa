@@ -89,14 +89,14 @@ export const endedOnUnsaidSpeech = (messages: readonly unknown[]): boolean =>
   unsaidSpeech(messages) !== undefined;
 
 /**
- * The speech a run wrote out instead of saying, if it ended on that. Not when
- * it ends on `NO_REPLY` too: they chose to say nothing, and what they wrote is
- * their own (live, a yawn while falling asleep).
+ * The speech a run wrote out instead of saying, if it ended on that. Even when
+ * `NO_REPLY` follows it: the model writes that after speech it means to have
+ * said (live: "[face=happy] Waaah! A star stamp! ☆ … NO_REPLY" to Sensei).
+ * Handed back once, they can still choose to say nothing.
  */
 export function unsaidSpeech(messages: readonly unknown[]): string | undefined {
   const text = closingText(messages);
-  if (!text || !SPEECH_MARKUP.test(text)) return undefined;
-  return /\bNO_REPLY\b/.test(lastAssistantText(messages)) ? undefined : text;
+  return text && SPEECH_MARKUP.test(text) ? text : undefined;
 }
 
 /**

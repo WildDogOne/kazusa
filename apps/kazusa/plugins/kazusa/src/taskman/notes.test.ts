@@ -76,16 +76,22 @@ describe("turn notes", () => {
     }
   });
 
-  it("is not unsaid speech when they also chose to say nothing", () => {
+  it("is unsaid speech even when NO_REPLY follows it", () => {
     const ended = (text: string) => [{ role: "assistant", content: text }];
     expect(
       unsaidSpeech(
-        ended("[face=sleepy] *yawn* Finally... ...Zzz...\n\nNO_REPLY"),
+        ended(
+          "[face=happy] Waaah! A star stamp! ☆ Thank you, Sensei! ♪ NO_REPLY",
+        ),
       ),
-    ).toBeUndefined();
+    ).toBe("[face=happy] Waaah! A star stamp! ☆ Thank you, Sensei! ♪");
     expect(unsaidSpeech(ended("[face=sleepy] *yawn* Finally..."))).toBe(
       "[face=sleepy] *yawn* Finally...",
     );
+    expect(unsaidSpeech(ended("NO_REPLY"))).toBeUndefined();
+    expect(
+      unsaidSpeech(ended("Haruka owes me a soda.\nNO_REPLY")),
+    ).toBeUndefined();
   });
 
   it("keeps the current activity's notes, a retried run replacing its own", async () => {
