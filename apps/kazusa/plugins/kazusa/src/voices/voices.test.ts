@@ -17,7 +17,7 @@ import {
   speakingCue,
   voiceFor,
 } from "./profiles.ts";
-import { followLines } from "./register.ts";
+import { followLines, translateLine } from "./register.ts";
 import {
   elevenLabsModels,
   elevenLabsVoice,
@@ -516,6 +516,44 @@ describe("recordings", () => {
     const profile = readVoiceProfile(workspace);
     expect(profile.recording).toBeUndefined();
     expect(Object.keys(profile.voices)).toEqual(["elevenlabs"]);
+  });
+});
+
+describe("translating a line", () => {
+  const request = { line: "Hello", model: "a/b", systemPrompt: "Translate" };
+  const rejected = (message: string) =>
+    Object.assign(new Error(message), {
+      code: "LLM_COMPLETION_OUTPUT_REJECTED",
+    });
+
+  it("asks for a call that loads no plugins, with a minute to answer", async () => {
+    const complete = vi.fn(async () => ({ text: " こんにちは " }));
+    expect(await translateLine(complete as never, request)).toBe("こんにちは");
+    expect(complete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "a/b",
+        messages: [{ role: "user", content: "Hello" }],
+        execution: { mode: "isolated-agent-runtime", timeoutMs: 60_000 },
+      }),
+    );
+  });
+
+  it("keeps the line when the model says nothing, and fails when the call does", async () => {
+    const failing = (message: string) => async () => {
+      throw rejected(message);
+    };
+    expect(
+      await translateLine(
+        failing("Isolated completion returned empty output.") as never,
+        request,
+      ),
+    ).toBe("Hello");
+    await expect(
+      translateLine(
+        failing("Isolated completion failed with stop reason error.") as never,
+        request,
+      ),
+    ).rejects.toThrow("stop reason error");
   });
 });
 

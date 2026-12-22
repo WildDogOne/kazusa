@@ -106,6 +106,7 @@ const LINE_SEED = 1;
 const SERVER_READ_MS = 15_000;
 const VOICE_LIST_MS = 10 * 60_000;
 const SYNTHESIS_MS = 60_000;
+const TRANSLATION_MS = 60_000;
 
 const TOOL_PARAMS = z.object({
   action: z.enum(["show", "search", "describe", "pick", "style", "remove"]),
@@ -265,6 +266,46 @@ export function followLines(
       })
       .catch(failed);
   });
+}
+
+/**
+ * A line put into another language; the line itself when the model says
+ * nothing. A failed call throws, so that line can be translated again later.
+ */
+export async function translateLine(
+  complete: OpenClawPluginApi["runtime"]["llm"]["complete"],
+  request: {
+    readonly line: string;
+    readonly model?: string;
+    readonly systemPrompt: string;
+  },
+): Promise<string> {
+  try {
+    const result = await complete({
+      ...(request.model ? { model: request.model } : {}),
+      systemPrompt: request.systemPrompt,
+      messages: [{ role: "user", content: request.line }],
+      purpose: "Translate a character's line before it is spoken",
+      maxTokens: 1_000,
+      // Without this, OpenClaw may load every plugin again for one line.
+      execution: {
+        mode: "isolated-agent-runtime",
+        timeoutMs: TRANSLATION_MS,
+      },
+    });
+    return result.text.trim() || request.line;
+  } catch (error) {
+    // This mode throws on an empty reply. Its code covers failed calls too, so
+    // only the message tells them apart.
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "LLM_COMPLETION_OUTPUT_REJECTED" &&
+      error.message.includes("empty output")
+    )
+      return request.line;
+    throw error;
+  }
 }
 
 /**
@@ -553,16 +594,13 @@ export function registerVoices(
   /** A line in `language`, by the translation model, else the world's. */
   const translate = async (line: string, language: string) => {
     const { translation, model } = await deps.selection.read();
-    const result = await api.runtime.llm.complete({
-      ...((translation ?? model) ? { model: translation ?? model } : {}),
+    return await translateLine((call) => api.runtime.llm.complete(call), {
+      line,
+      model: translation ?? model,
       systemPrompt: text("voice-translation#prompt", {
         language: LANGUAGES.of(language) ?? language,
       }),
-      messages: [{ role: "user", content: line }],
-      purpose: "Translate a character's line before it is spoken",
-      maxTokens: 1_000,
     });
-    return result.text.trim() || line;
   };
 
   const synthesize = async (
