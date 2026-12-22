@@ -971,7 +971,10 @@ export class Perception {
   }
 
   async ended(agentId: string, runId: string, stopped: boolean): Promise<void> {
-    for (const people of this.replying.values()) people.delete(agentId);
+    for (const [conversation, people] of this.replying) {
+      people.delete(agentId);
+      if (!people.size) this.replying.delete(conversation);
+    }
     let queued = 0;
     let changed = false;
     await this.change(agentId, (state) => {
@@ -1675,12 +1678,17 @@ export class Perception {
       const characters = Math.max(2, ...around.map((c) => c?.characters ?? 2));
       // In person, each recent reaction there slows the next: among
       // characters only, until the conversation trails off; with a person in
-      // it, gently.
+      // it, gently. One reaction answers the whole bundle, so it is as tired
+      // as its freshest conversation: one they wore out does not slow a line
+      // from another.
       const fatigue = this.config.conversationFatigue;
+      const own = reacts && realtime ? this.ownReplies(agentId, heard) : {};
       const tired =
         reacts && realtime
           ? fatigueScale(
-              Math.max(0, ...Object.values(this.ownReplies(agentId, heard))),
+              heard.length
+                ? Math.min(...heard.map((item) => own[item.sessionKey] ?? 0))
+                : 0,
               someone ? fatigue.attended : fatigue,
             )
           : 1;
@@ -1886,6 +1894,7 @@ export class Perception {
       const recent = times.filter((at) => at > since);
       if (recent.length) people.set(agentId, recent);
       else people.delete(agentId);
+      if (!people.size) this.replied.delete(conversation);
       if (recent.length) counts[item.sessionKey] = recent.length;
     }
     return counts;
@@ -1907,6 +1916,7 @@ export class Perception {
         if (until <= now) people.delete(id);
         else if (id !== agentId) others++;
       }
+      if (!people.size) this.replying.delete(conversation);
       if (others) counts[item.sessionKey] = others;
     }
     return counts;

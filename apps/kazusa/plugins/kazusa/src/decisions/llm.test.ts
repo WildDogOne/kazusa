@@ -341,6 +341,29 @@ describe("createSwitchingDecisionProvider", () => {
     expect(await provider.evaluate(batch, context())).toBe(jevOutcome);
   });
 
+  it("tells of a new pick, not of the first or the same", async () => {
+    let pick = "openrouter/jev-latest";
+    const onSwitch = vi.fn();
+    const provider = createSwitchingDecisionProvider({
+      jev: jev(),
+      llm: {
+        complete: vi.fn<LlmComplete>(async () => ({
+          text: JSON.stringify(reply),
+          model: "m",
+        })),
+      },
+      decision: async () => pick,
+      onSwitch,
+    });
+    await provider.evaluate(batch, context());
+    await provider.evaluate(batch, context());
+    expect(onSwitch).not.toHaveBeenCalled();
+    pick = "llm:openrouter/local-pool";
+    await provider.evaluate(batch, context());
+    await provider.evaluate(batch, context());
+    expect(onSwitch).toHaveBeenCalledOnce();
+  });
+
   it("says Jev has no key rather than asking it", async () => {
     const inner = jev(false);
     const provider = createSwitchingDecisionProvider({

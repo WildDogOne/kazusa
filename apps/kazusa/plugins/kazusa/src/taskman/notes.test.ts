@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StateStore } from "../state.ts";
 import {
-  endedOnUnsaidSpeech,
   unsaidSpeech,
   keepNote,
   noteOf,
@@ -65,14 +64,14 @@ describe("turn notes", () => {
       "[sticker=happy]",
     ]) {
       expect(noteOf(ended(text))).toBeUndefined();
-      expect(endedOnUnsaidSpeech(ended(text))).toBe(true);
+      expect(unsaidSpeech(ended(text))).toBeDefined();
     }
     for (const text of [
       "Told Haruka I'd speak to the president (tomorrow).",
       "Sensei said the speech went well.",
     ]) {
       expect(noteOf(ended(text))).toBe(text);
-      expect(endedOnUnsaidSpeech(ended(text))).toBe(false);
+      expect(unsaidSpeech(ended(text))).toBeUndefined();
     }
   });
 

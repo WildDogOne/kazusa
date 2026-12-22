@@ -84,10 +84,6 @@ function closingText(messages: readonly unknown[]): string | undefined {
     : undefined;
 }
 
-/** Whether a run ended on speech that was written out but never said. */
-export const endedOnUnsaidSpeech = (messages: readonly unknown[]): boolean =>
-  unsaidSpeech(messages) !== undefined;
-
 /** Tools whose string arguments are things said. */
 const SAYING = new Set(["speak", "send_message"]);
 

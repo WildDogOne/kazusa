@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { noteUnsaid, settledUnsaid, takeUnsaid } from "./unsaid.ts";
+import {
+  forgetUnsaid,
+  noteUnsaid,
+  settledUnsaid,
+  takeUnsaid,
+} from "./unsaid.ts";
 
 describe("unsaid speech", () => {
   it("hands back what a run wrote out, once", () => {
@@ -19,10 +24,22 @@ describe("unsaid speech", () => {
     expect(takeUnsaid("u2")).toBe("three");
   });
 
-  it("starts over once a turn ends on nothing unsaid", () => {
+  it("lets the second chance go on every attempt the host makes of it", () => {
+    expect(noteUnsaid("u6", "one")).toBe(true);
+    expect(takeUnsaid("u6")).toBe("one");
+    expect(noteUnsaid("u6", "attempt 1")).toBe(false);
+    expect(noteUnsaid("u6", "attempt 2")).toBe(false);
+    settledUnsaid("u6");
+    expect(noteUnsaid("u6", "attempt 3")).toBe(false);
+    expect(takeUnsaid("u6")).toBeUndefined();
+    expect(noteUnsaid("u6", "next run")).toBe(true);
+  });
+
+  it("starts over once the second chance ends on nothing unsaid", () => {
     expect(noteUnsaid("u3", "one")).toBe(true);
     expect(takeUnsaid("u3")).toBe("one");
     settledUnsaid("u3");
+    expect(takeUnsaid("u3")).toBeUndefined();
     expect(noteUnsaid("u3", "two")).toBe(true);
   });
 
@@ -36,5 +53,12 @@ describe("unsaid speech", () => {
     expect(noteUnsaid("u4", "first try")).toBe(true);
     expect(noteUnsaid("u4", "second try")).toBe(true);
     expect(takeUnsaid("u4")).toBe("second try");
+  });
+
+  it("leaves the next slip its chance when the hand-back is forgotten", () => {
+    expect(noteUnsaid("u7", "one")).toBe(true);
+    expect(takeUnsaid("u7")).toBe("one");
+    forgetUnsaid("u7");
+    expect(noteUnsaid("u7", "two")).toBe(true);
   });
 });

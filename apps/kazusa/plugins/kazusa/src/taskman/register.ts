@@ -263,7 +263,7 @@ export function registerTaskman(
       api.logger.info(
         `Taskman: ${owner.agentId} ended a turn on speech never said${
           again ? "" : " again; letting it go"
-        }: ${JSON.stringify(unsaid.length > 300 ? `${unsaid.slice(0, 299)}…` : unsaid)}`,
+        }: ${JSON.stringify(Array.from(unsaid).length > 300 ? `${Array.from(unsaid).slice(0, 299).join("")}…` : unsaid)}`,
       );
     } else settledUnsaid(owner.agentId);
     try {

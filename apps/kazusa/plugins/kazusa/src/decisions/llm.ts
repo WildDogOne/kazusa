@@ -135,7 +135,7 @@ export const SYSTEM_PROMPT = [
   "in this one. When its topic is exhausted, it goes in circles, or they have",
   "been in it a long time with nothing new for them, drifting out (TUNED_OUT) is",
   "natural, even for someone who has been talking a lot. youReplied is how many",
-  "times they have answered there in the last quarter of an hour: someone who",
+  "times they have answered there lately: someone who",
   "has answered several times has had their say, and usually lets others carry",
   "it, lets lines pass, or drifts out.",
   "",
@@ -412,18 +412,23 @@ export async function evaluateWithLlm(
  * chat model (`llm:`), read per call like Jev's route so a switch reloads
  * nothing. `isReady` is left out: it must not do I/O and the pick needs a store
  * read; an unusable pick answers `credentials-unavailable`, which trips no
- * breaker.
+ * breaker. A new pick calls `onSwitch`: the breaker (`direct.ts`) is shared,
+ * and the judge just left behind must not keep it open for the new one.
  */
 export function createSwitchingDecisionProvider(deps: {
   readonly jev: DecisionProviderV1;
   readonly llm: LlmDecisionDeps;
   readonly decision: () => Promise<string | undefined>;
+  readonly onSwitch?: () => void;
 }): DecisionProviderV1 {
+  let picked: { readonly decision: string | undefined } | undefined;
   return {
     id: deps.jev.id,
     contractVersion: 1,
     async evaluate(batch, context) {
       const decision = await deps.decision();
+      if (picked && picked.decision !== decision) deps.onSwitch?.();
+      picked = { decision };
       if (isLlmDecision(decision))
         return await evaluateWithLlm(
           deps.llm,

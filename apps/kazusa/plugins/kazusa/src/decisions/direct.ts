@@ -21,10 +21,10 @@ import { deadlineSignal } from "../deadline.ts";
  */
 
 /**
- * OpenClaw's own limits, so the behaviour matches the host's; but a call may
- * take up to a minute (the host's 30s): a slower fallback model (a local
- * model's outage handed to a busier one) then still answers, late, where 30s
- * sent a third of decisions to the fallback.
+ * The breaker's limits are OpenClaw's, so it behaves as the host's does. The
+ * budget is Kazusa's own: a call may take up to a minute where the host allows
+ * 30s, so a slower fallback model (a local model's outage handed to a busier
+ * one) still answers, late; 30s sent a third of decisions to the fallback.
  */
 const MAX_BUDGET_MS = 60_000;
 const FAILURES_TO_OPEN = 3;

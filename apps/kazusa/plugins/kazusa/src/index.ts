@@ -25,7 +25,7 @@ import { DEFAULT_CAPABILITIES, registerClockHttp } from "./clock/http.ts";
 import { registerContextEngine, turnChats } from "./context-engine/register.ts";
 import { brainRequest } from "./memory/retrieve.ts";
 import { registerContextHttp } from "./context-engine/http.ts";
-import { directDecisions } from "./decisions/direct.ts";
+import { directDecisions, resetDecisionHealth } from "./decisions/direct.ts";
 import { createJevProvider, gatewayJevDeps } from "./decisions/jev.ts";
 import {
   createSwitchingDecisionProvider,
@@ -125,6 +125,7 @@ export default definePluginEntry({
       jev: jevProvider,
       llm: gatewayLlmDecisionDeps(api),
       decision: async () => (await modelSelection(api).read()).decision,
+      onSwitch: resetDecisionHealth,
     });
     // Still OpenClaw's configured decision model, but Kazusa calls it itself.
     api.registerDecisionProvider(decisionProvider);

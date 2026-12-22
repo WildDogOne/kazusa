@@ -40,7 +40,7 @@ import {
 import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { inlineKeyId, type AuthStoreView } from "../providers/pause.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
-import { settledUnsaid, takeUnsaid } from "./unsaid.ts";
+import { forgetUnsaid, takeUnsaid } from "./unsaid.ts";
 import {
   contextSettings,
   contextSettingsBase,
@@ -542,7 +542,7 @@ export function registerPerception(
         }
         // They wrote out what to say and never said it: one turn to say it.
         // A run that failed or was stopped has nothing to hand back.
-        if (failed || stoppedOnPurpose) settledUnsaid(owner.agentId);
+        if (failed || stoppedOnPurpose) forgetUnsaid(owner.agentId);
         else if (unsaid) {
           api.logger.info(
             `Perception ${owner.agentId}: handing back speech never said`,
@@ -560,6 +560,8 @@ export function registerPerception(
               timestamp: deps.clock.time(),
             });
           } catch (err: unknown) {
+            // Never handed back: no second chance under way to let go.
+            forgetUnsaid(owner.agentId);
             api.logger.warn(
               `Perception: unsaid speech not handed back: ${String(err)}`,
             );
@@ -625,8 +627,11 @@ export function registerPerception(
 
 /** The turn that hands back speech written out and never said. */
 export function unsaidPrompt(text: string): string {
-  // Most of it quoted back: enough to recognise it.
-  const quoted = text.length > 600 ? `${text.slice(0, 599).trimEnd()}…` : text;
+  // Most of it quoted back: enough to recognise it. Cut by code point, so
+  // an emoji is never halved.
+  const points = Array.from(text);
+  const quoted =
+    points.length > 600 ? `${points.slice(0, 599).join("").trimEnd()}…` : text;
   return [
     "Your last turn ended on this, written out but never said, so nobody heard it:",
     quoted,
