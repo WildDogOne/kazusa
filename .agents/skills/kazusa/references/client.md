@@ -56,6 +56,12 @@ the routes needing caller authority). Actor identity remains the configured
 player. The trusted-proxy login adapter and collaborator identities are later
 PRs; no browser supplies a trusted identity itself.
 
+Scene art (`portraits`, `portrait`, `backdrop`) is the exception: the route
+reads it from the world's folder itself (`lib/world-pictures.ts`), after the
+same role check, so a picture never waits on a busy Gateway. `scripts/dev.mjs`
+names the folder in `KAZUSA_WORLD_DIR`; without it, and for anything not found
+there, the Gateway answers as for every other route.
+
 | Route                                            | Contract                                                                                                                                                                                       |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /kazusa/agents`                             | Roster IDs, display names and optional avatars.                                                                                                                                                |

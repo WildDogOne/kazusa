@@ -568,6 +568,8 @@ start(
       ...process.env,
       KAZUSA_GATEWAY_URL: `http://127.0.0.1:${GATEWAY_PORT}`,
       OPENCLAW_GATEWAY_TOKEN: token,
+      // Scene art is read from here, so it never waits on a busy Gateway.
+      KAZUSA_WORLD_DIR: WORLD,
       // Tells the updater someone can restart Kazusa once it's staged.
       KAZUSA_SUPERVISED: "1",
       ...(PUBLIC

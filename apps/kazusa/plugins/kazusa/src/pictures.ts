@@ -1,4 +1,5 @@
 import { readdirSync, statSync } from "node:fs";
+import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -20,6 +21,27 @@ const RASTER_TYPES: Readonly<Record<string, string>> = {
   jpeg: "image/jpeg",
   avif: "image/avif",
 };
+
+const rasterType = (file: string): string | undefined =>
+  RASTER_TYPES[path.extname(file).slice(1).toLowerCase()];
+
+/**
+ * The file behind a picture, links followed, and its size: only when that is a
+ * picture too, so a link named `calm.webp` can't serve the world's secrets.
+ */
+export async function pictureBehind(
+  file: string,
+): Promise<{ readonly file: string; readonly size: number } | undefined> {
+  try {
+    const real = await realpath(file);
+    const info = await stat(real);
+    return rasterType(real) && info.isFile()
+      ? { file: real, size: info.size }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface Picture {
   readonly name: string;

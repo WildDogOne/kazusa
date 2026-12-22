@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import type { PortraitsResponse } from "@kazusa/client";
 import { z } from "zod";
 import {
   fileMtime,
@@ -171,6 +172,27 @@ export function portraitUrl(
     v: portrait.version,
   });
   return `/kazusa/portrait?${query}`;
+}
+
+/** A character's set as `GET /kazusa/portraits` sends it. */
+export function portraitsOnWire(
+  agentId: string,
+  set: PortraitSet,
+): PortraitsResponse {
+  return {
+    portraits: [...set.portraits.values()].map((portrait) => ({
+      name: portrait.name,
+      url: portraitUrl(agentId, portrait),
+      ...(portrait.outfit === undefined ? {} : { outfit: portrait.outfit }),
+      mood: portrait.mood,
+      ...(portrait.placement === undefined
+        ? {}
+        : { placement: portrait.placement }),
+    })),
+    ...(set.default === undefined ? {} : { default: set.default }),
+    ...(set.size === undefined ? {} : { size: [set.size[0], set.size[1]] }),
+    ...(set.eyeline === undefined ? {} : { eyeline: set.eyeline }),
+  };
 }
 
 /**

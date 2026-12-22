@@ -16,6 +16,7 @@ import { readShared } from "../../../lib/proxy/visitor-read";
 import { readInTurn } from "../../../lib/proxy/visitor-turns";
 import { noteEvent, watchEvents } from "../../../lib/proxy/world-changes";
 import { isSameOrigin } from "../../../lib/same-origin";
+import { readWorldPicture } from "../../../lib/world-pictures";
 
 /**
  * Never kept: streams and pictures go straight through, and the world's answer
@@ -67,6 +68,13 @@ async function forward(request: Request, context: Context): Promise<Response> {
       { error: "Use the same origin for this request." },
       { status: 403 },
     );
+  }
+  if (method === "GET") {
+    const picture = await readWorldPicture(
+      route,
+      new URL(request.url).searchParams,
+    );
+    if (picture) return picture;
   }
   const base = (
     process.env.KAZUSA_GATEWAY_URL ?? "http://127.0.0.1:18789"
