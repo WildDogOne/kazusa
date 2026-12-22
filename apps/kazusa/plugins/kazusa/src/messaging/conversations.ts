@@ -159,9 +159,26 @@ const SAID = z
     `A line is at most ${MAX_LINE.toLocaleString("en")} characters.`,
   );
 
-/** The bubbles a said or texted string means: its lines with words in them. */
+/**
+ * OpenClaw's word for ending a turn without a reply, quoted or not. Models are
+ * told to end a turn with it and write it into what they say as well: live,
+ * Midori's speak ended "…Get some sleep, Aris.\n\nNO_REPLY" and the word went
+ * out as a bubble of its own (2026-12-22, Gemma 4).
+ */
+const SILENT = /[`"'*]*\bNO_REPLY\b[`"'*.]*/g;
+const HAS_SILENT = /\bNO_REPLY\b/;
+
+/**
+ * The bubbles a said or texted string means: its lines with words in them,
+ * without the word that ends a turn.
+ */
 export function lines(text: string): string[] {
-  return text.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  return text
+    .split(/\r?\n/)
+    .map((line) =>
+      HAS_SILENT.test(line) ? line.replace(SILENT, "").trimEnd() : line,
+    )
+    .filter((line) => line.trim().length > 0);
 }
 
 /**

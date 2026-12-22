@@ -86,6 +86,17 @@ describe("lines", () => {
     ]);
     expect(lines("")).toEqual([]);
   });
+
+  it("leaves out the word that ends a turn, wherever they wrote it", () => {
+    // Live: speak ended "Get some sleep, Aris. \n\nNO_REPLY" (2026-12-22).
+    expect(lines("*leans back*\n\nGet some sleep, Aris. \n\nNO_REPLY")).toEqual(
+      ["*leans back*", "Get some sleep, Aris. "],
+    );
+    expect(lines("Night! `NO_REPLY`")).toEqual(["Night!"]);
+    expect(lines('"NO_REPLY"')).toEqual([]);
+    // Every line checked, not every other one.
+    expect(lines("NO_REPLY\nNO_REPLY\nNO_REPLY\nok")).toEqual(["ok"]);
+  });
 });
 
 describe("speakSchema", () => {
