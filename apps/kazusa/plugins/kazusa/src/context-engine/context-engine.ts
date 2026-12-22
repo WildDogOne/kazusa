@@ -1,3 +1,4 @@
+import type { OpenQuestion } from "./questions.ts";
 import { notesWithin } from "../taskman/notes.ts";
 import type { CharacterVoice } from "../characters/card.ts";
 import { renderAuthoredPage } from "../characters/render.ts";
@@ -29,6 +30,12 @@ type Message = Parameters<ContextEngine["assemble"]>[0]["messages"][number];
 type AssemblyRequest = Parameters<ContextEngine["assemble"]>[0];
 
 /** Estimated tokens of each part of a turn, for the log. */
+/**
+ * How long before the tail's part of a chat a recalled piece of it still counts
+ * as the same conversation, in sim milliseconds.
+ */
+const SAME_TALK_MS = 60 * 60_000;
+
 export type SectionTokens = Readonly<Record<string, number>>;
 
 type PreparedContext = (
@@ -120,6 +127,8 @@ export async function prepareContext(params: {
    * as what they set out to do, the talk being newer.
    */
   readonly talkedInPerson?: boolean;
+  /** The person's questions lately where they talk (`openQuestions`). */
+  readonly asked?: readonly OpenQuestion[];
   /**
    * The notes they ended their turns on in the current activity, oldest first
    * (`taskman/notes.ts`).
@@ -203,6 +212,7 @@ export async function prepareContext(params: {
       "inbox-title",
       "inbox-awaiting",
       "mind-chats",
+      "mind-chat-earlier",
       "mind-more",
       "records-day",
       "records-chat",
@@ -214,6 +224,7 @@ export async function prepareContext(params: {
       "voice-anchor",
       "with-you",
       "with-you-in-person",
+      "asked",
       "noted",
       "noted-row",
       "noted-row-same",
@@ -290,13 +301,31 @@ export async function prepareContext(params: {
         ? personLabel(name, id)
         : id;
   const tailChats = new Set(params.tailChats ?? []);
+  // A recalled piece of a conversation the tail shows, from within the hour
+  // before the tail's part of it, is that same conversation: told after the
+  // tail it read as the present, and Arona answered Sensei's question of
+  // twenty minutes before. Older ones are said to be earlier.
+  const tailFrom = new Map<string, number>();
+  for (const line of params.tail ?? [])
+    tailFrom.set(
+      line.sessionKey,
+      Math.min(tailFrom.get(line.sessionKey) ?? line.timestamp, line.timestamp),
+    );
+  const episodes = (params.episodes ?? []).filter((episode) => {
+    const last = episode.lines.at(-1);
+    if (!last) return true;
+    const from = tailFrom.get(last.sessionKey);
+    return from === undefined || last.timestamp < from - SAME_TALK_MS;
+  });
+  const earlier = (episode: (typeof episodes)[number]): boolean => {
+    const last = episode.lines.at(-1);
+    return last !== undefined && tailFrom.has(last.sessionKey);
+  };
   // A chat whose latest line already came to mind in a recalled excerpt: the
   // row would say it again (a third of v4's turns), unless it is waiting on a
   // reply, which the excerpt doesn't say.
   const recalledIds = new Set(
-    (params.episodes ?? []).flatMap((episode) =>
-      episode.lines.map((line) => line.id),
-    ),
+    episodes.flatMap((episode) => episode.lines.map((line) => line.id)),
   );
   const latelyChats = new Set(params.latelyChats ?? []);
   const rows = (params.inbox ?? [])
@@ -387,7 +416,7 @@ export async function prepareContext(params: {
                   ...(setBeforeTalk
                     ? [
                         deliveries("with-you-in-person", {
-                          people: params.company,
+                          people: params.company ?? "",
                           set: formatClock(
                             Date.parse(task.describedAt ?? task.startedAt),
                             params.simTime,
@@ -411,7 +440,6 @@ export async function prepareContext(params: {
     timestamp: params.simTime,
   };
   const render = ledgerRenderer(deliveries);
-  const episodes = params.episodes ?? [];
   const recalled = [
     ...(params.onYourMind ? [params.onYourMind] : []),
     ...(episodes.length
@@ -425,7 +453,11 @@ export async function prepareContext(params: {
                 (a, b) =>
                   (a.lines[0]?.timestamp ?? 0) - (b.lines[0]?.timestamp ?? 0),
               )
-              .map((episode) => render(episode.lines)),
+              .map((episode) =>
+                earlier(episode) && templates.get("mind-chat-earlier")
+                  ? `${deliveries("mind-chat-earlier")}\n${render(episode.lines)}`
+                  : render(episode.lines),
+              ),
           ].join("\n\n"),
         ]
       : []),
@@ -459,11 +491,29 @@ export async function prepareContext(params: {
     ? { role: "user", content: anchorText, timestamp: params.simTime }
     : undefined;
 
+  // Right before the turn, after who they are: what the person asked lately
+  // that may still be waiting on them.
+  const askedText =
+    params.asked?.length && templates.get("asked")
+      ? deliveries("asked", {
+          questions: params.asked
+            .map(
+              (question) =>
+                `- ${question.senderName} \`${question.sender}\` at ${formatClock(question.timestamp, params.simTime)}: ${JSON.stringify(question.text)}`,
+            )
+            .join("\n"),
+        })
+      : "";
+  const asked: Message | undefined = askedText
+    ? { role: "user", content: askedText, timestamp: params.simTime }
+    : undefined;
+
   const memoryTokens = memory ? estimateTokens(memory) : 0;
   const inboxTokens = inbox ? estimateTokens(inbox) : 0;
   const situationTokens = estimateTokens(situation);
   const mindTokens = mind ? estimateTokens(mind) : 0;
   const anchorTokens = anchor ? estimateTokens(anchor) : 0;
+  const askedTokens = asked ? estimateTokens(asked) : 0;
   const summaries = brainHistory(run.messages, run.prompt).summaries;
 
   // The conversation gets about as much room as who they are: the card's size,
@@ -515,6 +565,8 @@ export async function prepareContext(params: {
     const shownAnchor =
       anchor && anchorTokens <= remaining ? anchor : undefined;
     if (shownAnchor) remaining -= anchorTokens;
+    const shownAsked = asked && askedTokens <= remaining ? asked : undefined;
+    if (shownAsked) remaining -= askedTokens;
     // The other chats, the tail and the activities share what is left, in
     // that order; any of them can be left out.
     const shownInbox = inbox && inboxTokens <= remaining ? inbox : undefined;
@@ -575,6 +627,7 @@ export async function prepareContext(params: {
       ...(mind ? [mind] : []),
       ...summaries,
       ...(shownAnchor ? [shownAnchor] : []),
+      ...(shownAsked ? [shownAsked] : []),
       ...turn,
     ];
     return {
@@ -595,6 +648,7 @@ export async function prepareContext(params: {
         situation: situationTokens,
         mind: mindTokens,
         voice: shownAnchor ? anchorTokens : 0,
+        ...(shownAsked ? { asked: askedTokens } : {}),
         turn: turnTokens,
       },
     };

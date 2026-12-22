@@ -41,6 +41,7 @@ import { personLabel } from "../person-label.ts";
 import type { Player } from "../player.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import { formatCompany, type Company } from "../messaging/company.ts";
+import { openQuestions } from "./questions.ts";
 
 interface ContextEngineDeps {
   readonly pageName?: (id: string) => string | undefined;
@@ -421,6 +422,23 @@ function createContextEngine(
       keys: input.keys,
       shown: tail.map((line) => line.id),
     });
+    // What the person asked lately where they are talking, so a question
+    // meant for them isn't lost under the others' talk.
+    const played = consoleTurn
+      ? undefined
+      : await player?.playing().catch(() => undefined);
+    const asked = consoleTurn
+      ? []
+      : openQuestions({
+          lines: fetched,
+          self,
+          people: new Set([
+            ...(player ? [player.operator.id] : []),
+            ...(played ? [played.id] : []),
+          ]),
+          chats: about,
+          now,
+        });
     const awaiting = rows.flatMap((row) =>
       row.awaiting ? [row.awaiting.sender] : [],
     );
@@ -552,6 +570,7 @@ function createContextEngine(
         ? { talkedInPerson: true }
         : {}),
       ...(noted.length ? { notes: noted } : {}),
+      ...(asked.length ? { asked } : {}),
       onYourMind: recollection?.onYourMind,
       episodes: recollection?.episodes,
       roster: recollection?.roster,

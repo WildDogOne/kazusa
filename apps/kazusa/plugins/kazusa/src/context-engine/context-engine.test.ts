@@ -322,6 +322,44 @@ describe("Context assembly", () => {
     );
   });
 
+  it("recalls no piece of the conversation under way, and tells an older one as over", async () => {
+    const office = "agent:alice:huddle:office";
+    const live = line("nah, not an option", "sensei", NOW, office);
+    const justBefore = line(
+      "so you're here to do the paperwork for me?",
+      "sensei",
+      NOW - 20 * 60_000,
+      office,
+    );
+    const longAgo = line(
+      "Morning paperwork done.",
+      "sensei",
+      NOW - 3 * 3_600_000,
+      office,
+    );
+    const elsewhere = line(
+      "See you at four.",
+      "bob",
+      NOW - 20 * 60_000,
+      "agent:alice:chat:direct:bob",
+    );
+    const result = await assemble({
+      tail: [live],
+      episodes: [
+        { lines: [justBefore] },
+        { lines: [longAgo] },
+        { lines: [elsewhere] },
+      ],
+    });
+    const mind = contentOf(result.messages, "What you remembered");
+    expect(mind).not.toContain("paperwork for me");
+    expect(mind).toContain("See you at four.");
+    expect(mind).toMatch(
+      /it's over, not now\.\)\n[^]*Morning paperwork done\./,
+    );
+    expect(mind.match(/it's over, not now/g)).toHaveLength(1);
+  });
+
   it("leaves out a chat whose latest line came to mind, unless it waits on a reply", async () => {
     const said = line(
       "See you at four.",
@@ -826,6 +864,36 @@ describe("Context assembly", () => {
     );
   });
 
+  it("puts what the person asked lately right before the turn", async () => {
+    const result = await assemble({
+      asked: [
+        {
+          sender: "sensei",
+          senderName: "Sensei",
+          timestamp: NOW - 60_000,
+          text: "you here to help?",
+        },
+      ],
+    });
+    const at = result.messages.findIndex((message) =>
+      JSON.stringify(message).includes("maybe still waiting on an answer"),
+    );
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(contentOf(result.messages, "maybe still waiting")).toContain(
+      `- Sensei \`sensei\` at ${formatClock(NOW - 60_000, NOW)}: "you here to help?"`,
+    );
+    // Only the turn comes after it.
+    expect(
+      result.messages
+        .slice(at + 1)
+        .some((message) =>
+          JSON.stringify(message).includes("Current activity"),
+        ),
+    ).toBe(false);
+    const none = await assemble({});
+    expect(contentOf(none.messages, "maybe still waiting")).toBe("");
+  });
+
   it("tells an activity set before a talk in person as older than the talk", async () => {
     const task = {
       id: "t1",
@@ -1085,8 +1153,14 @@ describe("Context assembly", () => {
 
   it("tells earlier episodes in On your mind and the open chunk as the tail", async () => {
     const club = "agent:alice:chat:group:club";
-    const older = line("Bring the kite Saturday?", "bob", NOW - 50 * 60_000);
-    const promised = line("The red one, promised.", "alice", NOW - 40 * 60_000);
+    // Over an hour before the tail's part of the chat: a piece of the same
+    // conversation, closer, is no memory but the talk under way.
+    const older = line("Bring the kite Saturday?", "bob", NOW - 3 * 3_600_000);
+    const promised = line(
+      "The red one, promised.",
+      "alice",
+      NOW - 2 * 3_600_000,
+    );
     const newer = line("Still on for Saturday?", "bob", NOW - 5 * 60_000);
     const elsewhere = line(
       "Club meets at four.",
@@ -1107,7 +1181,7 @@ describe("Context assembly", () => {
     expect(tail).not.toContain("Bring the kite Saturday?");
     const mind = contentOf(result.messages, "On your mind");
     expect(mind).toMatch(
-      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat you remembered from your chats:\n\n### chat:direct:bob\n/,
+      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat you remembered from your chats:\n\n\(From long before the part of this chat above: it's over, not now\.\)\n### chat:direct:bob\n/,
     );
     // Best first, but told in the order they happened.
     expect(mind.indexOf("[bob 10:00] Kites are on sale.")).toBeGreaterThan(0);

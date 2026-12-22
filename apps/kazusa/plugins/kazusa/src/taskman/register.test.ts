@@ -220,6 +220,9 @@ describe("taskman wakes", () => {
     const { taskman, tasks } = setup();
     vi.mocked(appendLedgerEntry).mockClear();
     const at = T0 + 20 * 60_000;
+    // Too soon after it began: it stands.
+    await taskman.redescribe("alice", "Glaring at the book", T0 + 60_000);
+    expect(tasks.get("alice")).toEqual(task);
     await taskman.redescribe("alice", "Done reading, off to lunch", at);
     expect(tasks.get("alice")).toEqual({
       ...task,
@@ -233,6 +236,7 @@ describe("taskman wakes", () => {
     // The same words, or no activity under way: nothing.
     vi.mocked(appendLedgerEntry).mockClear();
     await taskman.redescribe("alice", "Done reading, off to lunch", at);
+    await taskman.redescribe("alice", "Staring at the door", at + 60_000);
     await taskman.redescribe("alice", "Napping", T0 + 2 * 3_600_000);
     await taskman.redescribe("bob", "Napping", at);
     expect(vi.mocked(appendLedgerEntry)).not.toHaveBeenCalled();

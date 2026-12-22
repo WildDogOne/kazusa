@@ -147,11 +147,12 @@ you're only thinking aloud: name someone to talk to them.
 
 ## speak.doing
 
-What you're doing now, in a few plain words, when the talk has moved you on
-from your current activity: e.g. "Done with the ramen, off to the castella
-stall with Sensei". Optional! Leave it out while your activity still says what
-you're doing. A new plan of a different kind, or going somewhere, is still
-`start_task`.
+Only when the talk has moved you on to something else for a while: what fills
+your time now, as a logbook would put it, e.g. "Done with the ramen, off to the
+castella stall with Sensei". Not a look, a pose or what your hands do this
+moment ("glaring at Momoi", "staring at the door"): those go in your lines.
+Leave it out almost always. A new plan of a different kind, or going
+somewhere, is still `start_task`.
 
 ## create_group
 

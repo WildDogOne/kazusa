@@ -54,6 +54,15 @@ were going to do then; the talk is newer. Where the two disagree, go by the
 talk. If what you're doing now has changed, put it in `doing` the next time you
 speak.
 
+## asked
+
+Asked lately where you are, maybe still waiting on an answer:
+
+{questions}
+
+If one of these was meant for you and you haven't answered it yet, answer it
+now, before anything else. Then go on as you like.
+
 ## noted
 
 What you noted:
@@ -91,6 +100,10 @@ That's what comes to mind. Use `recall` tool to remember something specific.
 ## mind-chats
 
 What you remembered from your chats:
+
+## mind-chat-earlier
+
+(From long before the part of this chat above: it's over, not now.)
 
 ## inbox
 

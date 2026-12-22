@@ -164,6 +164,11 @@ Most of that you already said a moment ago, so none of it was said. Look at
 where the conversation is now and answer that: if something new is worth
 saying, say only that; if not, it's fine to say nothing.
 
+## speak-gesture
+
+You've done that again and again just now, so this time it wasn't done. Show
+how you feel another way, with words or something new, or let it be.
+
 ## speech-lines
 
 That's more than {maxBubbles} lines at once, so none of it went out. Say the

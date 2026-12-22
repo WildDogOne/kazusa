@@ -61,7 +61,12 @@ import {
   type ChatSummary,
 } from "./conversations.ts";
 import { COMPOSING_RATES } from "./composing.ts";
-import { createRepeats, replayed } from "./repeats.ts";
+import {
+  createGestures,
+  createRepeats,
+  gestureOf,
+  replayed,
+} from "./repeats.ts";
 import { appendLedgerEntry } from "../ledger.ts";
 import { appendToLedger } from "../ledger-reads.ts";
 
@@ -268,6 +273,8 @@ export function registerMessaging(
   // What each character said aloud lately: `speak` holds back a line said
   // again word for word.
   const repeats = createRepeats();
+  // And the gestures they made in person lately: a third slam is held back.
+  const gestures = createGestures();
   const messagingConfig = MESSAGING_CONFIG.parse(
     api.pluginConfig?.messaging ?? {},
   );
@@ -888,6 +895,17 @@ export function registerMessaging(
                     { agentId },
                   ),
                 );
+              // A gesture made over and over is held back, the rest said; if
+              // that is all of it, they are told (`repeats.ts`).
+              const made = fresh.map((bubble) =>
+                gestureOf(bubble.text, bubble.type === "action"),
+              );
+              const overdone = gestures.held(agentId, made, now);
+              const spoken = fresh.filter((_, at) => !overdone[at]);
+              if (!spoken.length)
+                throw new Error(
+                  text("kazusa-results#speak-gesture", {}, { agentId }),
+                );
               // To whoever they turn to; else the conversation they are in
               // here, or, in none, to themselves (`startHuddle`).
               const result = await messaging.speak(
@@ -896,7 +914,7 @@ export function registerMessaging(
                 {
                   aloud: true,
                   ...(to?.length ? { members: to } : {}),
-                  messages: fresh,
+                  messages: spoken,
                   requestId: generateSecureUuid(),
                 },
                 context.assertInvocationCurrent,
@@ -906,7 +924,16 @@ export function registerMessaging(
               );
               repeats.note(
                 agentId,
-                fresh.slice(0, result.said.length).map((bubble) => bubble.text),
+                spoken
+                  .slice(0, result.said.length)
+                  .map((bubble) => bubble.text),
+                now,
+              );
+              gestures.note(
+                agentId,
+                made
+                  .filter((_, at) => !overdone[at])
+                  .slice(0, result.said.length),
                 now,
               );
               return replied(result);

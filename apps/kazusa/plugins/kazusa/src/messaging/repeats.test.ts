@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createRepeats, lineKey, REPEAT_WINDOW, replayed } from "./repeats.ts";
+import {
+  createGestures,
+  createRepeats,
+  GESTURE_WINDOW,
+  gestureOf,
+  lineKey,
+  REPEAT_WINDOW,
+  replayed,
+} from "./repeats.ts";
 
 describe("repeats", () => {
   const momoi =
@@ -51,5 +59,37 @@ describe("repeats", () => {
     expect(replayed(4, 2)).toBe(false);
     expect(replayed(5, 1)).toBe(false);
     expect(replayed(1, 0)).toBe(false);
+  });
+});
+
+describe("gestures", () => {
+  it("reads the gesture an action line opens with", () => {
+    expect(gestureOf("*slams a digital folder shut* \u{1F4A2}")).toBe("slams");
+    expect(gestureOf("slams both hands onto the console", true)).toBe("slams");
+    expect(gestureOf("Slam it, then!")).toBeUndefined();
+  });
+
+  it("holds the third of the same gesture lately, counting within a call", () => {
+    const gestures = createGestures();
+    gestures.note("arona", ["slams", undefined], 0);
+    expect(
+      gestures.held("arona", ["slams", undefined, "winks"], 60_000),
+    ).toEqual([false, false, false]);
+    gestures.note("arona", ["slams"], 60_000);
+    expect(gestures.held("arona", ["slams", "sighs"], 120_000)).toEqual([
+      true,
+      false,
+    ]);
+    // Someone else's, or long enough ago, is theirs to make.
+    expect(gestures.held("momoi", ["slams"], 120_000)).toEqual([false]);
+    expect(gestures.held("arona", ["slams"], GESTURE_WINDOW + 1)).toEqual([
+      false,
+    ]);
+    const fresh = createGestures();
+    expect(fresh.held("arona", ["winks", "winks", "winks"], 0)).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 });

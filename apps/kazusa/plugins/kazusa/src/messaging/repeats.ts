@@ -64,3 +64,68 @@ export function createRepeats(window = REPEAT_WINDOW): Repeats {
     },
   };
 }
+
+/** How long a gesture counts as just made, in sim milliseconds. */
+export const GESTURE_WINDOW = 10 * 60_000;
+/** Times a gesture is made within the window before the next is held. */
+const GESTURE_LIMIT = 2;
+
+/**
+ * The gesture an action line opens with, its first word (`*slams the folder
+ * shut*` → `slams`), or nothing for a line that isn't an action. A bubble
+ * already read as an action comes without its asterisks.
+ */
+export const gestureOf = (line: string, action = false): string | undefined => {
+  const words = (action ? line : /^\*([^*]+)\*/u.exec(line.trim())?.[1]) ?? "";
+  return /^\s*([\p{L}']+)/u.exec(words)?.[1]?.toLowerCase();
+};
+
+export interface Gestures {
+  /**
+   * Which of these lines make a gesture `agentId` already made `GESTURE_LIMIT`
+   * times lately, counting those earlier in the same call: Gemma 4 has a
+   * character slam the desk again and again in new words (live: Arona eight
+   * times in nine minutes, the last "one more time").
+   */
+  readonly held: (
+    agentId: string,
+    gestures: readonly (string | undefined)[],
+    now: number,
+  ) => boolean[];
+  /** Notes the gestures `agentId` made at `now`. */
+  readonly note: (
+    agentId: string,
+    gestures: readonly (string | undefined)[],
+    now: number,
+  ) => void;
+}
+
+export function createGestures(window = GESTURE_WINDOW): Gestures {
+  const made = new Map<string, { gesture: string; at: number }[]>();
+  const recent = (agentId: string, now: number) =>
+    (made.get(agentId) ?? []).filter(
+      (entry) => now - entry.at >= 0 && now - entry.at < window,
+    );
+  return {
+    held(agentId, gestures, now) {
+      const counts = new Map<string, number>();
+      for (const { gesture } of recent(agentId, now))
+        counts.set(gesture, (counts.get(gesture) ?? 0) + 1);
+      return gestures.map((gesture) => {
+        if (gesture === undefined) return false;
+        const count = counts.get(gesture) ?? 0;
+        if (count >= GESTURE_LIMIT) return true;
+        counts.set(gesture, count + 1);
+        return false;
+      });
+    },
+    note(agentId, gestures, now) {
+      made.set(agentId, [
+        ...recent(agentId, now),
+        ...gestures.flatMap((gesture) =>
+          gesture === undefined ? [] : [{ gesture, at: now }],
+        ),
+      ]);
+    },
+  };
+}

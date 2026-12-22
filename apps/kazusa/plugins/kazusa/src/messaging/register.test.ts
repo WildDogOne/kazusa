@@ -719,6 +719,28 @@ describe("send_message SDK integration", () => {
     await expect(refused).rejects.not.toThrow('"origin"');
   });
 
+  it("holds back a gesture made over and over, saying the rest", async () => {
+    const h = await setup(
+      {},
+      { placeOf: async () => ({ placeId: "club", title: "Club" }) },
+    );
+    await h.executeTool("speak", { text: "*slams the desk*\nNo way." });
+    await h.executeTool("speak", {
+      text: "*slams both hands down*\nSeriously?",
+    });
+    await h.executeTool("speak", {
+      text: "*slams it one more time*\nStop it.",
+    });
+    const said = [...h.retained.values()].map(
+      (delivery) => (delivery.params as { text?: string }).text ?? "",
+    );
+    expect(said.filter((text) => text.startsWith("slams"))).toHaveLength(2);
+    expect(said).toContain("Stop it.");
+    await expect(
+      h.executeTool("speak", { text: "*slams the console*" }),
+    ).rejects.toThrow("again and again");
+  });
+
   it("puts what they are doing now in new words with `doing`", async () => {
     const redescribe = vi.fn(async () => {});
     const h = await setup(

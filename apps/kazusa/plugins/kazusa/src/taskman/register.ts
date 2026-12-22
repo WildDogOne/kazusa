@@ -123,6 +123,9 @@ export interface TaskmanService {
   wakeWith(wake: (agentId: string) => void): () => void;
 }
 
+/** How long an activity stands before `redescribe` may change it, sim ms. */
+export const REDESCRIBE_GAP = 10 * 60_000;
+
 /** Registers task leases, the wakes at their ends, and the ledger. */
 export function registerTaskman(
   api: OpenClawPluginApi,
@@ -529,6 +532,11 @@ export function registerTaskman(
       const task = await store.lookup(agentId);
       if (!task || Date.parse(task.endAt) <= at) return;
       if (task.description === description) return;
+      // An activity is a stretch of time, not a pose: one put in new words
+      // a moment ago stands (Arona's turned into "glaring at the screen" and
+      // "staring at the door" a minute apart).
+      if (at - Date.parse(task.describedAt ?? task.startedAt) < REDESCRIBE_GAP)
+        return;
       await appendLedgerEntry(api, {
         agentId,
         stream: "tasks",
