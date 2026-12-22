@@ -255,6 +255,9 @@ code. [Open an issue](https://github.com/f1yingbanana/kazusa/issues) with what
 happened and what you expected. Reports of anyone acting out of character are
 especially welcome, so they can get fixed.
 
+To send a change, see [CONTRIBUTING.md](CONTRIBUTING.md). You'll be asked to
+sign a short [contributor agreement](CLA.md) on your first pull request.
+
 Please star the repository to follow development, and
 [join the Discord](https://discord.gg/wbNyB85V4X) for discussions. Questions on
 any of the numbers are welcome there too! 🐱

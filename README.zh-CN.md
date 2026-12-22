@@ -203,6 +203,9 @@ Build me the world of Touhou Project: Gensokyo and its main residents, with thei
 
 一起来塑造一个你也想沉浸其中的世界吧。原创角色示例、小型设定，或是能暴露出角色反应不自然的场景，都和代码一样有价值。欢迎[提交 Issue](https://github.com/f1yingbanana/kazusa/issues)，写下发生了什么以及你期望的结果。特别欢迎反馈角色 OOC（不符合人设）的情况，这样才能把它修好。
 
+想提交改动，请看 [CONTRIBUTING.md](CONTRIBUTING.md)。第一次提交 Pull
+Request 时，需要签署一份简短的[贡献者协议](CLA.md)。
+
 欢迎给仓库点个 Star 关注进展，也可以[加入 Discord](https://discord.gg/wbNyB85V4X)
 一起讨论。关于任何数字的问题，也欢迎去那里问！🐱
 
