@@ -744,21 +744,59 @@ export function registerMessaging(
                   sticker: { name: sticker.name, v: sticker.version },
                 };
               });
+              // Lines just sent, sent again word for word, are held back as
+              // `speak`'s are, and a send mostly of them is a replay (live:
+              // Momoi sent her last three texts again). Stickers are never a
+              // repeat; the console types what it likes.
+              const now = deps.clock.time();
+              const lineOf = (message: (typeof messages)[number]) =>
+                typeof message === "string" ? message : undefined;
+              const held = (message: (typeof messages)[number]) => {
+                const line = lineOf(message);
+                return (
+                  !console &&
+                  line !== undefined &&
+                  repeats.repeated(agentId, line, now)
+                );
+              };
+              const fresh = messages.filter((message) => !held(message));
+              if (replayed(messages.length, messages.length - fresh.length))
+                throw new Error(
+                  text(
+                    fresh.length
+                      ? "kazusa-results#speak-replay"
+                      : "kazusa-results#speak-repeat",
+                    {},
+                    { agentId },
+                  ),
+                );
               // Provider call IDs can repeat within one brain session. Each
               // execution accepts a new send; retained delivery/outbox records
               // own retries without another model call.
               const requestId = generateSecureUuid();
-              return replied(
-                await messaging.speak(
-                  agentId,
-                  senderName,
-                  { sessionKey: params.sessionKey, messages, requestId },
-                  context.assertInvocationCurrent,
-                  agents,
-                  console,
-                  signal,
-                ),
+              const result = await messaging.speak(
+                agentId,
+                senderName,
+                {
+                  sessionKey: params.sessionKey,
+                  messages: fresh,
+                  requestId,
+                },
+                context.assertInvocationCurrent,
+                agents,
+                console,
+                signal,
               );
+              if (!console)
+                repeats.note(
+                  agentId,
+                  fresh
+                    .slice(0, result.said.length)
+                    .map(lineOf)
+                    .filter((line): line is string => line !== undefined),
+                  now,
+                );
+              return replied(result);
             },
           },
           {
