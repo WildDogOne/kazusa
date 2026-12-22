@@ -111,6 +111,12 @@ export interface TaskmanService {
    */
   end(agentId: string, at: number): Promise<void>;
   /**
+   * Puts what they are doing now in new words at `at` (`speak`'s `doing`): the
+   * same activity, its effects and end, told as it is now. Nothing without an
+   * activity under way.
+   */
+  redescribe(agentId: string, description: string, at: number): Promise<void>;
+  /**
    * What waking someone at the end of their activity does. The oldest live
    * registration's is used; returns a disposer.
    */
@@ -518,6 +524,28 @@ export function registerTaskman(
           payload,
         }),
       });
+    },
+    async redescribe(agentId, description, at) {
+      const task = await store.lookup(agentId);
+      if (!task || Date.parse(task.endAt) <= at) return;
+      if (task.description === description) return;
+      await appendLedgerEntry(api, {
+        agentId,
+        stream: "tasks",
+        text: text(
+          "kazusa-results#task-redescribed",
+          { type: task.type, description, before: task.description },
+          { agentId },
+        ),
+        timestamp: at,
+      });
+      const redescribed: ActiveTask = {
+        ...task,
+        description,
+        describedAt: new Date(at).toISOString(),
+      };
+      await store.register(agentId, redescribed);
+      notifyTaskChange(agentId, redescribed);
     },
     wakeWith(wake) {
       const handler = { wake, live: () => standing(api) };

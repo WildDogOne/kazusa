@@ -198,6 +198,8 @@ export const speakSchema = z.strictObject({
       "Members must be distinct.",
     )
     .optional(),
+  // What they are doing now, when the talk moved them on (`redescribe`).
+  doing: z.string().trim().min(1).max(200).optional(),
 });
 /** A paced multi-bubble send; the host adapter supplies its identity. */
 export const SPEECH_REQUEST = CHAT_TARGET.extend({

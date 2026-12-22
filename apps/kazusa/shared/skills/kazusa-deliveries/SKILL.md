@@ -47,6 +47,13 @@ You have no scheduled activity right now and should pick something to do.
 Talked with since then: {people}. The talk may have moved things on: if this
 activity no longer says what you're doing now, start that with `start_task`.
 
+## with-you-in-person
+
+You set this at {set}, and you've talked with {people} since. It says what you
+were going to do then; the talk is newer. Where the two disagree, go by the
+talk. If what you're doing now has changed, put it in `doing` the next time you
+speak.
+
 ## noted
 
 What you noted:

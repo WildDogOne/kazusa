@@ -248,6 +248,15 @@ export function registerMessaging(
      * with it, the chunk index runs in the background.
      */
     readonly embedder?: ChunkIndexDeps["embedder"];
+    /**
+     * Puts what someone is doing now in new words (`speak`'s `doing`,
+     * `TaskmanService.redescribe`).
+     */
+    readonly redescribe?: (
+      agentId: string,
+      description: string,
+      at: number,
+    ) => Promise<void>;
     /** A line in a character's own records; `appendLedgerEntry` by default. */
     readonly appendLedger?: (
       entry: Parameters<typeof appendLedgerEntry>[1],
@@ -817,7 +826,21 @@ export function registerMessaging(
                 deps.clock,
                 signal ? AbortSignal.any([release, signal]) : release,
               );
-              const { text: said, to } = parseArguments(speakSchema, input);
+              const {
+                text: said,
+                to,
+                doing,
+              } = parseArguments(speakSchema, input);
+              // What they are doing now stands even if the words are held
+              // back: the talk moved them on either way.
+              if (doing && deps.redescribe)
+                await deps
+                  .redescribe(agentId, doing, deps.clock.time())
+                  .catch((error: unknown) => {
+                    api.logger.warn(
+                      `Messaging: can't put what ${agentId} is doing in new words: ${String(error)}`,
+                    );
+                  });
               const senderName = await characterName(api, config, agentId);
               // What each line means, then its face as everyone sees it, only
               // as it changes. Any mood of theirs is taken, offered or not.

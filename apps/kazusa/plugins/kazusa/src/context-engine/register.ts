@@ -379,8 +379,11 @@ function createContextEngine(
       : [];
     // Who they've been with this activity: the turn shows anyone since.
     const met = activeTask
-      ? await (company?.(brainAgentId, Date.parse(activeTask.startedAt), now) ??
-          [])
+      ? await (company?.(
+          brainAgentId,
+          Date.parse(activeTask.describedAt ?? activeTask.startedAt),
+          now,
+        ) ?? [])
       : [];
     // The chats this turn is about: what reached them, and where they are
     // talking in person, even when a check-in wakes them. Then every other
@@ -545,6 +548,9 @@ function createContextEngine(
       activities,
       activeTask: activeTask ?? null,
       ...(met.length ? { company: formatCompany(met) } : {}),
+      ...(met.some((person) => person.inPerson)
+        ? { talkedInPerson: true }
+        : {}),
       ...(noted.length ? { notes: noted } : {}),
       onYourMind: recollection?.onYourMind,
       episodes: recollection?.episodes,

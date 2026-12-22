@@ -145,6 +145,14 @@ you over to join them; someone on their own joins you. Optional! Leave it out to
 keep talking with whoever you're already talking with. Talking with nobody,
 you're only thinking aloud: name someone to talk to them.
 
+## speak.doing
+
+What you're doing now, in a few plain words, when the talk has moved you on
+from your current activity: e.g. "Done with the ramen, off to the castella
+stall with Sensei". Optional! Leave it out while your activity still says what
+you're doing. A new plan of a different kind, or going somewhere, is still
+`start_task`.
+
 ## create_group
 
 Create a group chat

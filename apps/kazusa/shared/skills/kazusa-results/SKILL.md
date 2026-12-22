@@ -309,6 +309,10 @@ Finished {type}. {started}
 
 Stopped {type}: "{description}".
 
+## task-redescribed
+
+Still {type}, now: "{description}" (was "{before}").
+
 ## task-finished-summary
 
 Finished {type}: "{summary}". {started}

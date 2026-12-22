@@ -506,6 +506,8 @@ export default definePluginEntry({
       embedder: memory.embedder,
       pictures: sentPictures,
       onSent: () => milestones.reach("firstOwnerMessage"),
+      redescribe: (id, description, at) =>
+        taskman.redescribe(id, description, at),
     });
     voices.follow(messaging);
     messagingRef.current = messaging;

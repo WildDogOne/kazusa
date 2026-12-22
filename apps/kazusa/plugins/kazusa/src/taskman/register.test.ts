@@ -216,6 +216,30 @@ describe("taskman wakes", () => {
     expect(woken).toEqual(["alice"]);
   });
 
+  it("puts an activity in new words, keeping its kind and end", async () => {
+    const { taskman, tasks } = setup();
+    vi.mocked(appendLedgerEntry).mockClear();
+    const at = T0 + 20 * 60_000;
+    await taskman.redescribe("alice", "Done reading, off to lunch", at);
+    expect(tasks.get("alice")).toEqual({
+      ...task,
+      description: "Done reading, off to lunch",
+      describedAt: new Date(at).toISOString(),
+    });
+    expect(vi.mocked(appendLedgerEntry)).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ agentId: "alice", timestamp: at }),
+    );
+    // The same words, or no activity under way: nothing.
+    vi.mocked(appendLedgerEntry).mockClear();
+    await taskman.redescribe("alice", "Done reading, off to lunch", at);
+    await taskman.redescribe("alice", "Napping", T0 + 2 * 3_600_000);
+    await taskman.redescribe("bob", "Napping", at);
+    expect(vi.mocked(appendLedgerEntry)).not.toHaveBeenCalled();
+    expect(tasks.get("alice")?.description).toBe("Done reading, off to lunch");
+    expect(tasks.has("bob")).toBe(false);
+  });
+
   it("never lets an older read replace a newer end", async () => {
     const { handlers, taskman, woken, stage } = setup();
     let open!: () => void;

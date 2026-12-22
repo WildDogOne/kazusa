@@ -47,6 +47,7 @@ async function setup(
       | "placeOf"
       | "appendLedger"
       | "wearing"
+      | "redescribe"
     >
   > = {},
 ) {
@@ -716,6 +717,25 @@ describe("send_message SDK integration", () => {
       "Not someone's ID. Use the ID in backticks next to their name",
     );
     await expect(refused).rejects.not.toThrow('"origin"');
+  });
+
+  it("puts what they are doing now in new words with `doing`", async () => {
+    const redescribe = vi.fn(async () => {});
+    const h = await setup(
+      {},
+      { placeOf: async () => ({ placeId: "club", title: "Club" }), redescribe },
+    );
+    await h.executeTool("speak", { text: "Hm. Locked." });
+    expect(redescribe).not.toHaveBeenCalled();
+    await h.executeTool("speak", {
+      text: "Let's try the back door.",
+      doing: "Looking for a way into the club room",
+    });
+    expect(redescribe).toHaveBeenCalledWith(
+      "alice",
+      "Looking for a way into the club room",
+      123456,
+    );
   });
 
   it("speaks to themselves when they name nobody and are in no conversation", async () => {

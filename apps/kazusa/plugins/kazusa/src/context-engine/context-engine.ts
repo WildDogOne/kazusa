@@ -116,6 +116,11 @@ export async function prepareContext(params: {
    */
   readonly company?: string;
   /**
+   * Someone in `company` was talked with in person: the activity is then told
+   * as what they set out to do, the talk being newer.
+   */
+  readonly talkedInPerson?: boolean;
+  /**
    * The notes they ended their turns on in the current activity, oldest first
    * (`taskman/notes.ts`).
    */
@@ -208,6 +213,7 @@ export async function prepareContext(params: {
       "record-unknown",
       "voice-anchor",
       "with-you",
+      "with-you-in-person",
       "noted",
       "noted-row",
       "noted-row-same",
@@ -226,6 +232,16 @@ export async function prepareContext(params: {
       throw new Error(`No skill has the section kazusa-deliveries#${section}`);
     return fill(template, values).trim();
   };
+  // Talked with someone in person since the activity was set: what it says
+  // is what they set out to do then, older than the talk (Arona went on
+  // "eating ramen" for half an hour after the bowl was empty).
+  const setBeforeTalk = Boolean(
+    task &&
+    !needsActivity &&
+    params.company &&
+    params.talkedInPerson &&
+    templates.get("with-you-in-person"),
+  );
 
   // Plans under the day as it reads now ("tomorrow, Sun 2026-11-22"): a
   // weaker model took tomorrow's dated plan for today's.
@@ -364,13 +380,23 @@ export async function prepareContext(params: {
             "### Current activity",
             task
               ? [
-                  `Status: ${needsActivity ? "time to decide what's next" : "under way"}`,
+                  `Status: ${needsActivity ? "time to decide what's next" : setBeforeTalk ? "set before your talk" : "under way"}`,
                   `Activity: ${JSON.stringify(task.type)}`,
                   `Description: ${JSON.stringify(task.description)}`,
                   `Since ${formatClock(Date.parse(task.startedAt), params.simTime)}, until about ${formatClock(Date.parse(task.endAt), params.simTime)}`,
-                  ...(params.company && templates.get("with-you")
-                    ? [deliveries("with-you", { people: params.company })]
-                    : []),
+                  ...(setBeforeTalk
+                    ? [
+                        deliveries("with-you-in-person", {
+                          people: params.company,
+                          set: formatClock(
+                            Date.parse(task.describedAt ?? task.startedAt),
+                            params.simTime,
+                          ),
+                        }),
+                      ]
+                    : params.company && templates.get("with-you")
+                      ? [deliveries("with-you", { people: params.company })]
+                      : []),
                   ...noted,
                 ].join("\n")
               : "No activity has been chosen yet.",

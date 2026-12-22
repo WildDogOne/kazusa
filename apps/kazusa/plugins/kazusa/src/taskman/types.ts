@@ -24,6 +24,11 @@ export interface ActiveTask {
   readonly startedAt: string;
   readonly endAt: string;
   readonly duration: number;
+  /**
+   * When `description` was last put in new words (`speak`'s `doing`): what they
+   * said since is newer than that, not than `startedAt`.
+   */
+  readonly describedAt?: string;
 }
 
 /** The keyed-store operations Taskman uses. */

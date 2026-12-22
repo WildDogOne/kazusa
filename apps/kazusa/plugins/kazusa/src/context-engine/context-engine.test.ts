@@ -826,6 +826,38 @@ describe("Context assembly", () => {
     );
   });
 
+  it("tells an activity set before a talk in person as older than the talk", async () => {
+    const task = {
+      id: "t1",
+      type: "eating" as const,
+      description: "Eating ramen at the market stall",
+      startedAt: new Date(NOW - 40 * 60_000).toISOString(),
+      endAt: new Date(NOW + 20 * 60_000).toISOString(),
+      duration: 60,
+      describedAt: new Date(NOW - 10 * 60_000).toISOString(),
+    };
+    const result = await assemble({
+      activeTask: task,
+      company: "sensei (in person)",
+      talkedInPerson: true,
+    });
+    const activity = contentOf(result.messages, "Current activity");
+    expect(activity).toContain("Status: set before your talk");
+    expect(activity).toContain(
+      `You set this at ${formatClock(NOW - 10 * 60_000, NOW)}, and you've talked with sensei (in person) since.`,
+    );
+    expect(activity).not.toContain("Talked with since then");
+    // Over: deciding what's next is what it says.
+    const over = await assemble({
+      activeTask: { ...task, endAt: new Date(NOW - 60_000).toISOString() },
+      company: "sensei (in person)",
+      talkedInPerson: true,
+    });
+    expect(contentOf(over.messages, "Current activity")).toContain(
+      "Status: time to decide what's next",
+    );
+  });
+
   it("renders where the character is between the activity and feelings", async () => {
     const result = await assemble({
       whereabouts: "Club Room `club` (School). Smells of vanilla.",
