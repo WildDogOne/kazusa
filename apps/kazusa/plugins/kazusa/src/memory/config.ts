@@ -39,6 +39,11 @@ export const MEMORY_CONFIG = z.strictObject({
       minMinutes: z.number().int().min(0).default(180),
       everyMinutes: z.number().int().min(0).default(720),
       notesPerPage: z.number().int().min(1).default(30),
+      /**
+       * `provider/model` to go over the day with, in a turn of its own after
+       * the one that goes to bed. Unset: that same run, on their own model.
+       */
+      model: z.string().trim().min(1).optional(),
     })
     .prefault({}),
   /**

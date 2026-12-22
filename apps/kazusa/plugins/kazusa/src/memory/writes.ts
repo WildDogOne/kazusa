@@ -330,6 +330,37 @@ export function withSection(raw: string, title: string, body: string): string {
     : `${raw.trimEnd()}\n\n${block}`;
 }
 
+/**
+ * The most open threads a page keeps: they show whole whenever that person is
+ * in front of them, so a long list would cost every turn with them.
+ */
+export const THREADS_KEPT = 4;
+
+/**
+ * One more thread left open with them, the newest last: the same thread said
+ * again is not doubled, and past `cap` the oldest goes. A night rewrites the
+ * list whole (`reflect`'s `openThreads`), closing what is settled.
+ */
+export function withThread(
+  raw: string,
+  thread: string,
+  cap: number = THREADS_KEPT,
+): string {
+  const text = thread.replace(/\s+/g, " ").trim();
+  const same = (line: string): boolean =>
+    line.toLowerCase() === text.toLowerCase();
+  const threads = sectionOf(raw, "Open threads")
+    .split(/\r?\n/)
+    .map((line) => line.match(/^\s*[-*]\s+(.*\S)\s*$/)?.[1])
+    .filter((line): line is string => Boolean(line) && !same(line!));
+  const kept = [...threads, text].slice(-cap);
+  return withSection(
+    raw,
+    "Open threads",
+    kept.map((line) => `- ${line}`).join("\n"),
+  );
+}
+
 /** Keeps the newest notes, and always what they have always known. */
 export function withNoteCap(raw: string, cap: number): string {
   const heading = raw.match(/^## Notes[ \t]*\r?\n+/m);

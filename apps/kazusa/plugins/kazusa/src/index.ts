@@ -229,6 +229,7 @@ export default definePluginEntry({
         );
       },
     });
+    models.instead.current = memory.sleep.nightModel;
     // With a key already saved, the world is embedded before the first turns.
     api.on("gateway_start", () => {
       memory.fillIn();

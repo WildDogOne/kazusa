@@ -103,6 +103,7 @@ import {
   newPage,
   withField,
   withNote,
+  withThread,
   plansOn,
   withPlan,
 } from "./writes.ts";
@@ -661,6 +662,7 @@ export function registerMemory(
       minMinutes: config.sleep.minMinutes,
       everyMinutes: config.sleep.everyMinutes,
       notesPerPage: config.sleep.notesPerPage,
+      ...(config.sleep.model ? { model: config.sleep.model } : {}),
       now: () => deps.clock.time(),
       workspaceOf,
       store: api.runtime.state.openKeyedStore<SleepState>({
@@ -1032,6 +1034,7 @@ export function registerMemory(
           source: { type: "string" },
           certainty: { type: "string", enum: [...CERTAINTIES] },
           on: { type: "string" },
+          open: { type: "boolean" },
           new: { type: "boolean" },
         },
         required: ["about", "note"],
@@ -1053,6 +1056,7 @@ export function registerMemory(
             .string()
             .regex(/^\d{4}-\d{2}-\d{2}$/)
             .optional(),
+          open: z.boolean().optional(),
           new: z.boolean().optional(),
         })
         .parse(input);
@@ -1095,16 +1099,24 @@ export function registerMemory(
       sleep.write(
         agentId,
         file,
-        (raw) =>
-          withNote(raw ?? newPage(name, source), {
+        (raw) => {
+          const noted = withNote(raw ?? newPage(name, source), {
             date: sleep.day(agentId) ?? simDate(),
             source,
             certainty,
             text: args.note,
-          }),
+          });
+          // Still to settle with them: shown whenever they are in front of
+          // them, until a night closes it.
+          return args.open ? withThread(noted, args.note) : noted;
+        },
         { page: id, note: true },
       );
-      return plain(`Noted, about ${name}.`);
+      return plain(
+        args.open
+          ? `Noted, about ${name}, and kept open until it's settled.`
+          : `Noted, about ${name}.`,
+      );
     },
   }));
 

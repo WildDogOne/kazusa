@@ -151,8 +151,8 @@ Only when the talk has moved you on to something else for a while: what fills
 your time now, as a logbook would put it, e.g. "Done with the ramen, off to the
 castella stall with Sensei". Not a look, a pose or what your hands do this
 moment ("glaring at Momoi", "staring at the door"): those go in your lines.
-Leave it out almost always. A new plan of a different kind, or going
-somewhere, is still `start_task`.
+Leave it out almost always. A new plan of a different kind, or going somewhere,
+is still `start_task`.
 
 ## create_group
 
@@ -256,10 +256,10 @@ I'm careless after today; fairly sure."
 
 ## reflect.goals
 
-With `me`: what you want in the long run, to do, get, or avoid. It replaces
-your whole long-term goals list, so give every goal you still hold, e.g. "Save
-up for a new bike", "Make the regional team". Goals your memory keeps under
-other headings stay; you don't need to repeat them here.
+With `me`: what you want in the long run, to do, get, or avoid. It replaces your
+whole long-term goals list, so give every goal you still hold, e.g. "Save up for
+a new bike", "Make the regional team". Goals your memory keeps under other
+headings stay; you don't need to repeat them here.
 
 ## reflect.dream
 
@@ -307,6 +307,13 @@ How sure you are: `sure`, `think so`, `suspect`, or `doubt it`.
 ## remember.on
 
 With `about: "me"`: the date a plan happens as `YYYY-MM-DD`.
+
+## remember.open
+
+`true` when it is still to settle between you and them: a bet, a debt, a promise
+either of you made, a question waiting on an answer, something to give back. It
+stays with them as an open thread, in front of you whenever they are, until you
+sleep on it and close it.
 
 ## remember.new
 

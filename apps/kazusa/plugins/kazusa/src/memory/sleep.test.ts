@@ -7,7 +7,16 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { ActiveTask } from "../taskman/types.ts";
 import { materialize, WORLDS } from "./fixtures/worlds.ts";
 import { registerMemory, type MemoryService } from "./register.ts";
@@ -37,6 +46,8 @@ let turns: string[];
 let statesText: string | undefined;
 /** The nights' store refuses writes, as a database under load does. */
 let storeDown: boolean;
+/** `memory.sleep.model`, for the tests of a night on a model of its own. */
+let sleepModel: string | undefined;
 const call = async (name: string, input: unknown): Promise<string> => {
   const factory = factories.get(name) as (context: { agentId: string }) => Tool;
   return (await factory({ agentId: AGENT }).execute("id", input)).content[0]
@@ -81,6 +92,19 @@ const night = (): unknown =>
         "memory.consolidated",
     );
 
+/**
+ * The night's run ends, and if it left anyone (or the day) unwritten, the one
+ * more turn it is handed comes and goes without a call.
+ */
+const asleep = async (): Promise<void> => {
+  const handed = turns.length;
+  await memory.sleep.runEnded(AGENT);
+  if (turns.length > handed) {
+    memory.sleep.runStarted(AGENT);
+    await memory.sleep.runEnded(AGENT);
+  }
+};
+
 beforeEach(() => {
   vi.mocked(appendLedgerEntry).mockClear();
   // Each test gets its own world, nights and familiarity.
@@ -108,6 +132,7 @@ beforeEach(() => {
       memory: {
         wikiDir: path.join(root, "world"),
         embedding: { provider: "kazusa-no-key", model: "m" },
+        ...(sleepModel ? { sleep: { model: sleepModel } } : {}),
       },
     },
     logger: { warn: () => {} },
@@ -339,7 +364,7 @@ describe("a night gone over", () => {
     expect(await call("reflect", { about: "Tonight", view: "Again." })).toMatch(
       /^The day is kept\. You're asleep\. End this turn now/,
     );
-    await memory.sleep.runEnded(AGENT);
+    await asleep();
     const runs = await memory.sleep.runs(AGENT);
     expect(runs).toHaveLength(1);
     expect(runs[0].postimages["wiki/characters/ilse-dray.md"]).toContain(
@@ -437,7 +462,7 @@ describe("a night gone over", () => {
     await start();
     for (const about of ["tobin-vell", "oswin-hale", "oswin-hale"])
       await call("reflect", { about, add: "Seen plainly, for once." });
-    await memory.sleep.runEnded(AGENT);
+    await asleep();
     expect(notes(TOBIN)).toBe(30);
     expect(notes(OSWIN)).toBe(32);
   });
@@ -446,7 +471,7 @@ describe("a night gone over", () => {
     await memory.use(AGENT, ["tobin-vell"], NOON);
     await start();
     await call("reflect", { about: "tobin-vell", states: { trust: "up" } });
-    await memory.sleep.runEnded(AGENT);
+    await asleep();
     expect(night()).toMatchObject({ text: "You slept on it." });
     expect(await memory.sleep.runs(AGENT)).toHaveLength(1);
     // Back to bed later the same night: the day is not gone over again.
@@ -458,7 +483,7 @@ describe("a night gone over", () => {
     await start();
     await call("remember", { about: "ilse-dray", note: "Her knee gave out." });
     storeDown = true;
-    await memory.sleep.runEnded(AGENT);
+    await asleep();
     // Told all the same: the pages are written whether or not the run is kept.
     expect(night()).toMatchObject({ text: "You slept on it." });
     // Back to bed with the store still down: the day is not gone over again.
@@ -480,7 +505,7 @@ describe("a night gone over", () => {
     // A second sleep in the same run: the night they are going over stands.
     expect(await start()).toBeUndefined();
     await call("reflect", { about: "today", view: "Quiet." });
-    await memory.sleep.runEnded(AGENT);
+    await asleep();
     expect(await memory.sleep.runs(AGENT)).toHaveLength(1);
   });
 
@@ -512,7 +537,7 @@ describe("a night that never wrote the day down", () => {
     await start();
     await call("remember", { about: "ilse-dray", note: "Her knee gave out." });
     expect(night()).toBeUndefined();
-    await memory.sleep.runEnded(AGENT);
+    await asleep();
     expect(night()).toMatchObject({ text: "You slept on it." });
     expect(await memory.sleep.runs(AGENT)).toHaveLength(1);
     // Plans for days gone by went with it, without the model saying so.
@@ -545,7 +570,7 @@ describe("a night asked for by hand", () => {
     ).toBe("Kept, about Tobin Vell. Now trust: warm. Left as they were: luck.");
     await call("reflect", { about: "today", view: "Quiet." });
     expect(read("wiki/days/2026-03-10.md")).toContain("Quiet.");
-    await memory.sleep.runEnded(AGENT);
+    await asleep();
     expect(night()).toMatchObject({ text: "You slept on it." });
   });
 
@@ -557,7 +582,7 @@ describe("a night asked for by hand", () => {
     expect(night()).toBeUndefined();
     memory.sleep.runStarted(AGENT);
     await call("reflect", { about: "today", view: "Quiet." });
-    await memory.sleep.runEnded(AGENT);
+    await asleep();
     expect(night()).toMatchObject({ text: "You slept on it." });
   });
 
@@ -605,5 +630,145 @@ describe("looking back, handed back by a person who played them", () => {
     // Bedtime still goes over the day: a look back awake is no sleep.
     now = BEDTIME;
     expect(await start()).toContain("Before sleep takes you");
+  });
+});
+
+describe("everyone the day touched", () => {
+  it("is named at bedtime, and those left out get one more turn", async () => {
+    await memory.use(AGENT, ["tobin-vell", "ilse-dray"], NOON);
+    const aside = await start();
+    expect(aside).toMatch(/Tobin Vell `tobin-vell`/);
+    expect(aside).toMatch(/`ilse-dray`/);
+    await call("reflect", {
+      about: "tobin-vell",
+      add: "Kinder than he lets on.",
+    });
+    await call("reflect", { about: "today", view: "Quiet." });
+    await memory.sleep.runEnded(AGENT);
+    // Not over yet: Ilse was left out.
+    expect(night()).toBeUndefined();
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toContain("`ilse-dray`");
+    expect(turns[0]).not.toContain("`tobin-vell`");
+    expect(turns[0]).not.toContain("written the day down");
+    memory.sleep.runStarted(AGENT);
+    await call("remember", { about: "ilse-dray", note: "Her knee gave out." });
+    await memory.sleep.runEnded(AGENT);
+    expect(night()).toMatchObject({ text: "You slept on it." });
+    // One night, both turns in it.
+    const [run] = await memory.sleep.runs(AGENT);
+    expect(Object.keys(run.postimages)).toEqual(
+      expect.arrayContaining([TOBIN, "wiki/characters/ilse-dray.md"]),
+    );
+    expect(turns).toHaveLength(1);
+  });
+
+  it("asks for the day too, and only once", async () => {
+    await memory.use(AGENT, ["tobin-vell"], NOON);
+    await start();
+    await call("reflect", { about: "tobin-vell", states: { trust: "up" } });
+    await memory.sleep.runEnded(AGENT);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toContain("written the day down");
+    expect(turns[0]).not.toContain("`tobin-vell`");
+    // The one more turn comes and goes without a call: the night is kept.
+    memory.sleep.runStarted(AGENT);
+    await memory.sleep.runEnded(AGENT);
+    expect(turns).toHaveLength(1);
+    expect(night()).toMatchObject({ text: "You slept on it." });
+    expect(await memory.sleep.runs(AGENT)).toHaveLength(1);
+  });
+
+  it("looking back awake is not followed up", async () => {
+    await memory.use(AGENT, ["tobin-vell"], NOON);
+    await memory.sleep.lookBack(AGENT);
+    memory.sleep.runStarted(AGENT);
+    await call("remember", { about: "ilse-dray", note: "Her knee gave out." });
+    await memory.sleep.runEnded(AGENT);
+    expect(turns).toHaveLength(1);
+  });
+});
+
+describe("a night on a model of its own", () => {
+  beforeAll(() => {
+    sleepModel = "openrouter/night-pool";
+  });
+  afterAll(() => {
+    sleepModel = undefined;
+  });
+
+  it("goes to bed first, and goes over the day in a turn of its own on it", async () => {
+    await memory.use(AGENT, ["tobin-vell"], NOON);
+    const aside = await start();
+    expect(aside).toContain("drift off");
+    expect(aside).not.toContain("Before sleep takes you");
+    expect(memory.sleep.nightModel(AGENT)).toBeUndefined();
+    // Still the run that goes to bed: the night is not gone over in it.
+    await expect(
+      call("reflect", { about: "today", view: "Quiet." }),
+    ).rejects.toThrow("as you fall asleep");
+    await call("remember", { about: "ilse-dray", note: "Her knee gave out." });
+    await memory.sleep.runEnded(AGENT);
+    expect(night()).toBeUndefined();
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toContain("Before sleep takes you");
+    expect(turns[0]).toContain("### tobin-vell");
+    expect(memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
+    memory.sleep.runStarted(AGENT);
+    await call("reflect", {
+      about: "tobin-vell",
+      add: "Kinder than he lets on.",
+    });
+    await call("reflect", { about: "today", view: "Quiet." });
+    // Ilse, whom the bedtime run noted, is still to go over: one more turn,
+    // on the night model as well.
+    await memory.sleep.runEnded(AGENT);
+    expect(turns).toHaveLength(2);
+    expect(turns[1]).toContain("`ilse-dray`");
+    expect(memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
+    memory.sleep.runStarted(AGENT);
+    await memory.sleep.runEnded(AGENT);
+    expect(night()).toMatchObject({ text: "You slept on it." });
+    expect(memory.sleep.nightModel(AGENT)).toBeUndefined();
+    // What the bedtime run noted is the day's, not the night's.
+    const [run] = await memory.sleep.runs(AGENT);
+    expect(Object.keys(run.postimages)).not.toContain(
+      "wiki/characters/ilse-dray.md",
+    );
+  });
+
+  it("runs a night asked for by hand on it too", async () => {
+    await memory.sleep.consolidate(AGENT);
+    expect(memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
+  });
+});
+
+describe("a thread left open", () => {
+  it("is kept on their page from a note, the newest few", async () => {
+    expect(
+      await call("remember", {
+        about: "tobin-vell",
+        note: "He bet me a castella on the claw machine.",
+        open: true,
+      }),
+    ).toBe("Noted, about Tobin Vell, and kept open until it's settled.");
+    expect(read(TOBIN)).toMatch(
+      /## Open threads\n\n(?:- .*\n)*- He bet me a castella on the claw machine\.\n/,
+    );
+    expect(read(TOBIN)).toContain("He bet me a castella on the claw machine.");
+    for (const n of [1, 2, 3, 4])
+      await call("remember", {
+        about: "tobin-vell",
+        note: `Thing ${n}.`,
+        open: true,
+      });
+    const threads = read(TOBIN)
+      .split("## Open threads")[1]
+      .split("\n## ")[0]
+      .match(/^- /gm);
+    expect(threads).toHaveLength(4);
+    expect(read(TOBIN).split("## Open threads")[1]).not.toMatch(
+      /^- He bet me/m,
+    );
   });
 });

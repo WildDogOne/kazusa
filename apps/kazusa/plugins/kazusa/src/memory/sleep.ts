@@ -14,6 +14,7 @@ import {
   withNoteCap,
   withSection,
   withoutPlansBefore,
+  THREADS_KEPT,
 } from "./writes.ts";
 
 /**
@@ -24,6 +25,12 @@ import {
  * own, so nothing to schedule, interrupt or resume: the night is over when that
  * run is (`runEnded`), whatever the model did or didn't say, and code tidies up
  * after it.
+ *
+ * Two things code adds. Going to bed names everyone the day touched, and a
+ * night that leaves some of them (or the day) unwritten gets one more turn
+ * naming them (`followUp`). And with a night model (`memory.sleep.model`), the
+ * day is gone over in a turn of its own once the bedtime run ends: a run keeps
+ * the model it began with, so that is the only way the night runs on another.
  */
 
 /** What `reflect` takes. Flat: models nest prose when a shape invites it. */
@@ -99,6 +106,22 @@ export interface Night {
   waiting?: boolean;
   /** A run of theirs began after it was asked for: its turn has come. */
   offered?: boolean;
+  /**
+   * Going over the day in a turn of its own, not the run that went to bed: on
+   * the night model, if there is one (`nightModel`).
+   */
+  ownTurn?: boolean;
+  /**
+   * What going to bed says, held until the bedtime run ends and then handed
+   * over as the night's own turn.
+   */
+  deferred?: string;
+  /** People the day touched, as their pages are named: each to go over. */
+  people?: readonly string[];
+  /** The one more turn for those left out was handed over. */
+  followedUp?: boolean;
+  /** Pages `reflect` named tonight, a state moved or a line written. */
+  readonly gone: Set<string>;
   /** The day was written down; saying it again changes nothing. */
   dayKept?: boolean;
   dream?: string;
@@ -151,6 +174,11 @@ export interface SleepDeps {
   /** Sim minutes after a night before another is gone over. */
   readonly everyMinutes: number;
   readonly notesPerPage: number;
+  /**
+   * `provider/model` the night is gone over with, in a turn of its own; unset,
+   * in the run that went to bed, on their own model.
+   */
+  readonly model?: string;
   readonly now: () => number;
   readonly workspaceOf: (agentId: string) => string;
   readonly store: {
@@ -384,6 +412,18 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     );
   };
 
+  /** People as a list to go through: name and the id to write them under. */
+  const namesOf = (agentId: string, ids: readonly string[]): string => {
+    const personal = deps.index.personal(agentId);
+    const world = deps.index.world();
+    return ids
+      .map((id) => {
+        const name = (personal.get(id) ?? world.pages.get(id))?.name ?? id;
+        return `- ${name} \`${id}\``;
+      })
+      .join("\n");
+  };
+
   /**
    * What going to bed says: how to go over the day, their own pages on what the
    * day touched, notes about to fade, and the states a night reviews.
@@ -397,12 +437,13 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     const personal = deps.index.personal(agentId);
     const world = deps.index.world();
     const touched = await deps.touched(agentId, night.since);
-    const people = touched
+    const met = touched
       .filter(
         (id) => (personal.get(id) ?? world.pages.get(id))?.kind === "person",
       )
-      .slice(0, PEOPLE_REVIEWED)
-      .flatMap((id) => personsOf(agentId, id));
+      .slice(0, PEOPLE_REVIEWED);
+    night.people = met;
+    const people = met.flatMap((id) => personsOf(agentId, id));
     const states = await deps.states
       ?.text(agentId, people)
       .catch((error: unknown) => {
@@ -415,6 +456,9 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     ): string => deps.text(`sleep-consolidation#${name}`, values, agentId);
     const lead = [
       section(night.review ? "looking-back" : "night"),
+      ...(met.length
+        ? [section("people", { people: namesOf(agentId, met) })]
+        : []),
       ...(played ? [section("played", { lines: played })] : []),
       ...(states ? [section("states", { states })] : []),
     ];
@@ -488,6 +532,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     pages: new Set(),
     newPages: new Set(),
     rewritten: new Set(),
+    gone: new Set(),
     notes: 0,
   });
 
@@ -573,6 +618,51 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     );
   };
 
+  /**
+   * The night's turn is over. Once, if it left people the day touched (or the
+   * day itself) unwritten, it gets one more turn naming them: models go over
+   * the first and stop. Then it ends.
+   */
+  const finish = async (agentId: string): Promise<void> => {
+    const night = nights.get(agentId);
+    if (night && !night.review && !night.followedUp && deps.deliver) {
+      const missing = (night.people ?? []).filter(
+        (id) => !night.pages.has(id) && !night.gone.has(id),
+      );
+      if (missing.length || !night.dayKept) {
+        night.followedUp = true;
+        night.ownTurn = true;
+        night.waiting = true;
+        night.offered = false;
+        const text = deps.text(
+          "sleep-consolidation#follow-up",
+          {
+            people: missing.length
+              ? deps.text(
+                  "sleep-consolidation#follow-up-people",
+                  { people: namesOf(agentId, missing) },
+                  agentId,
+                )
+              : "",
+            day: night.dayKept
+              ? ""
+              : deps.text("sleep-consolidation#follow-up-day", {}, agentId),
+          },
+          agentId,
+        );
+        try {
+          await deps.deliver(agentId, text);
+          return;
+        } catch (error: unknown) {
+          deps.warn(
+            `Sleep ${agentId}: no turn to finish the night: ${String(error)}`,
+          );
+        }
+      }
+    }
+    await end(agentId);
+  };
+
   /** Ends whatever night they have, begun or not. */
   const end = async (agentId: string): Promise<void> => {
     const night = nights.get(agentId);
@@ -636,7 +726,9 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       values: Readonly<Record<string, string>> = {},
     ): string => deps.text(`kazusa-results#${ref}`, values, agentId);
     const night = nights.get(agentId);
-    if (!night) throw new Error(say("reflect-awake"));
+    // Still the run that goes to bed: the night comes in a turn of its own.
+    if (!night || night.deferred !== undefined)
+      throw new Error(say("reflect-awake"));
     delete night.waiting;
     deps.room?.(agentId);
     const workspace = deps.workspaceOf(agentId);
@@ -688,6 +780,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
     const { id, kind, name, page } = subject;
     const first = await knownOrNew(agentId, subject, input.about, input.new);
     if (first) return first;
+    night.gone.add(id);
     // A view changes as memory does (memory.md §7.5): a line rewritten or one
     // added, the rest word for word. A line to rewrite is read first.
     if (input.replace && page?.lead.trim() && !night.shown.has(id)) {
@@ -731,7 +824,10 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
             next = withSection(
               next,
               "Open threads",
-              input.openThreads.map((thread) => `- ${thread}`).join("\n"),
+              input.openThreads
+                .slice(-THREADS_KEPT)
+                .map((thread) => `- ${thread}`)
+                .join("\n"),
             );
           return next;
         },
@@ -791,7 +887,14 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
             at - (await lastSlept(agentId)) >= deps.everyMinutes * 60_000
           ) {
             night = begin(at, await lastNight(agentId), Date.parse(task.endAt));
-            aside = await offer(agentId, night);
+            const text = await offer(agentId, night);
+            if (deps.model && deps.deliver) {
+              // Gone over once this run ends, in a turn on the night model.
+              night.ownTurn = true;
+              night.waiting = true;
+              night.deferred = text;
+              aside = deps.text("sleep-consolidation#bedtime", {}, agentId);
+            } else aside = text;
           }
         }
       } catch (error: unknown) {
@@ -829,10 +932,37 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
      */
     runEnded: async (agentId: string): Promise<void> => {
       const night = nights.get(agentId);
-      if (!night?.waiting) return end(agentId);
+      // The run that went to bed: now the night gets its own turn.
+      if (night?.deferred !== undefined && !night.offered) {
+        const text = night.deferred;
+        delete night.deferred;
+        try {
+          await deps.deliver?.(agentId, text);
+        } catch (error: unknown) {
+          deps.warn(
+            `Sleep ${agentId}: no turn for the night: ${String(error)}`,
+          );
+          if (nights.get(agentId) === night) nights.delete(agentId);
+        }
+        return;
+      }
+      if (!night?.waiting) return finish(agentId);
+      // One more turn came and went without a call: keep what the night
+      // already wrote.
+      if (night.offered && night.followedUp) return end(agentId);
       // Its turn came and went without a call: nothing to keep, and left
       // waiting it would swallow the next thing they note.
       if (night.offered) nights.delete(agentId);
+    },
+    /**
+     * The model a turn of theirs runs instead of their own: the night model,
+     * while a night is gone over in a turn of its own.
+     */
+    nightModel: (agentId: string): string | undefined => {
+      const night = nights.get(agentId);
+      return deps.model && night?.ownTurn && night.deferred === undefined
+        ? deps.model
+        : undefined;
     },
     /**
      * A run of theirs began. For a night asked for by hand this is its turn: it
@@ -852,6 +982,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       const at = deps.now();
       const night = begin(at, await lastNight(agentId), at);
       night.waiting = true;
+      night.ownTurn = true;
       const text = await offer(agentId, night);
       nights.set(agentId, night);
       try {
@@ -874,6 +1005,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       const at = deps.now();
       const night = begin(at, await lastNight(agentId), at, true);
       night.waiting = true;
+      night.ownTurn = true;
       const text = await offer(agentId, night, played);
       nights.set(agentId, night);
       try {

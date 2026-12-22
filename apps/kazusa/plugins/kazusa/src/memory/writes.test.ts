@@ -12,6 +12,7 @@ import {
   withViewEdit,
   plansOn,
   withPlan,
+  withThread,
 } from "./writes.ts";
 
 const note = {
@@ -338,5 +339,23 @@ describe("withField", () => {
     expect(withField("# Bare\n", "seen", "2026-11-27")).toBe(
       "---\nseen: 2026-11-27\n---\n\n# Bare\n",
     );
+  });
+});
+
+describe("withThread", () => {
+  it("adds a thread, says one already open once, and keeps the newest", () => {
+    let raw = newPage("Tobin", "seen it");
+    raw = withThread(raw, "He owes me ten coppers.");
+    raw = withThread(raw, "He  owes me ten coppers. ");
+    raw = withThread(raw, "The net still needs mending.", 2);
+    expect(parsePage(raw, "characters/tobin.md").openThreads).toEqual([
+      "He owes me ten coppers.",
+      "The net still needs mending.",
+    ]);
+    raw = withThread(raw, "He asked about the boat.", 2);
+    expect(parsePage(raw, "characters/tobin.md").openThreads).toEqual([
+      "The net still needs mending.",
+      "He asked about the boat.",
+    ]);
   });
 });

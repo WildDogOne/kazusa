@@ -213,6 +213,10 @@
                 "type": "integer",
                 "minimum": 1,
                 "default": 30
+              },
+              "model": {
+                "type": "string",
+                "description": "provider/model the night is gone over with, in a turn of its own after going to bed; unset: the same run, on the character's own model"
               }
             }
           },

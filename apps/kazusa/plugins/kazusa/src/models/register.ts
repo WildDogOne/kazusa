@@ -46,6 +46,11 @@ export interface Models extends ModelSelectionStore {
   readonly model: (agentId: string) => Promise<string | undefined>;
   /** The world's chat model: picked, else the starting model. */
   readonly worldModel: () => Promise<string | undefined>;
+  /**
+   * A model a turn runs instead of the character's own, set once memory is up:
+   * the night model while a night is gone over (`sleep.ts`).
+   */
+  readonly instead: { current?: (agentId: string) => string | undefined };
 }
 
 /**
@@ -74,7 +79,10 @@ export function registerModels(
     return Boolean(ref && providerKeyConfigured(api, ref.provider));
   };
 
+  const instead: Models["instead"] = {};
   const model = async (agentId: string): Promise<string | undefined> => {
+    const night = instead.current?.(agentId);
+    if (night && isConfigured(night)) return night;
     const config = currentConfig(api);
     const override = (await selection.overrides(agentId)).model;
     if (override && isConfigured(override)) return override;
@@ -183,6 +191,7 @@ export function registerModels(
   return {
     ...selection,
     model,
+    instead,
     worldModel: async () =>
       (await selection.read()).model ??
       unpickedModel(currentConfig(api), undefined, await starting.current()),

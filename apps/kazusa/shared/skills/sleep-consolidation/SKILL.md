@@ -40,10 +40,12 @@ First, together:
 - How things stand between you now goes in `summary`, `relation`,
   `theyThinkOfMe` and `openThreads`, which replace the old ones. `theyThinkOfMe`
   is your guess at what _they_ think of _you_, argued from what they said and
-  did; it need not be kind or mutual. Name them as your pages below do: a name
-  you have no page for is answered with the closest pages you have, before
-  anything new is made. If a pattern is forming, reflect on it under a name of
-  your own.
+  did; it need not be kind or mutual. `openThreads` is what is still to settle
+  between you (a bet, a debt, a promise, a question waiting on an answer): leave
+  out what got settled, keep the rest, at most four. Name them as your pages
+  below do: a name you have no page for is answered with the closest pages you
+  have, before anything new is made. If a pattern is forming, reflect on it
+  under a name of your own.
 - `reflect` about `me` if how you've been lately (`view`), or what you want in
   the long run (`goals`), changed.
 
@@ -79,6 +81,43 @@ tentative and use only what you could know.
 
 Touch only what these hours gave you a reason to; often that is nothing. Then
 carry on: choose what you do next.
+
+## people
+
+You spent time with these people since you last slept. Go over each of them, one
+by one: at least a `remember` of what happened between you, and a `reflect` if
+anything between you changed or is still open.
+
+{people}
+
+## bedtime
+
+You lie down. You'll go over the day as you drift off, in a moment; for now,
+just settle in.
+
+## follow-up
+
+You're not asleep yet; the day isn't quite gone over.
+
+{people}
+
+{day}
+
+Do just that, then sleep. Say nothing to anyone, and do nothing else.
+
+## follow-up-people
+
+You haven't gone over these people yet. For each: `remember` what happened
+between you today, and `reflect` on them if anything between you changed or is
+still open. If there truly was nothing worth keeping about one, let them be.
+
+{people}
+
+## follow-up-day
+
+You haven't written the day down yet: `reflect` about `today`, with `view` (how
+the day was, in a few sentences) and `summary` (the day in one line), and
+`dream` if you dream.
 
 ## played
 
