@@ -255,6 +255,11 @@ vi.mock("@/hooks/use-model-roles", () => ({
     error: undefined,
     select: vi.fn(),
   }),
+  useNightModels: () => ({
+    data: { options: [] },
+    error: undefined,
+    select: vi.fn(),
+  }),
   usePictureModels: () => ({
     data: {
       current: "venice/gemini-3-8-flash",

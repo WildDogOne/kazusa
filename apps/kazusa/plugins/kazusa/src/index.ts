@@ -36,6 +36,8 @@ import {
   type DecisionUsageBucket,
 } from "./decisions/usage.ts";
 import { registerDecisionModelsHttp } from "./decisions/http.ts";
+import { registerNightModelsHttp } from "./memory/night-http.ts";
+import { MEMORY_CONFIG } from "./memory/config.ts";
 import { modelsConfig } from "./models/config.ts";
 import { catalogModels } from "./models/http.ts";
 import { DIALOGUE } from "./context-engine/config.ts";
@@ -141,6 +143,20 @@ export default definePluginEntry({
             includeDetails: true,
           }),
         ),
+    });
+    const sleepFallback = MEMORY_CONFIG.safeParse(
+      (api.pluginConfig as { memory?: unknown } | undefined)?.memory ?? {},
+    ).data?.sleep.model;
+    registerNightModelsHttp(api, {
+      selection: modelSelection(api),
+      chatModels: async () =>
+        catalogModels(
+          await adminCall(api)("models.list", {
+            view: "all",
+            includeDetails: true,
+          }),
+        ),
+      ...(sleepFallback ? { fallback: sleepFallback } : {}),
     });
     const getConfig = () => currentConfig(api);
     const systemConsole = createConsole(api);

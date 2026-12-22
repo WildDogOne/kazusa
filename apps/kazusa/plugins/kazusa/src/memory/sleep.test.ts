@@ -702,7 +702,7 @@ describe("a night on a model of its own", () => {
     const aside = await start();
     expect(aside).toContain("drift off");
     expect(aside).not.toContain("Before sleep takes you");
-    expect(memory.sleep.nightModel(AGENT)).toBeUndefined();
+    expect(await memory.sleep.nightModel(AGENT)).toBeUndefined();
     // Still the run that goes to bed: the night is not gone over in it.
     await expect(
       call("reflect", { about: "today", view: "Quiet." }),
@@ -713,7 +713,7 @@ describe("a night on a model of its own", () => {
     expect(turns).toHaveLength(1);
     expect(turns[0]).toContain("Before sleep takes you");
     expect(turns[0]).toContain("### tobin-vell");
-    expect(memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
+    expect(await memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
     memory.sleep.runStarted(AGENT);
     await call("reflect", {
       about: "tobin-vell",
@@ -725,11 +725,11 @@ describe("a night on a model of its own", () => {
     await memory.sleep.runEnded(AGENT);
     expect(turns).toHaveLength(2);
     expect(turns[1]).toContain("`ilse-dray`");
-    expect(memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
+    expect(await memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
     memory.sleep.runStarted(AGENT);
     await memory.sleep.runEnded(AGENT);
     expect(night()).toMatchObject({ text: "You slept on it." });
-    expect(memory.sleep.nightModel(AGENT)).toBeUndefined();
+    expect(await memory.sleep.nightModel(AGENT)).toBeUndefined();
     // What the bedtime run noted is the day's, not the night's.
     const [run] = await memory.sleep.runs(AGENT);
     expect(Object.keys(run.postimages)).not.toContain(
@@ -739,7 +739,7 @@ describe("a night on a model of its own", () => {
 
   it("runs a night asked for by hand on it too", async () => {
     await memory.sleep.consolidate(AGENT);
-    expect(memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
+    expect(await memory.sleep.nightModel(AGENT)).toBe("openrouter/night-pool");
   });
 });
 

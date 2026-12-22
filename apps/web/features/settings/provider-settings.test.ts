@@ -97,6 +97,7 @@ vi.mock("@/hooks/use-model-roles", () => {
   return {
     useDecisionModels: none,
     useEmbeddingModels: none,
+    useNightModels: none,
     usePictureModels: none,
     useVoiceModels: none,
     useVoiceSettings: () => ({ data: {} }),

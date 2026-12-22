@@ -23,6 +23,11 @@ export interface ModelSelection {
   readonly decision?: string;
   /** World only: `provider/model` from `memory/embedding-models.ts`. */
   readonly embedding?: string;
+  /**
+   * World only: `provider/model` that goes over the day at night, or `off` for
+   * their own (`memory/night-http.ts`).
+   */
+  readonly night?: string;
   /** World only: `provider/model` that describes sent pictures. */
   readonly picture?: string;
   /** World only: `<provider>/<model>` that speaks lines, or `off`. */

@@ -50,7 +50,9 @@ export interface Models extends ModelSelectionStore {
    * A model a turn runs instead of the character's own, set once memory is up:
    * the night model while a night is gone over (`sleep.ts`).
    */
-  readonly instead: { current?: (agentId: string) => string | undefined };
+  readonly instead: {
+    current?: (agentId: string) => Promise<string | undefined>;
+  };
 }
 
 /**
@@ -81,7 +83,7 @@ export function registerModels(
 
   const instead: Models["instead"] = {};
   const model = async (agentId: string): Promise<string | undefined> => {
-    const night = instead.current?.(agentId);
+    const night = await instead.current?.(agentId);
     if (night && isConfigured(night)) return night;
     const config = currentConfig(api);
     const override = (await selection.overrides(agentId)).model;

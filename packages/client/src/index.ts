@@ -1193,6 +1193,32 @@ export type DecisionModelSelectPayload = z.infer<
 >;
 
 /**
+ * GET /kazusa/models/night: who goes over the day at night and writes what
+ * characters remember, among the catalog's chat models. It runs as a turn of
+ * its own after the one that puts them to bed. Without `current`, each goes
+ * over the day on their own model in that bedtime run. `fallback` is the plugin
+ * config's `memory.sleep.model`, what runs while nothing is picked. Kept in
+ * Kazusa's selection, not `openclaw.json`.
+ */
+export const NightModelsResponseSchema = z.object({
+  current: z.string().optional(),
+  fallback: z.string().optional(),
+  options: z.array(RoleModelOptionSchema),
+});
+export type NightModelsResponse = z.infer<typeof NightModelsResponseSchema>;
+
+/**
+ * POST /kazusa/models/night/select. `MODEL_OFF` picks none: nights on their own
+ * model, even with a `fallback` configured.
+ */
+export const NightModelSelectPayloadSchema = z.object({
+  ref: z.string().min(1).max(300),
+});
+export type NightModelSelectPayload = z.infer<
+  typeof NightModelSelectPayloadSchema
+>;
+
+/**
  * GET /kazusa/models/picture: who describes the pictures people send, among the
  * catalog's models that take pictures. Without `current`, nobody can send one.
  * Kept in Kazusa's selection, not `openclaw.json`.

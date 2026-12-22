@@ -5,6 +5,7 @@ import {
   PictureModelsResponseSchema,
   ModelSelectResponseSchema,
   ModelsResponseSchema,
+  NightModelsResponseSchema,
   ProviderSummarySchema,
   ProvidersResponseSchema,
   type CustomModelsPayload,
@@ -20,6 +21,7 @@ import {
   type PictureModelsResponse,
   type ModelSelectResponse,
   type ModelsResponse,
+  type NightModelsResponse,
   type ThinkingLevel,
   type ThinkingSelectResponse,
 } from "@kazusa/client";
@@ -30,6 +32,7 @@ export const PROVIDERS_KEY = "kazusa/providers";
 export const DECISION_MODELS_KEY = "kazusa/models/decision";
 export const EMBEDDING_MODELS_KEY = "kazusa/models/embedding";
 export const PICTURE_MODELS_KEY = "kazusa/models/picture";
+export const NIGHT_MODELS_KEY = "kazusa/models/night";
 
 /**
  * Every read and write takes a scope: omit `agentId` for the world defaults, or
@@ -147,6 +150,24 @@ export async function selectDecisionModel(
     { ref },
   );
   return DecisionModelsResponseSchema.parse(data);
+}
+
+export async function fetchNightModels(): Promise<NightModelsResponse> {
+  const data = await request<unknown>(buildUrl("/kazusa/models/night"));
+  return NightModelsResponseSchema.parse(data);
+}
+
+/** `MODEL_OFF`: nights on each character's own model. */
+export async function selectNightModel(
+  ref: string | null,
+): Promise<NightModelsResponse> {
+  const data = await postJson<unknown>(
+    buildUrl("/kazusa/models/night/select"),
+    {
+      ref,
+    },
+  );
+  return NightModelsResponseSchema.parse(data);
 }
 
 export async function fetchEmbeddingModels(): Promise<EmbeddingModelsResponse> {

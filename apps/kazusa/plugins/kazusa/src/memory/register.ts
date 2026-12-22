@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import {
   CUSTOM_PROVIDER_IDS,
+  MODEL_OFF,
   WikiDeletePayloadSchema,
   WikiIdSchema,
   WikiKindSchema,
@@ -662,7 +663,12 @@ export function registerMemory(
       minMinutes: config.sleep.minMinutes,
       everyMinutes: config.sleep.everyMinutes,
       notesPerPage: config.sleep.notesPerPage,
-      ...(config.sleep.model ? { model: config.sleep.model } : {}),
+      model: async () => {
+        const picked = (await modelSelection(api).read()).night;
+        return picked === MODEL_OFF
+          ? undefined
+          : (picked ?? config.sleep.model);
+      },
       now: () => deps.clock.time(),
       workspaceOf,
       store: api.runtime.state.openKeyedStore<SleepState>({

@@ -175,10 +175,11 @@ export interface SleepDeps {
   readonly everyMinutes: number;
   readonly notesPerPage: number;
   /**
-   * `provider/model` the night is gone over with, in a turn of its own; unset,
-   * in the run that went to bed, on their own model.
+   * `provider/model` the night is gone over with, in a turn of its own; none,
+   * in the run that went to bed, on their own model. Asked at each bedtime and
+   * turn, so a pick in Settings counts from the next.
    */
-  readonly model?: string;
+  readonly model?: () => Promise<string | undefined>;
   readonly now: () => number;
   readonly workspaceOf: (agentId: string) => string;
   readonly store: {
@@ -888,7 +889,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
           ) {
             night = begin(at, await lastNight(agentId), Date.parse(task.endAt));
             const text = await offer(agentId, night);
-            if (deps.model && deps.deliver) {
+            if (deps.deliver && (await deps.model?.())) {
               // Gone over once this run ends, in a turn on the night model.
               night.ownTurn = true;
               night.waiting = true;
@@ -958,10 +959,10 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
      * The model a turn of theirs runs instead of their own: the night model,
      * while a night is gone over in a turn of its own.
      */
-    nightModel: (agentId: string): string | undefined => {
+    nightModel: async (agentId: string): Promise<string | undefined> => {
       const night = nights.get(agentId);
-      return deps.model && night?.ownTurn && night.deferred === undefined
-        ? deps.model
+      return night?.ownTurn && night.deferred === undefined
+        ? deps.model?.()
         : undefined;
     },
     /**

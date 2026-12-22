@@ -162,6 +162,8 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["thinking", policy("POST", "manage")],
   ["models/decision", policy("GET", "manage")],
   ["models/decision/select", policy("POST", "manage")],
+  ["models/night", policy("GET", "manage")],
+  ["models/night/select", policy("POST", "manage")],
   ["models/embedding", policy("GET", "manage")],
   ["models/embedding/select", policy("POST", "manage")],
   ["models/picture", policy("GET", "manage")],

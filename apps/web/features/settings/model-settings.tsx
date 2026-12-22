@@ -8,6 +8,7 @@ import { useAccess } from "@/hooks/use-access";
 import {
   useDecisionModels,
   useEmbeddingModels,
+  useNightModels,
   usePictureModels,
 } from "@/hooks/use-model-roles";
 import { useModels } from "@/hooks/use-models";
@@ -182,6 +183,47 @@ function MemorySearchRow() {
   );
 }
 
+/**
+ * Who goes over the day at night and writes what characters remember. Picked,
+ * it runs as a turn of its own after the bedtime one; none, each does it on
+ * their own model as they go to bed.
+ */
+function NightRow() {
+  const { data, error, select } = useNightModels();
+  const providerLabel = useProviderLabel();
+  const options = data?.options ?? [];
+  const current = options.find((option) => option.ref === data?.current);
+  const fallback = data?.fallback
+    ? (options.find((option) => option.ref === data.fallback)?.name ??
+      data.fallback)
+    : undefined;
+  const note = !data
+    ? undefined
+    : current && !current.available
+      ? `Add a key for ${providerLabel(current.provider)} under Providers to use this.`
+      : !data.current && fallback
+        ? `Turned off here, so the configured ${fallback} isn't used either.`
+        : undefined;
+
+  return (
+    <RoleRow
+      title="Nights"
+      model="Night model"
+      description="Goes over each character's day as they fall asleep and writes what they remember. A stronger model here keeps memories without slowing every turn."
+      options={options}
+      current={data?.current}
+      loading={!data}
+      error={error}
+      onSelect={(ref) => void select(ref)}
+      none={{
+        label: "Their own model",
+        hint: "Each goes over the day as they go to bed",
+      }}
+      note={note ? <p className="text-xs text-ui-soft">{note}</p> : null}
+    />
+  );
+}
+
 function PictureRow() {
   const { data, error, select } = usePictureModels();
   const providerLabel = useProviderLabel();
@@ -259,6 +301,7 @@ export function ModelSettings() {
                 <SettingsGroup>
                   <DecisionRow />
                   <MemorySearchRow />
+                  <NightRow />
                   <PictureRow />
                   <VoiceModelRows />
                 </SettingsGroup>
