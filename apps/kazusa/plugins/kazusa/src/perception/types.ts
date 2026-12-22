@@ -48,7 +48,8 @@ export const PERCEPTION_CONFIG = z.object({
   midTurnGatherMs: z.number().int().min(0).max(60_000).default(10_000),
   maxBatchSize: z.number().int().min(1).max(100).default(16),
   maxBatchChars: z.number().int().min(32_000).max(256_000).default(48_000),
-  decisionTimeoutMs: z.number().int().min(1).max(30_000).default(10_000),
+  /** Up to a minute, the decision runtime's own limit (`decisions/direct.ts`). */
+  decisionTimeoutMs: z.number().int().min(1).max(60_000).default(10_000),
   /**
    * Sim time after which an unread line of an in-person conversation is moot:
    * the talk has moved on, as it would for anyone who wasn't listening. The

@@ -37,7 +37,11 @@ export const LOCATION_CONFIG = z.strictObject({
     .default({ notice: "unlikely" }),
   /** Two people passing the same place this close in time can cross paths. */
   passWindowMinutes: z.number().min(0).default(2),
-  judgmentTimeoutMs: z.number().int().positive().default(10_000),
+  /**
+   * How long a judgment (`notice`) may take. 10s sent judgments to the fallback
+   * whenever a slower model answered (a local model's outage).
+   */
+  judgmentTimeoutMs: z.number().int().positive().default(30_000),
 });
 
 export type LocationConfig = z.infer<typeof LOCATION_CONFIG>;

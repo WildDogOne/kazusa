@@ -20,8 +20,13 @@ import { deadlineSignal } from "../deadline.ts";
  * retirement, which each caller's own lifetime signal covers.
  */
 
-/** OpenClaw's own limits, so the behaviour matches the host's. */
-const MAX_BUDGET_MS = 30_000;
+/**
+ * OpenClaw's own limits, so the behaviour matches the host's; but a call may
+ * take up to a minute (the host's 30s): a slower fallback model (a local
+ * model's outage handed to a busier one) then still answers, late, where 30s
+ * sent a third of decisions to the fallback.
+ */
+const MAX_BUDGET_MS = 60_000;
 const FAILURES_TO_OPEN = 3;
 const COOLDOWN_MS = 10_000;
 const MAX_COOLDOWN_MS = 60_000;
