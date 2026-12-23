@@ -75,32 +75,13 @@ export function SocialGlyph({
 
 /**
  * Community links: muted glyphs that light up under the pointer, with the
- * external-link arrow in the tooltip. Kazusa Cloud leads, a filled cloud in the
- * accent (pink), so whoever wants a world like this one finds it.
+ * external-link arrow in the tooltip. This world shows only the source on
+ * GitHub: no hosted-world promotion and no chat communities.
  */
 export function SocialLinks({ className }: { className?: string }) {
   return (
     <nav aria-label="Community" className={className ?? "flex items-center"}>
-      <Tooltip
-        label={
-          <>
-            <span>Run your own in {KAZUSA_CLOUD.title}</span>
-            <ArrowUpRightIcon aria-hidden className="size-3 opacity-75" />
-          </>
-        }
-        side="bottom"
-      >
-        <a
-          href={KAZUSA_CLOUD.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Run your own in ${KAZUSA_CLOUD.title} (opens in a new tab)`}
-          className={`${ROUND_LINK} text-ui-accent hover:text-ui-accent`}
-        >
-          <CloudGlyph className="size-5" />
-        </a>
-      </Tooltip>
-      {SOCIAL_LINKS.map((link) => (
+      {[socialLink("GitHub")].map((link) => (
         <Tooltip
           key={link.title}
           label={

@@ -301,7 +301,10 @@ describe("clock next task and social links", () => {
   it("keeps social link icons clean without an overlaid external-link arrow", () => {
     render(wrap(createElement(SocialLinks)));
     const links = screen.getAllByRole("link");
-    expect(links.length).toBeGreaterThan(0);
+    // Only the source: no hosted-world promotion, no chat communities.
+    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
+      "GitHub (opens in a new tab)",
+    ]);
     for (const link of links) {
       expect(link.querySelectorAll("svg")).toHaveLength(1);
     }
