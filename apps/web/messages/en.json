@@ -1,0 +1,124 @@
+{
+  "sections": {
+    "nav": "Sections",
+    "viewOf": "{section} view",
+    "listOf": "{section} list",
+    "world": {
+      "label": "World",
+      "list": "Who's where",
+      "stage": "Map"
+    },
+    "chats": {
+      "label": "Chats",
+      "list": "Conversations",
+      "stage": "Thread"
+    },
+    "timeline": {
+      "label": "Timeline",
+      "list": "Characters",
+      "stage": "Timeline"
+    },
+    "characters": {
+      "label": "Characters",
+      "list": "List",
+      "stage": "Characters"
+    },
+    "wiki": {
+      "label": "Wiki",
+      "list": "Index",
+      "stage": "Page"
+    },
+    "settings": {
+      "label": "Settings",
+      "list": "Settings",
+      "stage": "Settings"
+    }
+  },
+  "settings": {
+    "groups": {
+      "app": "App",
+      "world": "World",
+      "system": "System"
+    },
+    "tabs": {
+      "connection": {
+        "label": "Connection",
+        "description": "Server status and Gateway target"
+      },
+      "appearance": {
+        "label": "Appearance",
+        "description": "Language, light/dark and colors"
+      },
+      "general": {
+        "label": "General",
+        "description": "Name, console and new games"
+      },
+      "models": {
+        "label": "Models",
+        "description": "Chat, decision, and memory models"
+      },
+      "voice": {
+        "label": "Voice",
+        "description": "Voice model and spoken language"
+      },
+      "context": {
+        "label": "Context",
+        "description": "Memory window and prompt limits"
+      },
+      "states": {
+        "label": "States",
+        "description": "Variables on characters and world"
+      },
+      "chat-apps": {
+        "label": "Chat apps",
+        "description": "Discord bot and linked channels"
+      },
+      "usage": {
+        "label": "Usage",
+        "description": "Tokens used and estimated cost"
+      },
+      "updates": {
+        "label": "Updates",
+        "description": "Kazusa and world versions"
+      }
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "Language, color mode and palette for this browser.",
+    "language": {
+      "title": "Language",
+      "description": "Changes the app's own text, not what characters say. Text that isn't translated yet shows in English."
+    },
+    "mode": {
+      "title": "Color mode",
+      "description": "Follow your device setting, or keep light or dark mode on.",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "palette": {
+      "title": "Color palette",
+      "description": "Structure uses the first tone; live presence and highlights use the second."
+    }
+  },
+  "palettes": {
+    "command": "{palette} palette",
+    "sky": {
+      "label": "Sky & Sakura",
+      "hint": "Sky blue and pink"
+    },
+    "crimson": {
+      "label": "Crimson & Gold",
+      "hint": "Deep red and gold"
+    },
+    "cyan": {
+      "label": "Cyan & Lime",
+      "hint": "Cyan and lime green"
+    },
+    "sand": {
+      "label": "Sand & Teal",
+      "hint": "Warm sand and teal"
+    }
+  }
+}

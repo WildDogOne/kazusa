@@ -517,6 +517,50 @@ overlays behave.
   `IconButton` via `pending` or an `onClick` Promise) instead of changing the
   label text to `"Loading…"`, `"Stopping"`, or `"Starting…"`.
 
+### 6.2 Text and languages
+
+The app's own text lives in `apps/web/messages/`, read with `useTranslations`
+from `use-intl` (next-intl's core, with the same API). What characters say, and
+anything else from the world, is data and never goes there.
+
+**Text you add or change is translated in the same change, by you.** It is the
+last step, once the English is settled:
+
+1. Write the text in `messages/en.json` and build with it. New text goes there
+   even in a file whose older text is still in the code. A key that isn't there
+   fails the type check.
+2. Compare screenshots before and after, as for any change people can see.
+3. `npm run translate` lists what is new, or changed in English, for each
+   language. Translate those in `messages/<locale>.json`.
+4. `npm run translate -- --done` records it (`messages/translated.json`; don't
+   edit it by hand). It fails on a translation that drops a `{value}` or
+   `<tag>`, and `npm test` fails while anything is left.
+5. Take the screenshot again in each other language: a label that fits in
+   English may wrap or be cut.
+
+Translate as a well-made app in that language would say it, not word for word:
+short on buttons, plain in sentences, with the words the rest of its file
+already uses. Keep the names Kazusa, Gateway, OpenRP, OpenRouter and Discord.
+What has no translation shows in English, so nothing breaks in between.
+
+- **Key by where the text is used** (`appearance.mode.title`), never by its
+  words: the same English can need two translations. Registries such as
+  `SECTIONS` keep an `id`, and whoever draws them looks the name up by it.
+- **Whole sentences, with values in them** (`"{section} list"`, ICU plurals).
+  Don't join translated pieces: word order differs.
+- **Moving old text over:** most of the app still has its English in the code.
+  Move a whole file at a time and add it to `TRANSLATED_FILES` in
+  `eslint.config.mjs`, which then refuses text in the code. Dates and numbers in
+  it follow the language through `useFormatter`, with sim time in UTC.
+- **Tests** of components that read messages use `render` from
+  `lib/i18n/testing.ts`.
+- **A new language** is a line in `lib/i18n/locales.ts`, its import in
+  `messages.ts`, and a file holding `{}`, which `npm run translate` then lists.
+
+The server draws the first page in the language picked in Settings → Appearance
+(a cookie), else the first the browser asks for that the app has, else English
+(`localeFor`).
+
 ## 7. Visual language (summary)
 
 - Two-hue OKLCH palettes (`ui/theme.css`) set on `<html data-palette>`:

@@ -19,6 +19,12 @@ something we can't take.
 For code, `npm test`, `npm run typecheck`, and `npm run fix` catch most problems
 before we do.
 
+Text in the app goes in `apps/web/messages/en.json`, in English. Your coding
+agent can translate it: `npm run translate` says what is left, and the
+`kazusa-client` skill says how. If you can't, say so in the pull request and
+we'll do it. To correct a translation, edit its file there, such as
+`zh-CN.json`.
+
 On your first pull request, a bot asks you to agree to a short
 [contributor agreement](CLA.md) by posting one comment. You keep the copyright
 in your work, and you only do it once.

@@ -1,0 +1,124 @@
+{
+  "sections": {
+    "nav": "섹션",
+    "viewOf": "{section} 보기",
+    "listOf": "{section} 목록",
+    "world": {
+      "label": "월드",
+      "list": "모두의 위치",
+      "stage": "지도"
+    },
+    "chats": {
+      "label": "채팅",
+      "list": "대화 목록",
+      "stage": "메시지"
+    },
+    "timeline": {
+      "label": "타임라인",
+      "list": "캐릭터",
+      "stage": "타임라인"
+    },
+    "characters": {
+      "label": "캐릭터",
+      "list": "목록",
+      "stage": "캐릭터"
+    },
+    "wiki": {
+      "label": "위키",
+      "list": "목차",
+      "stage": "문서"
+    },
+    "settings": {
+      "label": "설정",
+      "list": "설정",
+      "stage": "설정"
+    }
+  },
+  "settings": {
+    "groups": {
+      "app": "앱",
+      "world": "월드",
+      "system": "시스템"
+    },
+    "tabs": {
+      "connection": {
+        "label": "연결",
+        "description": "서버 상태와 Gateway 주소"
+      },
+      "appearance": {
+        "label": "화면",
+        "description": "언어, 라이트/다크 모드, 색상"
+      },
+      "general": {
+        "label": "일반",
+        "description": "이름, 콘솔, 새 게임"
+      },
+      "models": {
+        "label": "모델",
+        "description": "채팅, 판단, 기억 모델"
+      },
+      "voice": {
+        "label": "음성",
+        "description": "음성 모델과 말하는 언어"
+      },
+      "context": {
+        "label": "컨텍스트",
+        "description": "기억 범위와 프롬프트 한도"
+      },
+      "states": {
+        "label": "상태",
+        "description": "캐릭터와 월드의 변수"
+      },
+      "chat-apps": {
+        "label": "채팅 앱",
+        "description": "Discord 봇과 연결된 채널"
+      },
+      "usage": {
+        "label": "사용량",
+        "description": "사용한 토큰과 예상 비용"
+      },
+      "updates": {
+        "label": "업데이트",
+        "description": "Kazusa와 월드 버전"
+      }
+    }
+  },
+  "appearance": {
+    "title": "화면",
+    "description": "이 브라우저의 언어, 색상 모드, 색 조합을 설정합니다.",
+    "language": {
+      "title": "언어",
+      "description": "앱의 글자만 바뀌고 캐릭터가 하는 말은 바뀌지 않습니다. 아직 번역되지 않은 부분은 영어로 표시됩니다."
+    },
+    "mode": {
+      "title": "색상 모드",
+      "description": "기기 설정을 따르거나 라이트 또는 다크 모드로 고정합니다.",
+      "system": "시스템",
+      "light": "라이트",
+      "dark": "다크"
+    },
+    "palette": {
+      "title": "색 조합",
+      "description": "첫 번째 색은 화면 전반에, 두 번째 색은 접속 표시와 강조에 쓰입니다."
+    }
+  },
+  "palettes": {
+    "command": "색 조합: {palette}",
+    "sky": {
+      "label": "하늘과 벚꽃",
+      "hint": "하늘색과 분홍색"
+    },
+    "crimson": {
+      "label": "진홍과 금",
+      "hint": "짙은 빨강과 금색"
+    },
+    "cyan": {
+      "label": "시안과 라임",
+      "hint": "시안과 라임색"
+    },
+    "sand": {
+      "label": "모래와 청록",
+      "hint": "따뜻한 모래색과 청록색"
+    }
+  }
+}

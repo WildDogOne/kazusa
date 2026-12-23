@@ -24,6 +24,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { isCast, useCharacters } from "@/hooks/use-characters";
 import { useChats } from "@/hooks/use-chats";
@@ -508,6 +509,7 @@ function usePaletteEntries({
   const selfOf = useSelfIn();
   const sections = useSections();
   const settings = useAllowedSettingsCategories();
+  const t = useTranslations();
   const watchlist = useWatchlist();
   const anchor = useClockAnchor();
   const { apply, enabled: clockEnabled } = useClockActions();
@@ -664,7 +666,7 @@ function usePaletteEntries({
       list.push({
         key: `view:${view.id}`,
         kind: "command",
-        name: view.label,
+        name: t(`sections.${view.id}.label`),
         icon: <view.icon aria-hidden />,
         select: () => go({ view: view.id }),
       });
@@ -673,9 +675,9 @@ function usePaletteEntries({
       list.push({
         key: `settings:${category.id}`,
         kind: "command",
-        name: category.label,
-        context: [category.description, "settings"],
-        detail: "Settings",
+        name: t(`settings.tabs.${category.id}.label`),
+        context: [t(`settings.tabs.${category.id}.description`), "settings"],
+        detail: t("sections.settings.label"),
         icon: <category.icon aria-hidden />,
         select: () => go({ view: "settings", "settings.tab": category.id }),
       });
@@ -734,7 +736,9 @@ function usePaletteEntries({
       list.push({
         key: `palette:${palette.value}`,
         kind: "command",
-        name: `${palette.label} palette`,
+        name: t("palettes.command", {
+          palette: t(`palettes.${palette.value}.label`),
+        }),
         aliases: ["theme", "colour", "color"],
         icon: <PaletteIcon aria-hidden />,
         trailing: <PaletteSwatch palette={palette.value} size="sm" />,
@@ -754,6 +758,7 @@ function usePaletteEntries({
     selfOf,
     sections,
     settings,
+    t,
     watchlist,
     hasPermission,
     anchor,

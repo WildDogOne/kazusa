@@ -1,0 +1,124 @@
+{
+  "sections": {
+    "nav": "Secciones",
+    "viewOf": "Vista de {section}",
+    "listOf": "Lista de {section}",
+    "world": {
+      "label": "Mundo",
+      "list": "Quién está dónde",
+      "stage": "Mapa"
+    },
+    "chats": {
+      "label": "Chats",
+      "list": "Conversaciones",
+      "stage": "Mensajes"
+    },
+    "timeline": {
+      "label": "Cronología",
+      "list": "Personajes",
+      "stage": "Cronología"
+    },
+    "characters": {
+      "label": "Personajes",
+      "list": "Lista",
+      "stage": "Personajes"
+    },
+    "wiki": {
+      "label": "Wiki",
+      "list": "Índice",
+      "stage": "Página"
+    },
+    "settings": {
+      "label": "Ajustes",
+      "list": "Ajustes",
+      "stage": "Ajustes"
+    }
+  },
+  "settings": {
+    "groups": {
+      "app": "Aplicación",
+      "world": "Mundo",
+      "system": "Sistema"
+    },
+    "tabs": {
+      "connection": {
+        "label": "Conexión",
+        "description": "Servidor y dirección del Gateway"
+      },
+      "appearance": {
+        "label": "Apariencia",
+        "description": "Idioma, modo claro u oscuro y colores"
+      },
+      "general": {
+        "label": "General",
+        "description": "Nombre, consola y partidas nuevas"
+      },
+      "models": {
+        "label": "Modelos",
+        "description": "Modelos de chat, decisión y memoria"
+      },
+      "voice": {
+        "label": "Voz",
+        "description": "Modelo de voz e idioma hablado"
+      },
+      "context": {
+        "label": "Contexto",
+        "description": "Memoria y límites del prompt"
+      },
+      "states": {
+        "label": "Estados",
+        "description": "Variables de personajes y mundo"
+      },
+      "chat-apps": {
+        "label": "Apps de chat",
+        "description": "Bot de Discord y canales vinculados"
+      },
+      "usage": {
+        "label": "Uso",
+        "description": "Tokens usados y coste estimado"
+      },
+      "updates": {
+        "label": "Actualizaciones",
+        "description": "Versiones de Kazusa y del mundo"
+      }
+    }
+  },
+  "appearance": {
+    "title": "Apariencia",
+    "description": "Idioma, modo de color y paleta de este navegador.",
+    "language": {
+      "title": "Idioma",
+      "description": "Cambia los textos de la aplicación, no lo que dicen los personajes. Lo que aún no está traducido aparece en inglés."
+    },
+    "mode": {
+      "title": "Modo de color",
+      "description": "Sigue el ajuste de tu dispositivo o mantén siempre el modo claro u oscuro.",
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
+    "palette": {
+      "title": "Paleta de colores",
+      "description": "El primer tono se usa en la interfaz; el segundo, en la presencia en vivo y los detalles destacados."
+    }
+  },
+  "palettes": {
+    "command": "Paleta {palette}",
+    "sky": {
+      "label": "Cielo y Sakura",
+      "hint": "Azul cielo y rosa"
+    },
+    "crimson": {
+      "label": "Carmesí y Oro",
+      "hint": "Rojo intenso y dorado"
+    },
+    "cyan": {
+      "label": "Cian y Lima",
+      "hint": "Cian y verde lima"
+    },
+    "sand": {
+      "label": "Arena y Turquesa",
+      "hint": "Arena cálida y turquesa"
+    }
+  }
+}

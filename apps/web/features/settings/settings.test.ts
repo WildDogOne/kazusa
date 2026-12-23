@@ -3,7 +3,6 @@ import {
   act as settle,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -20,6 +19,8 @@ import {
   vi,
 } from "vitest";
 import { hasPermission } from "@kazusa/client";
+import { LOCALE_COOKIE } from "@/lib/i18n/locales";
+import { render } from "@/lib/i18n/testing";
 import {
   resetPreferences,
   usePreferencesStore,
@@ -60,7 +61,7 @@ const mocks = vi.hoisted(() => ({
   releaseStatus: "current",
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
-  pictures: {} as { cover?: string; avatar?: string },
+  pictures: {},
   saveContext: vi.fn(),
   saveCatalog: vi.fn(),
   saveVoiceSettings: vi.fn(),
@@ -70,6 +71,7 @@ const mocks = vi.hoisted(() => ({
   characterOverrides: {},
   saveBeforeUpdate: vi.fn(),
   askAdmin: vi.fn(),
+  refresh: vi.fn(),
   allowConfirm: true,
   access: {
     access: {
@@ -99,6 +101,10 @@ vi.mock("@/ui/toast", () => ({
     warning: vi.fn(),
     dismiss: vi.fn(),
   }),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: mocks.refresh }),
 }));
 
 vi.mock("@/hooks/use-access", () => ({
@@ -596,6 +602,18 @@ describe("settings categories", () => {
 });
 
 describe("AppearanceSettings and TopBar", () => {
+  it("shows its text in the language picked, and changes it in place", async () => {
+    render(createElement(AppearanceSettings), { locale: "zh-CN" });
+    expect(screen.getByRole("heading", { name: "外观" })).toBeTruthy();
+
+    const result = await agent.act({
+      steps: [{ ref: "语言", action: "setValue", args: ["日本語"] }],
+    });
+    expect(result.ok).toBe(true);
+    expect(document.cookie).toContain(`${LOCALE_COOKIE}=ja`);
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
   it("lets an agent change color mode and palette and syncs <html>", async () => {
     function Harness() {
       useAppearance();

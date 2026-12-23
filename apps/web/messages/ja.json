@@ -1,0 +1,124 @@
+{
+  "sections": {
+    "nav": "セクション",
+    "viewOf": "{section}の表示",
+    "listOf": "{section}の一覧",
+    "world": {
+      "label": "ワールド",
+      "list": "みんなの居場所",
+      "stage": "マップ"
+    },
+    "chats": {
+      "label": "チャット",
+      "list": "会話一覧",
+      "stage": "メッセージ"
+    },
+    "timeline": {
+      "label": "タイムライン",
+      "list": "キャラクター",
+      "stage": "タイムライン"
+    },
+    "characters": {
+      "label": "キャラクター",
+      "list": "一覧",
+      "stage": "キャラクター"
+    },
+    "wiki": {
+      "label": "Wiki",
+      "list": "目次",
+      "stage": "ページ"
+    },
+    "settings": {
+      "label": "設定",
+      "list": "設定",
+      "stage": "設定"
+    }
+  },
+  "settings": {
+    "groups": {
+      "app": "アプリ",
+      "world": "ワールド",
+      "system": "システム"
+    },
+    "tabs": {
+      "connection": {
+        "label": "接続",
+        "description": "サーバーの状態とGatewayの接続先"
+      },
+      "appearance": {
+        "label": "外観",
+        "description": "言語、ライト/ダーク、配色"
+      },
+      "general": {
+        "label": "一般",
+        "description": "名前、コンソール、新しいゲーム"
+      },
+      "models": {
+        "label": "モデル",
+        "description": "チャット、判断、記憶のモデル"
+      },
+      "voice": {
+        "label": "音声",
+        "description": "音声モデルと話す言語"
+      },
+      "context": {
+        "label": "コンテキスト",
+        "description": "記憶の範囲とプロンプトの上限"
+      },
+      "states": {
+        "label": "ステート",
+        "description": "キャラクターとワールドの変数"
+      },
+      "chat-apps": {
+        "label": "チャットアプリ",
+        "description": "Discordボットと連携チャンネル"
+      },
+      "usage": {
+        "label": "使用量",
+        "description": "使用トークン数と推定費用"
+      },
+      "updates": {
+        "label": "アップデート",
+        "description": "Kazusaとワールドのバージョン"
+      }
+    }
+  },
+  "appearance": {
+    "title": "外観",
+    "description": "このブラウザーの言語、カラーモード、配色を設定します。",
+    "language": {
+      "title": "言語",
+      "description": "変わるのはアプリの表示だけで、キャラクターの話す言葉は変わりません。未翻訳の部分は英語で表示されます。"
+    },
+    "mode": {
+      "title": "カラーモード",
+      "description": "端末の設定に合わせるか、ライトまたはダークに固定します。",
+      "system": "システム",
+      "light": "ライト",
+      "dark": "ダーク"
+    },
+    "palette": {
+      "title": "配色",
+      "description": "1色目は画面全体に、2色目はオンライン表示や強調に使われます。"
+    }
+  },
+  "palettes": {
+    "command": "配色：{palette}",
+    "sky": {
+      "label": "空と桜",
+      "hint": "スカイブルーとピンク"
+    },
+    "crimson": {
+      "label": "深紅と金",
+      "hint": "深い赤とゴールド"
+    },
+    "cyan": {
+      "label": "シアンとライム",
+      "hint": "シアンとライムグリーン"
+    },
+    "sand": {
+      "label": "砂とティール",
+      "hint": "暖かい砂色と青緑"
+    }
+  }
+}

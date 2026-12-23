@@ -33,21 +33,22 @@ export interface SectionSidebarProps {
   readonly onNavigated?: () => void;
 }
 
+export type SectionId =
+  "world" | "chats" | "timeline" | "characters" | "wiki" | "settings";
+
 /**
  * A part of the app: one rail icon, its list beside the stage (if it has one),
- * and the stage. `panes` names the two halves on a phone, where they take
- * turns.
+ * and the stage. The `sections` messages name it, and the two halves for a
+ * phone, where they take turns.
  */
 export interface Section {
-  readonly id: string;
-  readonly label: string;
+  readonly id: SectionId;
   readonly icon: LucideIcon;
   readonly requires: readonly Domain[];
   readonly requiresPermission?: Permission;
   readonly Stage: ComponentType;
   readonly Sidebar?: ComponentType<SectionSidebarProps>;
   readonly Badge?: ComponentType;
-  readonly panes?: readonly [list: string, stage: string];
   /**
    * Where a narrow screen puts the list: `pane`, in its place, the stage
    * reached from it and left by Back; `sheet`, over the stage, which is where
@@ -64,64 +65,53 @@ export interface Section {
 export const SECTIONS: readonly Section[] = [
   {
     id: "world",
-    label: "World",
     icon: GlobeIcon,
     requires: ["characters"],
     Stage: WorldStage,
     Sidebar: WhosWhere,
     // What was said to you face to face counts here.
     Badge: TalksBadge,
-    panes: ["Who's where", "Map"],
     narrow: "tabs",
   },
   {
     id: "chats",
-    label: "Chats",
     icon: MessagesSquareIcon,
     requires: ["chats"],
     Stage: ChatsStage,
     Sidebar: ChatList,
     Badge: TextsBadge,
-    panes: ["Conversations", "Thread"],
     narrow: "pane",
   },
   {
     id: "timeline",
-    label: "Timeline",
     icon: ListIcon,
     requires: ["timeline"],
     Stage: TimelineStage,
     Sidebar: TimelineSidebar,
-    panes: ["Characters", "Timeline"],
     narrow: "sheet",
     listIcon: UsersRoundIcon,
   },
   {
     // The cast is the stage, and a profile is a page in it: no list beside.
     id: "characters",
-    label: "Characters",
     icon: UsersRoundIcon,
     requires: ["wiki"],
     Stage: CharactersStage,
   },
   {
     id: "wiki",
-    label: "Wiki",
     icon: BookOpenIcon,
     requires: ["wiki"],
     Stage: WikiStage,
     Sidebar: WikiSidebar,
-    panes: ["Index", "Page"],
     narrow: "pane",
   },
   {
     id: "settings",
-    label: "Settings",
     icon: SettingsIcon,
     requires: [],
     Stage: SettingsStage,
     Sidebar: SettingsSidebar,
-    panes: ["Settings", "Settings"],
     narrow: "pane",
     end: true,
   },

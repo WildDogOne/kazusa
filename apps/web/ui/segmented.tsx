@@ -48,7 +48,7 @@ export function SegmentedItem({
     <SegmentedControlItem
       {...props}
       className={cx(
-        "relative z-1 h-8 flex-1 rounded-full px-3.5 text-sm font-bold text-ui-soft transition-colors duration-150 hover:not-data-[checked]:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-[checked]:text-ui-on-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-55",
+        "relative z-1 h-8 flex-1 rounded-full px-3.5 text-sm font-bold whitespace-nowrap text-ui-soft transition-colors duration-150 hover:not-data-[checked]:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-[checked]:text-ui-on-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-55",
         className,
       )}
     />

@@ -1,6 +1,10 @@
 "use client";
 
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import { useState } from "react";
+import { useLocale, useTranslations } from "use-intl";
+import { LOCALES, type Locale } from "@/lib/i18n/locales";
+import { useSetLocale } from "@/lib/i18n/provider";
 import {
   setPalette,
   setThemeMode,
@@ -12,33 +16,65 @@ import { PaletteSwatch } from "@/ui/palette-swatch";
 import { PALETTES, type Palette } from "@/ui/palettes";
 import { RadioList, RadioOption } from "@/ui/radio-list";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
 import { SettingsPage, SettingsSection } from "@/ui/settings";
 
 const MODES: readonly {
   readonly value: ThemeMode;
-  readonly label: string;
   readonly icon: typeof MonitorIcon;
 }[] = [
-  { value: "system", label: "System", icon: MonitorIcon },
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
+  { value: "system", icon: MonitorIcon },
+  { value: "light", icon: SunIcon },
+  { value: "dark", icon: MoonIcon },
 ];
 
+const LANGUAGES = (Object.keys(LOCALES) as Locale[]).map((value) => ({
+  value,
+  label: LOCALES[value],
+}));
+
 export function AppearanceSettings() {
+  const t = useTranslations("appearance");
+  const palettes = useTranslations("palettes");
+  const locale = useLocale();
+  const setLocale = useSetLocale();
+  // Shown at once; the text follows when the server has drawn it.
+  const [picked, setPicked] = useState(locale);
   const mode = useThemeMode();
   const palette = usePalettePreference();
 
   return (
-    <SettingsPage
-      title="Appearance"
-      description="Color mode and palette for this browser."
-    >
+    <SettingsPage title={t("title")} description={t("description")}>
       <SettingsSection
-        title="Color mode"
-        description="Follow your device setting, or keep light or dark mode on."
+        title={t("language.title")}
+        description={t("language.description")}
+      >
+        <Select<Locale>
+          items={LANGUAGES}
+          value={picked}
+          onValueChange={(next) => {
+            if (!next) return;
+            setPicked(next);
+            setLocale(next);
+          }}
+        >
+          <SelectTrigger aria-label={t("language.title")} />
+          <SelectContent>
+            {LANGUAGES.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                <span lang={value}>{label}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t("mode.title")}
+        description={t("mode.description")}
       >
         <Segmented<ThemeMode>
-          aria-label="Color mode"
+          aria-label={t("mode.title")}
           value={mode}
           onValueChange={(next) => {
             if (next) setThemeMode(next);
@@ -51,7 +87,7 @@ export function AppearanceSettings() {
               <SegmentedItem key={entry.value} value={entry.value}>
                 <span className="inline-flex items-center gap-1.5">
                   <Icon aria-hidden className="size-3.5" />
-                  {entry.label}
+                  {t(`mode.${entry.value}`)}
                 </span>
               </SegmentedItem>
             );
@@ -60,12 +96,12 @@ export function AppearanceSettings() {
       </SettingsSection>
 
       <SettingsSection
-        title="Color palette"
-        description="Structure uses the first tone; live presence and highlights use the second."
+        title={t("palette.title")}
+        description={t("palette.description")}
       >
         <div className="rounded-2xl bg-ui-ground p-3 inset-ring inset-ring-ui-line">
           <RadioList<Palette>
-            label="Color palette"
+            label={t("palette.title")}
             value={palette}
             onValueChange={(next) => setPalette(next)}
           >
@@ -73,8 +109,8 @@ export function AppearanceSettings() {
               <RadioOption
                 key={entry.value}
                 value={entry.value}
-                label={entry.label}
-                hint={entry.hint}
+                label={palettes(`${entry.value}.label`)}
+                hint={palettes(`${entry.value}.hint`)}
                 leading={<PaletteSwatch palette={entry.value} size="lg" />}
               />
             ))}

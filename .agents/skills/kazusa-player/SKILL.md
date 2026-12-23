@@ -167,8 +167,10 @@ Check these in order:
 - **Timeline:** everything that has happened, newest on top, filterable by
   person.
 - **Wiki:** the world's pages and each character's own pages and diary.
-- **Settings → Appearance:** light/dark and colours. **Chat apps:** link a
-  Discord bot. **Voice:** spoken replies.
+- **Settings → Appearance:** the app's language (English, Chinese, Spanish,
+  Japanese or Korean, partly translated so far; the browser's own until one is
+  picked, or English), light/dark and colours. **Chat apps:** link a Discord
+  bot. **Voice:** spoken replies.
 - On a phone, the status bar items, search, saves and settings are in **Menu**
   (top right). **Add to home screen** is there too.
 

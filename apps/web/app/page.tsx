@@ -1,11 +1,14 @@
-import { Suspense } from "react";
-import { headers } from "next/headers";
+import { Suspense, type ReactNode } from "react";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { parseAuthMode } from "@kazusa/client";
 import { OwnerGate } from "@/features/setup/owner-gate";
 import { SetupGuide } from "@/features/setup/setup-guide";
 import { StartOver } from "@/features/setup/start-over";
 import { Shell } from "@/features/shell/shell";
+import { LOCALE_COOKIE, localeFor } from "@/lib/i18n/locales";
+import { messagesFor } from "@/lib/i18n/messages";
+import { I18nProvider } from "@/lib/i18n/provider";
 import { setup } from "@/lib/setup/setup";
 import { AuthError, isAllowedHost, resolveViewer } from "@/lib/auth/access";
 
@@ -16,8 +19,23 @@ import { AuthError, isAllowedHost, resolveViewer } from "@/lib/auth/access";
 export default function Page() {
   return (
     <Suspense>
-      <Entry />
+      <InLanguage>
+        <Entry />
+      </InLanguage>
     </Suspense>
+  );
+}
+
+/** The app's text in the language picked here, or the browser's own. */
+async function InLanguage({ children }: { children: ReactNode }) {
+  const locale = localeFor(
+    (await cookies()).get(LOCALE_COOKIE)?.value,
+    (await headers()).get("accept-language"),
+  );
+  return (
+    <I18nProvider locale={locale} messages={messagesFor(locale)}>
+      {children}
+    </I18nProvider>
   );
 }
 

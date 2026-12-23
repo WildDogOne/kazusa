@@ -8,6 +8,25 @@ import typescript from "typescript-eslint";
 
 const TEST_FILES = ["**/*.test.ts", "**/*.test.tsx"];
 
+/**
+ * Files whose text all comes from `messages/`, so it can be translated. Add a
+ * file once its text has moved there; a whole folder once all of it has.
+ */
+const TRANSLATED_FILES = [
+  "features/settings/appearance-settings.tsx",
+  "features/settings/categories.ts",
+  "features/settings/settings-sidebar.tsx",
+  "features/shell/section-nav.tsx",
+  "features/shell/sections.ts",
+];
+const TEXT_PROPS =
+  "/^(alt|aria-label|description|detail|hint|label|placeholder|title)$/";
+/** Letters of any script: 保存 is as much a word as Save. */
+const WORDS = "/\\p{L}/u";
+const CHOICE = " > :matches(ConditionalExpression, LogicalExpression)";
+const IN_MESSAGES =
+  "Put text people see in messages/en.json, and read it with useTranslations.";
+
 /** The Next.js client: browser code, Tailwind classes, vitest unit tests. */
 export default defineConfig([
   globalIgnores([
@@ -96,6 +115,30 @@ export default defineConfig([
             },
           ],
         },
+      ],
+    },
+  },
+
+  {
+    files: TRANSLATED_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          `JSXText[value=${WORDS}]`,
+          `JSXAttribute[name.name=${TEXT_PROPS}] > Literal[value=${WORDS}]`,
+          ...[
+            ":matches(JSXElement, JSXFragment) > JSXExpressionContainer",
+            `JSXAttribute[name.name=${TEXT_PROPS}] > JSXExpressionContainer`,
+            `Property[key.name=${TEXT_PROPS}]`,
+          ].flatMap((parent) =>
+            // The text itself, or either side of a choice (`a ? "x" : "y"`).
+            ["", CHOICE, CHOICE + CHOICE].flatMap((choice) => [
+              `${parent}${choice} > Literal[value=${WORDS}]`,
+              `${parent}${choice} > TemplateLiteral > TemplateElement[value.raw=${WORDS}]`,
+            ]),
+          ),
+        ].map((selector) => ({ selector, message: IN_MESSAGES })),
       ],
     },
   },
