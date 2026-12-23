@@ -169,12 +169,29 @@ const SILENT = /[`"'*]*\bNO_REPLY\b[`"'*.]*/g;
 const HAS_SILENT = /\bNO_REPLY\b/;
 
 /**
+ * A `|` standing alone between words, or at a line's start or end: a line
+ * break. Gemma 4 with thinking on wrote its bubbles as "*chuckles* | Heh,
+ * careful, Arona-chan. |" (2026-12-23, up to 40% of an hour's lines), and each
+ * one read in the chat taught the next. A `|` inside a word (`a|b`) is kept.
+ */
+const PIPE_BREAK = /(?:^|\s)\|(?=\s|$)/;
+
+/** A line split at its stand-alone pipes, each part trimmed; unchanged without one. */
+function unpiped(line: string): string[] {
+  if (!PIPE_BREAK.test(line)) return [line];
+  return line
+    .split(new RegExp(PIPE_BREAK.source, "g"))
+    .map((part) => part.trim());
+}
+
+/**
  * The bubbles a said or texted string means: its lines with words in them,
- * without the word that ends a turn.
+ * a stand-alone `|` read as a line break, without the word that ends a turn.
  */
 export function lines(text: string): string[] {
   return text
     .split(/\r?\n/)
+    .flatMap(unpiped)
     .map((line) =>
       HAS_SILENT.test(line) ? line.replace(SILENT, "").trimEnd() : line,
     )

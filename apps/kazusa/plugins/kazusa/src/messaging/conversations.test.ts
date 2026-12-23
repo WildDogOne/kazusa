@@ -97,6 +97,36 @@ describe("lines", () => {
     // Every line checked, not every other one.
     expect(lines("NO_REPLY\nNO_REPLY\nNO_REPLY\nok")).toEqual(["ok"]);
   });
+
+  it("reads a stand-alone pipe as a line break", () => {
+    // Live, Gemma 4 with thinking on (2026-12-24, SCHALE Office).
+    expect(
+      lines(
+        "*gives a sleepy, airy chuckle* | Heh, careful, Arona-chan. If you start acting like an old lady, who's gonna keep Sensei in line? |",
+      ),
+    ).toEqual([
+      "*gives a sleepy, airy chuckle*",
+      "Heh, careful, Arona-chan. If you start acting like an old lady, who's gonna keep Sensei in line?",
+    ]);
+    expect(
+      lines(
+        "*I cross my arms* 💢 | Honestly, Sensei! ✨ | ♩ | If you keep up this kind of talk, even I might start feeling my age! 💢 | ✧",
+      ),
+    ).toEqual([
+      "*I cross my arms* 💢",
+      "Honestly, Sensei! ✨",
+      "♩",
+      "If you keep up this kind of talk, even I might start feeling my age! 💢",
+      "✧",
+    ]);
+    expect(lines("| hey |\nsecond | NO_REPLY")).toEqual(["hey", "second"]);
+    expect(lines("|")).toEqual([]);
+  });
+
+  it("keeps a pipe that is part of the words", () => {
+    expect(lines("a|b or c||d")).toEqual(["a|b or c||d"]);
+    expect(lines("  indented, no pipe")).toEqual(["  indented, no pipe"]);
+  });
 });
 
 describe("speakSchema", () => {
