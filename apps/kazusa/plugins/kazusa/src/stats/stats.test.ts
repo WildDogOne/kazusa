@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { bundledSkillText, describeTool } from "../skill-text.ts";
 import { catalogFile, catalogRevision } from "./catalog.ts";
 import { StaleCatalogError, createStats } from "./register.ts";
-import { changesParameter, statsText } from "./stats.ts";
+import { WORLD_KEY, changesParameter, statsText } from "./stats.ts";
 
 const OUTFITS = [{ name: "swimsuit", description: "a navy swimsuit" }];
 
@@ -82,7 +82,8 @@ function world(catalog: StatCatalog = CATALOG) {
     store: {
       lookup: async (key) => records.get(key),
       register: async (key, value) => void records.set(key, value),
-      entries: async () => [],
+      entries: async () =>
+        [...records].map(([key, value]) => ({ key, value, createdAt: 0 })),
     },
     now: () => now,
     isPerson: (id) => ["airi", "natsu", "user:sensei"].includes(id),
@@ -205,7 +206,7 @@ describe("setting by hand", () => {
   it("sets, clamps, resets and says what is wrong", async () => {
     const { stats, changed } = world();
     await stats.set({ name: "hp", characterId: "airi", value: 99 }, "user");
-    expect((await stats.record("airi"))?.own.hp).toEqual({
+    expect((await stats.records()).get("airi")?.own.hp).toEqual({
       value: 20,
       at: 1_000,
       by: "user",
@@ -215,13 +216,15 @@ describe("setting by hand", () => {
       "user",
     );
     await stats.set({ name: "chapter", value: "two" }, "system");
-    expect((await stats.world())?.own.chapter.value).toBe("two");
+    expect((await stats.records()).get(WORLD_KEY)?.own.chapter.value).toBe(
+      "two",
+    );
     expect(changed).toEqual(["airi", "airi", undefined]);
     await stats.set(
       { name: "warmth", characterId: "airi", toward: "natsu", value: null },
       "user",
     );
-    expect((await stats.record("airi"))?.toward).toEqual({});
+    expect((await stats.records()).get("airi")?.toward).toEqual({});
     await expect(
       stats.set(
         { name: "gear", characterId: "airi", value: "swimsuit" },
@@ -287,9 +290,9 @@ describe("a character's own changes", () => {
     const changed = await prepare({ gear: "gym" });
     expect(changed.note).toContain('"value":"gym"');
     expect(changed.payload).toEqual({ states: { gear: "gym" } });
-    expect(await stats.record("airi")).toBeUndefined();
+    expect((await stats.records()).get("airi")).toBeUndefined();
     await changed.commit({} as never);
-    expect((await stats.record("airi"))?.own.gear).toMatchObject({
+    expect((await stats.records()).get("airi")?.own.gear).toMatchObject({
       value: "gym",
       by: "character",
     });
@@ -328,7 +331,7 @@ describe("a change at an activity start that another change beats", () => {
       payload: { states: { money: 17 } },
     });
     const report = await beaten.commit({} as never);
-    expect((await stats.record("airi"))?.own.money?.value).toBe(14);
+    expect((await stats.records()).get("airi")?.own.money?.value).toBe(14);
     expect(report).toMatchObject({ payload: { states: { money: 14 } } });
     expect(report?.note).toContain('"value":"14/50"');
   });
@@ -363,11 +366,11 @@ describe("a change at an activity start that another change beats", () => {
     const delayed = await start("delayed");
     await stats.set({ name: "money", characterId: "airi", value: 10 }, "user");
     expect(await delayed.commit({} as never)).toBeUndefined();
-    expect((await stats.record("airi"))?.own.money?.value).toBe(10);
+    expect((await stats.records()).get("airi")?.own.money?.value).toBe(10);
     expect(await spent.commit({} as never)).toMatchObject({
       payload: { states: { money: 7 } },
     });
-    expect((await stats.record("airi"))?.own.money?.value).toBe(7);
+    expect((await stats.records()).get("airi")?.own.money?.value).toBe(7);
   });
 });
 
@@ -377,7 +380,7 @@ describe("changing mid-activity", () => {
     expect(await stats.change("airi", "gear", "gym")).toContain(
       "state-changed",
     );
-    expect((await stats.record("airi"))?.own.gear).toMatchObject({
+    expect((await stats.records()).get("airi")?.own.gear).toMatchObject({
       value: "gym",
       by: "character",
     });
@@ -412,7 +415,7 @@ describe("changing mid-activity", () => {
       stats.change("airi", "money", "-3"),
       stats.change("airi", "money", "-3"),
     ]);
-    expect((await stats.record("airi"))?.own.money?.value).toBe(14);
+    expect((await stats.records()).get("airi")?.own.money?.value).toBe(14);
     expect(said[0]).toContain('"value":"17/50"');
     expect(said[1]).toContain('"value":"14/50"');
     // One that can't be taken writes nothing and holds nobody up.
@@ -530,7 +533,7 @@ Toward Natsu \`natsu\`: warmth: friendly, close to cold`);
         toward: { natsu: { warmth: "up" }, "user:sensei": { warmth: "up" } },
       }),
     ).toEqual({ moved: ["hp: 14/20", "warmth: friendly"], left: ["gear"] });
-    const record = await stats.record("airi");
+    const record = (await stats.records()).get("airi");
     expect(record?.own.hp).toMatchObject({ value: 14, by: "reviewed" });
     expect(record?.own.gear).toBeUndefined();
     expect(record?.toward).toEqual({
@@ -538,7 +541,7 @@ Toward Natsu \`natsu\`: warmth: friendly, close to cold`);
     });
     await stats.review.apply("airi", ["natsu"], "nonsense");
     await stats.review.apply("airi", ["natsu"], { own: { hp: 14 } });
-    expect((await stats.record("airi"))?.own.hp.at).toBe(1_000);
+    expect((await stats.records()).get("airi")?.own.hp.at).toBe(1_000);
   });
 
   it("moves a state with bands a step at a time, and a plain number by a change", async () => {
@@ -547,21 +550,23 @@ Toward Natsu \`natsu\`: warmth: friendly, close to cold`);
       stats.review.apply("airi", ["natsu"], answer);
     // A number is how far, which a model judges badly: only the way counts.
     await night({ toward: { natsu: { warmth: 9 } } });
-    expect(await stats.record("airi")).toBeUndefined();
+    expect((await stats.records()).get("airi")).toBeUndefined();
     await night({ toward: { natsu: { warmth: " Down " } } });
     await night({ own: { hp: "-3" } });
     await night({ own: { hp: "+1" } });
-    const record = await stats.record("airi");
+    const record = (await stats.records()).get("airi");
     expect(record?.toward.natsu.warmth.value).toBe(2);
     expect(record?.own.hp.value).toBe(18);
     // A change is a change with or without its leading zero.
     await night({ own: { hp: "-.5" } });
-    expect((await stats.record("airi"))?.own.hp.value).toBe(17.5);
+    expect((await stats.records()).get("airi")?.own.hp.value).toBe(17.5);
     await night({ own: { hp: "+.5" } });
     // It stops at its ends.
     for (let times = 0; times < 5; times++)
       await night({ toward: { natsu: { warmth: "down" } } });
-    expect((await stats.record("airi"))?.toward.natsu.warmth.value).toBe(0);
+    expect((await stats.records()).get("airi")?.toward.natsu.warmth.value).toBe(
+      0,
+    );
   });
 });
 

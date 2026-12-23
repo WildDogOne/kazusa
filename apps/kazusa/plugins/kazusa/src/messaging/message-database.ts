@@ -646,6 +646,9 @@ function cosine(a: Float32Array, b: Float32Array): number {
   return aa && bb ? dot / Math.sqrt(aa * bb) : 0;
 }
 
+/** How much of the file is mapped into memory; past it, reads are copied. */
+const MAPPED_BYTES = 2 ** 31;
+
 export interface MessageDatabaseOptions {
   /** The database file, or `:memory:`. */
   readonly path: string;
@@ -691,8 +694,12 @@ function createStore({
   silence: silences = EPISODE_SILENCE_MS,
 }: MessageDatabaseOptions): MessageStore {
   const db = new DatabaseSync(file);
+  // Recall searches this file on the main thread on every turn. SQLite's own
+  // cache is 2 MB, so a world days old copied most pages in again for each
+  // search. Mapped, they are read where the system already holds them: 2 to 4
+  // times faster on a 593 MB file.
   db.exec(
-    "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;",
+    `PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA mmap_size = ${MAPPED_BYTES};`,
   );
 
   /**

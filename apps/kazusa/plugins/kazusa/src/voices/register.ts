@@ -366,11 +366,27 @@ export function registerVoices(
   const liveModels = keptFor<ListedSpeechModel[]>(VOICE_LIST_MS);
   const voiceLists = keptFor<VoiceOption[]>(VOICE_LIST_MS);
 
-  const hostedModels = async (): Promise<VoiceModel[]> =>
+  // OpenClaw loads its provider plugins anew on every lookup, on the main
+  // thread. A visitor's page and every voiced line ask who can speak, so the
+  // answer is kept: what a provider offers only changes with the plugins.
+  const providers = new Map<
+    string,
+    { at: number; provider: ReturnType<typeof getSpeechProvider> }
+  >();
+  const speechProvider = (id: string, fresh = false) => {
+    const known = providers.get(id);
+    if (!fresh && known && Date.now() - known.at < VOICE_LIST_MS)
+      return known.provider;
+    const provider = getSpeechProvider(id, currentConfig(api));
+    providers.set(id, { at: Date.now(), provider });
+    return provider;
+  };
+
+  const hostedModels = async (fresh = false): Promise<VoiceModel[]> =>
     (
       await Promise.all(
         HOSTED.map(async (id): Promise<VoiceModel[]> => {
-          const provider = getSpeechProvider(id, currentConfig(api));
+          const provider = speechProvider(id, fresh);
           if (!provider) return [];
           const available = providerKeyConfigured(api, id);
           const key = await keyFor(id);
@@ -460,7 +476,10 @@ export function registerVoices(
 
   const allModels = async (fresh = false) => {
     const local = await speechModels(fresh);
-    return { ...local, models: [...local.models, ...(await hostedModels())] };
+    return {
+      ...local,
+      models: [...local.models, ...(await hostedModels(fresh))],
+    };
   };
 
   const pickedRef = async (): Promise<string | undefined> => {
@@ -585,7 +604,7 @@ export function registerVoices(
     ).catch(() => []);
     return voices.length > 0
       ? voices
-      : (getSpeechProvider(provider)?.voices ?? []).map((id) => ({
+      : (speechProvider(provider)?.voices ?? []).map((id) => ({
           id,
           name: id,
         }));

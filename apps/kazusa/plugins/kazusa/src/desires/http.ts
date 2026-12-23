@@ -32,13 +32,18 @@ export function registerDesiresHttp(
 
   route("desires", "GET", async (_req, res) => {
     const agentIds = castOf(getConfig());
-    const records: Record<string, DesireRecord> = {};
-    await Promise.all(
-      agentIds.map(async (agentId) => {
-        const record = await desires.store.lookup(agentId);
-        if (record) records[agentId] = record;
-      }),
+    // One read for everyone: a lookup per character held the Gateway's main
+    // thread when a crowd of visitors asked at once.
+    const stored = new Map(
+      (await desires.store.entries()).map(
+        ({ key, value }) => [key, value] as const,
+      ),
     );
+    const records: Record<string, DesireRecord> = {};
+    for (const agentId of agentIds) {
+      const record = stored.get(agentId);
+      if (record) records[agentId] = record;
+    }
     const { states, initial, catalog } = desires.config;
     sendJson(res, 200, {
       config: { states, initial, catalog },
