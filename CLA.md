@@ -2,8 +2,10 @@
 
 Version 1
 
-This agreement is between you and OpenRP, Inc. ("OpenRP"), which develops
-Kazusa. You keep the copyright in what you contribute. You give OpenRP
+This agreement is between you and the owner of the GitHub account
+[f1yingbanana](https://github.com/f1yingbanana) ("the Maintainer"). "Kazusa" is
+the project at https://github.com/f1yingbanana/kazusa, wherever it is hosted
+later. You keep the copyright in what you contribute. You give the Maintainer
 permission to use it, including under licenses other than the one Kazusa has
 today.
 
@@ -17,25 +19,25 @@ clearly mark in writing as "Not a Contribution".
 
 ## 2. Copyright license
 
-You grant OpenRP, and everyone who receives software distributed by OpenRP, a
-perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-copyright license to reproduce, prepare derivative works of, publicly display,
-publicly perform, sublicense, and distribute your Contributions and those
-derivative works.
+You grant the Maintainer, and everyone who receives software distributed by the
+Maintainer, a perpetual, worldwide, non-exclusive, no-charge, royalty-free,
+irrevocable copyright license to reproduce, prepare derivative works of,
+publicly display, publicly perform, sublicense, and distribute your
+Contributions and those derivative works.
 
-OpenRP may do this under the Apache License 2.0 or under any other terms,
-including commercial and proprietary ones. Rights that anyone has already
+The Maintainer may do this under the Apache License 2.0 or under any other
+terms, including commercial and proprietary ones. Rights that anyone has already
 received under the Apache License 2.0 stay as they are.
 
 ## 3. Patent license
 
-You grant OpenRP, and everyone who receives software distributed by OpenRP, a
-perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-(except as stated in this section) patent license to make, have made, use, offer
-to sell, sell, import, and otherwise transfer your Contributions and Kazusa with
-them included. It applies only to patent claims you can license that are
-necessarily infringed by your Contribution alone, or by combining it with the
-version of Kazusa you submitted it to.
+You grant the Maintainer, and everyone who receives software distributed by the
+Maintainer, a perpetual, worldwide, non-exclusive, no-charge, royalty-free,
+irrevocable (except as stated in this section) patent license to make, have
+made, use, offer to sell, sell, import, and otherwise transfer your
+Contributions and Kazusa with them included. It applies only to patent claims
+you can license that are necessarily infringed by your Contribution alone, or by
+combining it with the version of Kazusa you submitted it to.
 
 If anyone sues you or another party, claiming that your Contribution, or the
 version of Kazusa you submitted it to, infringes a patent, the patent licenses
@@ -55,15 +57,22 @@ day they file.
 - If a Contribution includes someone else's work, you say so in the pull
   request, with its source, its license, and any other restrictions you know of.
 
-If you learn that any of this is no longer accurate, you will tell OpenRP.
+If you learn that any of this is no longer accurate, you will tell the
+Maintainer.
 
 ## 5. No warranty and no obligation
 
 You provide your Contributions "as is", without warranties or conditions of any
 kind, except for what you confirm in section 4. You don't have to support them,
-and OpenRP doesn't have to use them.
+and the Maintainer doesn't have to use them.
 
-## 6. How to sign
+## 6. Transfer
+
+The Maintainer may transfer this agreement, with all the rights you grant in it,
+to a person or company that takes over Kazusa. It then applies to them in the
+Maintainer's place, and what was already licensed under it stays licensed.
+
+## 7. How to sign
 
 Post this sentence as a comment on your pull request, from your own GitHub
 account:
