@@ -99,7 +99,13 @@ That's what comes to mind. Use `recall` tool to remember something specific.
 
 ## mind-chats
 
-What you remembered from your chats:
+What you remembered from your chats. These are memories, not what's happening
+now: bring one up only if it fits this moment, and what was answered then stays
+answered.
+
+## mind-chat-ago
+
+(From {when}: a memory, not now.)
 
 ## mind-chat-earlier
 

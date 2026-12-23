@@ -1181,7 +1181,7 @@ describe("Context assembly", () => {
     expect(tail).not.toContain("Bring the kite Saturday?");
     const mind = contentOf(result.messages, "On your mind");
     expect(mind).toMatch(
-      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat you remembered from your chats:\n\n\(From long before the part of this chat above: it's over, not now\.\)\n### chat:direct:bob\n/,
+      /^### On your mind\n\nBob `bob` \(friend\): Reliable\.\n\nWhat you remembered from your chats\. These are memories, not what's happening now: bring one up only if it fits this moment, and what was answered then stays answered\.\n\n\(From long before the part of this chat above: it's over, not now\.\)\n### chat:direct:bob\n/,
     );
     // Best first, but told in the order they happened.
     expect(mind.indexOf("[bob 10:00] Kites are on sale.")).toBeGreaterThan(0);
@@ -1195,6 +1195,32 @@ describe("Context assembly", () => {
       (item) => item.text,
     ))
       expect(all.split(text).length - 1).toBe(1);
+  });
+
+  it("says how long ago a remembered piece of another chat was", async () => {
+    const office = "agent:alice:chat:huddle:office";
+    const cafe = "agent:alice:chat:huddle:cafe";
+    // Hours old, from a talk that isn't the one under way: a memory, with its
+    // age, so it isn't answered again as if just said.
+    const ramen = line(
+      "Ramen for breakfast.",
+      "bob",
+      NOW - 4 * 3_600_000,
+      office,
+    );
+    // Minutes old elsewhere: still close to now, left as it is.
+    const coffee = line("Coffee's ready.", "carol", NOW - 10 * 60_000, cafe);
+    const here = line("Forms are done.", "bob", NOW - 2 * 60_000);
+    const result = await assemble({
+      episodes: [{ lines: [ramen] }, { lines: [coffee] }],
+      tail: [here],
+    });
+    const mind = contentOf(result.messages, "On your mind");
+    expect(mind).toContain(
+      "(From 4 h ago: a memory, not now.)\n### chat:huddle:office\n",
+    );
+    expect(mind).not.toMatch(/a memory, not now\.\)\n### chat:huddle:cafe/);
+    expect(mind).not.toContain("From long before");
   });
 
   it("still accepts the retired records window, and rejects unknown config", () => {

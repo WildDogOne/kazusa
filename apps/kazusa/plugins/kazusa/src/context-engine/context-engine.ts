@@ -35,6 +35,12 @@ type AssemblyRequest = Parameters<ContextEngine["assemble"]>[0];
  * as the same conversation, in sim milliseconds.
  */
 const SAME_TALK_MS = 60 * 60_000;
+/**
+ * A recalled piece of another conversation at least this old is said to be a
+ * memory, with its age: unmarked, a 4-hour-old line about Sensei's ramen read
+ * as the present, and Midori brought it up again (live, 2026-12-23).
+ */
+const MEMORY_MS = 30 * 60_000;
 
 export type SectionTokens = Readonly<Record<string, number>>;
 
@@ -213,6 +219,7 @@ export async function prepareContext(params: {
       "inbox-awaiting",
       "mind-chats",
       "mind-chat-earlier",
+      "mind-chat-ago",
       "mind-more",
       "records-day",
       "records-chat",
@@ -320,6 +327,25 @@ export async function prepareContext(params: {
   const earlier = (episode: (typeof episodes)[number]): boolean => {
     const last = episode.lines.at(-1);
     return last !== undefined && tailFrom.has(last.sessionKey);
+  };
+  /** The note before an episode: earlier in a chat shown, or how long ago. */
+  const episodeNote = (
+    episode: (typeof episodes)[number],
+  ): string | undefined => {
+    if (earlier(episode))
+      return templates.get("mind-chat-earlier")
+        ? deliveries("mind-chat-earlier")
+        : undefined;
+    const last = episode.lines.at(-1);
+    if (
+      !last ||
+      params.simTime - last.timestamp < MEMORY_MS ||
+      !templates.get("mind-chat-ago")
+    )
+      return undefined;
+    return deliveries("mind-chat-ago", {
+      when: formatAgo(last.timestamp, params.simTime),
+    });
   };
   // A chat whose latest line already came to mind in a recalled excerpt: the
   // row would say it again (a third of v4's turns), unless it is waiting on a
@@ -453,11 +479,12 @@ export async function prepareContext(params: {
                 (a, b) =>
                   (a.lines[0]?.timestamp ?? 0) - (b.lines[0]?.timestamp ?? 0),
               )
-              .map((episode) =>
-                earlier(episode) && templates.get("mind-chat-earlier")
-                  ? `${deliveries("mind-chat-earlier")}\n${render(episode.lines)}`
-                  : render(episode.lines),
-              ),
+              .map((episode) => {
+                const note = episodeNote(episode);
+                return note
+                  ? `${note}\n${render(episode.lines)}`
+                  : render(episode.lines);
+              }),
           ].join("\n\n"),
         ]
       : []),
