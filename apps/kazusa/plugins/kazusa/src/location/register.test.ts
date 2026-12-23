@@ -928,8 +928,8 @@ describe("location registration", () => {
     // One sighting of the huddle for her, and each of them may notice her.
     expect(ids).toEqual([
       `sighting|arrive|kurimura-airi|club|${minutes(14)}`,
-      `sighting|comes|kazusa|club|${minutes(14)}`,
-      `sighting|comes|kazusa|club|${minutes(14)}`,
+      `sighting|comes|kazusa|club|${minutes(14)}|room_kazusa`,
+      `sighting|comes|kazusa|club|${minutes(14)}|room_kazusa`,
     ]);
     const [arrive, comesAiri] = received;
 
@@ -956,8 +956,9 @@ describe("location registration", () => {
       "With you: `kurimura-airi` (talking); `yutori-natsu` (talking)",
     );
 
+    // Where she came from goes with her, so nobody has to guess it.
     expect((await location.confirm("kurimura-airi", comesAiri))?.text).toBe(
-      "`kazusa` comes in.",
+      "`kazusa` comes in from Kazusa's Room.",
     );
 
     // Kazusa heads off: Airi, who noticed her, sees her go.

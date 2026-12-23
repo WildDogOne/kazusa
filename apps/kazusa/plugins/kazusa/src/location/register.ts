@@ -569,9 +569,10 @@ export function registerLocation(
   /**
    * A sighting is `sighting|<kind>|<subject>|<place>|<at>`: `cross` (paths
    * cross on the way), `arrive` (the observer walks in on someone), `comes`
-   * (someone walks in on the observer), or `meet|…|<between>` (coming opposite
-   * ways between two places). It is held in the observer's Perception inbox and
-   * judged when it happens.
+   * (someone walks in on the observer; `comes|…|<from>` when it is known where
+   * they came from), or `meet|…|<between>` (coming opposite ways between two
+   * places). It is held in the observer's Perception inbox and judged when it
+   * happens.
    */
   const SIGHTING = "sighting";
   const MOMENTS = ["cross", "arrive", "comes", "meet"] as const;
@@ -581,6 +582,7 @@ export function registerLocation(
     subject: string,
     placeId: string,
     at: number,
+    /** `meet`: the other end of the stretch; `comes`: where they came from. */
     between?: string,
   ): Promise<void> => {
     if (!perception) return;
@@ -682,6 +684,8 @@ export function registerLocation(
     before: string | undefined,
     at: number,
     together: readonly string[] = [],
+    /** Where a finished trip started, when `before` is not known. */
+    origin?: string,
   ): Promise<void> => {
     const world = currentWorld();
     if (!world) return;
@@ -708,8 +712,18 @@ export function registerLocation(
       }
       for (const other of others) {
         if (!inHuddle.has(other)) await sight(who, "arrive", other, after, at);
-        // Each of them may notice the newcomer.
-        await sight(other, "comes", who, after, at);
+        // Each of them may notice the newcomer, and where they came from:
+        // without it, "is here" alone was filled in from the observer's own
+        // last memory of them (live, 2026-12-23).
+        const from = origin ?? before;
+        await sight(
+          other,
+          "comes",
+          who,
+          after,
+          at,
+          from !== undefined && from !== after ? from : undefined,
+        );
       }
     }
     const windowMs = config.passWindowMinutes * 60_000;
@@ -771,6 +785,10 @@ export function registerLocation(
     if (prefix !== SIGHTING || !kind || !subject || !place) return undefined;
     const between =
       kind === "meet" && betweenId
+        ? world.map.places.get(betweenId)
+        : undefined;
+    const cameFrom =
+      kind === "comes" && betweenId
         ? world.map.places.get(betweenId)
         : undefined;
     if (kind === "meet" && !between) return undefined;
@@ -847,7 +865,9 @@ export function registerLocation(
         place: placeEvidence(world.map, place),
         moment:
           kind === "comes"
-            ? "they just came in"
+            ? cameFrom
+              ? `they just came in from ${cameFrom.name}`
+              : "they just came in"
             : kind === "arrive"
               ? "the observer just came in"
               : between
@@ -874,7 +894,7 @@ export function registerLocation(
     const text = between
       ? `On the way between ${place.name} and ${between.name}, you pass ${who} going the other way.`
       : kind === "comes"
-        ? `${await label(subject)} comes in.`
+        ? `${await label(subject)} comes in${cameFrom ? ` from ${cameFrom.name}` : ""}.`
         : kind === "arrive"
           ? `You see ${who} here.`
           : !mine.passing
@@ -1355,7 +1375,14 @@ export function registerLocation(
     const arrival = stored && world && arrive(world.map, stored, clock.time());
     if (!arrival) return undefined;
     await save(agentId, arrival.record);
-    await moved(agentId, arrival.record, undefined, arrival.record.since);
+    await moved(
+      agentId,
+      arrival.record,
+      undefined,
+      arrival.record.since,
+      [],
+      stored.placeId,
+    );
     return arrival.note;
   };
   const onArrival = (agentId: string): void =>
