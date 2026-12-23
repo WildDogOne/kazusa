@@ -37,6 +37,7 @@ import {
 } from "./decisions/usage.ts";
 import { registerDecisionModelsHttp } from "./decisions/http.ts";
 import { registerNightModelsHttp } from "./memory/night-http.ts";
+import { startWorldLoadServer } from "./world-load/server.ts";
 import { MEMORY_CONFIG } from "./memory/config.ts";
 import { modelsConfig } from "./models/config.ts";
 import { catalogModels } from "./models/http.ts";
@@ -147,6 +148,8 @@ export default definePluginEntry({
     const sleepFallback = MEMORY_CONFIG.safeParse(
       (api.pluginConfig as { memory?: unknown } | undefined)?.memory ?? {},
     ).data?.sleep.model;
+    // Plain load numbers for monitoring, only with KAZUSA_LOAD_PORT set.
+    startWorldLoadServer(api);
     registerNightModelsHttp(api, {
       selection: modelSelection(api),
       chatModels: async () =>

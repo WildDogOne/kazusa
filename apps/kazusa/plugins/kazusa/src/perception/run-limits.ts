@@ -225,6 +225,21 @@ export function stopBrainRuns(agentId: string, reason: string): void {
 }
 
 /** The id of a character's brain run under way, from before it starts. */
+/**
+ * Brain runs under way across the world, and how many of them are in a model
+ * call right now (the rest wait on a tool: typing, the floor, a paused world).
+ * For the world's load (`world-load/`).
+ */
+export function brainRunsNow(): {
+  readonly runs: number;
+  readonly thinking: number;
+} {
+  let thinking = 0;
+  for (const run of activeRuns().values())
+    if (run.thinking.size > 0) thinking++;
+  return { runs: activeRuns().size, thinking };
+}
+
 export function currentBrainRun(agentId: string): string | undefined {
   const owner = sessionOwners().get(`agent:${agentId}:brain`);
   if (owner && activeRuns().has(owner)) return owner;
