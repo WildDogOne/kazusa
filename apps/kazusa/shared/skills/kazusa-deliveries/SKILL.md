@@ -159,7 +159,7 @@ Plans for {when}, {date}
 
 ## record-you
 
-you
+{id} (you)
 
 ## record-unknown
 

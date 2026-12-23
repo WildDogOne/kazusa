@@ -36,7 +36,7 @@ describe("times as a chat app shows them", () => {
           record: "[{who} {time}] {text}",
           "record-same-minute": "[{who}] {text}",
           "record-seen": "[{time}] {text}",
-          "record-you": "you",
+          "record-you": "{id} (you)",
           "record-unknown": "unknown",
         })[section] ?? "",
     );

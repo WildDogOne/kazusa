@@ -303,7 +303,7 @@ export async function prepareContext(params: {
   // could look their id up in, so their name comes with it.
   const who = (id: string, name?: string): string =>
     id === params.agentId
-      ? deliveries("record-you")
+      ? deliveries("record-you", { id })
       : isGuest(id)
         ? personLabel(name, id)
         : id;
@@ -899,7 +899,7 @@ export function ledgerRenderer(
           const who = !sender
             ? format.unknown
             : sender === sessionKey.split(":")[1]
-              ? format.you
+              ? fill(format.you, { id: sender })
               : isGuest(sender)
                 ? personLabel(senderName, sender)
                 : sender;

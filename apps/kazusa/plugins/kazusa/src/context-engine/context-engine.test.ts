@@ -243,7 +243,7 @@ describe("Context assembly", () => {
         "# Fri 2026-10-23",
         "[bob 11:58] Morning",
         "[carol] bob: a quotation",
-        "[you] Here",
+        "[alice (you)] Here",
       ].join("\n"),
     );
     expect(JSON.stringify(result.messages)).not.toMatch(/BOB|CAROL/);
@@ -459,7 +459,7 @@ describe("Context assembly", () => {
     expect(inbox[0]).toBe("Your other chats");
     expect(inbox.slice(2)).toEqual([
       expect.stringMatching(
-        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): you, just now: Practice moved to Friday (and so on )+.*…$/,
+        /^- chat:group:club "Music Club" \(bob, `guest:discord-21iy4g9bqg`\): alice \(you\), just now: Practice moved to Friday (and so on )+.*…$/,
       ),
       "- chat:direct:carol (carol): carol, 2 min ago: Are you coming? (3 unread)",
       "- chat:direct:user:sensei (user:sensei): user:sensei, 3 min ago: Come by later? (unreplied)",
