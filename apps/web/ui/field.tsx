@@ -48,7 +48,7 @@ function FieldHeader({
   );
 }
 
-function FieldFooter({
+export function FieldFooter({
   description,
   error,
 }: {

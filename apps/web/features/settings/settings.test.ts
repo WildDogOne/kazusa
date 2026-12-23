@@ -833,25 +833,20 @@ describe("GeneralSettings and ContextSettings", () => {
     mocks.saveContext.mockResolvedValue(true);
     render(wrapSWR(createElement(ContextSettings)));
     expect(screen.getByText(/How long an idle character takes/)).toBeTruthy();
+    expect(screen.getByText("4–12 s")).toBeTruthy();
 
-    // A longest below the shortest is refused, on the longest.
     let result = await agent.act({
       steps: [
-        { ref: "With a player: shortest", action: "setValue", args: [8] },
-        { ref: "With a player: longest", action: "setValue", args: [6] },
-        { ref: "Save changes", action: "press" },
+        { ref: "With a player", action: "setValue", args: [[8, 20]] },
+        { ref: "Per recent reply", action: "setValue", args: [1.5] },
       ],
     });
     expect(result.error).toBeUndefined();
-    expect(screen.getByText("At least the minimum.")).toBeTruthy();
-    expect(mocks.saveContext).not.toHaveBeenCalled();
+    expect(screen.getByText("8–20 s")).toBeTruthy();
+    expect(screen.getByText("1.5×")).toBeTruthy();
 
     result = await agent.act({
-      steps: [
-        { ref: "With a player: longest", action: "setValue", args: [20] },
-        { ref: "Per recent reply", action: "setValue", args: [1.5] },
-        { ref: "Save changes", action: "press" },
-      ],
+      steps: [{ ref: "Save changes", action: "press" }],
     });
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);

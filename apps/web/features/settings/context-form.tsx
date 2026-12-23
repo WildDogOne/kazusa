@@ -10,6 +10,7 @@ import { toast } from "@/ui/toast";
 import { z } from "zod";
 import { Button } from "@/ui/button";
 import { NumberField } from "@/ui/field";
+import { SliderField } from "@/ui/slider";
 import { SettingsSection } from "@/ui/settings";
 import { SwitchRow } from "@/ui/switch";
 
@@ -89,6 +90,19 @@ type FormValues = z.infer<typeof FormSchema>;
 type FieldName = keyof FormValues;
 type SwitchName = "contextUnlimited" | "answerPlayersFirst";
 type NumberName = Exclude<FieldName, SwitchName>;
+/** Reply timing: set with sliders, not number fields. */
+type TimingName =
+  | "withPlayerMinSeconds"
+  | "withPlayerMaxSeconds"
+  | "charactersOnlyMinSeconds"
+  | "charactersOnlyMaxSeconds"
+  | "textingMinSeconds"
+  | "textingMaxSeconds"
+  | "groupDelayPerCharacter"
+  | "groupDelayMax"
+  | "fatigueWithPlayerPerReply"
+  | "fatigueWithPlayerMax";
+type PlainNumberName = Exclude<NumberName, TimingName>;
 type DraftValues = {
   [K in FieldName]: K extends NumberName ? number | null : boolean;
 };
@@ -133,7 +147,7 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
 };
 
 const NUMBERS: Record<
-  NumberName,
+  PlainNumberName,
   {
     unit: string;
     min: number;
@@ -175,72 +189,6 @@ const NUMBERS: Record<
     max: 200,
     description:
       "Raising it lets waiting characters start now. Lowering it lets turns already running finish first.",
-  },
-  withPlayerMinSeconds: {
-    unit: "seconds",
-    min: 0,
-    max: 3600,
-    description: "In person, with you or another player in the conversation.",
-  },
-  withPlayerMaxSeconds: {
-    unit: "seconds",
-    min: 0,
-    max: 3600,
-    description: "Each reaction waits a random time between the two.",
-  },
-  charactersOnlyMinSeconds: {
-    unit: "seconds",
-    min: 0,
-    max: 3600,
-    description: "In person, with no player there.",
-  },
-  charactersOnlyMaxSeconds: {
-    unit: "seconds",
-    min: 0,
-    max: 3600,
-    description: "Slower here keeps characters-only talk from racing ahead.",
-  },
-  textingMinSeconds: {
-    unit: "seconds",
-    min: 0,
-    max: 3600,
-    description: "Texts. The least they wait; they may decide to take longer.",
-  },
-  textingMaxSeconds: {
-    unit: "seconds",
-    min: 0,
-    max: 3600,
-    description: "The upper end of that least wait.",
-  },
-  groupDelayPerCharacter: {
-    unit: "×",
-    min: 0,
-    max: 10,
-    step: 0.1,
-    description:
-      "Each character beyond two adds this much of the delay (0.5 = half). Players don't count.",
-  },
-  groupDelayMax: {
-    unit: "×",
-    min: 1,
-    max: 20,
-    step: 0.5,
-    description: "The most a big group multiplies the delay by.",
-  },
-  fatigueWithPlayerPerReply: {
-    unit: "×",
-    min: 1,
-    max: 10,
-    step: 0.1,
-    description:
-      "With a player there, each recent reply of a character in that conversation multiplies their next delay by this.",
-  },
-  fatigueWithPlayerMax: {
-    unit: "×",
-    min: 1,
-    max: 100,
-    step: 0.5,
-    description: "The most that tiring slows them down.",
   },
 };
 
@@ -499,7 +447,7 @@ function NumberSetting({
   name,
 }: {
   draft: ContextDraft;
-  name: NumberName;
+  name: PlainNumberName;
 }) {
   const setting = SETTING_OF[name];
   const spec = NUMBERS[name];
@@ -519,6 +467,80 @@ function NumberSetting({
         if (next !== draft.values[name]) draft.update(name, next);
       }}
       description={spec.description}
+    />
+  );
+}
+
+const fmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** A reply delay's shortest and longest, as one two-thumb slider. */
+function DelayRange({
+  draft,
+  min,
+  max,
+  label,
+  scale,
+  description,
+}: {
+  draft: ContextDraft;
+  min: TimingName;
+  max: TimingName;
+  label: string;
+  /** The slider's end, in seconds; a saved value past it widens it. */
+  scale: number;
+  description: string;
+}) {
+  const low = draft.values[min] ?? 0;
+  const high = draft.values[max] ?? 0;
+  return (
+    <SliderField
+      label={label}
+      thumbLabels={["shortest", "longest"]}
+      value={[low, high] as [number, number]}
+      min={0}
+      max={Math.max(scale, high)}
+      shown={([a, b]) => `${fmt.format(a)}–${fmt.format(b)} s`}
+      onValueChange={([a, b]) => {
+        if (a !== low) draft.update(min, a);
+        if (b !== high) draft.update(max, b);
+      }}
+      description={description}
+      error={draft.errors[min] ?? draft.errors[max]}
+    />
+  );
+}
+
+/** A reply-timing factor, as a one-thumb slider. */
+function FactorSetting({
+  draft,
+  name,
+  min,
+  scale,
+  step,
+  description,
+}: {
+  draft: ContextDraft;
+  name: TimingName;
+  min: number;
+  /** The slider's end; a saved value past it widens it. */
+  scale: number;
+  step: number;
+  description: string;
+}) {
+  const value = draft.values[name] ?? min;
+  return (
+    <SliderField
+      label={SETTING_LABELS[SETTING_OF[name]]}
+      value={value}
+      min={min}
+      max={Math.max(scale, value)}
+      step={step}
+      shown={(v) => `${fmt.format(v)}×`}
+      onValueChange={(v) => {
+        if (v !== value) draft.update(name, v);
+      }}
+      description={description}
+      error={draft.errors[name]}
     />
   );
 }
@@ -604,16 +626,62 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
           description="How long an idle character takes to react to what they heard: a random time between the shortest and longest, then made longer by the size of the group and by how much they've already said there. Characters already busy, and wakes that need no judgment, aren't delayed. A change applies from the next reaction; replies already waiting keep their time."
         >
           <div className="flex flex-col gap-4">
-            <NumberSetting draft={draft} name="withPlayerMinSeconds" />
-            <NumberSetting draft={draft} name="withPlayerMaxSeconds" />
-            <NumberSetting draft={draft} name="charactersOnlyMinSeconds" />
-            <NumberSetting draft={draft} name="charactersOnlyMaxSeconds" />
-            <NumberSetting draft={draft} name="textingMinSeconds" />
-            <NumberSetting draft={draft} name="textingMaxSeconds" />
-            <NumberSetting draft={draft} name="groupDelayPerCharacter" />
-            <NumberSetting draft={draft} name="groupDelayMax" />
-            <NumberSetting draft={draft} name="fatigueWithPlayerPerReply" />
-            <NumberSetting draft={draft} name="fatigueWithPlayerMax" />
+            <DelayRange
+              draft={draft}
+              min="withPlayerMinSeconds"
+              max="withPlayerMaxSeconds"
+              label="With a player"
+              scale={60}
+              description="In person, with you or another player in the conversation."
+            />
+            <DelayRange
+              draft={draft}
+              min="charactersOnlyMinSeconds"
+              max="charactersOnlyMaxSeconds"
+              label="No player"
+              scale={120}
+              description="In person, characters among themselves. Slower keeps their talk from racing ahead."
+            />
+            <DelayRange
+              draft={draft}
+              min="textingMinSeconds"
+              max="textingMaxSeconds"
+              label="Texting"
+              scale={300}
+              description="The least they wait before answering a text; they may decide to take longer."
+            />
+            <FactorSetting
+              draft={draft}
+              name="groupDelayPerCharacter"
+              min={0}
+              scale={2}
+              step={0.1}
+              description="Each character beyond two adds this much of the delay (0.5 = half). Players don't count."
+            />
+            <FactorSetting
+              draft={draft}
+              name="groupDelayMax"
+              min={1}
+              scale={5}
+              step={0.5}
+              description="The most a big group multiplies the delay by."
+            />
+            <FactorSetting
+              draft={draft}
+              name="fatigueWithPlayerPerReply"
+              min={1}
+              scale={2}
+              step={0.05}
+              description="With a player there, each recent reply of a character in that conversation multiplies their next delay by this."
+            />
+            <FactorSetting
+              draft={draft}
+              name="fatigueWithPlayerMax"
+              min={1}
+              scale={5}
+              step={0.5}
+              description="The most that tiring slows them down."
+            />
           </div>
         </SettingsSection>
       )}
