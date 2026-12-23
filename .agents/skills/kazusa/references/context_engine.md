@@ -380,11 +380,27 @@ limit, and it doesn't change whether they choose to answer. Off, everyone goes
 in the order they first asked. Switching it applies to whoever joins the line
 next; those already in it keep their place.
 
+#### Reply timing
+
+How long an idle character takes to react to what they chose to attend to, in
+seconds: a random time between the shortest and longest, with a player in the
+conversation in person, with no player there, and texting (there a floor under
+the model's own delay). Each character beyond two in the conversation adds
+**Per extra character** of that delay, up to **Group slowdown at most** times;
+players don't count. With a player there, each recent reply of the character in
+that conversation multiplies their next delay by **Per recent reply**, up to
+**Tiring at most** times. Defaults are the plugin config's
+`perception.reactionDelayMs` (4-12 s, 10-30 s, 15-45 s),
+`perception.groupReactionScale` (0.5, 3) and
+`perception.conversationFatigue.attended` (1.2, 2). Fatigue among characters
+only stays the config's. A change applies from the next reaction; replies
+already waiting keep their time.
+
 ### World and character settings
 
 The world's settings apply to everyone. Any character can override any of them
-but **Thinking at once** and **Answer players first**, which are the world's
-alone (Customize in their inspector); each override is independent, and **Use
+but **Thinking at once**, **Answer players first** and **Reply timing**, which
+are the world's alone (Customize in their inspector); each override is independent, and **Use
 world default** puts it back. Settings are saved in the world's state, not in
 OpenClaw's config file, so changing them never restarts anything; the next turn
 uses them.
@@ -393,7 +409,8 @@ The plugin config in `openclaw.json` can set the starting values the world's
 settings fall back to: under `plugins.entries.kazusa.config`, `contextEngine`
 (`maxContextTokens`; `shortTermHours` is deprecated, read and ignored), `memory`
 (`maxTokens`, `rosterLimit`), `location` (`listLimit`) and `perception`
-(`maxConcurrentBrains`, `answerPlayersFirst`).
+(`maxConcurrentBrains`, `answerPlayersFirst`, `reactionDelayMs`,
+`groupReactionScale`, `conversationFatigue.attended`).
 
 ## Skill resolution (SkillLoader)
 

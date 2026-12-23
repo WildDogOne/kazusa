@@ -46,6 +46,7 @@ import {
   contextSettingsBase,
 } from "../context-engine/settings.ts";
 import { sharedBrainSlots } from "./brain-slots.ts";
+import { sharedReplyTiming } from "./reply-timing.ts";
 
 const LIFECYCLE = z.object({
   phase: z.enum(["start", "finishing", "end", "error"]),
@@ -98,6 +99,7 @@ async function chooseBrainLimit(api: OpenClawPluginApi): Promise<void> {
       base.maxConcurrentBrains,
     );
     sharedBrainSlots().choosePlayersFirst(overrides.answerPlayersFirst);
+    sharedReplyTiming().choose(overrides);
   } catch (error) {
     api.logger.warn(
       `Perception: can't read how many may think at once; using the config's ${base.maxConcurrentBrains}: ${String(error)}`,
@@ -166,6 +168,7 @@ export function registerPerception(
     serial: sharedPerceptionQueue(),
     slots: sharedBrainSlots(),
     outage: sharedBrainOutage(),
+    replyTiming: () => sharedReplyTiming().current(),
     ...(deps.confirm ? { confirm: deps.confirm } : {}),
     ...(deps.onstage ? { onstage: deps.onstage } : {}),
     ...(deps.played ? { played: deps.played } : {}),

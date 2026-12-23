@@ -55,6 +55,7 @@ type SetupOptions = Partial<PerceptionConfig> & {
   played?: PerceptionDeps["played"];
   realtime?: PerceptionDeps["realtime"];
   company?: PerceptionDeps["company"];
+  replyTiming?: PerceptionDeps["replyTiming"];
   systemAgentId?: string;
 };
 
@@ -132,6 +133,7 @@ function setup(options: SetupOptions = {}) {
     played,
     realtime,
     company,
+    replyTiming,
     systemAgentId,
     ...configOptions
   } = options;
@@ -204,6 +206,7 @@ function setup(options: SetupOptions = {}) {
     ...(played ? { played } : {}),
     ...(realtime ? { realtime } : {}),
     ...(company ? { company } : {}),
+    ...(replyTiming ? { replyTiming } : {}),
     api: {
       lifecycle: { runInBackgroundContext: backgroundWork },
       runtime: {
@@ -3112,6 +3115,44 @@ describe("Human reply timing and task boundaries", () => {
     expect(h.snapshot().pending[0].until).toEqual({ notBefore: NOW + 4_000 });
     h.setTime(NOW + 4_000);
     await vi.waitFor(() => expect(h.deliveries[0]?.ids).toEqual(["hey"]));
+  });
+
+  it("takes the world's reply timing from Settings over the config's", async () => {
+    let chosen = { withPlayerMinSeconds: 9, withPlayerMaxSeconds: 9 };
+    const read = vi.fn(() => chosen);
+    const h = setup({
+      assembleDecisionContext,
+      readinessPollMs: 10,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      reactionDelayMs: {
+        inPerson: { minMs: 4_000, maxMs: 4_000 },
+        unattended: { minMs: 0, maxMs: 0 },
+        remote: { minMs: 0, maxMs: 0 },
+      },
+      replyTiming: read,
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 1));
+    await h.router.receive("alice", {
+      ...stimulus("hey"),
+      sessionKey: "agent:alice:chat:huddle:cafe",
+      sender: "natsu",
+    });
+    expect(h.snapshot().pending[0].until).toEqual({ notBefore: NOW + 9_000 });
+    h.setTime(NOW + 9_000);
+    await vi.waitFor(() => expect(h.deliveries[0]?.ids).toEqual(["hey"]));
+
+    // Read at each reaction: a new choice needs no new Perception.
+    chosen = { withPlayerMinSeconds: 2, withPlayerMaxSeconds: 2 };
+    await h.router.receive("alice", {
+      ...stimulus("later"),
+      sessionKey: "agent:alice:chat:huddle:park",
+      sender: "natsu",
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(read).toHaveLastReturnedWith({
+      withPlayerMinSeconds: 2,
+      withPlayerMaxSeconds: 2,
+    });
   });
 
   it("hears what is said during the moment to react with that reaction, unjudged", async () => {

@@ -8,6 +8,10 @@ import { cachedStore, type StateStore } from "../state.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
 import { MEMORY_CONFIG } from "../memory/config.ts";
 import { PERCEPTION_CONFIG } from "../perception/types.ts";
+import {
+  REPLY_TIMING_KEYS,
+  replyTimingBase,
+} from "../perception/reply-timing.ts";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 
 /**
@@ -20,13 +24,17 @@ const WORLD_KEY = "world";
 const scopeKey = (agentId?: string): string =>
   agentId === undefined ? WORLD_KEY : `agent:${agentId}`;
 
-/** The world's alone: one queue for the whole cast. */
-const WORLD_ONLY = ["maxConcurrentBrains", "answerPlayersFirst"] as const;
+/** The world's alone: one queue and one pace for the whole cast. */
+const WORLD_ONLY = [
+  "maxConcurrentBrains",
+  "answerPlayersFirst",
+  ...REPLY_TIMING_KEYS,
+] as const;
 
 /**
  * The settings a scope can choose, as the plugin config sets them: the context
  * engine's, memory's and location's parts of a turn, and Perception's limit on
- * brains thinking at once and who goes first.
+ * brains thinking at once, who goes first, and how long reactions take.
  */
 export function contextSettingsBase(
   pluginConfig: OpenClawPluginApi["pluginConfig"],
@@ -43,6 +51,7 @@ export function contextSettingsBase(
     placesLimit: location.listLimit,
     maxConcurrentBrains: perception.maxConcurrentBrains,
     answerPlayersFirst: perception.answerPlayersFirst,
+    ...replyTimingBase(perception),
   };
 }
 

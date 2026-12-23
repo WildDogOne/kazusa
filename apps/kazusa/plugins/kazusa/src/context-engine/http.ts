@@ -11,6 +11,7 @@ import {
   sendJson,
 } from "../http/helpers.ts";
 import { sharedBrainSlots } from "../perception/brain-slots.ts";
+import { sharedReplyTiming } from "../perception/reply-timing.ts";
 import { contextSettings, contextSettingsBase } from "./settings.ts";
 
 /**
@@ -70,6 +71,8 @@ export function registerContextHttp(api: OpenClawPluginApi): void {
     const saved = await settings.save(overrides, agentId);
     if (agentId === undefined) {
       sharedBrainSlots().choosePlayersFirst(saved.answerPlayersFirst);
+      // From the next reaction on; replies already waiting keep their time.
+      sharedReplyTiming().choose(saved);
       // Those waiting for a turn get one now if the limit went up.
       sharedBrainSlots().choose(
         saved.maxConcurrentBrains,

@@ -167,6 +167,16 @@ vi.mock("@/hooks/use-context-settings", () => {
     placesLimit: 10,
     maxConcurrentBrains: 16,
     answerPlayersFirst: true,
+    withPlayerMinSeconds: 4,
+    withPlayerMaxSeconds: 12,
+    charactersOnlyMinSeconds: 10,
+    charactersOnlyMaxSeconds: 30,
+    textingMinSeconds: 15,
+    textingMaxSeconds: 45,
+    groupDelayPerCharacter: 0.5,
+    groupDelayMax: 3,
+    fatigueWithPlayerPerReply: 1.2,
+    fatigueWithPlayerMax: 2,
   };
   return {
     useContextSettings: (agentId?: string) => {
@@ -818,6 +828,38 @@ describe("GeneralSettings and ContextSettings", () => {
     expect(result.error).toBeUndefined();
     expect(result.ok).toBe(true);
     expect(mocks.saveContext).toHaveBeenCalledWith({ maxConcurrentBrains: 6 });
+  });
+  it("lets an agent slow down replies with a player there", async () => {
+    mocks.saveContext.mockResolvedValue(true);
+    render(wrapSWR(createElement(ContextSettings)));
+    expect(screen.getByText(/How long an idle character takes/)).toBeTruthy();
+
+    // A longest below the shortest is refused, on the longest.
+    let result = await agent.act({
+      steps: [
+        { ref: "With a player: shortest", action: "setValue", args: [8] },
+        { ref: "With a player: longest", action: "setValue", args: [6] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(screen.getByText("At least the minimum.")).toBeTruthy();
+    expect(mocks.saveContext).not.toHaveBeenCalled();
+
+    result = await agent.act({
+      steps: [
+        { ref: "With a player: longest", action: "setValue", args: [20] },
+        { ref: "Per recent reply", action: "setValue", args: [1.5] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.ok).toBe(true);
+    expect(mocks.saveContext).toHaveBeenCalledWith({
+      withPlayerMinSeconds: 8,
+      withPlayerMaxSeconds: 20,
+      fatigueWithPlayerPerReply: 1.5,
+    });
   });
   it("turns off answering players first", async () => {
     mocks.saveContext.mockResolvedValue(true);

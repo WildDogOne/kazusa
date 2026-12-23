@@ -1609,6 +1609,32 @@ export const ContextSettingsSchema = z.object({
    * too.
    */
   answerPlayersFirst: z.boolean(),
+  /**
+   * World only, reply timing: how long an idle character takes to react, in
+   * seconds, drawn evenly between min and max. With a player in the
+   * conversation in person, among characters only in person, and texting (a
+   * floor under the model's own delay there). A min above its max is read as
+   * the other way round.
+   */
+  withPlayerMinSeconds: z.number().min(0).max(3600),
+  withPlayerMaxSeconds: z.number().min(0).max(3600),
+  charactersOnlyMinSeconds: z.number().min(0).max(3600),
+  charactersOnlyMaxSeconds: z.number().min(0).max(3600),
+  textingMinSeconds: z.number().min(0).max(3600),
+  textingMaxSeconds: z.number().min(0).max(3600),
+  /**
+   * World only: each character beyond two in a conversation adds this much of
+   * the delay (0.5 = half), up to `groupDelayMax` times. Players don't count.
+   */
+  groupDelayPerCharacter: z.number().min(0).max(10),
+  groupDelayMax: z.number().min(1).max(20),
+  /**
+   * World only: with a player there, each recent reply of a character in that
+   * conversation multiplies their next delay by this, up to
+   * `fatigueWithPlayerMax` times.
+   */
+  fatigueWithPlayerPerReply: z.number().min(1).max(10),
+  fatigueWithPlayerMax: z.number().min(1).max(100),
 });
 export type ContextSettings = z.infer<typeof ContextSettingsSchema>;
 

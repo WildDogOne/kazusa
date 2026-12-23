@@ -29,6 +29,20 @@ const whole = (min: number, max: number, unit: string) =>
 
 const maxContextSchema = whole(16_000, 10_000_000, "tokens");
 
+const amount = (min: number, max: number, unit: string) =>
+  z
+    .number({ error: "Enter a number." })
+    .min(min, { error: `At least ${numbers.format(min)}${unit}.` })
+    .max(max, { error: `At most ${numbers.format(max)}${unit}.` });
+const delaySeconds = amount(0, 3600, " seconds");
+
+/** Reply-timing ranges whose min may not pass their max. */
+const DELAY_RANGES = [
+  ["withPlayerMinSeconds", "withPlayerMaxSeconds"],
+  ["charactersOnlyMinSeconds", "charactersOnlyMaxSeconds"],
+  ["textingMinSeconds", "textingMaxSeconds"],
+] as const;
+
 const FormSchema = z
   .object({
     contextUnlimited: z.boolean(),
@@ -38,8 +52,27 @@ const FormSchema = z
     placesLimit: whole(0, 50, "places"),
     maxConcurrentBrains: whole(1, 200, "characters"),
     answerPlayersFirst: z.boolean(),
+    withPlayerMinSeconds: delaySeconds,
+    withPlayerMaxSeconds: delaySeconds,
+    charactersOnlyMinSeconds: delaySeconds,
+    charactersOnlyMaxSeconds: delaySeconds,
+    textingMinSeconds: delaySeconds,
+    textingMaxSeconds: delaySeconds,
+    groupDelayPerCharacter: amount(0, 10, "×"),
+    groupDelayMax: amount(1, 20, "×"),
+    fatigueWithPlayerPerReply: amount(1, 10, "×"),
+    fatigueWithPlayerMax: amount(1, 100, "×"),
   })
   .superRefine((values, ctx) => {
+    for (const [min, max] of DELAY_RANGES) {
+      if (values[min] > values[max]) {
+        ctx.addIssue({
+          code: "custom",
+          path: [max],
+          message: "At least the minimum.",
+        });
+      }
+    }
     if (!values.contextUnlimited) {
       const check = maxContextSchema.safeParse(values.maxContextTokens);
       if (!check.success) {
@@ -68,6 +101,16 @@ const SETTING_OF: Record<FieldName, SettingKey> = {
   placesLimit: "placesLimit",
   maxConcurrentBrains: "maxConcurrentBrains",
   answerPlayersFirst: "answerPlayersFirst",
+  withPlayerMinSeconds: "withPlayerMinSeconds",
+  withPlayerMaxSeconds: "withPlayerMaxSeconds",
+  charactersOnlyMinSeconds: "charactersOnlyMinSeconds",
+  charactersOnlyMaxSeconds: "charactersOnlyMaxSeconds",
+  textingMinSeconds: "textingMinSeconds",
+  textingMaxSeconds: "textingMaxSeconds",
+  groupDelayPerCharacter: "groupDelayPerCharacter",
+  groupDelayMax: "groupDelayMax",
+  fatigueWithPlayerPerReply: "fatigueWithPlayerPerReply",
+  fatigueWithPlayerMax: "fatigueWithPlayerMax",
 };
 
 export const SETTING_LABELS: Record<SettingKey, string> = {
@@ -77,6 +120,16 @@ export const SETTING_LABELS: Record<SettingKey, string> = {
   placesLimit: "Places",
   maxConcurrentBrains: "Thinking at once",
   answerPlayersFirst: "Answer players first",
+  withPlayerMinSeconds: "With a player: shortest",
+  withPlayerMaxSeconds: "With a player: longest",
+  charactersOnlyMinSeconds: "No player: shortest",
+  charactersOnlyMaxSeconds: "No player: longest",
+  textingMinSeconds: "Texting: shortest",
+  textingMaxSeconds: "Texting: longest",
+  groupDelayPerCharacter: "Per extra character",
+  groupDelayMax: "Group slowdown at most",
+  fatigueWithPlayerPerReply: "Per recent reply",
+  fatigueWithPlayerMax: "Tiring at most",
 };
 
 const NUMBERS: Record<
@@ -123,6 +176,72 @@ const NUMBERS: Record<
     description:
       "Raising it lets waiting characters start now. Lowering it lets turns already running finish first.",
   },
+  withPlayerMinSeconds: {
+    unit: "seconds",
+    min: 0,
+    max: 3600,
+    description: "In person, with you or another player in the conversation.",
+  },
+  withPlayerMaxSeconds: {
+    unit: "seconds",
+    min: 0,
+    max: 3600,
+    description: "Each reaction waits a random time between the two.",
+  },
+  charactersOnlyMinSeconds: {
+    unit: "seconds",
+    min: 0,
+    max: 3600,
+    description: "In person, with no player there.",
+  },
+  charactersOnlyMaxSeconds: {
+    unit: "seconds",
+    min: 0,
+    max: 3600,
+    description: "Slower here keeps characters-only talk from racing ahead.",
+  },
+  textingMinSeconds: {
+    unit: "seconds",
+    min: 0,
+    max: 3600,
+    description: "Texts. The least they wait; they may decide to take longer.",
+  },
+  textingMaxSeconds: {
+    unit: "seconds",
+    min: 0,
+    max: 3600,
+    description: "The upper end of that least wait.",
+  },
+  groupDelayPerCharacter: {
+    unit: "×",
+    min: 0,
+    max: 10,
+    step: 0.1,
+    description:
+      "Each character beyond two adds this much of the delay (0.5 = half). Players don't count.",
+  },
+  groupDelayMax: {
+    unit: "×",
+    min: 1,
+    max: 20,
+    step: 0.5,
+    description: "The most a big group multiplies the delay by.",
+  },
+  fatigueWithPlayerPerReply: {
+    unit: "×",
+    min: 1,
+    max: 10,
+    step: 0.1,
+    description:
+      "With a player there, each recent reply of a character in that conversation multiplies their next delay by this.",
+  },
+  fatigueWithPlayerMax: {
+    unit: "×",
+    min: 1,
+    max: 100,
+    step: 0.5,
+    description: "The most that tiring slows them down.",
+  },
 };
 
 export function describeSetting(
@@ -138,6 +257,18 @@ export function describeSetting(
       return `${value} at once`;
     case "answerPlayersFirst":
       return value ? "On" : "Off";
+    case "withPlayerMinSeconds":
+    case "withPlayerMaxSeconds":
+    case "charactersOnlyMinSeconds":
+    case "charactersOnlyMaxSeconds":
+    case "textingMinSeconds":
+    case "textingMaxSeconds":
+      return `${numbers.format(Number(value))} s`;
+    case "groupDelayPerCharacter":
+    case "groupDelayMax":
+    case "fatigueWithPlayerPerReply":
+    case "fatigueWithPlayerMax":
+      return `${numbers.format(Number(value))}×`;
     case "maxContextTokens":
       if (value === "unlimited") return "The model's whole window";
       return `${numbers.format(Number(value))} tokens`;
@@ -159,6 +290,16 @@ function valuesOf(settings: ContextConfig): FormValues {
     placesLimit: settings.placesLimit,
     maxConcurrentBrains: settings.maxConcurrentBrains,
     answerPlayersFirst: settings.answerPlayersFirst,
+    withPlayerMinSeconds: settings.withPlayerMinSeconds,
+    withPlayerMaxSeconds: settings.withPlayerMaxSeconds,
+    charactersOnlyMinSeconds: settings.charactersOnlyMinSeconds,
+    charactersOnlyMaxSeconds: settings.charactersOnlyMaxSeconds,
+    textingMinSeconds: settings.textingMinSeconds,
+    textingMaxSeconds: settings.textingMaxSeconds,
+    groupDelayPerCharacter: settings.groupDelayPerCharacter,
+    groupDelayMax: settings.groupDelayMax,
+    fatigueWithPlayerPerReply: settings.fatigueWithPlayerPerReply,
+    fatigueWithPlayerMax: settings.fatigueWithPlayerMax,
   };
 }
 
@@ -172,6 +313,16 @@ function settingsOf(values: FormValues): ContextConfig {
     placesLimit: values.placesLimit,
     maxConcurrentBrains: values.maxConcurrentBrains,
     answerPlayersFirst: values.answerPlayersFirst,
+    withPlayerMinSeconds: values.withPlayerMinSeconds,
+    withPlayerMaxSeconds: values.withPlayerMaxSeconds,
+    charactersOnlyMinSeconds: values.charactersOnlyMinSeconds,
+    charactersOnlyMaxSeconds: values.charactersOnlyMaxSeconds,
+    textingMinSeconds: values.textingMinSeconds,
+    textingMaxSeconds: values.textingMaxSeconds,
+    groupDelayPerCharacter: values.groupDelayPerCharacter,
+    groupDelayMax: values.groupDelayMax,
+    fatigueWithPlayerPerReply: values.fatigueWithPlayerPerReply,
+    fatigueWithPlayerMax: values.fatigueWithPlayerMax,
   };
 }
 
@@ -443,6 +594,26 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
               checked={draft.values.answerPlayersFirst}
               onCheckedChange={(on) => draft.update("answerPlayersFirst", on)}
             />
+          </div>
+        </SettingsSection>
+      )}
+
+      {draft.character ? null : (
+        <SettingsSection
+          title="Reply timing"
+          description="How long an idle character takes to react to what they heard: a random time between the shortest and longest, then made longer by the size of the group and by how much they've already said there. Characters already busy, and wakes that need no judgment, aren't delayed. A change applies from the next reaction; replies already waiting keep their time."
+        >
+          <div className="flex flex-col gap-4">
+            <NumberSetting draft={draft} name="withPlayerMinSeconds" />
+            <NumberSetting draft={draft} name="withPlayerMaxSeconds" />
+            <NumberSetting draft={draft} name="charactersOnlyMinSeconds" />
+            <NumberSetting draft={draft} name="charactersOnlyMaxSeconds" />
+            <NumberSetting draft={draft} name="textingMinSeconds" />
+            <NumberSetting draft={draft} name="textingMaxSeconds" />
+            <NumberSetting draft={draft} name="groupDelayPerCharacter" />
+            <NumberSetting draft={draft} name="groupDelayMax" />
+            <NumberSetting draft={draft} name="fatigueWithPlayerPerReply" />
+            <NumberSetting draft={draft} name="fatigueWithPlayerMax" />
           </div>
         </SettingsSection>
       )}

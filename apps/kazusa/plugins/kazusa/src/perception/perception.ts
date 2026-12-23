@@ -57,6 +57,7 @@ import {
   type Stimulus,
 } from "./types.ts";
 import { BrainSlots, headStartMs } from "./brain-slots.ts";
+import { replyTiming, type ReplyTimingChoice } from "./reply-timing.ts";
 import { openTaskStore } from "../taskman/store.ts";
 import {
   bundledSkillText,
@@ -342,6 +343,11 @@ export interface Company {
 
 export interface PerceptionDeps {
   readonly clock: Pick<Clock, "time" | "now">;
+  /**
+   * The world's reply-timing choice in Settings, read at each reaction; absent,
+   * the config's timing alone.
+   */
+  readonly replyTiming?: () => ReplyTimingChoice;
   readonly api?: OpenClawPluginApi;
   readonly config?: Partial<PerceptionConfig>;
   readonly assertCurrent?: () => void;
@@ -1681,7 +1687,8 @@ export class Perception {
       // it, gently. One reaction answers the whole bundle, so it is as tired
       // as its freshest conversation: one they wore out does not slow a line
       // from another.
-      const fatigue = this.config.conversationFatigue;
+      const timing = replyTiming(this.config, this.deps.replyTiming?.() ?? {});
+      const fatigue = timing.conversationFatigue;
       const own = reacts && realtime ? this.ownReplies(agentId, heard) : {};
       const tired =
         reacts && realtime
@@ -1696,9 +1703,9 @@ export class Perception {
       const reaction = reacts
         ? Math.round(
             tired *
-              groupScale(characters, this.config.groupReactionScale) *
+              groupScale(characters, timing.groupReactionScale) *
               reactionMs(
-                this.config.reactionDelayMs[
+                timing.reactionDelayMs[
                   !realtime ? "remote" : someone ? "inPerson" : "unattended"
                 ],
               ),

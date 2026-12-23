@@ -73,6 +73,16 @@ beforeEach(() => {
     placesLimit: 10,
     maxConcurrentBrains: 16,
     answerPlayersFirst: true,
+    withPlayerMinSeconds: 4,
+    withPlayerMaxSeconds: 12,
+    charactersOnlyMinSeconds: 10,
+    charactersOnlyMaxSeconds: 30,
+    textingMinSeconds: 15,
+    textingMaxSeconds: 45,
+    groupDelayPerCharacter: 0.5,
+    groupDelayMax: 3,
+    fatigueWithPlayerPerReply: 1.2,
+    fatigueWithPlayerMax: 2,
   };
   vi.mocked(fetchContextSettings).mockResolvedValue({
     inherited: settings,
