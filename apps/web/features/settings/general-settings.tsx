@@ -10,6 +10,7 @@ import {
 } from "@kazusa/client";
 import { EyeIcon, TerminalIcon, UsersIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { useLocale, useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCast } from "@/hooks/use-characters";
 import { useGeneral } from "@/hooks/use-general";
@@ -21,6 +22,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
 import { TextareaField, TextField } from "@/ui/field";
 import { Note } from "@/ui/note";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
 import {
   Callout,
   SaveBar,
@@ -111,6 +113,7 @@ export function generalChanges(
     "displayName",
     "description",
     "systemAgent",
+    "language",
     "defaultUserCharacter",
     "defaultGroups",
     "defaultCharacters",
@@ -419,6 +422,71 @@ function StartsActive({
   );
 }
 
+/** The languages offered; a world's `package.json` may name any other. */
+const CHARACTER_LANGUAGES = [
+  "en",
+  "zh-Hans",
+  "zh-Hant",
+  "ja",
+  "ko",
+  "es",
+  "fr",
+  "de",
+  "pt-BR",
+  "ru",
+];
+const NOT_PICKED = "none";
+
+function CharacterLanguage({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string | null;
+  disabled: boolean;
+  onChange: (language: string | null) => void;
+}) {
+  const t = useTranslations("general.language");
+  const names = new Intl.DisplayNames([useLocale()], { type: "language" });
+  const nameOf = (code: string) => {
+    try {
+      return names.of(code) ?? code;
+    } catch {
+      // A creator wrote the language's name, not its code.
+      return code;
+    }
+  };
+  const codes =
+    value === null || CHARACTER_LANGUAGES.includes(value)
+      ? CHARACTER_LANGUAGES
+      : [value, ...CHARACTER_LANGUAGES];
+  const items = [
+    { value: NOT_PICKED, label: t("none") },
+    ...codes.map((code) => ({ value: code, label: nameOf(code) })),
+  ];
+  return (
+    <SettingsSection title={t("title")} description={t("description")}>
+      <Select
+        items={items}
+        value={value ?? NOT_PICKED}
+        disabled={disabled}
+        onValueChange={(next) => {
+          if (next) onChange(next === NOT_PICKED ? null : next);
+        }}
+      >
+        <SelectTrigger aria-label={t("title")} />
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </SettingsSection>
+  );
+}
+
 function GeneralForm({
   saved,
   onSave,
@@ -490,6 +558,12 @@ function GeneralForm({
         />
         {pictures}
       </SettingsSection>
+
+      <CharacterLanguage
+        value={draft.language}
+        disabled={locked}
+        onChange={(language) => set({ language })}
+      />
 
       <SettingsSection
         title="System console"

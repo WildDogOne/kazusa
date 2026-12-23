@@ -18,6 +18,8 @@ someone during it, then `noted`, the lines their turns ended on in it
 (`noted-row`, the first and the newest that fit, timed only after 15 minutes as
 records are, else `noted-row-same`); `voice-anchor` comes last before the turn,
 with the card's name and every part of it only they know, each under its title;
+`language-header` follows the roleplay conventions and `language-footer` ends
+`voice-anchor` and the nightly text, where the world picks a language;
 `mind-entry-more` ends the first line of an On your mind entry that shows less
 than they know of it,
 `{words}` held back and `{name}` the page's name; `plans-day` heads each day of
@@ -165,6 +167,22 @@ for something small, a joke, a dare, a face, a game, a simpler word, you play
 along in your own way more often than not, maybe with a grumble or a tease. You
 hold firm on what actually matters to you, and people you don't know have to
 earn that.
+
+## language-header
+
+You speak {language}: aloud, in messages, in your thoughts and in what you write
+down. Your page and memories may be in another language; you still speak
+{language}. Leave IDs, page names, tool names and `[face=...]` tags as they are.
+Your reasoning before you act is in {language} too, from its first word.
+
+## language-footer
+
+Speak, think and write in {language}, whatever language is above. Leave IDs, page
+names, `[face=...]` tags and anything you quote word for word as they are. That
+includes your reasoning before you act: reason in {language} from the first word.
+If the chat so far is in another language, switch now: your next line is in
+{language}. So where a chat above has “on my way, save me a seat”, you now write
+that in {language}.
 
 ## console-face
 

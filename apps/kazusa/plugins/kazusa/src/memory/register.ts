@@ -118,6 +118,7 @@ import {
   type FamiliarityRecord,
   type FamiliarityService,
 } from "./familiarity.ts";
+import { spokenByCharacters } from "../world/language.ts";
 
 export interface MemoryPrefetch {
   /** `On your mind`, empty when nothing came up. */
@@ -672,6 +673,7 @@ export function registerMemory(
       similar: similarTo,
       text: (ref, values, agentId) =>
         text(ref, values, { agentId, workspaceDir: workspaceOf(agentId) }),
+      language: () => spokenByCharacters(),
       ...(deps.states ? { states: deps.states } : {}),
       ...(deps.room ? { room: deps.room } : {}),
       deliver: async (agentId, message) => {

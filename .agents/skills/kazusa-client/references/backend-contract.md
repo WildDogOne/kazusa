@@ -183,13 +183,14 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
 
 - `GET /kazusa/general` returns the world's `package.json` as Settings → General
   edits it: `displayName`, `description`, `version` (read-only), `systemAgent`
-  (who the console wears, `null` for nobody), `defaultUserCharacter`,
-  `defaultGroups` (`defaultGroup` and `defaultGroups` together, as written: a
-  group's page id or name) and `defaultCharacters`. `POST /kazusa/general/save`
-  takes any of them but `version` and returns the same (`manage`); saving groups
-  writes `defaultGroups` alone. It refuses the played character as the system
-  agent, and the other way round. General picks the system agent and who new
-  games play with the Play as chooser (`character-chooser.tsx`).
+  (who the console wears, `null` for nobody), `language` (what characters speak,
+  a code, `null` for none picked), `defaultUserCharacter`, `defaultGroups`
+  (`defaultGroup` and `defaultGroups` together, as written: a group's page id or
+  name) and `defaultCharacters`. `POST /kazusa/general/save` takes any of them
+  but `version` and returns the same (`manage`); saving groups writes
+  `defaultGroups` alone. It refuses the played character as the system agent,
+  and the other way round. General picks the system agent and who new games play
+  with the Play as chooser (`character-chooser.tsx`).
 - `pictures` in the same answer gives the version of the world's cover and
   display picture (`kazusa.cover`, `kazusa.avatar`) when they name one inside
   the world. `GET /kazusa/general/picture?kind=cover|avatar&v=` serves it.

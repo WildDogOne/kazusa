@@ -757,6 +757,24 @@ describe("GeneralSettings and ContextSettings", () => {
     });
   });
 
+  it("lets an agent pick what characters speak, apart from the app's language", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+
+    const result = await agent.act({
+      steps: [
+        {
+          ref: "Characters' language",
+          action: "setValue",
+          args: ["Simplified Chinese"],
+        },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    expect(mocks.saveGeneral).toHaveBeenCalledWith({ language: "zh-Hans" });
+  });
+
   it("shows the world's cover and takes a display picture dropped in", async () => {
     mocks.pictures = { cover: "v1" };
     mocks.setPicture.mockResolvedValue(undefined);

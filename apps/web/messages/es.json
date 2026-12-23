@@ -120,5 +120,12 @@
       "label": "Arena y Turquesa",
       "hint": "Arena cálida y turquesa"
     }
+  },
+  "general": {
+    "language": {
+      "title": "Idioma de los personajes",
+      "description": "El idioma en que hablan y escriben a partir de ahora. A veces se les puede escapar otro.",
+      "none": "Sin elegir"
+    }
   }
 }

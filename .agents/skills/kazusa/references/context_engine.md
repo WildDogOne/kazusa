@@ -282,6 +282,11 @@ In order, from what never changes to what changes every turn:
    room says and toward the model's own habits. It comes after any summary the
    host left of an earlier part of the turn, and is left out when the turn
    leaves it no room.
+
+   A world can pick the language its characters speak (`kazusa.language`). Then
+   `language-header` follows the roleplay conventions, and `language-footer`
+   ends this message and the nightly text. A model may still slip.
+
 9. **What just happened**, the reason they're thinking now, with the guidance
    for it (choosing an activity, or being interrupted in one; being with someone
    in person).

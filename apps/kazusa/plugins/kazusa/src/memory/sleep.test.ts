@@ -185,6 +185,21 @@ describe("going to bed", () => {
     expect(aside).toContain("trust toward tobin-vell");
   });
 
+  it("ends on the language the world's characters speak, when it picks one", async () => {
+    await memory.use(AGENT, ["tobin-vell"], NOON);
+    writeFileSync(
+      path.join(root, "package.json"),
+      JSON.stringify({ name: "test", kazusa: { language: "ja" } }),
+    );
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
+    const aside = await start();
+    cwd.mockRestore();
+    expect(aside).toContain("### tobin-vell");
+    expect(aside?.split("\n\n").at(-1)).toContain(
+      "Speak, think and write in Japanese",
+    );
+  });
+
   it("says nothing more for a nap, or for anything that isn't sleep", async () => {
     expect(await start("sleeping", 90)).toBeUndefined();
     expect(await start("studying", 480)).toBeUndefined();

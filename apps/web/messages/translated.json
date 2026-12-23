@@ -63,7 +63,10 @@
     "palettes.cyan.label": "db238790",
     "palettes.cyan.hint": "fafb153f",
     "palettes.sand.label": "b47d2f8e",
-    "palettes.sand.hint": "0761540f"
+    "palettes.sand.hint": "0761540f",
+    "general.language.title": "ae31582a",
+    "general.language.description": "515f8164",
+    "general.language.none": "4895f731"
   },
   "ja": {
     "sections.nav": "9bae918a",
@@ -129,7 +132,10 @@
     "palettes.cyan.label": "db238790",
     "palettes.cyan.hint": "fafb153f",
     "palettes.sand.label": "b47d2f8e",
-    "palettes.sand.hint": "0761540f"
+    "palettes.sand.hint": "0761540f",
+    "general.language.title": "ae31582a",
+    "general.language.description": "515f8164",
+    "general.language.none": "4895f731"
   },
   "ko": {
     "sections.nav": "9bae918a",
@@ -195,7 +201,10 @@
     "palettes.cyan.label": "db238790",
     "palettes.cyan.hint": "fafb153f",
     "palettes.sand.label": "b47d2f8e",
-    "palettes.sand.hint": "0761540f"
+    "palettes.sand.hint": "0761540f",
+    "general.language.title": "ae31582a",
+    "general.language.description": "515f8164",
+    "general.language.none": "4895f731"
   },
   "zh-CN": {
     "sections.nav": "9bae918a",
@@ -261,6 +270,9 @@
     "palettes.cyan.label": "db238790",
     "palettes.cyan.hint": "fafb153f",
     "palettes.sand.label": "b47d2f8e",
-    "palettes.sand.hint": "0761540f"
+    "palettes.sand.hint": "0761540f",
+    "general.language.title": "ae31582a",
+    "general.language.description": "515f8164",
+    "general.language.none": "4895f731"
   }
 }

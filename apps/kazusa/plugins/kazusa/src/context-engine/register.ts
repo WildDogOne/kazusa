@@ -39,6 +39,7 @@ import { personLabel } from "../person-label.ts";
 import type { Player } from "../player.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import { formatCompany, type Company } from "../messaging/company.ts";
+import { spokenByCharacters } from "../world/language.ts";
 
 interface ContextEngineDeps {
   readonly pageName?: (id: string) => string | undefined;
@@ -489,6 +490,7 @@ function createContextEngine(
       ? await readOptionalWorkspaceFile(workspaceDir, "MEMORY.md")
       : undefined;
     const voice = card ? characterVoice(card.page) : undefined;
+    const language = card ? spokenByCharacters() : undefined;
     // The console's standing rules, as who it wears or as itself.
     const operatorName = player?.operator.name ?? "the operator";
     const consoleRules = consoleTurn
@@ -530,6 +532,7 @@ function createContextEngine(
         ? {
             characterPage: page,
             ...(voice ? { voice } : {}),
+            ...(language ? { language } : {}),
             authoredMemory: authoredMemory ?? "",
             ...(consoleRules ? { authoredGuidance: consoleRules } : {}),
             // Wearing nobody, the console plays no one.

@@ -508,6 +508,28 @@ describe("Context assembly", () => {
     ).toBe(true);
   });
 
+  it("names the language the world picks, after the conventions and last of all, and nothing where it picks none", async () => {
+    const page = {
+      characterPage: "# Alice",
+      voice: { name: "Alice", who: "Alice is calm and dry." },
+    };
+    const plain = await assemble(page);
+    const chinese = await assemble({ ...page, language: "Simplified Chinese" });
+
+    const prompt = chinese.systemPrompt ?? "";
+    expect(prompt).toContain("You speak Simplified Chinese");
+    expect(prompt.indexOf("You speak")).toBeLessThan(prompt.indexOf("# Alice"));
+    const last = contentOf(chinese.messages, "think and act as Alice");
+    expect(last.trim().split("\n\n").at(-1)).toContain(
+      "Speak, think and write in Simplified Chinese",
+    );
+
+    expect(plain.systemPrompt).not.toContain("You speak");
+    expect(contentOf(plain.messages, "think and act as Alice")).not.toContain(
+      "Speak, think and write",
+    );
+  });
+
   it("puts their voice after a recovery summary, and leaves it out when the turn needs the room", async () => {
     const voice = {
       name: "Alice",

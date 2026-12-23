@@ -175,6 +175,8 @@ export interface SleepDeps {
     values: Readonly<Record<string, string | number>>,
     agentId: string,
   ) => string;
+  /** What characters speak, by name, if the world picks a language. */
+  readonly language?: () => string | undefined;
   /**
    * The world's states a night reviews: what to show of them, given the people
    * of the day, and what to do with what `reflect` says of them.
@@ -418,6 +420,11 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       ...(played ? [section("played", { lines: played })] : []),
       ...(states ? [section("states", { states })] : []),
     ];
+    // Last, after pages that may be in another language.
+    const language = deps.language?.();
+    const footer = language
+      ? [deps.text("kazusa-deliveries#language-footer", { language }, agentId)]
+      : [];
     const pages: string[] = [];
     const fading: string[] = [];
     const between = "\n\n".length;
@@ -431,6 +438,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
           ...lead,
           section("pages", { pages: "" }),
           section("fading", { notes: "" }),
+          ...footer,
         ].join("\n\n").length,
     );
     for (const id of touched) {
@@ -466,6 +474,7 @@ export function createSleep(deps: SleepDeps, nights: Map<string, Night>) {
       ...(fading.length
         ? [section("fading", { notes: fading.join("\n\n") })]
         : []),
+      ...footer,
     ].join("\n\n");
   };
 

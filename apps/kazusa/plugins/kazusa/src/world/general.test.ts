@@ -46,6 +46,12 @@ describe("applyGeneral", () => {
     });
   });
 
+  it("sets the language characters speak, and drops it again", () => {
+    const next = applyGeneral(RAW, { language: "zh-Hans" }, { cast: CAST });
+    expect(next.kazusa).toEqual({ ...RAW.kazusa, language: "zh-Hans" });
+    expect(applyGeneral(next, { language: null }, { cast: CAST })).toEqual(RAW);
+  });
+
   it("drops the field for nobody", () => {
     const next = applyGeneral(
       RAW,
@@ -114,6 +120,7 @@ describe("generalOf", () => {
       displayName: "kivotos",
       description: "",
       systemAgent: null,
+      language: null,
       defaultUserCharacter: null,
       defaultGroups: [],
       defaultCharacters: ["hoshino"],

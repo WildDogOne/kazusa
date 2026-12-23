@@ -120,5 +120,12 @@
       "label": "Sand & Teal",
       "hint": "Warm sand and teal"
     }
+  },
+  "general": {
+    "language": {
+      "title": "Characters' language",
+      "description": "What characters speak and write from now on. They may still slip into another language.",
+      "none": "Not set"
+    }
   }
 }

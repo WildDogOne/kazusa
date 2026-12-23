@@ -102,6 +102,8 @@ export async function prepareContext(params: {
   readonly pageName?: (id: string) => string | undefined;
   /** Who they are and how they sound, said again just before the turn. */
   readonly voice?: CharacterVoice;
+  /** What characters speak, by name, if the world picks a language. */
+  readonly language?: string;
   readonly agentId: string;
   readonly workspaceDir?: string;
   /** Their task ledger from the activities' start on (`ledgerCutoff`). */
@@ -169,6 +171,14 @@ export async function prepareContext(params: {
     params.characterPage === undefined
       ? undefined
       : renderAuthoredPage(params.characterPage, nameOf);
+  const text = createSkillText(skillLoader);
+  const inLanguage = (section: string): string | undefined =>
+    params.language &&
+    text.maybe(
+      `kazusa-deliveries#${section}`,
+      { language: params.language },
+      resolutionContext,
+    );
   const systemPrompt =
     card === undefined
       ? undefined
@@ -179,6 +189,7 @@ export async function prepareContext(params: {
                 config.skills.roleplay,
                 resolutionContext,
               ),
+          params.roleplay === false ? undefined : inLanguage("language-header"),
           card,
           params.authoredGuidance &&
             renderAuthoredPage(params.authoredGuidance, nameOf),
@@ -187,7 +198,6 @@ export async function prepareContext(params: {
           .join("\n\n");
   const task = params.activeTask;
   const needsActivity = !task || Date.parse(task.endAt) <= params.simTime;
-  const text = createSkillText(skillLoader);
   const templates = new Map(
     [
       "activities",
@@ -424,10 +434,15 @@ export async function prepareContext(params: {
   // after everything else they read.
   const anchorText =
     params.voice && templates.get("voice-anchor")
-      ? deliveries("voice-anchor", {
-          name: params.voice.name,
-          who: renderAuthoredPage(params.voice.who, nameOf),
-        })
+      ? [
+          deliveries("voice-anchor", {
+            name: params.voice.name,
+            who: renderAuthoredPage(params.voice.who, nameOf),
+          }),
+          inLanguage("language-footer"),
+        ]
+          .filter(Boolean)
+          .join("\n\n")
       : "";
   const anchor: Message | undefined = anchorText
     ? { role: "user", content: anchorText, timestamp: params.simTime }
