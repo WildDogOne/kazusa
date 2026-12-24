@@ -20,6 +20,12 @@ export const STIMULUS = z.object({
   /** An `idle` stimulus that still stands during an activity: a job's next run. */
   resume: z.boolean().optional(),
   /**
+   * A reminder of the clock, "wrap up" or "pick something to do", that only
+   * asks them to choose what's next. A turn woken by these alone has nothing
+   * new to answer (`Perception.runInput`).
+   */
+  nudge: z.boolean().optional(),
+  /**
    * Submitted ahead of its `timestamp` (a crossing foreseen when a trip was
    * planned). Held until then, and kept only if its producer confirms it still
    * happens.

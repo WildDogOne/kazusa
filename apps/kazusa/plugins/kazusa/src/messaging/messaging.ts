@@ -100,6 +100,9 @@ export interface MessageCopy {
  * Permanent canonical message, its acceptance-time audience and projection
  * progress.
  */
+/** The huddle spoken into has ended: everyone left it. */
+export class ConversationOver extends Error {}
+
 export interface MessageDelivery {
   readonly id: string;
   readonly sequence: number;
@@ -1550,7 +1553,7 @@ export class Messaging {
     let chat = addressed;
     while (chat?.mergedInto) chat = this.chats.get(chat.mergedInto);
     if (!chat || chat.members.length === 0)
-      throw new Error(this.refusal("conversation-over", sender));
+      throw new ConversationOver(this.refusal("conversation-over", sender));
     if (!chat.members.includes(sender)) {
       const place = await this.deps.placeOf?.(sender);
       if (place?.placeId !== chat.placeId)
@@ -2232,8 +2235,18 @@ export class Messaging {
         if (speech.yielding) break;
       }
     } catch (error) {
-      if (!speech.controller.signal.aborted && !abortSignal?.aborted)
-        throw error;
+      if (!speech.controller.signal.aborted && !abortSignal?.aborted) {
+        // The talk ended under them after some lines were out (the other of
+        // a pair turned away): those were heard, the rest is unsaid. As a bare
+        // refusal Arona took it that nothing was said and said all of it again,
+        // the first line twice (live, 2026-12-24).
+        if (!(error instanceof ConversationOver) || !sent.length) throw error;
+        const ended = this.refusal("talk-ended", sender);
+        speech.meanwhile =
+          speech.meanwhile === undefined
+            ? ended
+            : `${speech.meanwhile}\n\n${ended}`;
+      }
       // Stopped mid-line by what they heard: the words already out were heard.
       // A text stopped while typing is never sent.
       if (saying?.medium === "speaking" && speech.controller.signal.aborted) {
@@ -2730,6 +2743,22 @@ export class Messaging {
         lastRead = value;
     }
     return lastRead ? { heard, lastRead: lastRead.id } : { heard };
+  }
+
+  /**
+   * Whether the newest line in a conversation in person they are in, with
+   * someone else, is their own: what they said there has no answer yet.
+   */
+  async unanswered(agentId: string): Promise<boolean> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    return [...this.chats.values()].some(
+      (chat) =>
+        chat.kind === "huddle" &&
+        chat.members.length > 1 &&
+        chat.members.includes(agentId) &&
+        this.deps.store.latest(chat.id)?.value.sender === agentId,
+    );
   }
 
   /**

@@ -211,6 +211,8 @@ describe("skill text", () => {
       "kazusa-results#speak-repeat",
       "kazusa-results#speak-replay",
       "kazusa-results#speak-gesture",
+      "kazusa-results#speak-nudge",
+      "kazusa-results#talk-ended",
       "kazusa-deliveries#check-in",
       "kazusa-deliveries#tuned-out",
       "kazusa-deliveries#idle-check-in",

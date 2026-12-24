@@ -669,6 +669,39 @@ describe("send_message SDK integration", () => {
     ).rejects.toThrow("Say it with `speak`");
   });
 
+  it("holds a line still unanswered on a turn the clock alone woke", async () => {
+    // Live: Arona greeted a silent Sensei again on "wrap up" and again on
+    // "pick something to do".
+    let nudge = false;
+    const h = await setup(
+      {},
+      {
+        placeOf: async () => ({ placeId: "club", title: "Club" }),
+        perception: {
+          receive: vi.fn(async () => {}),
+          runInput: async () => ({ keys: [], sessionKeys: [], nudge }),
+        },
+      },
+    );
+    await h.executeTool("speak", { to: ["bob"], text: "Bob! You're back!" });
+    nudge = true;
+    await expect(
+      h.executeTool("speak", {
+        to: ["bob"],
+        text: "Bob! You're finally back!",
+      }),
+    ).rejects.toThrow("Nothing new was said since your last line");
+    // Answered: a nudge turn may talk again.
+    const [here] = await h.messaging.huddles("alice");
+    await h.messaging.send("bob", "BOB", {
+      sessionKey: here.replace("agent:alice:", ""),
+      text: "I am.",
+      requestId: "back",
+    });
+    const sent = await h.executeTool("speak", { text: "Welcome back!" });
+    expect(sent.details).toMatchObject({ status: "delivered" });
+  });
+
   it("runs a reply that leaves a chat in its written order", async () => {
     const h = await setup();
     const tools = h.registerTool.mock.calls[0][0].create({ agentId: "alice" });

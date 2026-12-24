@@ -221,6 +221,7 @@ export function registerMessaging(
           | "judgeSpeech"
           | "speaking"
           | "readElsewhere"
+          | "runInput"
         >
       >;
     readonly broadcaster?: KazusaRealtimeBroadcaster;
@@ -849,6 +850,17 @@ export function registerMessaging(
                       `Messaging: can't put what ${agentId} is doing in new words: ${String(error)}`,
                     );
                   });
+              // A turn woken only by the clock ("wrap up", "pick something
+              // to do") is for choosing what's next. Their own line still
+              // waiting on an answer is not said again in other words (live:
+              // Arona greeted a silent Sensei on both nudges, 2026-12-24).
+              if (
+                (await deps.perception.runInput?.(agentId))?.nudge &&
+                (await messaging.unanswered(agentId))
+              )
+                throw new Error(
+                  text("kazusa-results#speak-nudge", {}, { agentId }),
+                );
               const senderName = await characterName(api, config, agentId);
               // What each line means, then its face as everyone sees it, only
               // as it changes. Any mood of theirs is taken, offered or not.

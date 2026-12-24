@@ -1093,6 +1093,40 @@ describe("Attention regression cases", () => {
     expect(h.deliveries[0].id).not.toBe(h.deliveries[1].id);
   });
 
+  it("says a turn was woken by nudges alone, until a line is steered in", async () => {
+    const h = setupWake();
+    const task = {
+      id: "task-1",
+      type: "studying" as const,
+      description: "Physics",
+      duration: 60,
+      startedAt: new Date(NOW - 3_600_000).toISOString(),
+      endAt: new Date(NOW).toISOString(),
+    };
+    h.tasks.set("alice", task);
+    await h.router.deadline("alice");
+    expect(h.deliveries[0].nudge).toBe(true);
+    expect((await h.router.runInput("alice")).nudge).toBe(true);
+    // Someone says something: the turn has something to answer now.
+    await h.router.receive("alice", stimulus("hi"));
+    expect(h.deliveries[1].mode).toBe("steer");
+    expect((await h.router.runInput("alice")).nudge).toBe(false);
+    await h.router.ended("alice", "external", false);
+
+    // An arrival is news, not a nudge.
+    h.tasks.set("alice", { ...task, id: "task-2" });
+    await h.router.deadline("alice", "You arrive at the library.");
+    expect(h.deliveries.at(-1)?.nudge).toBeUndefined();
+    expect((await h.router.runInput("alice")).nudge).toBe(false);
+    await h.router.ended("alice", "external", false);
+
+    // Nothing to do at all: the idle check-in is a nudge too.
+    h.tasks.delete("alice");
+    await h.router.idleWake("alice");
+    expect(h.deliveries.at(-1)?.nudge).toBe(true);
+    expect((await h.router.runInput("alice")).nudge).toBe(true);
+  });
+
   it("checks in once for a task that has ended, however often its wake fires", async () => {
     // Unpausing re-arms every lease, ended ones too: the wake fires again for
     // a character still deciding what to do next.
@@ -3080,6 +3114,7 @@ describe("Human reply timing and task boundaries", () => {
     expect(await h.router.runInput("alice")).toEqual({
       keys: [stimulusKey(stimulus("first"))],
       sessionKeys: ["agent:alice:chat:direct:bob"],
+      nudge: false,
     });
 
     h.evaluateDecision.mockResolvedValue(answer("STEER"));
@@ -3100,6 +3135,7 @@ describe("Human reply timing and task boundaries", () => {
     expect(await h.router.runInput("alice")).toEqual({
       keys: [],
       sessionKeys: [],
+      nudge: false,
     });
   });
 

@@ -263,6 +263,8 @@ export interface PerceptionState {
   /** Stimulus keys and chats the running turn has taken in. */
   brainKeys?: string[];
   brainChats?: string[];
+  /** The turn under way was woken by nudges alone, and nothing came since. */
+  brainNudge?: boolean;
   /**
    * Retained until host adoption; an interrupted handoff must not be blindly
    * replayed.
@@ -319,6 +321,8 @@ export interface PerceptionDelivery {
   ids: string[];
   keys: string[];
   sessionKeys?: string[];
+  /** Every item in it is a nudge of the clock (`Stimulus.nudge`). */
+  nudge?: boolean;
   /** The guidance skills its message carries. */
   guidance?: string[];
 }
@@ -793,6 +797,8 @@ export class Perception {
           { agentId },
         ),
       deadline: { taskId: task.id, endAt: task.endAt },
+      // An arrival is news: only the plain reminder is a nudge.
+      ...(note === undefined ? { nudge: true } : {}),
       timestamp: Date.parse(task.endAt),
     };
     await this.receive(agentId, stimulus);
@@ -837,6 +843,7 @@ export class Perception {
         waiting?.text ??
         this.text("kazusa-deliveries#idle-check-in", {}, { agentId }),
       idle: true,
+      nudge: true,
       timestamp: waiting?.timestamp ?? simNow,
     };
     await this.receive(agentId, stimulus);
@@ -916,14 +923,24 @@ export class Perception {
   async runInput(agentId: string): Promise<{
     readonly keys: readonly string[];
     readonly sessionKeys: readonly string[];
+    /** Woken by nudges of the clock alone: nothing new to answer. */
+    readonly nudge: boolean;
   }> {
     const state = await this.store.lookup(agentId);
     const starting = state?.deliveries?.find(
       (delivery) => delivery.mode === "followup",
     );
     return starting
-      ? { keys: starting.keys, sessionKeys: starting.sessionKeys ?? [] }
-      : { keys: state?.brainKeys ?? [], sessionKeys: state?.brainChats ?? [] };
+      ? {
+          keys: starting.keys,
+          sessionKeys: starting.sessionKeys ?? [],
+          nudge: starting.nudge === true,
+        }
+      : {
+          keys: state?.brainKeys ?? [],
+          sessionKeys: state?.brainChats ?? [],
+          nudge: state?.brainNudge === true,
+        };
   }
 
   /**
@@ -1005,6 +1022,7 @@ export class Perception {
         delete state.guidance;
         delete state.brainKeys;
         delete state.brainChats;
+        delete state.brainNudge;
         // A steer still in custody when its turn ends was refused, and OpenClaw
         // would run it as a turn of its own. Take it back: its items, still in
         // the steer queue, join the next turn with everything else.
@@ -1185,6 +1203,7 @@ export class Perception {
             delete state.guidance;
             delete state.brainKeys;
             delete state.brainChats;
+            delete state.brainNudge;
             // Whatever a send handed back before the restart waits again.
             delete state.carried;
           },
@@ -2454,6 +2473,9 @@ export class Perception {
       keys,
       ids: bundle.map((item) => item.id),
       sessionKeys,
+      ...(bundle.length && bundle.every((item) => item.nudge === true)
+        ? { nudge: true }
+        : {}),
       ...(guidance?.names.length ? { guidance: [...guidance.names] } : {}),
       message: formatDeliveryMessage(
         bundle,
@@ -2554,6 +2576,10 @@ export class Perception {
         ...(delivery.sessionKeys ?? []),
       ]),
     ];
+    // Anything else steered in is something to answer.
+    if (delivery.nudge === true && (!steer || state.brainNudge === true))
+      state.brainNudge = true;
+    else delete state.brainNudge;
     state.brainContext = (
       delivery.mode === "steer"
         ? `${state.brainContext ?? ""}\n${delivery.message}`

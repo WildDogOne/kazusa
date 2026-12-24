@@ -1622,6 +1622,64 @@ describe("paced speech", () => {
     again();
   });
 
+  it("hands back what was said when the talk ends under a speech", async () => {
+    // Live: Plana turned away after Arona's first line; told only that the
+    // talk was over, Arona said all three again, the first one twice.
+    const h = setup();
+    h.setSpeed(1_000_000);
+    h.places.set("alice", "club").set("bob", "club");
+    const release = h.messaging.hold("alice");
+    const pending = h.messaging.speak("alice", "ALICE", {
+      requestId: "pout",
+      members: ["bob"],
+      aloud: true,
+      messages: ["Hmph!", "You and your efficiency!", "Being happy matters!"],
+    });
+    await vi.waitFor(() => expect(texts(h.retained)).toEqual(["Hmph!"]));
+    const chat = [...h.chats.values()].find((c) => c.kind === "huddle");
+    expect(
+      await h.messaging.tuneOut("bob", `chat:huddle:${chat!.id.slice(7)}`),
+    ).toBeDefined();
+    release();
+    const result = await pending;
+    expect(result).toMatchObject({
+      status: "interrupted",
+      said: ["Hmph!"],
+      unsaid: ["You and your efficiency!", "Being happy matters!"],
+    });
+    expect(result.meanwhile).toContain("ended while you were speaking");
+    expect(h.outbox.size).toBe(0);
+    // Nothing out yet: still the plain refusal.
+    await expect(
+      h.messaging.speak("alice", "ALICE", {
+        requestId: "late",
+        sessionKey: `chat:huddle:${chat!.id.slice(7)}`,
+        messages: ["Hello?"],
+      }),
+    ).rejects.toThrow("That conversation is over");
+  });
+
+  it("knows when someone's own line is the newest where they talk", async () => {
+    const h = setup();
+    h.places.set("alice", "club").set("bob", "club");
+    expect(await h.messaging.unanswered("alice")).toBe(false);
+    const started = await h.messaging.send("alice", "ALICE", {
+      members: ["bob"],
+      aloud: true,
+      text: "Sensei! You're back!",
+      requestId: "greet",
+    });
+    expect(await h.messaging.unanswered("alice")).toBe(true);
+    expect(await h.messaging.unanswered("bob")).toBe(false);
+    await h.messaging.send("bob", "BOB", {
+      sessionKey: `chat:huddle:${started.chatId.slice(7)}`,
+      text: "I am.",
+      requestId: "back",
+    });
+    expect(await h.messaging.unanswered("alice")).toBe(false);
+    expect(await h.messaging.unanswered("bob")).toBe(true);
+  });
+
   it("stops at an interrupt and never records the unsaid bubbles", async () => {
     const h = setup();
     h.setSpeed(0.000_001); // Each typing interval would take days of wall time.

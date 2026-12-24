@@ -88,6 +88,11 @@ leave `to` out.
 
 That conversation is over. `speak` to start a new one here.
 
+## talk-ended
+
+The conversation ended while you were speaking: the lines after the last one
+said weren't heard. `speak` to start a new one here if they still fit.
+
 ## text-only
 
 That's a conversation in person, so this did not run. Say it with `speak`.
@@ -157,6 +162,12 @@ Stickers are for texting, so nothing was said.
 
 You said exactly that a moment ago, so it wasn't said again. If there's
 something new to add, say that; if not, it's fine to say nothing.
+
+## speak-nudge
+
+Nothing new was said since your last line here; they haven't answered yet, so
+this wasn't said. This turn is for choosing what's next: `start_task`, or keep
+going with `delay_task`.
 
 ## speak-replay
 
