@@ -30,6 +30,7 @@ import {
   type SpeechJudgment,
 } from "../messaging/floor.ts";
 import { stimulusKey } from "../stimulus.ts";
+import { calledIn } from "../names.ts";
 import type { StateStore } from "../state.ts";
 import type {
   DecisionStore,
@@ -105,20 +106,8 @@ const LATENCY_ANCHORS = z.array(z.looseObject({ minutes: z.number().min(0) }));
 const isHuddle = (item: Stimulus): boolean =>
   item.sessionKey.includes(":chat:huddle:");
 
-/**
- * Whether a line names this character: their id, or its first part as people
- * call them (`momoi-saiba` is "Momoi"), as a whole word.
- */
-const namedIn = (agentId: string): RegExp => {
-  const first = agentId.split(/[-_]/)[0] ?? "";
-  const names = [agentId, ...(first.length >= 3 ? [first] : [])].map((name) =>
-    name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-  );
-  return new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${names.join("|")})(?![\\p{L}\\p{N}])`,
-    "iu",
-  );
-};
+/** Whether a line names this character (`calledIn`). */
+const namedIn = calledIn;
 
 /** Someone's line in a chat, as opposed to a sighting or a check-in. */
 const isChatLine = (item: Stimulus): boolean =>

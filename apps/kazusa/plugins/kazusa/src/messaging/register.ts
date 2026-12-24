@@ -1,7 +1,7 @@
 import { isGuest, isOutsider, isUser } from "../identity.ts";
 import { personLabel } from "../person-label.ts";
 import { formatClock } from "../context-engine/format.ts";
-import { createConsole } from "../console.ts";
+import { castOf, createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { forgetRegistration, inBackground, standing } from "../background.ts";
 import path from "node:path";
@@ -404,6 +404,7 @@ export function registerMessaging(
     clock: deps.clock,
     release,
     nameOf: (id) => personName(api, id, getConfig()),
+    cast: () => castOf(getConfig()),
     /** Create or label a passive ledger; this never starts an agent turn. */
     ensureSession: async (copy, title) => {
       messaging.assertCurrent();
@@ -974,14 +975,27 @@ export function registerMessaging(
                 throw new Error(
                   text("kazusa-results#speak-gesture", {}, { agentId }),
                 );
+              // Called by name from a conversation they are not in, nobody
+              // named: they answer into it (`calledAcross`).
+              const calledFrom =
+                to?.length || here
+                  ? undefined
+                  : (
+                      await deps.perception.runInput?.(agentId)
+                    )?.sessionKeys.find((key) => key.includes(":chat:huddle:"));
               // To whoever they turn to; else the conversation they are in
-              // here, or, in none, to themselves (`startHuddle`).
+              // here, or the one they were called from, or, in none, to
+              // themselves (`startHuddle`).
               const result = await messaging.speak(
                 agentId,
                 senderName,
                 {
                   aloud: true,
-                  ...(to?.length ? { members: to } : {}),
+                  ...(to?.length
+                    ? { members: to }
+                    : calledFrom
+                      ? { sessionKey: chatAddress(calledFrom) }
+                      : {}),
                   messages: spoken,
                   requestId: generateSecureUuid(),
                 },

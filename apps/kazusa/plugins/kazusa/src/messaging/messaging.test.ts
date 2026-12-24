@@ -1660,6 +1660,51 @@ describe("paced speech", () => {
     ).rejects.toThrow("That conversation is over");
   });
 
+  it("lets someone in the room hear their name called, without joining them", async () => {
+    // Live: Sensei called Plana twice from a conversation she had drifted out
+    // of, in the same room, and she never heard it (2026-12-24).
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { cast: () => ["alice", "bob", "carol", "dave"] },
+    );
+    h.places
+      .set("alice", "club")
+      .set("bob", "club")
+      .set("carol", "club")
+      .set("dave", "library");
+    const started = await h.messaging.send("alice", "ALICE", {
+      members: ["bob"],
+      aloud: true,
+      text: "Nice weather.",
+      requestId: "weather",
+    });
+    expect(started.recipients).toEqual(["bob"]);
+    const called = await h.messaging.send("alice", "ALICE", {
+      sessionKey: `chat:huddle:${started.chatId.slice(7)}`,
+      text: "Carolll! Dave! Come here!",
+      requestId: "call",
+    });
+    // Carol is in the room; Dave is not.
+    expect(called.recipients).toEqual(["bob", "carol"]);
+    expect(await h.messaging.membersOf(started.chatId)).toEqual([
+      "alice",
+      "bob",
+    ]);
+    await vi.waitFor(() =>
+      expect(h.receive).toHaveBeenCalledWith(
+        "carol",
+        expect.objectContaining({ text: "Carolll! Dave! Come here!" }),
+      ),
+    );
+    expect(h.receive).not.toHaveBeenCalledWith("dave", expect.anything());
+  });
+
   it("tells who a person plays has said nothing for a while where they talk", async () => {
     const h = setup();
     h.places.set("alice", "club").set("bob", "club");

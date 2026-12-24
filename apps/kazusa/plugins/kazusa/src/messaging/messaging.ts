@@ -19,6 +19,7 @@ import {
   type LogWindow,
   type MessageStore,
 } from "./message-database.ts";
+import { calledIn } from "../names.ts";
 import { stimulusKey, type Stimulus } from "../stimulus.ts";
 import type { Departed } from "../location/register.ts";
 import { tailOf, tailStart, type TailShape } from "./chunks.ts";
@@ -388,6 +389,11 @@ export interface MessagingDeps {
   ) => Promise<
     { readonly placeId: string; readonly title: string } | undefined
   >;
+  /**
+   * The world's characters: one named aloud where they stand hears it, in the
+   * conversation or not (`calledAcross`).
+   */
+  readonly cast?: () => readonly string[];
   /**
    * The trip someone is on, as a place only they stand in, or `undefined` when
    * they aren't traveling: talking to themselves on the way is said there.
@@ -1690,6 +1696,50 @@ export class Messaging {
   }
 
   /**
+   * Those a line said aloud calls by name who stand where it is said but are
+   * not in the conversation: they hear it too, without joining it. Calling
+   * across a room reaches whoever is called. Live: Sensei called Plana twice
+   * from a conversation she had drifted out of, in the same room, and she never
+   * heard it (2026-12-24).
+   */
+  private async calledAcross(
+    sender: string,
+    chat: ChatConversation,
+    params: SendMessageParams,
+  ): Promise<string[]> {
+    const placeOf = this.deps.placeOf;
+    if (
+      chat.kind !== "huddle" ||
+      !chat.placeId ||
+      chat.placeId.startsWith("way:") ||
+      !placeOf ||
+      !this.deps.cast ||
+      params.type === "sticker" ||
+      params.type === "picture"
+    )
+      return [];
+    const named = this.deps
+      .cast()
+      .filter(
+        (id) =>
+          id !== sender &&
+          !chat.members.includes(id) &&
+          calledIn(id).test(params.text),
+      );
+    const here = await Promise.all(
+      named.map(async (id) => {
+        try {
+          return (await placeOf(id))?.placeId === chat.placeId;
+        } catch (error) {
+          this.warn(error);
+          return false;
+        }
+      }),
+    );
+    return named.filter((_, at) => here[at]);
+  }
+
+  /**
    * Accept one message with its audience frozen to the chat's members now. Runs
    * inside the `messages` queue.
    */
@@ -1706,6 +1756,7 @@ export class Messaging {
     const owners = [
       sender,
       ...chat.members.filter((member) => member !== sender),
+      ...(await this.calledAcross(sender, chat, params)),
     ];
     const copies: MessageCopy[] = owners
       .filter((agentId) => !isOutsider(agentId))

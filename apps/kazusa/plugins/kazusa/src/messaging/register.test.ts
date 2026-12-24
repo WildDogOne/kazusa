@@ -733,6 +733,45 @@ describe("send_message SDK integration", () => {
     expect(sent.details).toMatchObject({ status: "delivered" });
   });
 
+  it("answers into the conversation that called them from across the room", async () => {
+    // Live: Sensei called Plana from a conversation she had drifted out of,
+    // in the same room, and she never heard it (2026-12-24).
+    let sessionKeys: string[] = [];
+    const h = await setup(
+      {},
+      {
+        placeOf: async () => ({ placeId: "club", title: "Club" }),
+        perception: {
+          receive: vi.fn(async () => {}),
+          runInput: async () => ({ keys: [], sessionKeys, nudge: false }),
+        },
+      },
+    );
+    const started = await h.messaging.send("bob", "BOB", {
+      members: ["carol"],
+      aloud: true,
+      text: "Nice weather.",
+      requestId: "weather",
+    });
+    const called = await h.messaging.send("bob", "BOB", {
+      sessionKey: `chat:huddle:${started.chatId.slice(7)}`,
+      text: "Aliceee, come look!",
+      requestId: "call",
+    });
+    expect(called.recipients).toEqual(["carol", "alice"]);
+    expect(await h.messaging.huddles("alice")).toEqual([]);
+    sessionKeys = [`agent:alice:chat:huddle:${started.chatId.slice(7)}`];
+    const sent = await h.executeTool("speak", { text: "Coming!" });
+    expect(sent.details).toMatchObject({ status: "delivered" });
+    // Said into the conversation that called them, which they now join.
+    expect(await h.messaging.membersOf(started.chatId)).toEqual(
+      expect.arrayContaining(["alice", "bob", "carol"]),
+    );
+    expect(await h.messaging.huddles("alice")).toEqual([
+      `agent:alice:chat:huddle:${started.chatId.slice(7)}`,
+    ]);
+  });
+
   it("runs a reply that leaves a chat in its written order", async () => {
     const h = await setup();
     const tools = h.registerTool.mock.calls[0][0].create({ agentId: "alice" });
