@@ -22,6 +22,13 @@ export type Habit =
       readonly of: number;
     }
   | {
+      readonly kind: "sticker";
+      /** The sticker, by name. */
+      readonly name: string;
+      readonly count: number;
+      readonly of: number;
+    }
+  | {
       readonly kind: "ends";
       /** The symbols they end on, most used first. */
       readonly symbols: readonly string[];
@@ -35,6 +42,12 @@ const LOOKED_AT = 8;
 const OPENS = 4;
 /** Lines of those ending on a symbol that make it a habit. */
 const ENDS = 5;
+/**
+ * Times the same sticker among them makes it a habit. Live: Asuna sent her
+ * surprised sticker six times in an hour, each after an "Ehhh?!" (2026-12-24).
+ */
+const STICKERS = 3;
+const STICKER = /^\s*\[sticker=([^\]]+)\]\s*$/u;
 
 /** A line without the face or sticker tags it starts with. */
 const said = (text: string) => text.replace(/^(?:\s*\[[^\]]*\])+/u, "").trim();
@@ -75,10 +88,21 @@ export function habitsOf(params: {
         seen.add(`opens:${key}`);
         found.push({ kind: "opens", word, count, of: spoken.length });
       }
-    // Endings: every line, actions too.
+    // Stickers: the same one sent again and again.
+    const sent = new Map<string, number>();
+    for (const line of own) {
+      const name = STICKER.exec(line.text)?.[1];
+      if (name) sent.set(name, (sent.get(name) ?? 0) + 1);
+    }
+    for (const [name, count] of sent)
+      if (count >= STICKERS && !seen.has(`sticker:${name}`)) {
+        seen.add(`sticker:${name}`);
+        found.push({ kind: "sticker", name, count, of: own.length });
+      }
+    // Endings: every line, actions too, stickers not.
     const symbols = new Map<string, number>();
     let ending = 0;
-    for (const line of own) {
+    for (const line of own.filter((line) => !STICKER.test(line.text))) {
       const symbol = SYMBOL.exec(line.text.trim())?.[1];
       if (!symbol) continue;
       ending += 1;

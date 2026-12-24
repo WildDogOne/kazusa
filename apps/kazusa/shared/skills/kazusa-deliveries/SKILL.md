@@ -79,6 +79,11 @@ like that: start this one another way, or not with it at all.
 {count} of your last {of} lines here ended on {symbols}. People notice a habit
 like that: leave it off this time, and most times.
 
+## habit-sticker
+
+You sent your {sticker} sticker {count} times in your last {of} messages here.
+People notice a habit like that: answer in words this time, or with another.
+
 ## noted
 
 What you noted:

@@ -47,6 +47,27 @@ describe("habitsOf", () => {
     ]);
   });
 
+  it("finds the same sticker sent again and again", () => {
+    // Live: Asuna sent her surprised sticker six times in an hour
+    // (2026-12-24).
+    const habits = habitsOf({
+      lines: lines("plana", [
+        "EEEHHH?! 😳",
+        "[sticker=surprised]",
+        "Master!! That's so bold!",
+        "[sticker=surprised]",
+        "[sticker=smug]",
+        "Ehhh?!",
+        "[sticker=surprised]",
+      ]),
+      self: "plana",
+      chats: new Set([chat]),
+    });
+    expect(habits).toEqual([
+      { kind: "sticker", name: "surprised", count: 3, of: 7 },
+    ]);
+  });
+
   it("finds nothing in varied talk, or in other conversations", () => {
     expect(
       habitsOf({

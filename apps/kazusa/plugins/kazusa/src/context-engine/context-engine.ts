@@ -248,6 +248,7 @@ export async function prepareContext(params: {
       "quiet",
       "habit-opens",
       "habit-ends",
+      "habit-sticker",
       "noted",
       "noted-row",
       "noted-row-same",
@@ -576,20 +577,15 @@ export async function prepareContext(params: {
       const section = `habit-${habit.kind}`;
       if (!templates.get(section)) return [];
       return [
-        deliveries(
-          section,
-          habit.kind === "opens"
-            ? {
-                word: habit.word,
-                count: String(habit.count),
-                of: String(habit.of),
-              }
-            : {
-                symbols: habit.symbols.join(" "),
-                count: String(habit.count),
-                of: String(habit.of),
-              },
-        ),
+        deliveries(section, {
+          ...(habit.kind === "opens"
+            ? { word: habit.word }
+            : habit.kind === "ends"
+              ? { symbols: habit.symbols.join(" ") }
+              : { sticker: habit.name }),
+          count: String(habit.count),
+          of: String(habit.of),
+        }),
       ];
     })
     .join("\n\n");

@@ -927,6 +927,7 @@ describe("Context assembly", () => {
       habits: [
         { kind: "opens", word: "Query.", count: 5, of: 6 },
         { kind: "ends", symbols: ["✧", "♩"], count: 7, of: 8 },
+        { kind: "sticker", name: "surprised", count: 3, of: 8 },
       ],
     });
     expect(contentOf(result.messages, "People notice a habit")).toContain(
@@ -934,6 +935,9 @@ describe("Context assembly", () => {
     );
     expect(contentOf(result.messages, "People notice a habit")).toContain(
       "7 of your last 8 lines here ended on ✧ ♩.",
+    );
+    expect(contentOf(result.messages, "People notice a habit")).toContain(
+      "You sent your surprised sticker 3 times in your last 8 messages here.",
     );
     const none = await assemble({});
     expect(contentOf(none.messages, "People notice a habit")).toBe("");
