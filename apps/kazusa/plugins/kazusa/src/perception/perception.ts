@@ -126,7 +126,7 @@ export function answerName(
   busy: boolean,
   decision: AttentionDecision & DecisionTrace,
 ): AttentionDecision & DecisionTrace {
-  if (decision.source !== "model") return decision;
+  if (decision.source !== "model" || decision.talkedOut) return decision;
   const named = namedIn(agentId);
   if (
     !items.some(
@@ -1135,6 +1135,34 @@ export class Perception {
         formatSessionHeader(item.sessionKey) === chat &&
         named.test(item.text),
     );
+  }
+
+  /**
+   * Whether a conversation among characters only has run past `longTalkMinutes`
+   * for them: nobody a person plays is there listening. Live: Momoi and Aris
+   * argued in circles for 50 minutes, every line naming the other, and the
+   * model never let either drift out (2026-12-24).
+   */
+  private async talkedOut(
+    agentId: string,
+    conversation: string,
+    minutesIn: number | undefined,
+    bundle: readonly PendingItem[],
+  ): Promise<boolean> {
+    const limit = this.config.longTalkMinutes;
+    if (!limit || minutesIn === undefined || minutesIn < limit) return false;
+    const item = bundle.find(
+      (line) => formatSessionHeader(line.sessionKey) === conversation,
+    );
+    const company = this.deps.company;
+    if (!item || !company) return false;
+    try {
+      const present = await company(agentId, item);
+      return present !== undefined && !present.attended;
+    } catch (error) {
+      this.warn(error);
+      return false;
+    }
   }
 
   /** Let attention take someone out of a conversation they stopped following. */
@@ -2155,6 +2183,8 @@ export class Perception {
       let anchors: number[] = [];
       /** The conversation `still_following` asked about, if it was asked. */
       let quietIn: string | undefined;
+      /** How long they have been in it, in sim minutes, when known. */
+      let minutesIn: number | undefined;
       const work = async (): Promise<DecisionOutcome> => {
         const speech = busy ? this.speech?.current(agentId) : undefined;
         const batch = await assemble(agentId, {
@@ -2190,6 +2220,9 @@ export class Perception {
         quietIn = batch.questions.still_following
           ? quietConversationOf(batch)
           : undefined;
+        const asked = (batch.state as { quietIn?: { minutesIn?: unknown } })
+          .quietIn?.minutesIn;
+        minutesIn = typeof asked === "number" ? asked : undefined;
         const latency = batch.questions.response_latency;
         if (latency?.type === "score") {
           const parsed = LATENCY_ANCHORS.safeParse(latency.criteria);
@@ -2254,6 +2287,18 @@ export class Perception {
       const wholly = bundle.every(
         (item) => formatSessionHeader(item.sessionKey) === quietIn,
       );
+      if (
+        quietIn &&
+        result.source === "model" &&
+        (await this.talkedOut(agentId, quietIn, minutesIn, bundle))
+      )
+        return {
+          ...result,
+          ...(wholly ? { action: "IGNORE" as const, delayMs: 0 } : {}),
+          tunedOut: quietIn,
+          talkedOut: true,
+          note: "talked long enough among characters",
+        };
       return quietIn &&
         following?.type === "choice" &&
         following.choice === "TUNED_OUT" &&

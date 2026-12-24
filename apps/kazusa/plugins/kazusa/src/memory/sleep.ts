@@ -33,22 +33,45 @@ import {
  * the model it began with, so that is the only way the night runs on another.
  */
 
+/**
+ * A field left empty is a field not given: models fill every one they see,
+ * blanks included. Live: Gemma 4 sent `replace: ""`, `with: ""` and the whole
+ * reflection was refused (2026-12-24).
+ */
+const blank = (value: unknown) =>
+  typeof value === "string" && !value.trim() ? undefined : value;
+const someText = z.preprocess(blank, z.string().trim().min(1).optional());
+const lines = z.preprocess(
+  (value) =>
+    Array.isArray(value)
+      ? value.filter((item) => blank(item) !== undefined)
+      : value,
+  z.array(z.string().trim().min(1)).optional(),
+);
+
 /** What `reflect` takes. Flat: models nest prose when a shape invites it. */
-export const REFLECT = z.object({
-  about: z.string().trim().min(1),
-  view: z.string().trim().min(1).optional(),
-  add: z.string().trim().min(1).optional(),
-  replace: z.string().trim().min(1).optional(),
-  with: z.string().trim().optional(),
-  summary: z.string().trim().min(1).optional(),
-  relation: z.string().trim().min(1).optional(),
-  openThreads: z.array(z.string().trim().min(1)).optional(),
-  theyThinkOfMe: z.string().trim().min(1).optional(),
-  goals: z.array(z.string().trim().min(1)).optional(),
-  dream: z.string().trim().min(1).optional(),
-  states: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
-  new: z.boolean().optional(),
-});
+export const REFLECT = z
+  .object({
+    about: z.string().trim().min(1),
+    view: someText,
+    add: someText,
+    replace: someText,
+    with: z.string().trim().optional(),
+    summary: someText,
+    relation: someText,
+    openThreads: lines,
+    theyThinkOfMe: someText,
+    goals: lines,
+    dream: someText,
+    states: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+    new: z.boolean().optional(),
+  })
+  // What to put instead means nothing without what it replaces.
+  .transform(({ with: instead, ...rest }): typeof rest & { with?: string } =>
+    rest.replace !== undefined && instead !== undefined
+      ? { ...rest, with: instead }
+      : rest,
+  );
 export type Reflection = z.infer<typeof REFLECT>;
 
 const ME = new Set(["me", "myself"]);

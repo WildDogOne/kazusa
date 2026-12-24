@@ -46,6 +46,17 @@ export const PERCEPTION_CONFIG = z.object({
    * together with everything heard by then. 0 judges each as it comes.
    */
   midTurnGatherMs: z.number().int().min(0).max(60_000).default(10_000),
+  /**
+   * Minutes in a conversation with only characters in it (no person there
+   * listening) after which they leave it, whatever the model says: two who name
+   * each other in every line otherwise argue in circles for an hour. 0 never.
+   */
+  longTalkMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .default(30),
   maxBatchSize: z.number().int().min(1).max(100).default(16),
   maxBatchChars: z.number().int().min(32_000).max(256_000).default(48_000),
   /** Up to a minute, the decision runtime's own limit (`decisions/direct.ts`). */
@@ -162,6 +173,11 @@ export interface DecisionTrace {
    * in this batch went unheard, and they left it.
    */
   readonly tunedOut?: string;
+  /**
+   * That conversation ran past `longTalkMinutes` among characters only: they
+   * leave it even when named there (`answerName`).
+   */
+  readonly talkedOut?: true;
 }
 
 /** A text, or something the player said in person, that a character let pass. */

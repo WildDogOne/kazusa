@@ -85,6 +85,13 @@
             "minimum": 0,
             "maximum": 60000
           },
+          "longTalkMinutes": {
+            "description": "Minutes in a conversation with only characters in it after which they leave it, whatever the model says. 0 never.",
+            "default": 30,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440
+          },
           "maxBatchSize": {
             "default": 16,
             "type": "integer",

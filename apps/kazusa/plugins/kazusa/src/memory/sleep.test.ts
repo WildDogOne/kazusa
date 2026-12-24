@@ -772,3 +772,29 @@ describe("a thread left open", () => {
     );
   });
 });
+
+describe("what reflect takes", () => {
+  it("treats a field left empty as not given", async () => {
+    // Live: Gemma 4 sent `replace: ""`, `with: ""` and the whole reflection
+    // was refused (2026-12-24).
+    const { REFLECT } = await import("./sleep.ts");
+    expect(
+      REFLECT.parse({
+        about: "momoi",
+        add: "She owes me a rematch.",
+        replace: "",
+        with: "",
+        dream: "  ",
+        openThreads: ["the rematch", ""],
+      }),
+    ).toEqual({
+      about: "momoi",
+      add: "She owes me a rematch.",
+      openThreads: ["the rematch"],
+    });
+    expect(
+      REFLECT.parse({ about: "momoi", replace: "rival", with: "" }),
+    ).toEqual({ about: "momoi", replace: "rival", with: "" });
+    expect(() => REFLECT.parse({ about: "" })).toThrow();
+  });
+});

@@ -711,6 +711,74 @@ describe("Tuning out", () => {
     expect(h.deliveries).toEqual([]);
   });
 
+  describe("a long talk among characters only", () => {
+    // Live: Momoi and Aris argued in circles for 50 minutes, every line
+    // naming the other, and the model never let either drift out (2026-12-24).
+    const long = vi.fn(async (id: string, params: DecisionContextRequest) => {
+      const batch = await asking(id, params);
+      const state = batch.state as { quietIn?: object };
+      return state.quietIn
+        ? {
+            ...batch,
+            state: {
+              ...state,
+              quietIn: { ...state.quietIn, minutesIn: 45 },
+            },
+          }
+        : batch;
+    });
+
+    it("leaves it, even named there, with nobody a person plays listening", async () => {
+      const h = setup({
+        assembleDecisionContext: long,
+        company: async () => ({ characters: 2, attended: false }),
+      });
+      const tuneOut = vi.fn(async () => true);
+      h.router.attachConversations({ tuneOut });
+      h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
+      await h.router.receive("alice", {
+        ...line("lunch-1"),
+        text: "Alice! The cleanliness stat is at zero!",
+      });
+      await vi.waitFor(() =>
+        expect(tuneOut).toHaveBeenCalledWith("alice", "chat:huddle:lunch"),
+      );
+      expect(h.deliveries).toEqual([]);
+      expect(h.judged[0]).toMatchObject({
+        action: "IGNORE",
+        tunedOut: "chat:huddle:lunch",
+        note: "talked long enough among characters",
+      });
+    });
+
+    it("stays while a person is there listening", async () => {
+      const h = setup({
+        assembleDecisionContext: long,
+        company: async () => ({ characters: 2, attended: true }),
+      });
+      const tuneOut = vi.fn(async () => true);
+      h.router.attachConversations({ tuneOut });
+      h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
+      await h.router.receive("alice", line("lunch-1"));
+      await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+      expect(tuneOut).not.toHaveBeenCalled();
+    });
+
+    it("stays when the limit is off", async () => {
+      const h = setup({
+        assembleDecisionContext: long,
+        company: async () => ({ characters: 2, attended: false }),
+        longTalkMinutes: 0,
+      });
+      const tuneOut = vi.fn(async () => true);
+      h.router.attachConversations({ tuneOut });
+      h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
+      await h.router.receive("alice", line("lunch-1"));
+      await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+      expect(tuneOut).not.toHaveBeenCalled();
+    });
+  });
+
   it("drops lines from there still waiting, not only those just judged", async () => {
     // A line approved earlier, waiting for the next turn, would otherwise wake
     // them for a conversation they had already left.
