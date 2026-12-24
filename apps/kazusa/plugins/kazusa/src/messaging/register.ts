@@ -217,6 +217,7 @@ async function rosterAgent(
 import type { CharacterStatus } from "@kazusa/client";
 import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
 import type { SpeechCheck } from "./speech-check.ts";
+import { refusedTwice } from "./refused-twice.ts";
 
 export function registerMessaging(
   api: OpenClawPluginApi,
@@ -338,6 +339,8 @@ export function registerMessaging(
    * What a character just said, checked against the conversation before it, in
    * the background: log only, nothing waits on it.
    */
+  /** Speech refused twice the same way ends the turn (`refused-twice.ts`). */
+  const refused = refusedTwice();
   const checkSaid = (
     agentId: string,
     senderName: string,
@@ -358,9 +361,13 @@ export function registerMessaging(
           [result.sessionKey],
           deps.clock.time(),
         );
-        const members = await messaging.membersOf(
-          conversationId(agentId, result.sessionKey),
-        );
+        // Who heard the lines as they were said: read after, someone who
+        // left meanwhile looked absent (live: Midori to Momoi).
+        const members =
+          result.heardBy ??
+          (await messaging.membersOf(
+            conversationId(agentId, result.sessionKey),
+          ));
         const present = await Promise.all(
           members
             .filter((id) => id !== agentId)
@@ -805,6 +812,252 @@ export function registerMessaging(
           ],
           details,
         });
+        /** `send_message`, refused or said. */
+        const sendMessage = async (input: unknown, signal?: AbortSignal) => {
+          const { agentId, config, agents, console } = caller(context);
+          const params = parseArguments(sendMessageSchema, input);
+          // A chat with a person is the console's alone: who it wears
+          // remembers it, but never writes there from the world.
+          if (!console && /(?:^|:)chat:direct:user:/.test(params.sessionKey))
+            throw new Error(
+              text("kazusa-results#persons-chat", {}, { agentId }),
+            );
+          // The console speaks as who it wears in its chat alone.
+          if (
+            console &&
+            chatAddress(params.sessionKey) !==
+              chatAddress(await consoleChat(agentId))
+          )
+            throw new Error(
+              text("kazusa-results#console-elsewhere", {}, { agentId }),
+            );
+          if (!console)
+            await untilRunning(
+              deps.clock,
+              signal ? AbortSignal.any([release, signal]) : release,
+            );
+          // Texting only: what is said in person is `speak`'s.
+          if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
+            throw new Error(text("kazusa-results#text-only", {}, { agentId }));
+          if (!console) await recallSaid(agentId);
+          const senderName = await characterName(api, config, agentId);
+          // A sticker is sent as its description, frozen now. Any of theirs
+          // is taken: the tool lists those of what they are wearing, and
+          // one of other clothes is not refused. Nothing else in a text is
+          // read: `*sighs*` goes as typed.
+          const own = stickersOf(agentId);
+          // A face or sticker written as a bare `[laughing]` is taken as
+          // one, not sent as words (`bareTags`).
+          const moods = console ? [] : knownMoods(portraitsOf(agentId));
+          const stickers = console ? [] : [...(own?.stickers.keys() ?? [])];
+          const messages = tidyBubbles(
+            linesOf(params.text, agentId).map((line) =>
+              bareTags(line, { moods, stickers, aloud: false }),
+            ),
+            false,
+          ).map((line) => {
+            const bubble = written(line, [], false);
+            if (!("sticker" in bubble)) return bubble.text;
+            const sticker = own?.stickers.get(bubble.sticker);
+            if (!sticker)
+              throw new Error(`You have no sticker "${bubble.sticker}".`);
+            return {
+              text: stickerText(senderName, sticker),
+              type: "sticker" as const,
+              sticker: { name: sticker.name, v: sticker.version },
+            };
+          });
+          // Lines just sent, sent again word for word, are held back as
+          // `speak`'s are, and a send mostly of them is a replay (live:
+          // Momoi sent her last three texts again). Stickers are never a
+          // repeat; the console types what it likes.
+          const now = deps.clock.time();
+          const lineOf = (message: (typeof messages)[number]) =>
+            typeof message === "string" ? message : undefined;
+          const held = (message: (typeof messages)[number]) => {
+            const line = lineOf(message);
+            return (
+              !console &&
+              line !== undefined &&
+              repeats.repeated(agentId, line, now)
+            );
+          };
+          const fresh = messages.filter((message) => !held(message));
+          if (replayed(messages.length, messages.length - fresh.length))
+            throw new Error(
+              text(
+                fresh.length
+                  ? "kazusa-results#speak-replay"
+                  : "kazusa-results#speak-repeat",
+                {},
+                { agentId },
+              ),
+            );
+          // Provider call IDs can repeat within one brain session. Each
+          // execution accepts a new send; retained delivery/outbox records
+          // own retries without another model call.
+          const requestId = generateSecureUuid();
+          const result = await messaging.speak(
+            agentId,
+            senderName,
+            {
+              sessionKey: params.sessionKey,
+              messages: fresh,
+              requestId,
+            },
+            context.assertInvocationCurrent,
+            agents,
+            console,
+            signal,
+          );
+          if (!console) {
+            repeats.note(
+              agentId,
+              fresh
+                .slice(0, result.said.length)
+                .map(lineOf)
+                .filter((line): line is string => line !== undefined),
+              now,
+            );
+            checkSaid(agentId, senderName, now, result);
+          }
+          return replied(result);
+        };
+        /** `speak`, refused or said. */
+        const speak = async (input: unknown, signal?: AbortSignal) => {
+          const { agentId, config, agents, console } = caller(context);
+          if (console)
+            throw new Error(
+              text("kazusa-results#console-elsewhere", {}, { agentId }),
+            );
+          await untilRunning(
+            deps.clock,
+            signal ? AbortSignal.any([release, signal]) : release,
+          );
+          const { text: said, to, doing } = parseArguments(speakSchema, input);
+          await recallSaid(agentId);
+          // What they are doing now stands even if the words are held
+          // back: the talk moved them on either way.
+          if (doing && deps.redescribe)
+            await deps
+              .redescribe(agentId, doing, deps.clock.time())
+              .catch((error: unknown) => {
+                api.logger.warn(
+                  `Messaging: can't put what ${agentId} is doing in new words: ${String(error)}`,
+                );
+              });
+          // A turn woken only by the clock ("wrap up", "pick something
+          // to do") is for choosing what's next. Their own line still
+          // waiting on an answer is not said again in other words (live:
+          // Arona greeted a silent Sensei on both nudges, 2026-12-24).
+          if (
+            (await deps.perception.runInput?.(agentId))?.nudge &&
+            (await messaging.unanswered(agentId))
+          )
+            throw new Error(
+              text("kazusa-results#speak-nudge", {}, { agentId }),
+            );
+          const senderName = await characterName(api, config, agentId);
+          // What each line means, then its face as everyone sees it, only
+          // as it changes. Any mood of theirs is taken, offered or not.
+          const moods = knownMoods(portraitsOf(agentId));
+          const [here] = await messaging.huddles(agentId);
+          const bubbles = sayFaces(
+            tidyBubbles(
+              linesOf(said, agentId).map((line) =>
+                bareTags(line, { moods, aloud: true }),
+              ),
+              true,
+            ).map((line) => written(line, moods, true)),
+            here ? messaging.shownFace(agentId, here) : undefined,
+          );
+          // Stickers are a phone thing: one written here isn't shown.
+          const messages = bubbles.filter(
+            (bubble): bubble is Exclude<typeof bubble, { sticker: string }> =>
+              !("sticker" in bubble),
+          );
+          if (!messages.length)
+            throw new Error(
+              text(
+                // Only a face, or nothing, left: nothing said (Gemma 4
+                // sends a lone broken `[face=` tag).
+                bubbles.length
+                  ? "kazusa-results#speak-sticker"
+                  : "kazusa-results#speak-empty",
+                {},
+                { agentId },
+              ),
+            );
+          // A line they just said, said again word for word, is held
+          // back; if that is all of it, they are told. Mostly lines just
+          // said is a replay, and none of it is said (`repeats.ts`).
+          const now = deps.clock.time();
+          const fresh = messages.filter(
+            (bubble) => !repeats.repeated(agentId, bubble.text, now),
+          );
+          if (replayed(messages.length, messages.length - fresh.length))
+            throw new Error(
+              text(
+                fresh.length
+                  ? "kazusa-results#speak-replay"
+                  : "kazusa-results#speak-repeat",
+                {},
+                { agentId },
+              ),
+            );
+          // A gesture made over and over is held back, the rest said; if
+          // that is all of it, they are told (`repeats.ts`).
+          const made = fresh.map((bubble) =>
+            gestureOf(bubble.text, bubble.type === "action"),
+          );
+          const overdone = gestures.held(agentId, made, now);
+          const spoken = fresh.filter((_, at) => !overdone[at]);
+          if (!spoken.length)
+            throw new Error(
+              text("kazusa-results#speak-gesture", {}, { agentId }),
+            );
+          // Called by name from a conversation they are not in, nobody
+          // named: they answer into it (`calledAcross`).
+          const calledFrom =
+            to?.length || here
+              ? undefined
+              : (await deps.perception.runInput?.(agentId))?.sessionKeys.find(
+                  (key) => key.includes(":chat:huddle:"),
+                );
+          // To whoever they turn to; else the conversation they are in
+          // here, or the one they were called from, or, in none, to
+          // themselves (`startHuddle`).
+          const result = await messaging.speak(
+            agentId,
+            senderName,
+            {
+              aloud: true,
+              ...(to?.length
+                ? { members: to }
+                : calledFrom
+                  ? { sessionKey: chatAddress(calledFrom) }
+                  : {}),
+              messages: spoken,
+              requestId: generateSecureUuid(),
+            },
+            context.assertInvocationCurrent,
+            agents,
+            console,
+            signal,
+          );
+          repeats.note(
+            agentId,
+            spoken.slice(0, result.said.length).map((bubble) => bubble.text),
+            now,
+          );
+          gestures.note(
+            agentId,
+            made.filter((_, at) => !overdone[at]).slice(0, result.said.length),
+            now,
+          );
+          if (!console) checkSaid(agentId, senderName, now, result);
+          return replied(result);
+        };
         return [
           {
             ...worded("send_message", z.toJSONSchema(sendMessageSchema), {
@@ -816,119 +1069,12 @@ export function registerMessaging(
             // visible instead of behind Tool Search.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
-              const { agentId, config, agents, console } = caller(context);
-              const params = parseArguments(sendMessageSchema, input);
-              // A chat with a person is the console's alone: who it wears
-              // remembers it, but never writes there from the world.
-              if (
-                !console &&
-                /(?:^|:)chat:direct:user:/.test(params.sessionKey)
-              )
-                throw new Error(
-                  text("kazusa-results#persons-chat", {}, { agentId }),
-                );
-              // The console speaks as who it wears in its chat alone.
-              if (
-                console &&
-                chatAddress(params.sessionKey) !==
-                  chatAddress(await consoleChat(agentId))
-              )
-                throw new Error(
-                  text("kazusa-results#console-elsewhere", {}, { agentId }),
-                );
-              if (!console)
-                await untilRunning(
-                  deps.clock,
-                  signal ? AbortSignal.any([release, signal]) : release,
-                );
-              // Texting only: what is said in person is `speak`'s.
-              if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
-                throw new Error(
-                  text("kazusa-results#text-only", {}, { agentId }),
-                );
-              if (!console) await recallSaid(agentId);
-              const senderName = await characterName(api, config, agentId);
-              // A sticker is sent as its description, frozen now. Any of theirs
-              // is taken: the tool lists those of what they are wearing, and
-              // one of other clothes is not refused. Nothing else in a text is
-              // read: `*sighs*` goes as typed.
-              const own = stickersOf(agentId);
-              // A face or sticker written as a bare `[laughing]` is taken as
-              // one, not sent as words (`bareTags`).
-              const moods = console ? [] : knownMoods(portraitsOf(agentId));
-              const stickers = console ? [] : [...(own?.stickers.keys() ?? [])];
-              const messages = tidyBubbles(
-                linesOf(params.text, agentId).map((line) =>
-                  bareTags(line, { moods, stickers, aloud: false }),
-                ),
-                false,
-              ).map((line) => {
-                const bubble = written(line, [], false);
-                if (!("sticker" in bubble)) return bubble.text;
-                const sticker = own?.stickers.get(bubble.sticker);
-                if (!sticker)
-                  throw new Error(`You have no sticker "${bubble.sticker}".`);
-                return {
-                  text: stickerText(senderName, sticker),
-                  type: "sticker" as const,
-                  sticker: { name: sticker.name, v: sticker.version },
-                };
-              });
-              // Lines just sent, sent again word for word, are held back as
-              // `speak`'s are, and a send mostly of them is a replay (live:
-              // Momoi sent her last three texts again). Stickers are never a
-              // repeat; the console types what it likes.
-              const now = deps.clock.time();
-              const lineOf = (message: (typeof messages)[number]) =>
-                typeof message === "string" ? message : undefined;
-              const held = (message: (typeof messages)[number]) => {
-                const line = lineOf(message);
-                return (
-                  !console &&
-                  line !== undefined &&
-                  repeats.repeated(agentId, line, now)
-                );
-              };
-              const fresh = messages.filter((message) => !held(message));
-              if (replayed(messages.length, messages.length - fresh.length))
-                throw new Error(
-                  text(
-                    fresh.length
-                      ? "kazusa-results#speak-replay"
-                      : "kazusa-results#speak-repeat",
-                    {},
-                    { agentId },
-                  ),
-                );
-              // Provider call IDs can repeat within one brain session. Each
-              // execution accepts a new send; retained delivery/outbox records
-              // own retries without another model call.
-              const requestId = generateSecureUuid();
-              const result = await messaging.speak(
-                agentId,
-                senderName,
-                {
-                  sessionKey: params.sessionKey,
-                  messages: fresh,
-                  requestId,
-                },
-                context.assertInvocationCurrent,
-                agents,
-                console,
-                signal,
+              return await refused(
+                caller(context).agentId,
+                "send_message",
+                input,
+                () => sendMessage(input, signal),
               );
-              if (!console) {
-                repeats.note(
-                  agentId,
-                  fresh
-                    .slice(0, result.said.length)
-                    .map(lineOf)
-                    .filter((line): line is string => line !== undefined),
-                  now,
-                );
-                checkSaid(agentId, senderName, now, result);
-              }
-              return replied(result);
             },
           },
           {
@@ -940,148 +1086,12 @@ export function registerMessaging(
             // Talking where they are is most turns' action, as texting is.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
-              const { agentId, config, agents, console } = caller(context);
-              if (console)
-                throw new Error(
-                  text("kazusa-results#console-elsewhere", {}, { agentId }),
-                );
-              await untilRunning(
-                deps.clock,
-                signal ? AbortSignal.any([release, signal]) : release,
+              return await refused(
+                caller(context).agentId,
+                "speak",
+                input,
+                () => speak(input, signal),
               );
-              const {
-                text: said,
-                to,
-                doing,
-              } = parseArguments(speakSchema, input);
-              await recallSaid(agentId);
-              // What they are doing now stands even if the words are held
-              // back: the talk moved them on either way.
-              if (doing && deps.redescribe)
-                await deps
-                  .redescribe(agentId, doing, deps.clock.time())
-                  .catch((error: unknown) => {
-                    api.logger.warn(
-                      `Messaging: can't put what ${agentId} is doing in new words: ${String(error)}`,
-                    );
-                  });
-              // A turn woken only by the clock ("wrap up", "pick something
-              // to do") is for choosing what's next. Their own line still
-              // waiting on an answer is not said again in other words (live:
-              // Arona greeted a silent Sensei on both nudges, 2026-12-24).
-              if (
-                (await deps.perception.runInput?.(agentId))?.nudge &&
-                (await messaging.unanswered(agentId))
-              )
-                throw new Error(
-                  text("kazusa-results#speak-nudge", {}, { agentId }),
-                );
-              const senderName = await characterName(api, config, agentId);
-              // What each line means, then its face as everyone sees it, only
-              // as it changes. Any mood of theirs is taken, offered or not.
-              const moods = knownMoods(portraitsOf(agentId));
-              const [here] = await messaging.huddles(agentId);
-              const bubbles = sayFaces(
-                tidyBubbles(
-                  linesOf(said, agentId).map((line) =>
-                    bareTags(line, { moods, aloud: true }),
-                  ),
-                  true,
-                ).map((line) => written(line, moods, true)),
-                here ? messaging.shownFace(agentId, here) : undefined,
-              );
-              // Stickers are a phone thing: one written here isn't shown.
-              const messages = bubbles.filter(
-                (
-                  bubble,
-                ): bubble is Exclude<typeof bubble, { sticker: string }> =>
-                  !("sticker" in bubble),
-              );
-              if (!messages.length)
-                throw new Error(
-                  text(
-                    // Only a face, or nothing, left: nothing said (Gemma 4
-                    // sends a lone broken `[face=` tag).
-                    bubbles.length
-                      ? "kazusa-results#speak-sticker"
-                      : "kazusa-results#speak-empty",
-                    {},
-                    { agentId },
-                  ),
-                );
-              // A line they just said, said again word for word, is held
-              // back; if that is all of it, they are told. Mostly lines just
-              // said is a replay, and none of it is said (`repeats.ts`).
-              const now = deps.clock.time();
-              const fresh = messages.filter(
-                (bubble) => !repeats.repeated(agentId, bubble.text, now),
-              );
-              if (replayed(messages.length, messages.length - fresh.length))
-                throw new Error(
-                  text(
-                    fresh.length
-                      ? "kazusa-results#speak-replay"
-                      : "kazusa-results#speak-repeat",
-                    {},
-                    { agentId },
-                  ),
-                );
-              // A gesture made over and over is held back, the rest said; if
-              // that is all of it, they are told (`repeats.ts`).
-              const made = fresh.map((bubble) =>
-                gestureOf(bubble.text, bubble.type === "action"),
-              );
-              const overdone = gestures.held(agentId, made, now);
-              const spoken = fresh.filter((_, at) => !overdone[at]);
-              if (!spoken.length)
-                throw new Error(
-                  text("kazusa-results#speak-gesture", {}, { agentId }),
-                );
-              // Called by name from a conversation they are not in, nobody
-              // named: they answer into it (`calledAcross`).
-              const calledFrom =
-                to?.length || here
-                  ? undefined
-                  : (
-                      await deps.perception.runInput?.(agentId)
-                    )?.sessionKeys.find((key) => key.includes(":chat:huddle:"));
-              // To whoever they turn to; else the conversation they are in
-              // here, or the one they were called from, or, in none, to
-              // themselves (`startHuddle`).
-              const result = await messaging.speak(
-                agentId,
-                senderName,
-                {
-                  aloud: true,
-                  ...(to?.length
-                    ? { members: to }
-                    : calledFrom
-                      ? { sessionKey: chatAddress(calledFrom) }
-                      : {}),
-                  messages: spoken,
-                  requestId: generateSecureUuid(),
-                },
-                context.assertInvocationCurrent,
-                agents,
-                console,
-                signal,
-              );
-              repeats.note(
-                agentId,
-                spoken
-                  .slice(0, result.said.length)
-                  .map((bubble) => bubble.text),
-                now,
-              );
-              gestures.note(
-                agentId,
-                made
-                  .filter((_, at) => !overdone[at])
-                  .slice(0, result.said.length),
-                now,
-              );
-              if (!console) checkSaid(agentId, senderName, now, result);
-              return replied(result);
             },
           },
           {

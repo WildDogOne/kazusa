@@ -755,6 +755,14 @@ describe("send_message SDK integration", () => {
         text: "Bob! You're finally back!",
       }),
     ).rejects.toThrow("Nothing new was said since your last line");
+    // The same call again ends the turn, not a third failure (live: OpenClaw
+    // stopped four turns as failed on the third).
+    expect(
+      await h.executeTool("speak", {
+        to: ["bob"],
+        text: "Bob! You're finally back!",
+      }),
+    ).toMatchObject({ terminate: true });
     // Answered: a nudge turn may talk again.
     const [here] = await h.messaging.huddles("alice");
     await h.messaging.send("bob", "BOB", {

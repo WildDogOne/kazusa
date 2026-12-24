@@ -156,6 +156,8 @@ export interface SpeechResult {
   readonly status: "delivered" | "pending" | "interrupted";
   readonly sessionKey: string;
   readonly recipients: readonly string[];
+  /** Everyone any of its lines reached, while they were there. */
+  readonly heardBy?: readonly string[];
   readonly messageIds: readonly string[];
   readonly said: readonly string[];
   readonly unsaid: readonly string[];
@@ -2391,6 +2393,7 @@ export class Messaging {
           : "pending",
       sessionKey: sent[0]?.sessionKey ?? target.sessionKey ?? "",
       recipients: sent.at(-1)?.recipients ?? [],
+      heardBy: [...new Set(sent.flatMap((result) => result.recipients))],
       messageIds: sent.map((result) => result.messageId),
       said: [
         ...bubbles.slice(0, whole).map(readAs),
