@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
+  bareTags,
   heardAs,
   lines,
   readAs,
@@ -34,6 +35,57 @@ describe("stickerBubbles", () => {
       "I [sticker=happy] mean it",
     ]);
     expect(stickerBubbles("[sticker=happy]")).toEqual(["[sticker=happy]"]);
+  });
+});
+
+describe("bareTags", () => {
+  const moods = ["laughing", "smug"];
+  it("takes a bare mood as the face it means, in speech and text", () => {
+    expect(bareTags("[laughing]", { moods, aloud: true })).toBe(
+      "[face=laughing]",
+    );
+    expect(
+      bareTags("Got it! 8K glory! [Laughing]", { moods, aloud: false }),
+    ).toBe("Got it! 8K glory! [face=laughing]");
+    expect(bareTags("[smug] Look at him go", { moods, aloud: true })).toBe(
+      "[face=smug] Look at him go",
+    );
+  });
+
+  it("takes a bare sticker alone in a text as that sticker", () => {
+    expect(
+      bareTags(" [laughing] ", {
+        moods,
+        stickers: ["laughing"],
+        aloud: false,
+      }),
+    ).toBe("[sticker=laughing]");
+    // Said aloud, a sticker can't be shown: the face.
+    expect(
+      bareTags("[laughing]", { moods, stickers: ["laughing"], aloud: true }),
+    ).toBe("[face=laughing]");
+  });
+
+  it("leaves any other bracket as typed", () => {
+    for (const line of [
+      "[face=smug] Hi",
+      "[sticker=smug]",
+      "[picture: a cat]",
+      "[giggles] Hi",
+      "[you] said it",
+    ])
+      expect(bareTags(line, { moods, aloud: true })).toBe(line);
+  });
+
+  it("makes a stray tag nobody's words once tidied", () => {
+    expect(
+      tidyBubbles(
+        ["[laughing]", "Let them try! [smug]"].map((line) =>
+          bareTags(line, { moods, aloud: true }),
+        ),
+        true,
+      ),
+    ).toEqual(["[face=laughing] Let them try!"]);
   });
 });
 

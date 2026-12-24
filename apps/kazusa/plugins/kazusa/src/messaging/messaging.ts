@@ -100,6 +100,15 @@ export interface MessageCopy {
  * Permanent canonical message, its acceptance-time audience and projection
  * progress.
  */
+/**
+ * How long, in sim time, a person in a conversation in person can say nothing
+ * before the characters there are told so, and it is paced as among characters
+ * only. Live: Sensei said nothing for three hours in the Game Development club
+ * room while the four there named them in 306 lines, asking again and again for
+ * the same thing (2026-12-24).
+ */
+export const QUIET_MS = 10 * 60_000;
+
 /** The huddle spoken into has ended: everyone left it. */
 export class ConversationOver extends Error {}
 
@@ -2743,6 +2752,57 @@ export class Messaging {
         lastRead = value;
     }
     return lastRead ? { heard, lastRead: lastRead.id } : { heard };
+  }
+
+  /**
+   * Since when `memberId` has said nothing in the conversation `chatId`: their
+   * latest line there, or when they joined it before saying any. Nothing for
+   * someone not in it.
+   */
+  async quietSince(
+    chatId: string,
+    memberId: string,
+  ): Promise<number | undefined> {
+    await this.ready();
+    const chat = this.chats.get(chatId);
+    if (!chat?.members.includes(memberId)) return undefined;
+    return (
+      this.deps.store.conversation(memberId, chat.id).lastSpokeAt ??
+      chat.joinedAt?.[memberId] ??
+      undefined
+    );
+  }
+
+  /**
+   * Those of `played` in a conversation in person with `agentId` who have said
+   * nothing there for `QUIET_MS` by `now`, with since when.
+   */
+  async quietPeople(
+    agentId: string,
+    played: (id: string) => Promise<boolean>,
+    now: number,
+  ): Promise<{ id: string; name: string; since: number }[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    const quiet = new Map<
+      string,
+      { id: string; name: string; since: number }
+    >();
+    for (const chat of this.chats.values()) {
+      if (chat.kind !== "huddle" || !chat.members.includes(agentId)) continue;
+      for (const member of chat.members) {
+        if (member === agentId || quiet.has(member)) continue;
+        if (!(await played(member))) continue;
+        const since = await this.quietSince(chat.id, member);
+        if (since === undefined || now - since < QUIET_MS) continue;
+        quiet.set(member, {
+          id: member,
+          name: await this.nameOf(member),
+          since,
+        });
+      }
+    }
+    return [...quiet.values()];
   }
 
   /**

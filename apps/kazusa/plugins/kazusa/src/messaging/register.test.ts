@@ -636,6 +636,16 @@ describe("send_message SDK integration", () => {
       ({ params }) => params.text === "I said no.",
     );
     expect(last?.chatId).toBe(first?.chatId);
+    // A mood written bare is that face, not words (live: Shinon's
+    // "[laughing]" and "[smug]" bubbles, 2026-12-24).
+    await h.executeTool("speak", { text: "[smug] Hmph.\n[happy]" });
+    const hmph = [...h.retained.values()].find(
+      ({ params }) => params.text === "Hmph.",
+    );
+    expect(hmph?.params.face?.name).toBe("smug");
+    expect(
+      [...h.retained.values()].map(({ params }) => params.text),
+    ).not.toContain("[happy]");
     // Only a sticker: nothing to say.
     await expect(
       h.executeTool("speak", { text: "[sticker=annoyed]" }),
@@ -667,6 +677,27 @@ describe("send_message SDK integration", () => {
         text: "Hello again",
       }),
     ).rejects.toThrow("Say it with `speak`");
+  });
+
+  it("holds a line said before a restart, read back from the chats", async () => {
+    // Live: after a restart Momoi and Yuzu said four lines again word for
+    // word; the guard had only remembered them in memory.
+    const h = await setup(
+      {},
+      { placeOf: async () => ({ placeId: "club", title: "Club" }) },
+    );
+    // Said through messaging alone: this instance's guard never saw it.
+    await h.messaging.send("alice", "Alice", {
+      members: ["bob"],
+      aloud: true,
+      text: "I grab a handful of crackers and toss one up.",
+      requestId: "before-restart",
+    });
+    await expect(
+      h.executeTool("speak", {
+        text: "I grab a handful of crackers and toss one up.",
+      }),
+    ).rejects.toThrow("You said exactly that a moment ago");
   });
 
   it("holds a line still unanswered on a turn the clock alone woke", async () => {

@@ -1,4 +1,12 @@
 import type { OpenQuestion } from "./questions.ts";
+
+/** Someone a person plays who has said nothing where they talk for a while. */
+export interface QuietPerson {
+  readonly id: string;
+  readonly name: string;
+  /** Sim time of their last line there, or of joining before saying any. */
+  readonly since: number;
+}
 import { notesWithin } from "../taskman/notes.ts";
 import type { CharacterVoice } from "../characters/card.ts";
 import { renderAuthoredPage } from "../characters/render.ts";
@@ -135,6 +143,8 @@ export async function prepareContext(params: {
   readonly talkedInPerson?: boolean;
   /** The person's questions lately where they talk (`openQuestions`). */
   readonly asked?: readonly OpenQuestion[];
+  /** People who have said nothing where they talk for a while. */
+  readonly quiet?: readonly QuietPerson[];
   /**
    * The notes they ended their turns on in the current activity, oldest first
    * (`taskman/notes.ts`).
@@ -232,6 +242,7 @@ export async function prepareContext(params: {
       "with-you",
       "with-you-in-person",
       "asked",
+      "quiet",
       "noted",
       "noted-row",
       "noted-row-same",
@@ -535,6 +546,24 @@ export async function prepareContext(params: {
     ? { role: "user", content: askedText, timestamp: params.simTime }
     : undefined;
 
+  // With what they asked: someone who has gone quiet where they talk, so
+  // they aren't asked the same thing again and again.
+  const quietText =
+    params.quiet?.length && templates.get("quiet")
+      ? params.quiet
+          .map((person) =>
+            deliveries("quiet", {
+              who: `${person.name} \`${person.id}\``,
+              since: formatClock(person.since, params.simTime),
+            }),
+          )
+          .join("\n\n")
+      : "";
+  const quiet: Message | undefined = quietText
+    ? { role: "user", content: quietText, timestamp: params.simTime }
+    : undefined;
+  const quietTokens = quiet ? estimateTokens(quiet) : 0;
+
   const memoryTokens = memory ? estimateTokens(memory) : 0;
   const inboxTokens = inbox ? estimateTokens(inbox) : 0;
   const situationTokens = estimateTokens(situation);
@@ -594,6 +623,8 @@ export async function prepareContext(params: {
     if (shownAnchor) remaining -= anchorTokens;
     const shownAsked = asked && askedTokens <= remaining ? asked : undefined;
     if (shownAsked) remaining -= askedTokens;
+    const shownQuiet = quiet && quietTokens <= remaining ? quiet : undefined;
+    if (shownQuiet) remaining -= quietTokens;
     // The other chats, the tail and the activities share what is left, in
     // that order; any of them can be left out.
     const shownInbox = inbox && inboxTokens <= remaining ? inbox : undefined;
@@ -655,6 +686,7 @@ export async function prepareContext(params: {
       ...summaries,
       ...(shownAnchor ? [shownAnchor] : []),
       ...(shownAsked ? [shownAsked] : []),
+      ...(shownQuiet ? [shownQuiet] : []),
       ...turn,
     ];
     return {
@@ -676,6 +708,7 @@ export async function prepareContext(params: {
         mind: mindTokens,
         voice: shownAnchor ? anchorTokens : 0,
         ...(shownAsked ? { asked: askedTokens } : {}),
+        ...(shownQuiet ? { quiet: quietTokens } : {}),
         turn: turnTokens,
       },
     };

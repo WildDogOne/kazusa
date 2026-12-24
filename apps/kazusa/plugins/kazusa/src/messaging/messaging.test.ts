@@ -2,6 +2,7 @@ import { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Messaging,
+  QUIET_MS,
   createMessagingState,
   type MessageCopy,
   type MessageDelivery,
@@ -1657,6 +1658,47 @@ describe("paced speech", () => {
         messages: ["Hello?"],
       }),
     ).rejects.toThrow("That conversation is over");
+  });
+
+  it("tells who a person plays has said nothing for a while where they talk", async () => {
+    const h = setup();
+    h.places.set("alice", "club").set("bob", "club");
+    const started = await h.messaging.send("alice", "ALICE", {
+      members: ["bob"],
+      aloud: true,
+      text: "Sensei! Use the Command skill!",
+      requestId: "ask",
+    });
+    const joined = (await h.messaging.quietSince(started.chatId, "bob"))!;
+    const bob = async (id: string) => id === "bob";
+    expect(
+      await h.messaging.quietPeople("alice", bob, joined + QUIET_MS - 1),
+    ).toEqual([]);
+    // Never a word since joining: quiet since then.
+    expect(
+      await h.messaging.quietPeople("alice", bob, joined + QUIET_MS),
+    ).toEqual([{ id: "bob", name: expect.any(String), since: joined }]);
+    // A character's silence is theirs to judge: only people are told.
+    expect(
+      await h.messaging.quietPeople(
+        "alice",
+        async () => false,
+        joined + QUIET_MS,
+      ),
+    ).toEqual([]);
+    await h.messaging.send("bob", "BOB", {
+      sessionKey: `chat:huddle:${started.chatId.slice(7)}`,
+      text: "Maybe later.",
+      requestId: "later",
+    });
+    const spoke = (await h.messaging.quietSince(started.chatId, "bob"))!;
+    expect(spoke).toBeGreaterThanOrEqual(joined);
+    expect(
+      await h.messaging.quietPeople("alice", bob, spoke + QUIET_MS - 1),
+    ).toEqual([]);
+    expect(await h.messaging.quietSince(started.chatId, "carol")).toBe(
+      undefined,
+    );
   });
 
   it("knows when someone's own line is the newest where they talk", async () => {

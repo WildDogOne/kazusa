@@ -1,3 +1,4 @@
+import type { QuietPerson } from "./context-engine.ts";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -73,6 +74,14 @@ interface ContextEngineDeps {
   ) => Promise<readonly Company[]>;
   /** The conversations in person they are in now, with someone else. */
   readonly huddles?: (agentId: string) => Promise<readonly string[]>;
+  /**
+   * People in a conversation in person with them who have said nothing there
+   * for a while, with since when (`Messaging.quietPeople`).
+   */
+  readonly quiet?: (
+    agentId: string,
+    now: number,
+  ) => Promise<readonly QuietPerson[]>;
   /**
    * The conversations in person in which they and someone else said or heard a
    * line since a sim time, over or not (`Messaging.talkedInPerson`).
@@ -259,6 +268,7 @@ function createContextEngine(
     chatTail,
     company,
     huddles,
+    quiet,
     talkedInPerson,
     runInput,
     feelings,
@@ -439,6 +449,18 @@ function createContextEngine(
           chats: about,
           now,
         });
+    // A person who has said nothing for a while where they talk: told, so
+    // they stop asking them again and again (`QUIET_MS`).
+    const quietPeople = consoleTurn
+      ? []
+      : await (quiet?.(self, now) ?? Promise.resolve([])).catch(
+          (error: unknown) => {
+            api.logger.warn(
+              `Context engine: can't tell who is quiet near ${self}: ${String(error)}`,
+            );
+            return [];
+          },
+        );
     const awaiting = rows.flatMap((row) =>
       row.awaiting ? [row.awaiting.sender] : [],
     );
@@ -571,6 +593,7 @@ function createContextEngine(
         : {}),
       ...(noted.length ? { notes: noted } : {}),
       ...(asked.length ? { asked } : {}),
+      ...(quietPeople.length ? { quiet: quietPeople } : {}),
       onYourMind: recollection?.onYourMind,
       episodes: recollection?.episodes,
       roster: recollection?.roster,

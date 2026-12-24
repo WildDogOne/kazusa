@@ -216,6 +216,7 @@ describe("skill text", () => {
       "kazusa-deliveries#check-in",
       "kazusa-deliveries#tuned-out",
       "kazusa-deliveries#idle-check-in",
+      "kazusa-deliveries#quiet",
       ...[
         "start_task",
         "delay_task",

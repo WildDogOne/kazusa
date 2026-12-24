@@ -57,6 +57,7 @@ import {
   speakSchema,
   written,
   tidyBubbles,
+  bareTags,
   type ChatConversation,
   type ChatSummary,
 } from "./conversations.ts";
@@ -65,6 +66,8 @@ import {
   createGestures,
   createRepeats,
   gestureOf,
+  GESTURE_WINDOW,
+  REPEAT_WINDOW,
   replayed,
 } from "./repeats.ts";
 import { appendLedgerEntry } from "../ledger.ts";
@@ -276,6 +279,47 @@ export function registerMessaging(
   const repeats = createRepeats();
   // And the gestures they made in person lately: a third slam is held back.
   const gestures = createGestures();
+  // Both are kept in memory, so after a restart what each character said
+  // lately is read back from the chats before their first line: a restart
+  // forgot them, and Momoi and Yuzu said four lines again word for word
+  // (live, 2026-12-24).
+  const recalled = new Set<string>();
+  const recallSaid = async (agentId: string): Promise<void> => {
+    if (recalled.has(agentId)) return;
+    recalled.add(agentId);
+    const now = deps.clock.time();
+    const window = Math.max(REPEAT_WINDOW, GESTURE_WINDOW);
+    try {
+      const said = (
+        await messaging.messageLog({
+          after: now - window,
+          limit: 200,
+          actors: [agentId],
+        })
+      )
+        .filter(
+          (message) =>
+            message.sender === agentId &&
+            message.timestamp <= now &&
+            message.params.type !== "sticker" &&
+            message.params.type !== "picture",
+        )
+        .sort((a, b) => a.timestamp - b.timestamp);
+      for (const message of said) {
+        repeats.note(agentId, [message.params.text], message.timestamp);
+        if (message.chatId.startsWith("huddle:"))
+          gestures.note(
+            agentId,
+            [gestureOf(message.params.text, message.params.type === "action")],
+            message.timestamp,
+          );
+      }
+    } catch (error) {
+      api.logger.warn(
+        `Messaging: can't read back what ${agentId} said lately: ${String(error)}`,
+      );
+    }
+  };
   const messagingConfig = MESSAGING_CONFIG.parse(
     api.pluginConfig?.messaging ?? {},
   );
@@ -741,14 +785,21 @@ export function registerMessaging(
                 throw new Error(
                   text("kazusa-results#text-only", {}, { agentId }),
                 );
+              if (!console) await recallSaid(agentId);
               const senderName = await characterName(api, config, agentId);
               // A sticker is sent as its description, frozen now. Any of theirs
               // is taken: the tool lists those of what they are wearing, and
               // one of other clothes is not refused. Nothing else in a text is
               // read: `*sighs*` goes as typed.
               const own = stickersOf(agentId);
+              // A face or sticker written as a bare `[laughing]` is taken as
+              // one, not sent as words (`bareTags`).
+              const moods = console ? [] : knownMoods(portraitsOf(agentId));
+              const stickers = console ? [] : [...(own?.stickers.keys() ?? [])];
               const messages = tidyBubbles(
-                linesOf(params.text, agentId),
+                linesOf(params.text, agentId).map((line) =>
+                  bareTags(line, { moods, stickers, aloud: false }),
+                ),
                 false,
               ).map((line) => {
                 const bubble = written(line, [], false);
@@ -840,6 +891,7 @@ export function registerMessaging(
                 to,
                 doing,
               } = parseArguments(speakSchema, input);
+              await recallSaid(agentId);
               // What they are doing now stands even if the words are held
               // back: the talk moved them on either way.
               if (doing && deps.redescribe)
@@ -867,9 +919,12 @@ export function registerMessaging(
               const moods = knownMoods(portraitsOf(agentId));
               const [here] = await messaging.huddles(agentId);
               const bubbles = sayFaces(
-                tidyBubbles(linesOf(said, agentId), true).map((line) =>
-                  written(line, moods, true),
-                ),
+                tidyBubbles(
+                  linesOf(said, agentId).map((line) =>
+                    bareTags(line, { moods, aloud: true }),
+                  ),
+                  true,
+                ).map((line) => written(line, moods, true)),
                 here ? messaging.shownFace(agentId, here) : undefined,
               );
               // Stickers are a phone thing: one written here isn't shown.

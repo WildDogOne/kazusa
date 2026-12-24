@@ -170,13 +170,16 @@ const HAS_SILENT = /\bNO_REPLY\b/;
 
 /**
  * A `|` standing alone between words, or at a line's start or end: a line
- * break. Gemma 4 with thinking on wrote its bubbles as "*chuckles* | Heh,
+ * break. Gemma 4 with thinking on wrote its bubbles as "_chuckles_ | Heh,
  * careful, Arona-chan. |" (2026-12-23, up to 40% of an hour's lines), and each
  * one read in the chat taught the next. A `|` inside a word (`a|b`) is kept.
  */
 const PIPE_BREAK = /(?:^|\s)\|(?=\s|$)/;
 
-/** A line split at its stand-alone pipes, each part trimmed; unchanged without one. */
+/**
+ * A line split at its stand-alone pipes, each part trimmed; unchanged without
+ * one.
+ */
 function unpiped(line: string): string[] {
   if (!PIPE_BREAK.test(line)) return [line];
   return line
@@ -185,8 +188,8 @@ function unpiped(line: string): string[] {
 }
 
 /**
- * The bubbles a said or texted string means: its lines with words in them,
- * a stand-alone `|` read as a line break, without the word that ends a turn.
+ * The bubbles a said or texted string means: its lines with words in them, a
+ * stand-alone `|` read as a line break, without the word that ends a turn.
  */
 export function lines(text: string): string[] {
   return text
@@ -312,6 +315,41 @@ export function tidyBubbles(
     face = undefined;
   }
   return out;
+}
+
+/** `[<name>]`, a tag written without its `face=` or `sticker=`. */
+const BARE_TAG = /\[([^\][=:]{1,32})\]/g;
+
+/**
+ * A face or sticker written as a bare `[<name>]`, in the form the skills ask
+ * for: alone in a text, one of the writer's stickers is that sticker; anywhere
+ * else, one of their moods is that face. Gemma 4 wrote `[laughing]` and
+ * `[smug]` 22 times as a bubble of their own and 62 times inside lines, all
+ * shown as words (live: Shinon and Mai, 2026-12-24). Any other bracket stays.
+ */
+export function bareTags(
+  line: string,
+  {
+    moods,
+    stickers = [],
+    aloud,
+  }: {
+    readonly moods: readonly string[];
+    readonly stickers?: readonly string[];
+    readonly aloud: boolean;
+  },
+): string {
+  const name = (value: string): string =>
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_]+/g, "-");
+  const alone = /^\s*\[([^\][=:]{1,32})\]\s*$/.exec(line);
+  if (alone && !aloud && stickers.includes(name(alone[1])))
+    return `[sticker=${name(alone[1])}]`;
+  return line.replace(BARE_TAG, (tag, inner: string) =>
+    moods.includes(name(inner)) ? `[face=${name(inner)}]` : tag,
+  );
 }
 
 /** A `[face=<mood>]` after the start of a line. */

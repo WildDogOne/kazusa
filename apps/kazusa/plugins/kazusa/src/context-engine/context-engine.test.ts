@@ -894,6 +894,32 @@ describe("Context assembly", () => {
     expect(contentOf(none.messages, "maybe still waiting")).toBe("");
   });
 
+  it("tells who has gone quiet where they talk, right before the turn", async () => {
+    // Live: four characters asked a silent Sensei for the same thing in 306
+    // lines over three hours (2026-12-24).
+    const since = NOW - 2 * 60 * 60_000;
+    const result = await assemble({
+      quiet: [{ id: "sensei", name: "Sensei", since }],
+    });
+    const note = contentOf(result.messages, "hasn't said anything here");
+    expect(note).toContain(
+      `Sensei \`sensei\` hasn't said anything here since ${formatClock(since, NOW)}.`,
+    );
+    expect(note).toContain("Don't keep asking them");
+    const at = result.messages.findIndex((message) =>
+      JSON.stringify(message).includes("hasn't said anything here"),
+    );
+    expect(
+      result.messages
+        .slice(at + 1)
+        .some((message) =>
+          JSON.stringify(message).includes("Current activity"),
+        ),
+    ).toBe(false);
+    const none = await assemble({});
+    expect(contentOf(none.messages, "hasn't said anything here")).toBe("");
+  });
+
   it("tells an activity set before a talk in person as older than the talk", async () => {
     const task = {
       id: "t1",

@@ -1,6 +1,7 @@
 import { castOf, createConsole } from "./console.ts";
 import { createHandBack } from "./stage/hand-back.ts";
 import { conversationId } from "./messaging/conversations.ts";
+import { QUIET_MS } from "./messaging/messaging.ts";
 import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
 import { readdirSync } from "node:fs";
@@ -346,6 +347,12 @@ export default definePluginEntry({
       huddles: async (agentId) =>
         (await messagingRef.current?.huddles(agentId, { withOthers: true })) ??
         [],
+      quiet: async (agentId, now) =>
+        (await messagingRef.current?.quietPeople(
+          agentId,
+          (id) => stage.isPlayed(id),
+          now,
+        )) ?? [],
       talkedInPerson: async (agentId, since) =>
         (await messagingRef.current?.talkedInPerson(agentId, since)) ?? [],
       company: async (agentId, from, to) =>
@@ -403,10 +410,20 @@ export default definePluginEntry({
         const played = await Promise.all(
           members.map((id) => stage.isPlayed(id)),
         );
+        // A person long quiet there is not waiting on anyone: paced as
+        // among characters only (`QUIET_MS`).
+        const now = clock.time();
+        const listening = await Promise.all(
+          members.map(async (id, at) => {
+            if (!played[at]) return false;
+            const since = await messaging.quietSince(chatId, id);
+            return since === undefined || now - since < QUIET_MS;
+          }),
+        );
         // Only characters crowd a conversation; a person in it does not.
         return {
           characters: played.filter((p) => !p).length,
-          attended: played.some(Boolean),
+          attended: listening.some(Boolean),
         };
       },
       thinking: async (agentId) => (await models.read(agentId)).thinking,

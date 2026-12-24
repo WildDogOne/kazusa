@@ -63,6 +63,12 @@ Asked lately where you are, maybe still waiting on an answer:
 If one of these was meant for you and you haven't answered it yet, answer it
 now, before anything else. Then go on as you like.
 
+## quiet
+
+{who} hasn't said anything here since {since}. They may be busy, or only
+listening. Don't keep asking them for things or waiting on their answer: talk
+with the others, or let the conversation rest. If they speak again, answer them.
+
 ## noted
 
 What you noted:
