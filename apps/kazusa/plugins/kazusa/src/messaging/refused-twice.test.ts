@@ -9,34 +9,32 @@ describe("a call refused twice the same way", () => {
   it("ends the turn the second time, instead of failing it the third", async () => {
     let at = 0;
     const guard = refusedTwice(() => at);
-    const input = { text: "Hi" };
-    await expect(
-      guard("a", "speak", input, refuse("Not here.")),
-    ).rejects.toThrow("Not here.");
-    expect(await guard("a", "speak", input, refuse("Not here."))).toMatchObject(
-      {
-        terminate: true,
-        details: { status: "refused", ended: true },
-      },
+    await expect(guard("a", "speak", refuse("Not here."))).rejects.toThrow(
+      "Not here.",
     );
-    // Other arguments, another refusal, someone else, or later: refused again.
-    await expect(
-      guard("a", "speak", { text: "Yo" }, refuse("Not here.")),
-    ).rejects.toThrow();
-    await expect(
-      guard("b", "speak", input, refuse("Not here.")),
-    ).rejects.toThrow();
+    expect(await guard("a", "speak", refuse("Not here."))).toMatchObject({
+      terminate: true,
+      details: { status: "refused", ended: true },
+    });
+    // Another refusal, someone else, or later: refused again.
+    await expect(guard("a", "speak", refuse("Not there."))).rejects.toThrow();
+    await expect(guard("b", "speak", refuse("Not here."))).rejects.toThrow();
     at += REFUSED_AGAIN_MS;
-    await expect(
-      guard("b", "speak", input, refuse("Not here.")),
-    ).rejects.toThrow();
+    await expect(guard("b", "speak", refuse("Not here."))).rejects.toThrow();
+  });
+
+  it("counts the same refusal of reworded calls", async () => {
+    const guard = refusedTwice(() => 0);
+    await expect(guard("a", "speak", refuse("Not here."))).rejects.toThrow();
+    expect(await guard("a", "speak", refuse("Not here."))).toMatchObject({
+      terminate: true,
+    });
   });
 
   it("forgets a refusal once a call gets through", async () => {
     const guard = refusedTwice(() => 0);
-    const input = { text: "Hi" };
-    await expect(guard("a", "speak", input, refuse("No."))).rejects.toThrow();
-    expect(await guard("a", "speak", input, async () => "said")).toBe("said");
-    await expect(guard("a", "speak", input, refuse("No."))).rejects.toThrow();
+    await expect(guard("a", "speak", refuse("No."))).rejects.toThrow();
+    expect(await guard("a", "speak", async () => "said")).toBe("said");
+    await expect(guard("a", "speak", refuse("No."))).rejects.toThrow();
   });
 });

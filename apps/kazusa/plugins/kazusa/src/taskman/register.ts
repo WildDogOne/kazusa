@@ -413,7 +413,10 @@ export function registerTaskman(
             ...parametersOf("delayTaskParameters"),
           },
           required: ["minutesLeft", ...requiredBy("delayTaskParameters")],
-          additionalProperties: false,
+          // No additionalProperties: false. Keeping on, Gemma writes a
+          // start_task (summary, type, where) into delay_task; refused, it
+          // rewrote it eleven times to the run's call limit (live). A delay
+          // never reads them, so they are let through and left unread.
         },
       },
       {},

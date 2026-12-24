@@ -1072,7 +1072,6 @@ export function registerMessaging(
               return await refused(
                 caller(context).agentId,
                 "send_message",
-                input,
                 () => sendMessage(input, signal),
               );
             },
@@ -1086,11 +1085,8 @@ export function registerMessaging(
             // Talking where they are is most turns' action, as texting is.
             catalogMode: "direct-only",
             async execute(_toolCallId, input: unknown, signal?: AbortSignal) {
-              return await refused(
-                caller(context).agentId,
-                "speak",
-                input,
-                () => speak(input, signal),
+              return await refused(caller(context).agentId, "speak", () =>
+                speak(input, signal),
               );
             },
           },
