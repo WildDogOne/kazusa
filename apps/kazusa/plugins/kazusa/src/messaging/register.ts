@@ -347,23 +347,29 @@ export function registerMessaging(
       messagingConfig.speechCheck === "log" ? deps.speechCheck : undefined;
     if (!check || !result.said.length) return;
     const ids = new Set(result.messageIds);
-    void (async () => {
-      const lines = await messaging.recentLines(
-        agentId,
-        [result.sessionKey],
-        deps.clock.time(),
-      );
-      await check({
-        speaker: { id: agentId, name: senderName },
-        chat: chatAddress(result.sessionKey),
-        before: lines.filter(
-          (line) => !ids.has(line.id) && line.timestamp <= startedAt,
-        ),
-        said: result.said,
-      });
-    })().catch((error: unknown) => {
-      api.logger.warn(`Speech check ${agentId}: ${String(error)}`);
-    });
+    // Its own background scope: the tool call's has closed by the time the
+    // model is asked (live: "Async work scope is closed").
+    inBackground(
+      api,
+      async () => {
+        const lines = await messaging.recentLines(
+          agentId,
+          [result.sessionKey],
+          deps.clock.time(),
+        );
+        await check({
+          speaker: { id: agentId, name: senderName },
+          chat: chatAddress(result.sessionKey),
+          before: lines.filter(
+            (line) => !ids.has(line.id) && line.timestamp <= startedAt,
+          ),
+          said: result.said,
+        });
+      },
+      (error) => {
+        api.logger.warn(`Speech check ${agentId}: ${String(error)}`);
+      },
+    );
   };
   /** A chat opened with `list_chats`, as its reader sees it. */
   const readChatText = (
