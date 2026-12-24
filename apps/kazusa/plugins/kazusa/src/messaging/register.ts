@@ -479,6 +479,7 @@ export function registerMessaging(
   deps.perception.attachSpeech?.({
     current: (agentId) => messaging.currentSpeech(agentId),
     interrupt: (agentId, handoff) => messaging.interrupt(agentId, handoff),
+    hold: (agentId) => messaging.hold(agentId),
     peerTyping: (agentId, sessionKey) =>
       messaging.isPeerTyping(agentId, sessionKey),
   });

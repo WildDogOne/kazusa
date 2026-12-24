@@ -105,6 +105,21 @@ const LATENCY_ANCHORS = z.array(z.looseObject({ minutes: z.number().min(0) }));
 const isHuddle = (item: Stimulus): boolean =>
   item.sessionKey.includes(":chat:huddle:");
 
+/**
+ * Whether a line names this character: their id, or its first part as people
+ * call them (`momoi-saiba` is "Momoi"), as a whole word.
+ */
+const namedIn = (agentId: string): RegExp => {
+  const first = agentId.split(/[-_]/)[0] ?? "";
+  const names = [agentId, ...(first.length >= 3 ? [first] : [])].map((name) =>
+    name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  );
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${names.join("|")})(?![\\p{L}\\p{N}])`,
+    "iu",
+  );
+};
+
 /** Someone's line in a chat, as opposed to a sighting or a check-in. */
 const isChatLine = (item: Stimulus): boolean =>
   !item.deadline && !item.idle && item.sessionKey.includes(":chat:");
@@ -1064,6 +1079,26 @@ export class Perception {
     );
   }
 
+  /**
+   * Lines naming them in the huddle they are saying something into: judged at
+   * once, not gathered with the rest of the room, and their next line waits on
+   * the judgment (`hold`). Someone jabbed at mid-sentence stops to take it in.
+   */
+  private namedAloud(agentId: string, items: PendingItem[]): PendingItem[] {
+    const saying = this.speech?.current(agentId)?.sessionKey;
+    if (!saying) return [];
+    const chat = formatSessionHeader(saying);
+    if (!chat.startsWith("chat:huddle:")) return [];
+    const named = namedIn(agentId);
+    return items.filter(
+      (item) =>
+        isChatLine(item) &&
+        item.sender !== agentId &&
+        formatSessionHeader(item.sessionKey) === chat &&
+        named.test(item.text),
+    );
+  }
+
   /** Let attention take someone out of a conversation they stopped following. */
   attachConversations(source: ConversationSource): void {
     this.conversations = source;
@@ -1434,6 +1469,21 @@ export class Perception {
     agentId: string,
     state: PerceptionState,
   ): Promise<PerceptionDelivery | undefined> {
+    // Lifted once this drain is done: a steer it decided is carried into the
+    // speech by then, so the held line never goes out ahead of it.
+    const holds: (() => void)[] = [];
+    try {
+      return await this.drainHeld(agentId, state, holds);
+    } finally {
+      for (const release of holds) release();
+    }
+  }
+
+  private async drainHeld(
+    agentId: string,
+    state: PerceptionState,
+    holds: (() => void)[],
+  ): Promise<PerceptionDelivery | undefined> {
     while (!state.stopped) {
       this.assertCurrent();
       // A paused world is frozen: nothing is judged or handed over until the
@@ -1534,9 +1584,14 @@ export class Perception {
       // are typing into are judged at once, on their own, so they can still
       // stop what they type; the rest keep gathering.
       const midTurn = busy && !queuedReview && !systemAgent;
+      const named = midTurn
+        ? this.namedAloud(agentId, unjudged).filter((item) => !item.foreseen)
+        : [];
       const typedInto = midTurn
         ? this.batch(
-            this.onScreen(agentId, unjudged).filter((item) => !item.foreseen),
+            [...this.onScreen(agentId, unjudged), ...named].filter(
+              (item) => !item.foreseen,
+            ),
           )
         : [];
       const first = midTurn
@@ -1643,14 +1698,25 @@ export class Perception {
                 source: "automatic",
                 note: "reconsidering before speaking",
               }
-            : await this.classify(
-                agentId,
-                state,
-                task,
-                fresh,
-                busy,
-                queuedReview,
-              );
+            : await (() => {
+                if (named.some((item) => fresh.includes(item))) {
+                  const release = this.speech?.hold?.(agentId);
+                  if (release) {
+                    holds.push(release);
+                    this.api?.logger.info(
+                      `Perception ${agentId}: named mid-speech, their next line waits on the judgment`,
+                    );
+                  }
+                }
+                return this.classify(
+                  agentId,
+                  state,
+                  task,
+                  fresh,
+                  busy,
+                  queuedReview,
+                );
+              })();
       this.assertCurrent();
       // Out of a conversation they stopped following before anything else, so
       // what is left is judged on its own. Only a leave that happened counts.

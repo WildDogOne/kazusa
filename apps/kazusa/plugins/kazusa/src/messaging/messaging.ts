@@ -58,6 +58,9 @@ import {
   type SpeechParams,
 } from "./conversations.ts";
 
+/** The longest a speaker waits on a judgment of what was said to them. */
+const HOLD_MAX_MS = 15_000;
+
 export interface GetChatHistoryInput {
   readonly chatId: string;
   readonly userId: string;
@@ -517,6 +520,14 @@ export class Messaging {
    * in another conversation than the one they went to.
    */
   private readonly unheardBy = new Map<string, readonly string[]>();
+  /**
+   * Speakers whose next line waits on a judgment of something said to them
+   * (`hold`): how many holds each has, and who waits for them to lift.
+   */
+  private readonly holds = new Map<
+    string,
+    { count: number; waiters: Set<() => void> }
+  >();
   /**
    * Who each sender saw go just before their send (`deps.justLeft`), read
    * before the `messages` queue: Location reads huddles through it.
@@ -2068,6 +2079,11 @@ export class Messaging {
        */
       let address: typeof target = target;
       for (const { index, text, type, sticker, face } of bubbles) {
+        // Between lines, what was just said to them is taken in first.
+        if (sent.length && live) {
+          await this.heldBack(sender, signal);
+          signal.throwIfAborted();
+        }
         const first = sent[0];
         const to = (where: typeof target): SendMessageParams => ({
           ...where,
@@ -2425,6 +2441,44 @@ export class Messaging {
       said: [...speech.said],
       unsaid: speech.planned.slice(speech.said.length),
     };
+  }
+
+  /**
+   * Hold a speaker's next line until the returned release, or `HOLD_MAX_MS`:
+   * named mid-speech, they wait to take it in before going on. Live, Kei called
+   * Momoi a low-level NPC between her lines and the next went out as if nothing
+   * was said; the judgment came after it.
+   */
+  hold(agentId: string): () => void {
+    const entry = this.holds.get(agentId) ?? { count: 0, waiters: new Set() };
+    entry.count += 1;
+    this.holds.set(agentId, entry);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      entry.count -= 1;
+      if (entry.count > 0) return;
+      this.holds.delete(agentId);
+      for (const wake of entry.waiters) wake();
+    };
+  }
+
+  /** Until no hold is on the speaker, the cap passes, or the speech stops. */
+  private async heldBack(agentId: string, signal: AbortSignal): Promise<void> {
+    const entry = this.holds.get(agentId);
+    if (!entry || signal.aborted) return;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", done);
+        entry.waiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, HOLD_MAX_MS);
+      signal.addEventListener("abort", done, { once: true });
+      entry.waiters.add(done);
+    });
   }
 
   /** Whether another participant currently has an active typing indicator here. */

@@ -1956,6 +1956,57 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       expect(judgedIds(h)).toEqual([["a"]]);
     });
 
+    it("judges at once a line naming them in the huddle they speak into, and holds their next line on it", async () => {
+      const h = setup({ midTurnGatherMs: 10_000 });
+      const room = "agent:alice:chat:huddle:k3x9p2m0qa";
+      const release = vi.fn();
+      const hold = vi.fn(() => release);
+      h.router.attachSpeech({
+        current: () => ({
+          sessionKey: room,
+          medium: "speaking",
+          said: ["Who cares about collisions?!"],
+          unsaid: ["Being a mascot is high-tier!"],
+        }),
+        interrupt: () => false,
+        hold,
+      });
+      await h.router.started("alice", "run-1");
+      // Held while the judgment runs, not after.
+      let heldWhileJudged = false;
+      h.evaluateDecision.mockImplementation(() => {
+        heldWhileJudged =
+          hold.mock.calls.length === 1 && release.mock.calls.length === 0;
+        return Promise.resolve({
+          status: "ok",
+          result: {
+            answers: {
+              attention_allocation: { type: "choice", choice: "QUEUE_NEXT" },
+            },
+          },
+        });
+      });
+      const said = (id: string, text: string) => ({
+        ...heardAt(id, NOW),
+        sessionKey: room,
+        text,
+      });
+      // Talk in the room that doesn't name her gathers as before.
+      await h.router.receive("alice", said("a", "Pass the snacks."));
+      expect(judgedIds(h)).toEqual([]);
+      expect(hold).not.toHaveBeenCalled();
+      await h.router.receive(
+        "alice",
+        said("b", "Look at Alice, a flickering pixel."),
+      );
+      expect(judgedIds(h)).toEqual([["b"]]);
+      expect(heldWhileJudged).toBe(true);
+      expect(release).toHaveBeenCalledOnce();
+      // A word that only contains her name is not her name.
+      await h.router.receive("alice", said("c", "Malice is a strong word."));
+      expect(judgedIds(h)).toEqual([["b"]]);
+    });
+
     it("judges the chat they type into at once, alone, and lets the rest gather", async () => {
       const h = setup({ midTurnGatherMs: 10_000, maxBatchSize: 2 });
       h.router.attachSpeech({

@@ -232,6 +232,8 @@ export interface SpeechHandoff {
 export interface SpeechSource {
   readonly current: (agentId: string) => CurrentSpeech | undefined;
   readonly interrupt: (agentId: string, handoff?: SpeechHandoff) => boolean;
+  /** Hold the speaker's next line until the returned release (capped). */
+  readonly hold?: (agentId: string) => () => void;
   /** Whether another participant currently has an active typing indicator here. */
   readonly peerTyping?: (agentId: string, sessionKey: string) => boolean;
 }

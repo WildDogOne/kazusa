@@ -1584,6 +1584,44 @@ describe("paced speech", () => {
     expect(h.messaging.currentSpeech("alice")).toBeUndefined();
   });
 
+  it("holds the next bubble while what was said to them is judged, then goes on or stops", async () => {
+    const h = setup();
+    h.setSpeed(1_000_000);
+    // Named between lines: the next waits for the judgment.
+    const release = h.messaging.hold("alice");
+    const pending = h.messaging.speak(
+      "alice",
+      "ALICE",
+      speech(["Wait...", "I told you not to go!"]),
+    );
+    await vi.waitFor(() => expect(texts(h.retained)).toEqual(["Wait..."]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(texts(h.retained)).toEqual(["Wait..."]);
+    // Nothing worth stopping for: on with what they were saying.
+    release();
+    release();
+    expect(await pending).toMatchObject({
+      status: "delivered",
+      said: ["Wait...", "I told you not to go!"],
+    });
+
+    // A steer while held: the rest is never said.
+    const again = h.messaging.hold("alice");
+    const stopped = h.messaging.speak(
+      "alice",
+      "ALICE",
+      speech(["Fine.", "Have it your way."], "speech-2"),
+    );
+    await vi.waitFor(() => expect(texts(h.retained).at(-1)).toBe("Fine."));
+    expect(h.messaging.interrupt("alice")).toBe(true);
+    expect(await stopped).toMatchObject({
+      status: "interrupted",
+      said: ["Fine."],
+      unsaid: ["Have it your way."],
+    });
+    again();
+  });
+
   it("stops at an interrupt and never records the unsaid bubbles", async () => {
     const h = setup();
     h.setSpeed(0.000_001); // Each typing interval would take days of wall time.
