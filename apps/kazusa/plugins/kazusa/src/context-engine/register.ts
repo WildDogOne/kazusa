@@ -43,6 +43,7 @@ import type { Player } from "../player.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import { formatCompany, type Company } from "../messaging/company.ts";
 import { openQuestions } from "./questions.ts";
+import { habitsOf } from "./habits.ts";
 
 interface ContextEngineDeps {
   readonly pageName?: (id: string) => string | undefined;
@@ -449,6 +450,10 @@ function createContextEngine(
           chats: about,
           now,
         });
+    // A habit in how they talk where this turn is: told, so they vary it.
+    const habits = consoleTurn
+      ? []
+      : habitsOf({ lines: fetched, self, chats: about });
     // A person who has said nothing for a while where they talk: told, so
     // they stop asking them again and again (`QUIET_MS`).
     const quietPeople = consoleTurn
@@ -594,6 +599,7 @@ function createContextEngine(
       ...(noted.length ? { notes: noted } : {}),
       ...(asked.length ? { asked } : {}),
       ...(quietPeople.length ? { quiet: quietPeople } : {}),
+      ...(habits.length ? { habits } : {}),
       onYourMind: recollection?.onYourMind,
       episodes: recollection?.episodes,
       roster: recollection?.roster,

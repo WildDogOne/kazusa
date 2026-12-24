@@ -1,3 +1,4 @@
+import type { Habit } from "./habits.ts";
 import type { OpenQuestion } from "./questions.ts";
 
 /** Someone a person plays who has said nothing where they talk for a while. */
@@ -145,6 +146,8 @@ export async function prepareContext(params: {
   readonly asked?: readonly OpenQuestion[];
   /** People who have said nothing where they talk for a while. */
   readonly quiet?: readonly QuietPerson[];
+  /** Habits in how they talk lately (`habitsOf`). */
+  readonly habits?: readonly Habit[];
   /**
    * The notes they ended their turns on in the current activity, oldest first
    * (`taskman/notes.ts`).
@@ -243,6 +246,8 @@ export async function prepareContext(params: {
       "with-you-in-person",
       "asked",
       "quiet",
+      "habit-opens",
+      "habit-ends",
       "noted",
       "noted-row",
       "noted-row-same",
@@ -564,6 +569,35 @@ export async function prepareContext(params: {
     : undefined;
   const quietTokens = quiet ? estimateTokens(quiet) : 0;
 
+  // Right before the turn too: a habit in how they talk, so this line breaks
+  // it (`habitsOf`).
+  const habitText = (params.habits ?? [])
+    .flatMap((habit) => {
+      const section = `habit-${habit.kind}`;
+      if (!templates.get(section)) return [];
+      return [
+        deliveries(
+          section,
+          habit.kind === "opens"
+            ? {
+                word: habit.word,
+                count: String(habit.count),
+                of: String(habit.of),
+              }
+            : {
+                symbols: habit.symbols.join(" "),
+                count: String(habit.count),
+                of: String(habit.of),
+              },
+        ),
+      ];
+    })
+    .join("\n\n");
+  const habits: Message | undefined = habitText
+    ? { role: "user", content: habitText, timestamp: params.simTime }
+    : undefined;
+  const habitTokens = habits ? estimateTokens(habits) : 0;
+
   const memoryTokens = memory ? estimateTokens(memory) : 0;
   const inboxTokens = inbox ? estimateTokens(inbox) : 0;
   const situationTokens = estimateTokens(situation);
@@ -625,6 +659,8 @@ export async function prepareContext(params: {
     if (shownAsked) remaining -= askedTokens;
     const shownQuiet = quiet && quietTokens <= remaining ? quiet : undefined;
     if (shownQuiet) remaining -= quietTokens;
+    const shownHabits = habits && habitTokens <= remaining ? habits : undefined;
+    if (shownHabits) remaining -= habitTokens;
     // The other chats, the tail and the activities share what is left, in
     // that order; any of them can be left out.
     const shownInbox = inbox && inboxTokens <= remaining ? inbox : undefined;
@@ -687,6 +723,7 @@ export async function prepareContext(params: {
       ...(shownAnchor ? [shownAnchor] : []),
       ...(shownAsked ? [shownAsked] : []),
       ...(shownQuiet ? [shownQuiet] : []),
+      ...(shownHabits ? [shownHabits] : []),
       ...turn,
     ];
     return {
@@ -709,6 +746,7 @@ export async function prepareContext(params: {
         voice: shownAnchor ? anchorTokens : 0,
         ...(shownAsked ? { asked: askedTokens } : {}),
         ...(shownQuiet ? { quiet: quietTokens } : {}),
+        ...(shownHabits ? { habits: habitTokens } : {}),
         turn: turnTokens,
       },
     };

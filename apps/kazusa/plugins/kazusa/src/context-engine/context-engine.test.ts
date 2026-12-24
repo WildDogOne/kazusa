@@ -920,6 +920,25 @@ describe("Context assembly", () => {
     expect(contentOf(none.messages, "hasn't said anything here")).toBe("");
   });
 
+  it("tells a habit in how they talk, right before the turn", async () => {
+    // Live: Plana opened 12 of 14 lines with "Query.", Arona ended every
+    // bubble on ✧, ♩ or ✨ (2026-12-24).
+    const result = await assemble({
+      habits: [
+        { kind: "opens", word: "Query.", count: 5, of: 6 },
+        { kind: "ends", symbols: ["✧", "♩"], count: 7, of: 8 },
+      ],
+    });
+    expect(contentOf(result.messages, "People notice a habit")).toContain(
+      '5 of your last 6 lines here began with "Query."',
+    );
+    expect(contentOf(result.messages, "People notice a habit")).toContain(
+      "7 of your last 8 lines here ended on ✧ ♩.",
+    );
+    const none = await assemble({});
+    expect(contentOf(none.messages, "People notice a habit")).toBe("");
+  });
+
   it("tells an activity set before a talk in person as older than the talk", async () => {
     const task = {
       id: "t1",

@@ -69,6 +69,16 @@ now, before anything else. Then go on as you like.
 listening. Don't keep asking them for things or waiting on their answer: talk
 with the others, or let the conversation rest. If they speak again, answer them.
 
+## habit-opens
+
+{count} of your last {of} lines here began with "{word}". People notice a habit
+like that: start this one another way, or not with it at all.
+
+## habit-ends
+
+{count} of your last {of} lines here ended on {symbols}. People notice a habit
+like that: leave it off this time, and most times.
+
 ## noted
 
 What you noted:
