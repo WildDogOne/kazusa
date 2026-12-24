@@ -562,6 +562,12 @@
             "default": 15,
             "description": "Lines, each a bubble (said or done), one speak or send_message may carry."
           },
+          "speechCheck": {
+            "type": "string",
+            "enum": ["off", "log"],
+            "default": "log",
+            "description": "A second look at what characters say, against the conversation before it, with the world's decision model when it is a chat model. log: its flags go to the log, nothing changes."
+          },
           "rates": {
             "type": "object",
             "additionalProperties": false,

@@ -81,6 +81,12 @@ const MESSAGING_CONFIG = z.strictObject({
    */
   maxBubbles: z.number().int().min(1).max(32).default(15),
   /**
+   * A second look at what characters say, against the conversation before it
+   * (`speech-check.ts`): "log" writes its flags to the log and changes
+   * nothing.
+   */
+  speechCheck: z.enum(["off", "log"]).default("log"),
+  /**
    * What each writing system's characters take per second, typed into a chat or
    * said face to face.
    */
@@ -209,6 +215,7 @@ async function rosterAgent(
  */
 import type { CharacterStatus } from "@kazusa/client";
 import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
+import type { SpeechCheck } from "./speech-check.ts";
 
 export function registerMessaging(
   api: OpenClawPluginApi,
@@ -245,6 +252,8 @@ export function registerMessaging(
     readonly wayOf?: MessagingDeps["wayOf"];
     /** Who someone saw go just now, for a line that comes too late. */
     readonly justLeft?: MessagingDeps["justLeft"];
+    /** Checks what characters said, after the fact (`speech-check.ts`). */
+    readonly speechCheck?: SpeechCheck;
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
     readonly release?: AbortSignal;
     /**
@@ -324,6 +333,38 @@ export function registerMessaging(
     api.pluginConfig?.messaging ?? {},
   );
   const text = pluginSkillText(api);
+  /**
+   * What a character just said, checked against the conversation before it, in
+   * the background: log only, nothing waits on it.
+   */
+  const checkSaid = (
+    agentId: string,
+    senderName: string,
+    startedAt: number,
+    result: SpeechResult,
+  ) => {
+    const check =
+      messagingConfig.speechCheck === "log" ? deps.speechCheck : undefined;
+    if (!check || !result.said.length) return;
+    const ids = new Set(result.messageIds);
+    void (async () => {
+      const lines = await messaging.recentLines(
+        agentId,
+        [result.sessionKey],
+        deps.clock.time(),
+      );
+      await check({
+        speaker: { id: agentId, name: senderName },
+        chat: chatAddress(result.sessionKey),
+        before: lines.filter(
+          (line) => !ids.has(line.id) && line.timestamp <= startedAt,
+        ),
+        said: result.said,
+      });
+    })().catch((error: unknown) => {
+      api.logger.warn(`Speech check ${agentId}: ${String(error)}`);
+    });
+  };
   /** A chat opened with `list_chats`, as its reader sees it. */
   const readChatText = (
     opened: OpenedChat | undefined,
@@ -857,7 +898,7 @@ export function registerMessaging(
                 console,
                 signal,
               );
-              if (!console)
+              if (!console) {
                 repeats.note(
                   agentId,
                   fresh
@@ -866,6 +907,8 @@ export function registerMessaging(
                     .filter((line): line is string => line !== undefined),
                   now,
                 );
+                checkSaid(agentId, senderName, now, result);
+              }
               return replied(result);
             },
           },
@@ -1018,6 +1061,7 @@ export function registerMessaging(
                   .slice(0, result.said.length),
                 now,
               );
+              if (!console) checkSaid(agentId, senderName, now, result);
               return replied(result);
             },
           },

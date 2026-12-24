@@ -31,7 +31,10 @@ import { createJevProvider, gatewayJevDeps } from "./decisions/jev.ts";
 import {
   createSwitchingDecisionProvider,
   gatewayLlmDecisionDeps,
+  isLlmDecision,
+  llmDecisionModel,
 } from "./decisions/llm.ts";
+import { createSpeechCheck } from "./messaging/speech-check.ts";
 import {
   createDecisionUsage,
   type DecisionUsageBucket,
@@ -529,6 +532,19 @@ export default definePluginEntry({
     const messaging = registerMessaging(api, {
       clock,
       perception,
+      // With the world's decision model, when it is a chat model; with Jev,
+      // none (`speech-check.ts`).
+      speechCheck: createSpeechCheck({
+        complete: gatewayLlmDecisionDeps(api).complete,
+        model: async () => {
+          const decision = (await modelSelection(api).read()).decision;
+          return isLlmDecision(decision)
+            ? llmDecisionModel(decision)
+            : undefined;
+        },
+        info: (message) => api.logger.info(message),
+        warn: (message) => api.logger.warn(message),
+      }),
       placeOf: location.placeOf,
       wayOf: location.wayOf,
       justLeft: async (id) => {

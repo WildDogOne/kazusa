@@ -48,6 +48,7 @@ async function setup(
       | "appendLedger"
       | "wearing"
       | "redescribe"
+      | "speechCheck"
     >
   > = {},
 ) {
@@ -698,6 +699,37 @@ describe("send_message SDK integration", () => {
         text: "I grab a handful of crackers and toss one up.",
       }),
     ).rejects.toThrow("You said exactly that a moment ago");
+  });
+
+  it("has what was said checked against what came before, after it is said", async () => {
+    const speechCheck = vi.fn(async () => {});
+    const h = await setup(
+      {},
+      {
+        placeOf: async () => ({ placeId: "club", title: "Club" }),
+        speechCheck,
+      },
+    );
+    await h.executeTool("speak", { to: ["bob"], text: "Bob! You're back!" });
+    await h.executeTool("speak", { text: "Did you bring the cake?" });
+    await vi.waitFor(() => expect(speechCheck).toHaveBeenCalledTimes(2));
+    expect(speechCheck).toHaveBeenLastCalledWith({
+      speaker: { id: "alice", name: expect.any(String) },
+      chat: expect.stringMatching(/^chat:huddle:/),
+      before: [expect.objectContaining({ text: "Bob! You're back!" })],
+      said: ["Did you bring the cake?"],
+    });
+    // Off: nothing is checked.
+    const off = vi.fn(async () => {});
+    const quiet = await setup(
+      { messaging: { speechCheck: "off" } },
+      {
+        placeOf: async () => ({ placeId: "club", title: "Club" }),
+        speechCheck: off,
+      },
+    );
+    await quiet.executeTool("speak", { to: ["bob"], text: "Hi." });
+    expect(off).not.toHaveBeenCalled();
   });
 
   it("holds a line still unanswered on a turn the clock alone woke", async () => {
