@@ -385,6 +385,13 @@ export default definePluginEntry({
       // The night a run went over ends with it (`memory/sleep.ts`).
       onRunStarted: memory.sleep.runStarted,
       onRunEnded: memory.sleep.runEnded,
+      leftOnRead: async (agentId, sessionKeys) =>
+        (await messagingRef.current?.leftOnRead(
+          systemConsole.speaksAs(agentId),
+          sessionKeys,
+          (id) => stage.isPlayed(id),
+          clock.time(),
+        )) ?? [],
       confirm: location.confirm,
       // The console is outside the world: never offstage.
       onstage: async (agentId) =>

@@ -174,6 +174,16 @@ export interface SpeechResult {
 const RECENT_LINES = 300;
 
 /** One line of a chat, as a participant took it in. */
+/** A direct chat whose person wrote last (`Messaging.leftOnRead`). */
+export interface UnansweredChat {
+  readonly sessionKey: string;
+  readonly peer: string;
+  readonly peerName: string;
+  /** Their last line's id: one reminder per line. */
+  readonly lastId: string;
+  readonly lines: readonly string[];
+}
+
 export interface ChatLine {
   readonly id: string;
   readonly sessionKey: string;
@@ -2723,6 +2733,46 @@ export class Messaging {
       (a, b) =>
         a.timestamp - b.timestamp || a.sessionKey.localeCompare(b.sessionKey),
     );
+  }
+
+  /**
+   * Direct chats among `sessionKeys` where a person (`played`, or a user) wrote
+   * last, and the character read it: what a turn that saw it left on read. The
+   * lines are theirs since the character's own last one there.
+   */
+  async leftOnRead(
+    agentId: string,
+    sessionKeys: readonly string[],
+    played: (id: string) => Promise<boolean>,
+    now: number,
+  ): Promise<UnansweredChat[]> {
+    const found: UnansweredChat[] = [];
+    for (const sessionKey of new Set(sessionKeys)) {
+      let peer: string;
+      try {
+        const parsed = parseChatSession(sessionKey);
+        if (parsed.kind !== "direct") continue;
+        peer = parsed.peerOrGroupId;
+      } catch {
+        continue;
+      }
+      if (!isUser(peer) && !(await played(peer))) continue;
+      const lines = await this.recentLines(agentId, [sessionKey], now);
+      const own = lines.findLastIndex((line) => line.sender === agentId);
+      const theirs = lines
+        .slice(own + 1)
+        .filter((line) => line.sender === peer);
+      const last = theirs.at(-1);
+      if (!last || lines.at(-1) !== last) continue;
+      found.push({
+        sessionKey,
+        peer,
+        peerName: last.senderName,
+        lastId: last.id,
+        lines: theirs.map((line) => line.text),
+      });
+    }
+    return found;
   }
 
   /**

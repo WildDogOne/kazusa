@@ -2378,6 +2378,44 @@ describe("chats awaiting a reply", () => {
     });
   });
 
+  it("finds a person's direct lines read and left without an answer", async () => {
+    const h = setup();
+    const first = await h.send();
+    h.setNow(NOW + 60_000);
+    const second = await h.send({
+      requestId: "second",
+      sessionKey: "chat:direct:bob",
+      text: "Still there?",
+    });
+    const played = async (id: string) => id === "alice";
+    // Unread: nothing was left on read yet.
+    expect(
+      await h.messaging.leftOnRead("bob", [bobsChat], played, NOW + 60_000),
+    ).toEqual([]);
+    await read(h, "bob", bobsChat, second.messageId);
+    expect(
+      await h.messaging.leftOnRead("bob", [bobsChat], played, NOW + 60_000),
+    ).toEqual([
+      {
+        sessionKey: bobsChat,
+        peer: "alice",
+        peerName: "ALICE",
+        lastId: second.messageId,
+        lines: ["Hello", "Still there?"],
+      },
+    ]);
+    // A character writing is no one waiting on an answer from a person.
+    expect(
+      await h.messaging.leftOnRead(
+        "bob",
+        [bobsChat],
+        async () => false,
+        NOW + 60_000,
+      ),
+    ).toEqual([]);
+    expect(first.messageId).toBeTruthy();
+  });
+
   it("gives back the lines they took in, leaving out the unread and the turn's own", async () => {
     const h = setup();
     const first = await h.send();

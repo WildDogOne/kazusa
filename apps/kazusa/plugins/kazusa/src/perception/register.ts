@@ -41,6 +41,7 @@ import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/
 import { inlineKeyId, type AuthStoreView } from "../providers/pause.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
 import { forgetUnsaid, takeUnsaid } from "./unsaid.ts";
+import { remindOnce, unansweredPrompt, type LeftOnRead } from "./unanswered.ts";
 import {
   contextSettings,
   contextSettingsBase,
@@ -133,6 +134,14 @@ export function registerPerception(
     readonly onRunStarted?: (agentId: string) => void;
     /** A brain run of theirs is over, however it went. */
     readonly onRunEnded?: (agentId: string) => Promise<void>;
+    /**
+     * Direct chats among a finished turn's where a person wrote last
+     * (Messaging): handed back once (`unanswered.ts`).
+     */
+    readonly leftOnRead?: (
+      agentId: string,
+      sessionKeys: readonly string[],
+    ) => Promise<readonly LeftOnRead[]>;
   },
 ): Perception {
   const lifetime = new AbortController();
@@ -478,6 +487,13 @@ export function registerPerception(
         }
       } else {
         endBrainRun(event.runId);
+        // What the turn was handed, read before `ended` forgets it.
+        const turnChats = deps.leftOnRead
+          ? await perception
+              .runInput(owner.agentId)
+              .then((input) => input.sessionKeys)
+              .catch(() => [] as readonly string[])
+          : [];
         try {
           await perception.ended(
             owner.agentId,
@@ -543,6 +559,32 @@ export function registerPerception(
             api.logger.warn(`Perception: continue_work failed: ${String(err)}`);
           }
         }
+        // A person's DM the turn saw and left without a word: once more.
+        if (!failed && !stoppedOnPurpose && turnChats.length && deps.leftOnRead)
+          try {
+            for (const chat of await deps.leftOnRead(
+              owner.agentId,
+              turnChats,
+            )) {
+              if (!remindOnce(owner.agentId, chat)) continue;
+              api.logger.info(
+                `Perception ${owner.agentId}: ${chat.peer}'s direct message left unanswered, handed back`,
+              );
+              await perception.receive(owner.agentId, {
+                id: `unanswered:${chat.sessionKey}:${chat.lastId}`,
+                sessionKey: `agent:${owner.agentId}:tasks`,
+                sender: "kazusa:messaging",
+                text: unansweredPrompt(chat),
+                idle: true,
+                resume: true,
+                timestamp: deps.clock.time(),
+              });
+            }
+          } catch (err: unknown) {
+            api.logger.warn(
+              `Perception: unanswered message not handed back: ${String(err)}`,
+            );
+          }
         // They wrote out what to say and never said it: one turn to say it.
         // A run that failed or was stopped has nothing to hand back.
         if (failed || stoppedOnPurpose) forgetUnsaid(owner.agentId);
