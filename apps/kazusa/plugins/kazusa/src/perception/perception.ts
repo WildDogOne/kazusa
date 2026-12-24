@@ -125,6 +125,37 @@ const isChatLine = (item: Stimulus): boolean =>
   !item.deadline && !item.idle && item.sessionKey.includes(":chat:");
 
 /**
+ * Called by name, they at least look up: a line from someone else that names
+ * them is never let pass in silence, nor the conversation left over it. The
+ * model's IGNORE becomes a reaction (idle) or an answer after the turn (busy);
+ * everything else stays its call. Live: Gemma 4 let Plana drift out of a long
+ * talk while Arona and Sensei called her by name three times (2026-12-24).
+ */
+export function answerName(
+  agentId: string,
+  items: readonly PendingItem[],
+  busy: boolean,
+  decision: AttentionDecision & DecisionTrace,
+): AttentionDecision & DecisionTrace {
+  if (decision.source !== "model") return decision;
+  const named = namedIn(agentId);
+  if (
+    !items.some(
+      (item) =>
+        isChatLine(item) && item.sender !== agentId && named.test(item.text),
+    )
+  )
+    return decision;
+  const { tunedOut: _left, ...kept } = decision;
+  if (decision.action !== "IGNORE") return kept;
+  return {
+    ...kept,
+    action: busy ? "QUEUE_NEXT" : "STEER",
+    note: "called by name, not let pass",
+  };
+}
+
+/**
  * A line whose fate the player would want to know: a text, or what the player
  * said in person. Others' talk in person is mostly overheard, and not caught.
  */
@@ -1706,7 +1737,7 @@ export class Perception {
         }
         return this.reserve(agentId, state, waiting, "followup");
       }
-      const decision: AttentionDecision & DecisionTrace =
+      const classified: AttentionDecision & DecisionTrace =
         systemAgent ||
         (!busy && fresh.every((item) => item.deadline || item.idle))
           ? { action: "STEER", delayMs: 0, source: "automatic" }
@@ -1737,6 +1768,7 @@ export class Perception {
                 );
               })();
       this.assertCurrent();
+      const decision = answerName(agentId, fresh, busy, classified);
       // Out of a conversation they stopped following before anything else, so
       // what is left is judged on its own. Only a leave that happened counts.
       const { tunedOut, ...judged } = decision;

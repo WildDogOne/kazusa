@@ -674,6 +674,43 @@ describe("Tuning out", () => {
     expect(tuneOut).toHaveBeenCalledOnce();
   });
 
+  it("never lets a line calling them by name pass, nor leaves over it", async () => {
+    // Live: Gemma 4 let Plana drift out of a long talk while Arona and Sensei
+    // called her by name three times (2026-12-24).
+    const h = setup({ assembleDecisionContext: asking });
+    const tuneOut = vi.fn(async () => true);
+    h.router.attachConversations({ tuneOut });
+    h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
+    await h.router.receive("alice", {
+      ...line("lunch-1"),
+      text: "Alice, did you hear that?",
+    });
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+    expect(h.deliveries[0].ids).toEqual(["lunch-1"]);
+    expect(tuneOut).not.toHaveBeenCalled();
+    expect(h.judged[0]).toMatchObject({
+      action: "STEER",
+      choice: "IGNORE",
+      note: "called by name, not let pass",
+    });
+    expect(h.judged[0]).not.toHaveProperty("tunedOut");
+  });
+
+  it("still lets them drift off from talk that only has a name like theirs", async () => {
+    const h = setup({ assembleDecisionContext: asking });
+    const tuneOut = vi.fn(async () => true);
+    h.router.attachConversations({ tuneOut });
+    h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
+    await h.router.receive("alice", {
+      ...line("lunch-1"),
+      text: "Malice is a strong word.",
+    });
+    await vi.waitFor(() =>
+      expect(tuneOut).toHaveBeenCalledWith("alice", "chat:huddle:lunch"),
+    );
+    expect(h.deliveries).toEqual([]);
+  });
+
   it("drops lines from there still waiting, not only those just judged", async () => {
     // A line approved earlier, waiting for the next turn, would otherwise wake
     // them for a conversation they had already left.
