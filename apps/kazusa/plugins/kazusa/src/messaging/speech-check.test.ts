@@ -39,6 +39,26 @@ describe("speech check", () => {
     );
   });
 
+  it("names who is present, quiet ones too, before the conversation", () => {
+    expect(
+      checkPrompt({
+        speaker,
+        present: [
+          { id: "arona", name: "ARONA" },
+          { id: "user:sensei", name: "Sensei" },
+        ],
+        before: [],
+        said: ["Query."],
+      })
+        .split("\n")
+        .slice(0, 3),
+    ).toEqual([
+      "PRESENT besides Plana: ARONA (arona), Sensei (user:sensei)",
+      "",
+      "CONVERSATION BEFORE (oldest first):",
+    ]);
+  });
+
   it("reads the flags out of an answer, and nothing out of prose", () => {
     expect(
       readFlags(

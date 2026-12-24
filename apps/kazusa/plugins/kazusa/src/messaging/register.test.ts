@@ -716,6 +716,7 @@ describe("send_message SDK integration", () => {
     expect(speechCheck).toHaveBeenLastCalledWith({
       speaker: { id: "alice", name: expect.any(String) },
       chat: expect.stringMatching(/^chat:huddle:/),
+      present: [{ id: "bob", name: expect.any(String) }],
       before: [expect.objectContaining({ text: "Bob! You're back!" })],
       said: ["Did you bring the cake?"],
     });

@@ -50,6 +50,7 @@ import {
   CREATE_GROUP,
   LIST_CHATS,
   chatAddress,
+  conversationId,
   MANAGE_CHAT,
   heardAs,
   lines,
@@ -357,9 +358,21 @@ export function registerMessaging(
           [result.sessionKey],
           deps.clock.time(),
         );
+        const members = await messaging.membersOf(
+          conversationId(agentId, result.sessionKey),
+        );
+        const present = await Promise.all(
+          members
+            .filter((id) => id !== agentId)
+            .map(async (id) => ({
+              id,
+              name: await personName(api, id, getConfig()),
+            })),
+        );
         await check({
           speaker: { id: agentId, name: senderName },
           chat: chatAddress(result.sessionKey),
+          present,
           before: lines.filter(
             (line) => !ids.has(line.id) && line.timestamp <= startedAt,
           ),
