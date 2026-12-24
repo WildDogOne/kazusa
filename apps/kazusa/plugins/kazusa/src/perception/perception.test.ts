@@ -779,6 +779,35 @@ describe("Tuning out", () => {
     });
   });
 
+  it("does not drift out right after speaking there", async () => {
+    // Live: Plana left 4 seconds after her own line, on an action of Arona's
+    // that didn't name her (2026-12-24).
+    const justSpoke = vi.fn(
+      async (id: string, params: DecisionContextRequest) => {
+        const batch = await asking(id, params);
+        const state = batch.state as { quietIn?: object };
+        return state.quietIn
+          ? {
+              ...batch,
+              state: {
+                ...state,
+                quietIn: { ...state.quietIn, quietMinutes: 0 },
+              },
+            }
+          : batch;
+      },
+    );
+    const h = setup({ assembleDecisionContext: justSpoke });
+    const tuneOut = vi.fn(async () => true);
+    h.router.attachConversations({ tuneOut });
+    h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
+    await h.router.receive("alice", line("lunch-1"));
+    await vi.waitFor(() => expect(h.judged).toHaveLength(1));
+    expect(tuneOut).not.toHaveBeenCalled();
+    expect(h.judged[0]).toMatchObject({ action: "IGNORE" });
+    expect(h.judged[0]).not.toHaveProperty("tunedOut");
+  });
+
   it("drops lines from there still waiting, not only those just judged", async () => {
     // A line approved earlier, waiting for the next turn, would otherwise wake
     // them for a conversation they had already left.

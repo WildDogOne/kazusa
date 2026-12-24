@@ -2185,6 +2185,8 @@ export class Perception {
       let quietIn: string | undefined;
       /** How long they have been in it, in sim minutes, when known. */
       let minutesIn: number | undefined;
+      /** How long they have said nothing there, in sim minutes, when known. */
+      let quietMinutes: number | undefined;
       const work = async (): Promise<DecisionOutcome> => {
         const speech = busy ? this.speech?.current(agentId) : undefined;
         const batch = await assemble(agentId, {
@@ -2223,6 +2225,9 @@ export class Perception {
         const asked = (batch.state as { quietIn?: { minutesIn?: unknown } })
           .quietIn?.minutesIn;
         minutesIn = typeof asked === "number" ? asked : undefined;
+        const quiet = (batch.state as { quietIn?: { quietMinutes?: unknown } })
+          .quietIn?.quietMinutes;
+        quietMinutes = typeof quiet === "number" ? quiet : undefined;
         const latency = batch.questions.response_latency;
         if (latency?.type === "score") {
           const parsed = LATENCY_ANCHORS.safeParse(latency.criteria);
@@ -2299,9 +2304,16 @@ export class Perception {
           talkedOut: true,
           note: "talked long enough among characters",
         };
+      // Just spoken there (or just joined), they are still in it: drifting
+      // out comes after falling quiet. Live: Plana left 4 seconds after her
+      // own line, on an action of Arona's that didn't name her (2026-12-24).
+      const justSpoke =
+        quietMinutes !== undefined &&
+        quietMinutes < this.config.driftAfterQuietMinutes;
       return quietIn &&
         following?.type === "choice" &&
         following.choice === "TUNED_OUT" &&
+        !justSpoke &&
         !(wholly && result.action === "STEER")
         ? { ...result, tunedOut: quietIn }
         : result;

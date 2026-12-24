@@ -57,6 +57,12 @@ export const PERCEPTION_CONFIG = z.object({
     .min(0)
     .max(24 * 60)
     .default(30),
+  /**
+   * Sim minutes after their own last line in a conversation in person (or their
+   * joining it) before the model may have them drift out: people drift out
+   * after falling quiet, not mid-exchange. 0 any time.
+   */
+  driftAfterQuietMinutes: z.number().int().min(0).max(60).default(3),
   maxBatchSize: z.number().int().min(1).max(100).default(16),
   maxBatchChars: z.number().int().min(32_000).max(256_000).default(48_000),
   /** Up to a minute, the decision runtime's own limit (`decisions/direct.ts`). */

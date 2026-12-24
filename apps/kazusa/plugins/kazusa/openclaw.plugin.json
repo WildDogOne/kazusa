@@ -85,6 +85,13 @@
             "minimum": 0,
             "maximum": 60000
           },
+          "driftAfterQuietMinutes": {
+            "description": "Sim minutes after their own last line in a conversation in person before they may drift out of it. 0 any time.",
+            "default": 3,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          },
           "longTalkMinutes": {
             "description": "Minutes in a conversation with only characters in it after which they leave it, whatever the model says. 0 never.",
             "default": 30,
