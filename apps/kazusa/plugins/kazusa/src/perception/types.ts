@@ -58,6 +58,17 @@ export const PERCEPTION_CONFIG = z.object({
     .max(24 * 60)
     .default(30),
   /**
+   * Sim minutes someone talked out of a conversation among characters
+   * (`longTalkMinutes`) leaves what those characters say in person unheard,
+   * unless a person speaks. 0: they can be drawn straight back in.
+   */
+  talkedOutRestMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .default(30),
+  /**
    * Sim minutes after their own last line in a conversation in person (or their
    * joining it) before the model may have them drift out: people drift out
    * after falling quiet, not mid-exchange. 0 any time.
@@ -265,9 +276,12 @@ export interface ConversationSource {
   /**
    * Stop following a conversation in person: out of it, without a word in a
    * group, turning away in the open from one other. Whether they left (not when
-   * no longer in it).
+   * no longer in it). Left: the others who were in it.
    */
-  readonly tuneOut: (agentId: string, conversation: string) => Promise<boolean>;
+  readonly tuneOut: (
+    agentId: string,
+    conversation: string,
+  ) => Promise<false | readonly string[]>;
 }
 
 /**

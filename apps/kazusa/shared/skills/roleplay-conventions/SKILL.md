@@ -34,6 +34,10 @@ Telling someone who isn't with you is a `send_message` to them (or to a group
 they are in). Saying or acting out that you sent, texted or messaged someone
 sends nothing: they never get it.
 
+When you arrange to meet, or say where you are, name the place the way you
+know it ("Kousagi Station", not "the station"): there may be more than one,
+and the others can't see where you are.
+
 End with `NO_REPLY` by default. Only leave a note to yourself when something
 changed that matters for what you are doing now: one plain line of fact, with no
 dialogue or tags.

@@ -10,6 +10,38 @@ import {
 } from "./repeats.ts";
 
 describe("repeats", () => {
+  it("holds a line said again with an address or a mention more", () => {
+    const repeats = createRepeats();
+    repeats.note(
+      "hina",
+      ["I'm eating. I just... wasn't hungry the moment I sat down."],
+      0,
+    );
+    repeats.note(
+      "serika",
+      ["@Nonomi-senpai Stop acting like we're some special ops team!"],
+      0,
+    );
+    expect(
+      repeats.repeated(
+        "hina",
+        "It's fine, Chinatsu. I'm eating. I just... wasn't hungry the moment I sat down.",
+        120_000,
+      ),
+    ).toBe(true);
+    expect(
+      repeats.repeated(
+        "serika",
+        "@Nonomi-senpai @Ayane Stop acting like we're some special ops team!",
+        480_000,
+      ),
+    ).toBe(true);
+    // Sharing a few words is no repeat.
+    expect(
+      repeats.repeated("hina", "I'm eating. Leave it, Iori.", 120_000),
+    ).toBe(false);
+  });
+
   const momoi =
     "Calculus? Boring! Where's the combo meter? Where's the boss fight?!";
 

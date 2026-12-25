@@ -631,7 +631,7 @@ describe("Tuning out", () => {
 
   it("leaves a conversation they stopped following, and never hears what was said there", async () => {
     const h = setup({ assembleDecisionContext: asking });
-    const tuneOut = vi.fn(async () => true);
+    const tuneOut = vi.fn(async () => ["bob"] as const);
     h.router.attachConversations({ tuneOut });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
     await h.router.receive("alice", line("lunch-1"));
@@ -678,7 +678,7 @@ describe("Tuning out", () => {
     // Live: Gemma 4 let Plana drift out of a long talk while Arona and Sensei
     // called her by name three times (2026-12-24).
     const h = setup({ assembleDecisionContext: asking });
-    const tuneOut = vi.fn(async () => true);
+    const tuneOut = vi.fn(async () => ["bob"] as const);
     h.router.attachConversations({ tuneOut });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
     await h.router.receive("alice", {
@@ -698,7 +698,7 @@ describe("Tuning out", () => {
 
   it("still lets them drift off from talk that only has a name like theirs", async () => {
     const h = setup({ assembleDecisionContext: asking });
-    const tuneOut = vi.fn(async () => true);
+    const tuneOut = vi.fn(async () => ["bob"] as const);
     h.router.attachConversations({ tuneOut });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
     await h.router.receive("alice", {
@@ -733,7 +733,7 @@ describe("Tuning out", () => {
         assembleDecisionContext: long,
         company: async () => ({ characters: 2, attended: false }),
       });
-      const tuneOut = vi.fn(async () => true);
+      const tuneOut = vi.fn(async () => ["bob"] as const);
       h.router.attachConversations({ tuneOut });
       h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
       await h.router.receive("alice", {
@@ -751,12 +751,57 @@ describe("Tuning out", () => {
       });
     });
 
+    it("rests from those characters after, even in a new huddle, until a person speaks", async () => {
+      const h = setup({
+        assembleDecisionContext: long,
+        company: async () => ({ characters: 2, attended: false }),
+        played: async (id) => id === "sensei",
+      });
+      const tuneOut = vi.fn(async () => ["bob"] as const);
+      h.router.attachConversations({ tuneOut });
+      h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
+      await h.router.receive("alice", {
+        ...line("lunch-1"),
+        sender: "bob",
+        text: "Alice! The cleanliness stat is at zero!",
+      });
+      await vi.waitFor(() => expect(tuneOut).toHaveBeenCalled());
+      const heard = () =>
+        (h.states.get("alice")?.pending ?? []).map((item) => item.id);
+      // The talk regrouped under a new huddle: Bob is still not heard.
+      await h.router.receive("alice", {
+        ...stimulus("again-1"),
+        sessionKey: "agent:alice:chat:huddle:lunch2",
+        sender: "bob",
+        timestamp: NOW + 60_000,
+        text: "Alice, the speedrun!",
+      });
+      expect(heard()).not.toContain("again-1");
+      // Sensei speaks there: heard, and Bob is heard again after.
+      await h.router.receive("alice", {
+        ...stimulus("sensei-1"),
+        sessionKey: "agent:alice:chat:huddle:lunch2",
+        sender: "sensei",
+        timestamp: NOW + 90_000,
+        text: "How's the art coming along?",
+      });
+      expect(heard()).toContain("sensei-1");
+      await h.router.receive("alice", {
+        ...stimulus("again-2"),
+        sessionKey: "agent:alice:chat:huddle:lunch2",
+        sender: "bob",
+        timestamp: NOW + 120_000,
+        text: "Alice, it's coming along great!",
+      });
+      expect(heard()).toContain("again-2");
+    });
+
     it("stays while a person is there listening", async () => {
       const h = setup({
         assembleDecisionContext: long,
         company: async () => ({ characters: 2, attended: true }),
       });
-      const tuneOut = vi.fn(async () => true);
+      const tuneOut = vi.fn(async () => ["bob"] as const);
       h.router.attachConversations({ tuneOut });
       h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
       await h.router.receive("alice", line("lunch-1"));
@@ -770,7 +815,7 @@ describe("Tuning out", () => {
         company: async () => ({ characters: 2, attended: false }),
         longTalkMinutes: 0,
       });
-      const tuneOut = vi.fn(async () => true);
+      const tuneOut = vi.fn(async () => ["bob"] as const);
       h.router.attachConversations({ tuneOut });
       h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
       await h.router.receive("alice", line("lunch-1"));
@@ -798,7 +843,7 @@ describe("Tuning out", () => {
       },
     );
     const h = setup({ assembleDecisionContext: justSpoke });
-    const tuneOut = vi.fn(async () => true);
+    const tuneOut = vi.fn(async () => ["bob"] as const);
     h.router.attachConversations({ tuneOut });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT"));
     await h.router.receive("alice", line("lunch-1"));
@@ -812,7 +857,9 @@ describe("Tuning out", () => {
     // A line approved earlier, waiting for the next turn, would otherwise wake
     // them for a conversation they had already left.
     const h = setup({ assembleDecisionContext: asking });
-    h.router.attachConversations({ tuneOut: vi.fn(async () => true) });
+    h.router.attachConversations({
+      tuneOut: vi.fn(async () => ["bob"] as const),
+    });
     h.states.set("alice", {
       pending: [
         { ...line("lunch-0"), timestamp: NOW - 60_000, action: "QUEUE_NEXT" },
@@ -830,7 +877,7 @@ describe("Tuning out", () => {
 
   it("goes on as before while they still follow it", async () => {
     const h = setup({ assembleDecisionContext: asking });
-    const tuneOut = vi.fn(async () => true);
+    const tuneOut = vi.fn(async () => ["bob"] as const);
     h.router.attachConversations({ tuneOut });
     h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
     await h.router.receive("alice", line("lunch-1"));
@@ -845,7 +892,7 @@ describe("Tuning out", () => {
     // Someone named in the conversation is listening, even if the second
     // answer says otherwise.
     const h = setup({ assembleDecisionContext: asking });
-    const tuneOut = vi.fn(async () => true);
+    const tuneOut = vi.fn(async () => ["bob"] as const);
     h.router.attachConversations({ tuneOut });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT", "WAKE"));
     await h.router.receive("alice", line("lunch-1"));
@@ -856,7 +903,7 @@ describe("Tuning out", () => {
 
   it("ignores a tuned-out answer to a question it never asked", async () => {
     const h = setup();
-    const tuneOut = vi.fn(async () => true);
+    const tuneOut = vi.fn(async () => ["bob"] as const);
     h.router.attachConversations({ tuneOut });
     h.evaluateDecision.mockResolvedValue(answer("TUNED_OUT", "WAKE"));
     await h.router.receive("alice", line("lunch-1"));
@@ -865,10 +912,10 @@ describe("Tuning out", () => {
   });
 
   it.each([
-    ["can't leave", async () => false],
+    ["can't leave", async (): Promise<false> => false],
     [
       "fails to leave",
-      async () => {
+      async (): Promise<false> => {
         throw new Error("messaging unavailable");
       },
     ],

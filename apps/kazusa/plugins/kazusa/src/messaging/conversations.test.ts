@@ -131,6 +131,20 @@ describe("tidyBubbles", () => {
 });
 
 describe("lines", () => {
+  it("reads <br> as a line break and drops the model's control tokens", () => {
+    expect(
+      lines(
+        "*gives a lazy wave* <br> Checking the perimeter, huh? uhee... <br>",
+      ),
+    ).toEqual(["*gives a lazy wave*", "Checking the perimeter, huh? uhee..."]);
+    expect(lines("It's a strategic investment! ✧<|\"|>")).toEqual([
+      "It's a strategic investment! ✧",
+    ]);
+    expect(lines("a <b>bold</b> 3 < 4 > 2")).toEqual([
+      "a <b>bold</b> 3 < 4 > 2",
+    ]);
+  });
+
   it("is a bubble per line with words in it", () => {
     expect(lines("wait really??\n\n running late\r\n  \n")).toEqual([
       "wait really??",

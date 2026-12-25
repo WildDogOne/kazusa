@@ -177,6 +177,18 @@ const HAS_SILENT = /\bNO_REPLY\b/;
 const PIPE_BREAK = /(?:^|\s)\|(?=\s|$)/;
 
 /**
+ * An HTML line break, read as one: Gemma 4 with thinking on wrote "_gives a
+ * lazy wave_ <br> Checking the perimeter…" (26 lines in a day, 2026-12-25).
+ */
+const HTML_BREAK = /\s*<br\s*\/?>\s*/giu;
+
+/**
+ * Gemma 4's own control tokens (`<|"|>`, `<|turn>`), leaked into what was said
+ * (live: Momoi's line ended `✧<|"|>`). Never anything a character writes.
+ */
+const CONTROL_TOKEN = /<\|[^|<>\s]{0,24}\|?>|<\|[^\s<>]{0,24}>/gu;
+
+/**
  * A line split at its stand-alone pipes, each part trimmed; unchanged without
  * one.
  */
@@ -189,10 +201,13 @@ function unpiped(line: string): string[] {
 
 /**
  * The bubbles a said or texted string means: its lines with words in them, a
- * stand-alone `|` read as a line break, without the word that ends a turn.
+ * stand-alone `|` or a `<br>` read as a line break, without the word that ends
+ * a turn or the model's control tokens.
  */
 export function lines(text: string): string[] {
   return text
+    .replace(CONTROL_TOKEN, "")
+    .replace(HTML_BREAK, "\n")
     .split(/\r?\n/)
     .flatMap(unpiped)
     .map((line) =>

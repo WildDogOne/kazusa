@@ -308,6 +308,14 @@ export interface PerceptionState {
    * whatever was said there until then goes unheard, even arriving later.
    */
   tunedOut?: { conversation: string; at: number }[];
+  /**
+   * Talked out of a conversation among characters: who was talking there, and
+   * when (sim time). Leaving alone wasn't enough: the next line naming them
+   * drew them straight back in as a newcomer, its half hour begun again, and
+   * the Game Development club went on for two hours with Midori talked out five
+   * times (2026-12-25).
+   */
+  talkedOut?: { with: string[]; at: number }[];
 }
 
 /** Said where they had already stopped listening. */
@@ -320,6 +328,25 @@ function checkIn(
     id: `task-deadline:${task.id}:${task.endAt}`,
     sessionKey: `agent:${agentId}:tasks`,
   };
+}
+
+/**
+ * Said in person by someone they were talked out of a conversation with, while
+ * they rest from it: not heard. A person's line is always heard.
+ */
+function resting(
+  state: PerceptionState,
+  item: Pick<Stimulus, "sender" | "sessionKey" | "timestamp">,
+  restMs: number,
+): boolean {
+  if (!restMs) return false;
+  if (!item.sessionKey.includes(":chat:huddle:")) return false;
+  return (state.talkedOut ?? []).some(
+    (entry) =>
+      entry.with.includes(item.sender) &&
+      item.timestamp >= entry.at &&
+      item.timestamp - entry.at < restMs,
+  );
 }
 
 function unheard(
@@ -666,10 +693,20 @@ export class Perception {
       return;
     let pendingCount = 0;
     let shouldDrain = false;
+    // A person's line in person: always heard, and it ends any rest from
+    // talk among characters (`talkedOut`).
+    const personInPerson =
+      stimulus.sessionKey.includes(":chat:huddle:") &&
+      (isUser(stimulus.sender) || (await this.played(stimulus.sender)));
     await this.change(
       agentId,
       (state) => {
         if (unheard(state, stimulus)) return;
+        if (personInPerson) delete state.talkedOut;
+        else if (
+          resting(state, stimulus, this.config.talkedOutRestMinutes * 60_000)
+        )
+          return;
 
         const alreadyPending = state.pending.some((item) =>
           keysOf(item).includes(stimulusKey(stimulus)),
@@ -1790,7 +1827,13 @@ export class Perception {
       // what is left is judged on its own. Only a leave that happened counts.
       const { tunedOut, ...judged } = decision;
       const heard = tunedOut
-        ? await this.stopFollowing(agentId, state, fresh, tunedOut)
+        ? await this.stopFollowing(
+            agentId,
+            state,
+            fresh,
+            tunedOut,
+            decision.talkedOut === true,
+          )
         : fresh;
       const left = tunedOut !== undefined && heard !== fresh;
       // In-person attention has no simulated phone-check delay. Keep Jev's
@@ -1941,6 +1984,16 @@ export class Perception {
     }
   }
 
+  /** Whether a person plays `id`; false when nobody can say. */
+  private async played(id: string): Promise<boolean> {
+    try {
+      return (await this.deps.played?.(id)) ?? false;
+    } catch (error) {
+      this.warn(error);
+      return false;
+    }
+  }
+
   /**
    * They stopped following a conversation in person: out of it, and everything
    * said there so far goes unheard, as ignored lines do: this batch's, and any
@@ -1953,8 +2006,9 @@ export class Perception {
     state: PerceptionState,
     bundle: PendingItem[],
     conversation: string,
+    talkedOut = false,
   ): Promise<PendingItem[]> {
-    let left = false;
+    let left: false | readonly string[] = false;
     try {
       left =
         (await this.conversations?.tuneOut(agentId, conversation)) ?? false;
@@ -1962,6 +2016,15 @@ export class Perception {
       this.warn(error);
     }
     if (!left) return bundle;
+    const talking: string[] = [];
+    for (const id of left)
+      if (id !== agentId && !isUser(id) && !(await this.played(id)))
+        talking.push(id);
+    if (talkedOut && talking.length)
+      state.talkedOut = [
+        ...(state.talkedOut ?? []),
+        { with: talking, at: this.deps.clock.time() },
+      ].slice(-4);
     state.tunedOut = [
       ...(state.tunedOut ?? []).filter(
         (entry) => entry.conversation !== conversation,

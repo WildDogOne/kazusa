@@ -22,11 +22,18 @@ export const replayed = (lines: number, repeats: number): boolean =>
 /** Lines with fewer words than this are never a repeat. */
 const MIN_WORDS = 4;
 
-/** A line's words, without case, faces or punctuation. */
+/**
+ * Words a line has to share with one just said, beyond being the same line, to
+ * count as said again: the one said inside the other.
+ */
+const MIN_CONTAINED = 6;
+
+/** A line's words, without case, faces, @mentions or punctuation. */
 export const lineKey = (line: string): string =>
   (
     line
       .replace(/\[[^\]]*\]/gu, " ")
+      .replace(/@[^\s@]+(?:-senpai|-chan|-san|-kun)?/gu, " ")
       .toLowerCase()
       .match(/[\p{L}\p{N}']+/gu) ?? []
   ).join(" ");
@@ -49,8 +56,27 @@ export function createRepeats(window = REPEAT_WINDOW): Repeats {
     repeated(agentId, line, now) {
       const key = lineKey(line);
       if (!counted(key)) return false;
-      const at = said.get(agentId)?.get(key);
-      return at !== undefined && now - at >= 0 && now - at < window;
+      const recent = (at: number) => now - at >= 0 && now - at < window;
+      const theirs = said.get(agentId);
+      const at = theirs?.get(key);
+      if (at !== undefined) return recent(at);
+      // The same line with a word of address before it, or a mention more
+      // (live: Hina's "I'm eating. I just... wasn't hungry the moment I sat
+      // down." came back as "It's fine, Chinatsu. I'm eating. …").
+      const padded = ` ${key} `;
+      for (const [other, when] of theirs ?? []) {
+        if (!recent(when)) continue;
+        const [shorter, longer] =
+          other.length < key.length
+            ? [` ${other} `, padded]
+            : [padded, ` ${other} `];
+        if (
+          shorter.trim().split(" ").length >= MIN_CONTAINED &&
+          longer.includes(shorter)
+        )
+          return true;
+      }
+      return false;
     },
     note(agentId, lines, now) {
       const theirs = said.get(agentId) ?? new Map<string, number>();

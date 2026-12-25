@@ -703,7 +703,7 @@ export function registerMessaging(
       }).catch((error: unknown) =>
         api.logger.warn(`Messaging: ${agentId} tuned out: ${String(error)}`),
       );
-      return true;
+      return others;
     },
   });
   if (deps.broadcaster) {
