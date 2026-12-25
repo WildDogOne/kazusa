@@ -336,10 +336,10 @@ describe("Task ledger entries", () => {
 });
 
 describe("Configurable task categories", () => {
-  it("binds custom categories to start_task tool schema enum", () => {
+  it("names custom categories in start_task's type", () => {
     const registeredTools: Array<{
       name: string;
-      parameters?: { properties?: { type?: { enum?: string[] } } };
+      parameters?: { properties?: { type?: { description?: string } } };
     }> = [];
     const mockApi = {
       pluginConfig: {
@@ -357,7 +357,7 @@ describe("Configurable task categories", () => {
       registerTool(
         factory: (ctx: unknown) => {
           name: string;
-          parameters?: { properties?: { type?: { enum?: string[] } } };
+          parameters?: { properties?: { type?: { description?: string } } };
         },
       ) {
         registeredTools.push(factory({}));
@@ -375,17 +375,15 @@ describe("Configurable task categories", () => {
 
     const startTaskTool = registeredTools.find((t) => t.name === "start_task");
     expect(startTaskTool).toBeDefined();
-    expect(startTaskTool?.parameters?.properties?.type?.enum).toEqual([
-      "questing",
-      "feasting",
-      "crafting",
-    ]);
+    expect(startTaskTool?.parameters?.properties?.type?.description).toContain(
+      "One of: questing, feasting, crafting.",
+    );
   });
 
   it("defaults to canonical TASK_CATEGORIES when categories are omitted", () => {
     const registeredTools: Array<{
       name: string;
-      parameters?: { properties?: { type?: { enum?: string[] } } };
+      parameters?: { properties?: { type?: { description?: string } } };
     }> = [];
     const mockApi = {
       pluginConfig: {},
@@ -399,7 +397,7 @@ describe("Configurable task categories", () => {
       registerTool(
         factory: (ctx: unknown) => {
           name: string;
-          parameters?: { properties?: { type?: { enum?: string[] } } };
+          parameters?: { properties?: { type?: { description?: string } } };
         },
       ) {
         registeredTools.push(factory({}));
@@ -417,9 +415,9 @@ describe("Configurable task categories", () => {
 
     const startTaskTool = registeredTools.find((t) => t.name === "start_task");
     expect(startTaskTool).toBeDefined();
-    expect(startTaskTool?.parameters?.properties?.type?.enum).toEqual([
-      ...TASK_CATEGORIES,
-    ]);
+    expect(startTaskTool?.parameters?.properties?.type?.description).toContain(
+      `One of: ${TASK_CATEGORIES.join(", ")}.`,
+    );
   });
 });
 

@@ -14,6 +14,7 @@ import {
   feelingsLine,
   levelsAt,
   resumeAfter,
+  readAfterwards,
   startEffects,
   type DesireRecord,
 } from "./desires.ts";
@@ -352,14 +353,14 @@ describe("registerDesires", () => {
     expect(none.success).toBe(true);
   });
 
-  it("refuses invalid effects without writing a lease", async () => {
+  it("refuses afterwards that isn't an object, without writing a lease", async () => {
     const { taskStore, context } = setup();
     const result = await executeStartTask(
       {
         type: "eating",
         description: "Lunch",
         duration: 30,
-        afterwards: { satiety: "fine→stuffed" },
+        afterwards: "fine→stuffed",
       },
       context,
     );
@@ -404,5 +405,21 @@ describe("registerDesires", () => {
         })
       )?.ok,
     ).toBe(false);
+  });
+});
+
+describe("readAfterwards", () => {
+  it("reads the level meant, and leaves out what names none", () => {
+    expect(
+      readAfterwards(config, {
+        energy: "full→low",
+        social: "full",
+        composure: "fine→fine",
+        stimulation: "full→medium",
+        satiety: {},
+        mood: "low→fine",
+      }),
+    ).toEqual({ energy: "low", social: "full" });
+    expect(readAfterwards(config, "low→full")).toBeUndefined();
   });
 });

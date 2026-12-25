@@ -506,7 +506,7 @@ describe("location registration", () => {
         type: "traveling",
         description: "Walking to the club",
         duration: 14,
-        afterwards: { satiety: "nonsense" },
+        afterwards: "nonsense",
         where: "club",
       },
       context(),

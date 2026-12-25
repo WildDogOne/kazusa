@@ -16,9 +16,7 @@ import {
   resumeAfter,
   startEffects,
   stateOf,
-  isUnchanged,
-  targetOf,
-  transitions,
+  readAfterwards,
   type DesireRecord,
   type DesireStore,
 } from "./desires.ts";
@@ -52,9 +50,7 @@ function createSchemas(config: DesiresConfig) {
   const states = config.states.map(({ name }) => name);
   const desire = z.enum(names);
   const state = z.enum(states);
-  const transition = z.enum(transitions(config));
   return {
-    effects: z.partialRecord(desire, transition),
     get: z.object({ agentId: z.string().min(1) }),
     configure: z.object({
       agentId: z.string().min(1),
@@ -105,21 +101,12 @@ export function registerDesires(
     // A delay restates how the rest of the activity will feel, so both tools
     // replace the effects from now until the lease's end.
     async prepare({ agentId, at, params }) {
-      const effects = schemas.effects.safeParse(params.afterwards);
-      if (!effects.success) {
+      const targets = readAfterwards(config, params.afterwards);
+      if (!targets) {
         throw new Error(
-          `invalid afterwards: ${z.prettifyError(effects.error)}`,
+          "invalid afterwards: an object of desires, each `current→afterwards`",
         );
       }
-      // Only the afterwards state counts; the stated current state is the
-      // model's own reasoning aid and may be stale.
-      const targets = Object.fromEntries(
-        Object.entries(effects.data).flatMap(([name, value]) =>
-          value === undefined || isUnchanged(value)
-            ? []
-            : [[name, targetOf(value)]],
-        ),
-      );
       const anchored = anchorAt(config, await store.lookup(agentId), at);
       return {
         // Against the lease as written, which may end earlier than asked.

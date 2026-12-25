@@ -188,24 +188,36 @@ export function feelingsLine(
 const ARROW = "→";
 
 /**
- * Every `current→afterwards` value. Asking for the transition makes the model
- * compare against how it feels now. An unchanged one (`fine→fine`) is accepted
- * and means no change: rejecting it only cost the model a retry, live.
+ * The afterwards levels an `afterwards` object names, by desire. Read the way
+ * it is meant, not refused: only the level after the last arrow counts, a bare
+ * level counts as that level, an unchanged one (`fine→fine`) means no change,
+ * and a value that names no level (`full→medium`, `{}`) or no desire is left
+ * out. Refused, Gemma sent the same wrong value again until OpenClaw stopped
+ * the turn (live: three turns in a night, each a night's sleep not started).
+ * Undefined when it isn't an object at all.
  */
-export function transitions(config: DesiresConfig): string[] {
-  const states = config.states.map(({ name }) => name);
-  return states.flatMap((from) => states.map((to) => `${from}${ARROW}${to}`));
-}
-
-/** The afterwards state of a `current→afterwards` value. */
-export function targetOf(transition: string): string {
-  return transition.slice(transition.indexOf(ARROW) + ARROW.length);
-}
-
-/** Whether a `current→afterwards` value names no change. */
-export function isUnchanged(transition: string): boolean {
-  return (
-    transition.slice(0, transition.indexOf(ARROW)) === targetOf(transition)
+export function readAfterwards(
+  config: DesiresConfig,
+  afterwards: unknown,
+): Record<string, string> | undefined {
+  if (
+    typeof afterwards !== "object" ||
+    afterwards === null ||
+    Array.isArray(afterwards)
+  )
+    return undefined;
+  const desires = new Set(config.catalog.map(({ name }) => name));
+  const levels = new Set(config.states.map(({ name }) => name));
+  return Object.fromEntries(
+    Object.entries(afterwards).flatMap(([name, value]) => {
+      if (!desires.has(name) || typeof value !== "string") return [];
+      const parts = value.split(ARROW).map((part) => part.trim().toLowerCase());
+      const target = parts.at(-1) ?? "";
+      if (!levels.has(target)) return [];
+      return parts.length > 1 && parts.at(-2) === target
+        ? []
+        : [[name, target]];
+    }),
   );
 }
 

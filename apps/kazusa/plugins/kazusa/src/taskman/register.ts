@@ -11,6 +11,7 @@ import { untilRunning } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
 import { hostShare, standing } from "../background.ts";
 import { openTaskStore } from "./store.ts";
+import { categoryOf } from "./category.ts";
 import { noteUnsaid, settledUnsaid } from "../perception/unsaid.ts";
 import {
   dropNote,
@@ -35,6 +36,7 @@ import {
   type ActiveTask,
   type DelayTaskParams,
   type StartTaskParams,
+  type TaskCategory,
   type TaskExtension,
   type TaskStore,
   type TaskToolArguments,
@@ -333,7 +335,12 @@ export function registerTaskman(
         parameters: {
           type: "object",
           properties: {
-            type: { type: "string", enum: config.categories },
+            // No enum: a near miss is read as the category it means
+            // (`categoryOf`), not refused.
+            type: {
+              type: "string",
+              description: `One of: ${config.categories.join(", ")}.`,
+            },
             description: { type: "string" },
             duration: { type: "number" },
             summary: { type: "string" },
@@ -369,7 +376,10 @@ export function registerTaskman(
       )
         await untilRunning(clock, shutdownSignal());
       const result = await executeStartTask(
-        params,
+        {
+          ...params,
+          type: categoryOf(params.type, config.categories) as TaskCategory,
+        },
         resolveExecutionContext(toolContext),
       );
       if (result.success && result.task) {
