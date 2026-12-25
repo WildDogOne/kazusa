@@ -24,7 +24,17 @@ import { untilRunning, type Clock } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
 import { resolveStateDir } from "../state-dir.ts";
 import { startChunkIndex, type ChunkIndexDeps } from "./chunk-index.ts";
-import { openMessageDatabase, type MessageStore } from "./message-database.ts";
+import {
+  SHOWN_LINES,
+  startChronicle,
+  type ChronicleDeps,
+  type EndedConversation,
+} from "../memory/chronicle.ts";
+import {
+  openMessageDatabase,
+  type Chunk,
+  type MessageStore,
+} from "./message-database.ts";
 import { describeTool, pluginSkillText } from "../skill-text.ts";
 import {
   readStickers,
@@ -219,6 +229,58 @@ import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
 import type { SpeechCheck } from "./speech-check.ts";
 import { refusedTwice } from "./refused-twice.ts";
 
+/** Chunk-walk limit back to where a conversation began. */
+const CONVERSATION_CHUNKS = 30;
+
+/**
+ * A closed chunk as the conversation it ends: one a silence closed, from the
+ * line after the silence before it; one the size cap closed ends nothing and
+ * comes back without lines.
+ */
+export function endedConversation(
+  store: Pick<MessageStore, "chunkBefore" | "page">,
+  seq: number,
+  chunk: Chunk,
+): EndedConversation {
+  const base = {
+    seq,
+    chatId: chunk.chatId,
+    ...(chunk.place ? { place: chunk.place } : {}),
+    lastAt: chunk.lastAt,
+  };
+  if (chunk.closed !== "silence") return { ...base, lines: [], audience: [] };
+  let before = store.chunkBefore(chunk);
+  for (
+    let hops = 0;
+    before?.closed === "size" && hops < CONVERSATION_CHUNKS;
+    hops++
+  )
+    before = store.chunkBefore(before);
+  const floor = before?.lastSequence ?? Number.MIN_SAFE_INTEGER;
+  const said = store
+    .page(chunk.chatId, {
+      before: chunk.lastSequence + 1,
+      limit: SHOWN_LINES + 20,
+    })
+    .messages.map(({ value }) => value)
+    .filter((delivery) => delivery.sequence > floor);
+  return {
+    ...base,
+    lines: said.map((delivery) => ({
+      sender: delivery.sender,
+      senderName: delivery.senderName,
+      timestamp: delivery.timestamp,
+      text: delivery.params.text,
+    })),
+    audience: [
+      ...new Set([
+        ...chunk.audience,
+        ...said.flatMap((delivery) => delivery.audience),
+      ]),
+    ],
+  };
+}
+
 export function registerMessaging(
   api: OpenClawPluginApi,
   deps: {
@@ -281,6 +343,11 @@ export function registerMessaging(
     readonly appendLedger?: (
       entry: Parameters<typeof appendLedgerEntry>[1],
     ) => Promise<void>;
+    /**
+     * Reads each conversation as it ends for what it settled
+     * (`memory/chronicle.ts`); none, no chronicle.
+     */
+    readonly chronicle?: Omit<ChronicleDeps, "ended" | "lastClose">;
   },
 ): Messaging {
   const getConfig = () => currentConfig(api);
@@ -453,6 +520,19 @@ export function registerMessaging(
       },
       release,
     );
+  if (deps.chronicle) {
+    const stop = startChronicle({
+      ...deps.chronicle,
+      ended: (after, limit) => {
+        store.closeQuiet(deps.clock.time());
+        return store
+          .closedSince(after, limit)
+          .map(({ seq, chunk }) => endedConversation(store, seq, chunk));
+      },
+      lastClose: () => store.lastCloseSeq(),
+    });
+    api.lifecycle.onDispose?.(stop);
+  }
   const systemConsole = createConsole(api);
   const messaging = new Messaging({
     consoleMember: () => systemConsole.member(),

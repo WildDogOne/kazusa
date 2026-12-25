@@ -22,6 +22,11 @@ export interface HistoryLine {
   readonly date: string;
   readonly news: boolean;
   readonly text: string;
+  /**
+   * Word that reached only these characters, by id (`chronicle.ts`): they have
+   * heard of it whether or not it was news.
+   */
+  readonly to?: readonly string[];
 }
 
 export interface Section {

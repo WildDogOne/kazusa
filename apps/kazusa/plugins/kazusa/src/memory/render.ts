@@ -105,7 +105,7 @@ export function renderEntity(
   for (const line of entity.history)
     if (keep(flat(line.text)))
       lines.push(
-        `  - ${shortDate(line.date)}${line.news ? ", the news" : ""}: ${flat(line.text)}`,
+        `  - ${shortDate(line.date)}${line.news ? ", the news" : line.to ? ", word reached you" : ""}: ${flat(line.text)}`,
       );
   if (entity.knowledge.depth === "intimate" && canon) {
     for (const section of canon.sections.filter(

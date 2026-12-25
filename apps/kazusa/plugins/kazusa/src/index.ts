@@ -62,7 +62,8 @@ import { registerLocation, type PlaceEdits } from "./location/register.ts";
 import { registerLocationHttp } from "./location/http.ts";
 import { registerWorldUpdate } from "./world-update/register.ts";
 import { registerRepoSearch } from "./repo-search/register.ts";
-import { registerMemory } from "./memory/register.ts";
+import { chronicleFile, registerMemory } from "./memory/register.ts";
+import { chronicleStore } from "./memory/chronicle.ts";
 import { OFFER_CHARS } from "./memory/sleep.ts";
 import { registerModels } from "./models/register.ts";
 import { registerGeneral } from "./world/general.ts";
@@ -568,6 +569,33 @@ export default definePluginEntry({
       onSent: () => milestones.reach("firstOwnerMessage"),
       redescribe: (id, description, at) =>
         taskman.redescribe(id, description, at),
+      // What a conversation settled, for those it concerns who weren't there,
+      // read with the speech check's model (`memory/chronicle.ts`).
+      chronicle: {
+        store: chronicleStore(chronicleFile()),
+        world: () => memory.world(),
+        cast: () => castOf(getConfig()),
+        nameOf: (id) => memory.world().pages.get(id)?.name ?? id,
+        complete: gatewayLlmDecisionDeps(api).complete,
+        model: async () => {
+          const decision = (await modelSelection(api).read()).decision;
+          return isLlmDecision(decision)
+            ? llmDecisionModel(decision)
+            : undefined;
+        },
+        tell: (agentId, text, id) =>
+          perception.receive(agentId, {
+            id,
+            sessionKey: `agent:${agentId}:tasks`,
+            sender: "kazusa:chronicle",
+            text,
+            idle: true,
+            resume: true,
+            timestamp: clock.time(),
+          }),
+        info: (message) => api.logger.info(message),
+        warn: (message) => api.logger.warn(message),
+      },
     });
     voices.follow(messaging);
     messagingRef.current = messaging;

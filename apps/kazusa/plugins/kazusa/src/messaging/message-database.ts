@@ -323,6 +323,16 @@ export interface MessageStore {
   chunkLines(participant: string, chunk: Chunk): MessageDelivery[];
   /** The next closed chunks to embed with `model`, after its checkpoint. */
   pendingChunks(model: string, limit: number): PendingChunks;
+  /**
+   * Chunks closed after close number `after` (`closed_seq`), in the order they
+   * closed, each with its close number.
+   */
+  closedSince(
+    after: number,
+    limit: number,
+  ): { readonly seq: number; readonly chunk: Chunk }[];
+  /** The newest close number so far; 0 before any. */
+  lastCloseSeq(): number;
   /** Saves vectors for `model` and moves its checkpoint, in one write. */
   addChunkVectors(
     model: string,
@@ -1030,6 +1040,10 @@ function createStore({
     `INSERT OR IGNORE INTO chunk_vectors (hash, model, vector, created_at)
      VALUES (?, ?, ?, ?)`,
   );
+  const closedSinceRows = db.prepare(
+    `SELECT ${CHUNK}, k.closed_seq AS seq FROM chunks k JOIN chats c ON c.n = k.chat
+     WHERE k.closed_seq > ? ORDER BY k.closed_seq LIMIT ?`,
+  );
   const lastClose = db.prepare(
     `SELECT coalesce(max(closed_seq), 0) AS n FROM chunks
      WHERE closed_seq IS NOT NULL`,
@@ -1598,6 +1612,13 @@ function createStore({
         }) as unknown as MessageRow[]
       ).map(decode);
     },
+    closedSince: (after, limit) =>
+      (
+        closedSinceRows.all(after, limit) as unknown as (ChunkRow & {
+          seq: number;
+        })[]
+      ).map((row) => ({ seq: row.seq, chunk: chunkOf(row) })),
+    lastCloseSeq: () => (lastClose.get() as { n: number }).n,
     pendingChunks(model, limit) {
       const from =
         (checkpoint.get(model) as { through: number } | undefined)?.through ??

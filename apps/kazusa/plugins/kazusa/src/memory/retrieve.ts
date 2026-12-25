@@ -377,6 +377,7 @@ export function sightOf(
   /** News once it breaks, and what they have been there to see. */
   const heardOf = (pageId: string, line: HistoryLine): boolean => {
     if (line.date > today) return false;
+    if (line.to?.includes(agentId)) return true;
     const seen = personal.get(pageId)?.seen;
     if (seen && line.date <= seen) return true;
     return line.news && knowledgeOf(pageId).depth !== "none";
@@ -702,7 +703,7 @@ export function retrieve(
     ]),
   ]);
 
-  // News finds them whether or not anyone mentions it.
+  // News, and word sent to them, finds them whether or not anyone mentions it.
   lists.set(
     "news",
     [...world.pages.values()]
@@ -710,7 +711,9 @@ export function retrieve(
         page.history
           .filter(
             (line) =>
-              line.news && line.date >= recentSince && heardOf(page.id, line),
+              (line.news || line.to?.includes(agentId)) &&
+              line.date >= recentSince &&
+              heardOf(page.id, line),
           )
           .map((line) => ({ id: page.id, date: line.date })),
       )

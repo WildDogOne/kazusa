@@ -38,6 +38,8 @@ import {
 import type { Clock } from "../clock/clock.ts";
 import { pluginSkillLoader } from "../context-engine/skill-loader.ts";
 import { resolveStateDir } from "../state-dir.ts";
+import { chronicleStore } from "./chronicle.ts";
+import type { WorldModel } from "./knowledge.ts";
 import { createSkillText, describeTool } from "../skill-text.ts";
 import { appendLedgerEntry } from "../ledger.ts";
 import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
@@ -344,7 +346,17 @@ export interface MemoryService {
   readonly audit: () => WorldAudit;
   readonly explain: (agentId: string, pageId?: string) => unknown;
   readonly sleep: ReturnType<typeof createSleep>;
+  /** The world's pages as of now, the chronicle's lines in their history. */
+  readonly world: () => WorldModel;
 }
+
+/** Where the chronicle is kept (`chronicle.ts`). */
+export const chronicleFile = (): string =>
+  path.join(
+    resolveStateDir(process.env, homedir()),
+    "kazusa",
+    "chronicle.json",
+  );
 
 const INDEX_CELL = Symbol.for("kazusa.memory");
 const NIGHTS_CELL = Symbol.for("kazusa.memory.nights");
@@ -376,6 +388,11 @@ function sharedIndex(
       ),
       workspaceDir: (agentId) =>
         api.runtime.agent.resolveAgentWorkspaceDir(currentConfig(api), agentId),
+      chronicle: () => {
+        const store = chronicleStore(chronicleFile());
+        const lines = store.lines();
+        return { version: store.version, lines };
+      },
     });
     cells.set(worldDir, index);
   }
@@ -769,6 +786,7 @@ export function registerMemory(
 
   const service: MemoryService = {
     sleep,
+    world: () => index.world(),
     warm: (request) => {
       const planned = {
         ...request,

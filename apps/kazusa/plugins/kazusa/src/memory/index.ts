@@ -9,7 +9,7 @@ import {
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WorldModel } from "./knowledge.ts";
-import { parsePage, type Page } from "./page.ts";
+import { parsePage, type HistoryLine, type Page } from "./page.ts";
 import { anyOf, mergeTiers, Speller, type SpelledQuery } from "./spelling.ts";
 
 export const WORLD_SCOPE = "world";
@@ -176,6 +176,15 @@ export interface MemoryIndexOptions {
   readonly workspaceDir: (agentId: string) => string | undefined;
   /** How stale the world may be, so a busy cast doesn't rescan per turn. */
   readonly worldRefreshMs?: number;
+  /**
+   * Dated lines the world wrote since (`chronicle.ts`), by page id: kept apart
+   * from the wiki's files, read into each page's history. A new `version`
+   * rebuilds the world.
+   */
+  readonly chronicle?: () => {
+    readonly version: number;
+    readonly lines: ReadonlyMap<string, readonly HistoryLine[]>;
+  };
   readonly now?: () => number;
 }
 
@@ -222,6 +231,7 @@ export class MemoryIndex {
   }
   private worldModel?: WorldModel;
   private worldCheckedAt = 0;
+  private chronicleVersion = -1;
   /**
    * Bumps on any chunk written or removed, in any scope: BM25 reads the whole
    * table's statistics and the speller every wiki's words, so a search or a
@@ -384,9 +394,21 @@ export class MemoryIndex {
       now - this.worldCheckedAt >= (this.options.worldRefreshMs ?? 1_000)
     ) {
       this.worldCheckedAt = now;
-      if (this.sync(WORLD_SCOPE, this.options.worldDir) || !this.worldModel) {
+      const chronicle = this.options.chronicle?.();
+      const synced = this.sync(WORLD_SCOPE, this.options.worldDir);
+      if (
+        synced ||
+        !this.worldModel ||
+        (chronicle && chronicle.version !== this.chronicleVersion)
+      ) {
+        this.chronicleVersion = chronicle?.version ?? -1;
         this.worldModel = new WorldModel(
-          [...this.files.get(WORLD_SCOPE)!.values()].map(({ page }) => page),
+          [...this.files.get(WORLD_SCOPE)!.values()].map(({ page }) => {
+            const more = chronicle?.lines.get(page.id);
+            return more?.length
+              ? { ...page, history: [...page.history, ...more] }
+              : page;
+          }),
         );
       }
     }
