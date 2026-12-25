@@ -3,8 +3,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -202,6 +204,36 @@ describe("saves", () => {
     rmSync(path.join(live, picture));
     loadGame(git, live, ref);
     expect(get(picture)).toBe("picture bytes");
+  });
+
+  it("frees the save a slot held once it is written over, and only that", () => {
+    sharedDb(5, "k");
+    saveGame(git, live, "refs/saves/kept", { kind: "save" });
+    sharedDb(6, "k");
+    saveGame(git, live, AUTOSAVE, { kind: "autosave", name: "Last stop" });
+    const db = ".state/state/openclaw.sqlite";
+    const kept = run("rev-parse", `refs/saves/kept:${db}`);
+    const old = run("rev-parse", `${AUTOSAVE}:${db}`);
+    // Older than the hour that is always kept.
+    const hoursAgo = new Date(Date.now() - 2 * 3_600_000);
+    const objects = path.join(live, ".git/objects");
+    for (const dir of readdirSync(objects).filter((d) => d.length === 2))
+      for (const file of readdirSync(path.join(objects, dir)))
+        utimesSync(path.join(objects, dir, file), hoursAgo, hoursAgo);
+    sharedDb(7, "k");
+    saveGame(git, live, AUTOSAVE, { kind: "autosave", name: "Last stop" });
+    const exists = (object: string) => {
+      try {
+        run("cat-file", "-e", object);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(old).not.toBe(kept);
+    expect(exists(old)).toBe(false);
+    expect(exists(kept)).toBe(true);
+    expect(exists(run("rev-parse", `${AUTOSAVE}:${db}`))).toBe(true);
   });
 
   it("keeps no name the player didn't give, and deletes saves", () => {

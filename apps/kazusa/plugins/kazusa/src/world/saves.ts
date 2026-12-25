@@ -373,7 +373,19 @@ export function saveGame(
   // The subject is for `git log`; the trailers are what's read back.
   const message = `${name || (save.kind === "autosave" ? "Autosave" : "Save")}\n\n${trailers.join("\n")}\n`;
   const commit = text(git, ["commit-tree", tree, "-p", head, "-m", message]);
+  const replaced = commitOf(git, ref);
   git(["update-ref", ref, commit]);
+  // A slot written over (the autosave, at every clean stop) leaves the save
+  // it held unreachable: every database, hundreds of MB, as loose objects
+  // nothing ever freed (live: 6 GiB filled the world's volume in four days).
+  // Loose objects only, no repack: quick, and the last hour's stay, as
+  // `deleteSave` keeps them.
+  if (replaced && replaced !== commit)
+    try {
+      git(["prune", "--expire=1.hour.ago"]);
+    } catch {
+      // Saved all the same; the space comes back at the next one.
+    }
   return commit;
 }
 
