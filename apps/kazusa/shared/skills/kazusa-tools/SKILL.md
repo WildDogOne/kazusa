@@ -110,12 +110,16 @@ longer, written as `current→afterwards`.
 
 ## send_message
 
-Text someone on your phone. Typing takes a moment: you have to still be in the
-chat while it sends, so leave a chat only after your last text to it.
+Send someone who isn't with you a message: a text on your phone, or whatever
+you send word with (a terminal, a transmission, a report). It is the only way
+word reaches anyone away; describing a message you sent sends nothing. Typing
+takes a moment: you have to still be in the chat while it sends, so leave a chat
+only after your last text to it.
 
 ## send_message.sessionKey
 
-Which chat it goes to, e.g. `chat:direct:bob` or `chat:group:k3x9p2m0qa`
+Which chat it goes to, e.g. `chat:direct:bob` or `chat:group:k3x9p2m0qa`; a
+direct chat with anyone in the world is `chat:direct:` and their id
 
 ## send_message.text
 

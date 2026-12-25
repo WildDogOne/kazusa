@@ -172,6 +172,11 @@ const CLAIMS_SENT = [
   /\bI(?:'ve|'ll|'m| have| will| am| just| already)?\s+(?:just\s+|already\s+|now\s+)?(?:sent|send(?:ing)?|texted|text(?:ing)?|messaged|messaging|emailed|forwarded|notified|informed|transmitted|let\s+(?:them|her|him|everyone)\s+know)\b/iu,
   /\*[^*]*\b(?:sends?|sending|sent|texts?|texting|transmit(?:s|ting|ted)?|transmission)\b[^*]*\*/iu,
   /(?:^|[\s.!?✧♩~])(?:message\s+)?sent\s*[!.✧♩~]/iu,
+  // Announced or passive, as Plana put it: "Sending the direct DM to the
+  // Abydos Principal now", "The message has been dispatched".
+  /\b(?:message|dm|text|transmission|report|word|data|packets?|confirmation|notice)s?\s+(?:has|have|was|were|is|are)\s+(?:been\s+|now\s+|successfully\s+)*(?:sent|dispatched|delivered|routed|transmitted|forwarded)\b/iu,
+  /\b(?:sending|dispatching|transmitting|forwarding)\s+(?:the|a|an|our|my|this|that)\s+(?:[\w-]+\s+){0,3}(?:message|dm|text|transmission|report|notice|confirmation)\b/iu,
+  /\bdispatched\b/iu,
 ];
 
 /** The run's last stretch, since its last prompt: its tool calls. */

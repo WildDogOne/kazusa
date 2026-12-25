@@ -187,7 +187,9 @@ describe("chronicle", () => {
     expect(store.through()).toBe(8);
     expect(tell).toHaveBeenCalledWith(
       "arona",
-      expect.stringContaining("concerns Hoshino Takanashi"),
+      expect.stringContaining(
+        "concerns Hoshino Takanashi (`chat:direct:hoshino`)",
+      ),
       "chronicle:7:foreclosure_task_force",
     );
     expect(store.lines().get("foreclosure_task_force")).toEqual([

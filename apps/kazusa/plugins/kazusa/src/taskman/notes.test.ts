@@ -205,6 +205,9 @@ describe("claimedSend", () => {
       "Okay, I'll send the official confirmation to the Task Force right now.",
       "Don't worry, I've already let them know!",
       "*texts Hoshino under the table*",
+      "...Done. The bypass is active. Sending the direct DM to the Abydos Principal now.",
+      "[face=neutral] Report. The message has been dispatched. We will have to wait for a confirmation receipt.",
+      "Report. Yes. The transmission was successfully routed to the Task Force's primary receiving terminal. ♩",
     ])
       expect(claimedSend(turn({ name: "speak", text }))).toBe(text);
   });
@@ -215,6 +218,8 @@ describe("claimedSend", () => {
       "Did you send it yet?",
       "Morning! The mail is already piling up.",
       "*waves at Kei*",
+      "The drones were sent out at dawn, Sensei.",
+      "Is there a direct line to the Principal?",
     ])
       expect(claimedSend(turn({ name: "speak", text }))).toBeUndefined();
     expect(

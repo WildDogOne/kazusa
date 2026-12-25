@@ -171,6 +171,10 @@ export const CHRONICLE_SYSTEM_PROMPT = [
   "and anything that matters only to those present are not chronicled. Most",
   "conversations settle nothing: answer with an empty list then.",
   "",
+  "Never chronicle that someone was told, messaged, informed, contacted or",
+  "sent word or a transmission: talk does not settle whether a message",
+  "arrived, so leave those claims out entirely.",
+  "",
   `For each outcome (at most ${MAX_OUTCOMES}):`,
   "- about: the group, place or person it most concerns, by name.",
   "- text: one plain sentence in the past tense saying who did what, as a",
@@ -323,10 +327,16 @@ export function messengerOf(
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-export function tellPrompt(entry: ChronicleEntry, names: string): string {
+export function tellPrompt(
+  entry: ChronicleEntry,
+  people: readonly { readonly id: string; readonly name: string }[],
+): string {
+  const names = people
+    .map(({ id, name }) => `${name} (\`chat:direct:${id}\`)`)
+    .join(", ");
   return [
     `What was settled just now concerns ${names}, who weren't there: "${entry.text}"`,
-    "If they should hear it from you, text them now with `send_message`. If it isn't yours to tell, or they'll hear anyway, leave it and carry on.",
+    "If they should hear it from you, send it now with `send_message` to their chat above; nothing else reaches them. If it isn't yours to tell, or they'll hear anyway, leave it and carry on.",
   ].join("\n");
 }
 
@@ -427,7 +437,10 @@ export async function chroniclePass(deps: ChronicleDeps): Promise<number> {
       try {
         await deps.tell(
           messenger,
-          tellPrompt(entry, entry.to.map((id) => deps.nameOf(id)).join(", ")),
+          tellPrompt(
+            entry,
+            entry.to.map((id) => ({ id, name: deps.nameOf(id) })),
+          ),
           `chronicle:${conversation.seq}:${entry.page}`,
         );
       } catch (error) {
