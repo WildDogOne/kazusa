@@ -1104,6 +1104,26 @@ export function registerMessaging(
               : (await deps.perception.runInput?.(agentId))?.sessionKeys.find(
                   (key) => key.includes(":chat:huddle:"),
                 );
+          // Alone, turned to nobody, on a turn a text woke: that answer is
+          // said to nobody. Live: Neru, still on her way, answered Asuna's
+          // text aloud to an empty street, sliding into a booth she hadn't
+          // reached (2026-12-25). Talking to themselves otherwise stands.
+          if (!to?.length && !calledFrom) {
+            const texted = (
+              await deps.perception.runInput?.(agentId)
+            )?.sessionKeys.find((key) => /:chat:(?:direct|group):/.test(key));
+            if (
+              texted &&
+              !(await messaging.huddles(agentId, { withOthers: true })).length
+            )
+              throw new Error(
+                text(
+                  "kazusa-results#aloud-alone-texted",
+                  { chat: chatAddress(texted) },
+                  { agentId },
+                ),
+              );
+          }
           // To whoever they turn to; else the conversation they are in
           // here, or the one they were called from, or, in none, to
           // themselves (`startHuddle`).

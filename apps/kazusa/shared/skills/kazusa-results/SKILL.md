@@ -57,6 +57,11 @@ This reaction turn is over, so this call did not run.
 
 You've set off, so nobody is close enough to hear you until you get there.
 
+## aloud-alone-texted
+
+Nobody is here with you, so nobody would hear that. What you're answering came
+by text: reply in `{chat}` with `send_message`, or say it once you're with them.
+
 ## aloud-not-here
 
 {who} isn't here with you, so they can't hear you. Text them with

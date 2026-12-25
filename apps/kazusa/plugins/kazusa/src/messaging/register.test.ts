@@ -813,6 +813,40 @@ describe("send_message SDK integration", () => {
     ]);
   });
 
+  it("doesn't answer a text aloud to nobody", async () => {
+    // Live: Neru, on her way, answered Asuna's text aloud to an empty street
+    // (2026-12-25).
+    let sessionKeys: string[] = [];
+    const h = await setup(
+      {},
+      {
+        placeOf: async () => ({ placeId: "club", title: "Club" }),
+        perception: {
+          receive: vi.fn(async () => {}),
+          runInput: async () => ({ keys: [], sessionKeys, nudge: false }),
+        },
+      },
+    );
+    sessionKeys = ["agent:alice:chat:direct:bob"];
+    await expect(
+      h.executeTool("speak", { text: "One fry? That's it?" }),
+    ).rejects.toThrow("reply in `chat:direct:bob` with `send_message`");
+    expect(await h.messaging.huddles("alice")).toEqual([]);
+    // Turned to someone here, it is said to them.
+    await h.executeTool("speak", { to: ["carol"], text: "Bob says hi." });
+    // With someone already, the text is talked about out loud.
+    const sent = await h.executeTool("speak", { text: "He wants fries." });
+    expect(sent.details).toMatchObject({ status: "delivered" });
+    // Without a text to answer, talking to themselves stands.
+    sessionKeys = [];
+    const lone = await setup(
+      {},
+      { placeOf: async () => ({ placeId: "club", title: "Club" }) },
+    );
+    const mused = await lone.executeTool("speak", { text: "Hm. Fries." });
+    expect(mused.details).toMatchObject({ status: "delivered" });
+  });
+
   it("runs a reply that leaves a chat in its written order", async () => {
     const h = await setup();
     const tools = h.registerTool.mock.calls[0][0].create({ agentId: "alice" });
