@@ -38,6 +38,8 @@ How the previous thing you were doing went, as a plain record of what happened:
 what got done, what didn't, what changed. Look up your notes, and name only
 people you really dealt with. E.g. "Finished the first two chapters.", "The shop
 was closed; came back with nothing.", "Got through the drills. Knee still sore."
+Only what happened since it started: waking up, and anything earlier, belongs to
+the record before it.
 
 ## start_task.monologue
 
