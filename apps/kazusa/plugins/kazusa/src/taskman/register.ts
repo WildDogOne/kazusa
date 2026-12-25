@@ -97,6 +97,28 @@ function sharedTaskWakes(): TaskWakes {
 }
 
 /** Forgets every wake and who does them; each test starts fresh. */
+
+/**
+ * Required object parameters left out, filled in empty. Only objects: a missing
+ * string or number still says something is wrong.
+ */
+export function withEmptyObjects(
+  args: unknown,
+  properties: Readonly<Record<string, unknown>>,
+  required: readonly string[],
+): unknown {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return args;
+  const missing = required.filter(
+    (name) =>
+      !(name in args) &&
+      (properties[name] as { type?: unknown } | undefined)?.type === "object",
+  );
+  if (!missing.length) return args;
+  return {
+    ...args,
+    ...Object.fromEntries(missing.map((name) => [name, {}])),
+  };
+}
 export function resetTaskWakes(): void {
   const wakes = sharedTaskWakes();
   wakes.schedule?.close();
@@ -378,6 +400,16 @@ export function registerTaskman(
     // Every check-in uses this tool; deferring it behind Tool Search hides
     // its parameter descriptions (including extensions' `effects`).
     catalogMode: "direct-only",
+    // Extensions' object parameters are required so models fill them, and
+    // one left out means nothing changes: it is filled in empty rather than
+    // refused. Live, 350 of 1,711 starts in a day were refused for a missing
+    // `changes` alone, each a whole model call to send it again.
+    prepareArguments: (args: unknown) =>
+      withEmptyObjects(
+        args,
+        parametersOf("startTaskParameters", toolContext?.agentId),
+        requiredBy("startTaskParameters", toolContext?.agentId),
+      ),
     label: "Start or Transition Task",
     // What was said in the same reply is said first, where the character
     // still is: in parallel, a speak written before a trip ran after it had

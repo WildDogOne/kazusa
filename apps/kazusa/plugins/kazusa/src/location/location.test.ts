@@ -65,6 +65,21 @@ const start = (
   });
 
 describe("location", () => {
+  it("doesn't start a trip over for where it's already headed", async () => {
+    const first = await start();
+    const record = first.record!;
+    await expect(
+      start({ record, at: minutes(5), task: task(30), where: "dorm" }),
+    ).rejects.toThrow(/already on your way to Dorm, arriving/u);
+    // Somewhere else, or once there, it starts as ever.
+    await expect(
+      start({ record, at: minutes(5), task: task(30), where: "club" }),
+    ).resolves.toBeDefined();
+    await expect(
+      start({ record, at: minutes(27), task: task(40), where: "dorm" }),
+    ).resolves.toBeDefined();
+  });
+
   it("scales a trip's usual legs to its duration and arrives at its end", async () => {
     // club → annex 1 → school 2 → dorm 10: 13 usual minutes, taken in 26.
     const move = await start();

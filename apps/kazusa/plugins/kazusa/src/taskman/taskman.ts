@@ -64,8 +64,12 @@ export async function executeStartTask(
   params: TaskToolArguments<StartTaskParams>,
   ctx: ToolExecutionContext,
 ): Promise<StartTaskResult> {
+  // A trip lasts as long as the way: it arrives when it ends, and a floor
+  // of ten minutes made a two-minute walk down a hall take ten (live,
+  // Kotori took a quarter of an hour to cross SCHALE).
+  const floor = params.type === "traveling" ? 1 : ctx.minDuration;
   const duration = Math.max(
-    ctx.minDuration,
+    floor,
     Math.round(params.duration || ctx.minDuration),
   );
   const timestamp = ctx.clock.time();

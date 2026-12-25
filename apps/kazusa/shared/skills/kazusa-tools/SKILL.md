@@ -30,7 +30,7 @@ market", not "Walking to the ramen stall".
 ## start_task.duration
 
 How long it'll take from now, in minutes: at least {minDuration} (otherwise make
-your plan broader)
+your plan broader). A trip is as long as the way there, however short.
 
 ## start_task.summary
 

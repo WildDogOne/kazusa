@@ -213,6 +213,21 @@ export async function planStart(params: {
       `There's no way you know of from ${nameOf(map, here.placeId)} to ${target.name}.`,
     );
   }
+  // Setting off again for where they're already headed began the trip over
+  // from wherever they had got to: live, Kotori restarted a five-minute walk
+  // six times as texts came in, and it took twenty-four.
+  const underway = params.record?.trip;
+  if (
+    travel &&
+    underway &&
+    !underway.purpose &&
+    underway.to === target.id &&
+    at < underway.arriveAt
+  ) {
+    throw new Error(
+      `You're already on your way to ${target.name}, arriving ${formatSimTime(underway.arriveAt)}: keep going, there's nothing new to start. If it's taking longer, use \`delay_task\`.`,
+    );
+  }
   const endAt = Date.parse(task.endAt);
   if (!travel && here && here.placeId !== target.id) {
     // An activity elsewhere starts with the walk there; it has to fit.

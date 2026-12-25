@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import type { LlmComplete } from "../decisions/llm.ts";
 import type { WorldModel } from "./knowledge.ts";
 import type { HistoryLine } from "./page.ts";
@@ -48,12 +48,28 @@ const KEPT = 2_000;
 class ChronicleStore {
   version = 0;
   private data: ChronicleFile | undefined;
+  /** The file's mtime when last read or written. */
+  private mtime = -1;
   private byPage = new Map<string, HistoryLine[]>();
 
   constructor(readonly file: string) {}
 
+  private stamp(): number {
+    try {
+      return statSync(this.file).mtimeMs;
+    } catch {
+      return -1;
+    }
+  }
+
+  /**
+   * Read again when the file changed under it: an entry taken out by hand came
+   * back at the next pass, written over from what was in memory.
+   */
   private load(): ChronicleFile {
-    if (this.data) return this.data;
+    const mtime = this.stamp();
+    if (this.data && mtime === this.mtime) return this.data;
+    this.mtime = mtime;
     let data: ChronicleFile = { through: -1, entries: [] };
     try {
       if (existsSync(this.file)) {
@@ -110,6 +126,7 @@ class ChronicleStore {
       entries: [...current.entries, ...entries].slice(-KEPT),
     };
     applyOperation(this.file, () => `${JSON.stringify(next, null, 1)}\n`);
+    this.mtime = this.stamp();
     if (entries.length) this.set(next);
     else this.data = next;
   }

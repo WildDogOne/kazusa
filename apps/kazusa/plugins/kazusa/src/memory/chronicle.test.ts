@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -263,5 +270,33 @@ describe("chronicle", () => {
       }).text,
     ).toContain("word reached you: SCHALE sent its emergency fuel.");
     expect(history("serika") ?? []).toEqual([]);
+  });
+
+  it("reads an entry taken out by hand, not writing it back", () => {
+    const file = path.join(root, "chronicle.json");
+    const store = chronicleStore(file);
+    store.add(
+      [
+        {
+          page: "hoshino",
+          date: "2026-12-26",
+          news: false,
+          text: "Wrong.",
+          chat: "huddle:x",
+          at: 1,
+        },
+      ],
+      5,
+    );
+    expect(store.entries()).toHaveLength(1);
+    writeFileSync(file, JSON.stringify({ through: 5, entries: [] }));
+    const later = new Date(Date.now() + 5_000);
+    utimesSync(file, later, later);
+    expect(store.entries()).toEqual([]);
+    store.add([], 6);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+      through: 6,
+      entries: [],
+    });
   });
 });

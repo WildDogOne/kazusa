@@ -5,7 +5,11 @@ vi.mock("../ledger.ts", () => ({ appendLedgerEntry: vi.fn(async () => {}) }));
 import { appendLedgerEntry } from "../ledger.ts";
 import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { resetStateCaches } from "../state.ts";
-import { registerTaskman, resetTaskWakes } from "./register.ts";
+import {
+  registerTaskman,
+  resetTaskWakes,
+  withEmptyObjects,
+} from "./register.ts";
 import type { ActiveTask } from "./types.ts";
 
 const T0 = Date.parse("2026-10-27T16:00:00.000Z");
@@ -396,5 +400,33 @@ describe("turn notes", () => {
       taskId: "task-1",
       notes: [],
     });
+  });
+});
+
+describe("withEmptyObjects", () => {
+  const properties = {
+    changes: { type: "object" },
+    afterwards: { type: "object" },
+    where: { type: "string" },
+  };
+  const required = ["changes", "afterwards", "where"];
+
+  it("fills a required object left out, and nothing else", () => {
+    expect(
+      withEmptyObjects(
+        { type: "traveling", afterwards: { energy: "low→fine" } },
+        properties,
+        required,
+      ),
+    ).toEqual({
+      type: "traveling",
+      afterwards: { energy: "low→fine" },
+      changes: {},
+    });
+  });
+
+  it("leaves complete arguments as they came", () => {
+    const args = { changes: {}, afterwards: {}, where: "dorm" };
+    expect(withEmptyObjects(args, properties, required)).toBe(args);
   });
 });

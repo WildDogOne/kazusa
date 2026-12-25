@@ -81,6 +81,22 @@ describe("Taskman", () => {
     expect(delayed.task?.endAt).not.toBe(next.task.endAt);
   });
 
+  it("lets a trip be as short as the way", async () => {
+    const { context } = makeContext();
+    const walk = await executeStartTask(
+      { type: "traveling", description: "Down the hall", duration: 2 },
+      context,
+    );
+    if (!walk.success) throw new Error("Expected the trip to start");
+    expect(walk.task.duration).toBe(2);
+    const chore = await executeStartTask(
+      { type: "working", description: "Dishes", duration: 2 },
+      context,
+    );
+    if (!chore.success) throw new Error("Expected the task to start");
+    expect(chore.task.duration).toBe(15);
+  });
+
   it("creates one durable task lease", async () => {
     const { context, messages, timestamps } = makeContext();
     const result = await executeStartTask(
