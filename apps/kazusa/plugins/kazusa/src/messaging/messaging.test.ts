@@ -2416,6 +2416,27 @@ describe("chats awaiting a reply", () => {
     expect(first.messageId).toBeTruthy();
   });
 
+  it("doesn't hand back a text they since answered to the person's face", async () => {
+    const h = setup();
+    h.places.set("alice", "park");
+    h.places.set("bob", "park");
+    const played = async (id: string) => id === "alice";
+    const text = await h.send({ requestId: "dm", text: "I am" });
+    await read(h, "bob", bobsChat, text.messageId);
+    expect(
+      await h.messaging.leftOnRead("bob", [bobsChat], played, NOW + 60_000),
+    ).toHaveLength(1);
+    // Live: Hina sat with Sensei and answered his late text aloud.
+    h.setNow(NOW + 30_000);
+    await h.send(
+      { requestId: "aloud", aloud: true, members: ["alice"], text: "Here." },
+      "bob",
+    );
+    expect(
+      await h.messaging.leftOnRead("bob", [bobsChat], played, NOW + 60_000),
+    ).toEqual([]);
+  });
+
   it("gives back the lines they took in, leaving out the unread and the turn's own", async () => {
     const h = setup();
     const first = await h.send();

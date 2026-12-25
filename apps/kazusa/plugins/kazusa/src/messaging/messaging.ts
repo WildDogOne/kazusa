@@ -2767,6 +2767,7 @@ export class Messaging {
         .filter((line) => line.sender === peer);
       const last = theirs.at(-1);
       if (!last || lines.at(-1) !== last) continue;
+      if (this.answeredInPerson(agentId, peer, last.timestamp)) continue;
       found.push({
         sessionKey,
         peer,
@@ -2776,6 +2777,27 @@ export class Messaging {
       });
     }
     return found;
+  }
+
+  /**
+   * Whether `agentId` said something in person in `peer`'s hearing from sim
+   * time `since` on: a text the talk face to face already answered. Live, Hina
+   * sat with Sensei and answered his late "I am" (to her "Are you in?") aloud;
+   * the hand-back then had her say it again by text.
+   */
+  private answeredInPerson(
+    agentId: string,
+    peer: string,
+    since: number,
+  ): boolean {
+    return this.deps.store
+      .log({ after: since - 1, limit: COMPANY_LINES, actors: [agentId] })
+      .some(
+        (line) =>
+          line.sender === agentId &&
+          line.chatId.startsWith("huddle:") &&
+          line.audience.includes(peer),
+      );
   }
 
   /**
