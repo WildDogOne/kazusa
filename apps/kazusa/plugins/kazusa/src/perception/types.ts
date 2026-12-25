@@ -69,6 +69,14 @@ export const PERCEPTION_CONFIG = z.object({
     .max(24 * 60)
     .default(30),
   /**
+   * Turns characters may take in a conversation in person since a person there
+   * last spoke before they wait for that person, rather than answer each
+   * other's lines; at least one more than the characters there. 0 never. Live:
+   * Plana and Arona took 11 turns in two minutes after Sensei's last line,
+   * Plana asking the same thing four times (2026-12-25).
+   */
+  waitForPersonTurns: z.number().int().min(0).max(100).default(4),
+  /**
    * Sim minutes after their own last line in a conversation in person (or their
    * joining it) before the model may have them drift out: people drift out
    * after falling quiet, not mid-exchange. 0 any time.
@@ -195,6 +203,11 @@ export interface DecisionTrace {
    * leave it even when named there (`answerName`).
    */
   readonly talkedOut?: true;
+  /**
+   * Characters there took `waitForPersonTurns` since the person there last
+   * spoke: they wait for that person, even when another character names them.
+   */
+  readonly waitingForPerson?: true;
 }
 
 /** A text, or something the player said in person, that a character let pass. */

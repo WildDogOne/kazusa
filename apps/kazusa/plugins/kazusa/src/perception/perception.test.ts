@@ -3561,6 +3561,39 @@ describe("Human reply timing and task boundaries", () => {
     ]);
   });
 
+  it("waits for a person who stopped answering, rather than answer another character", async () => {
+    let turns = 0;
+    const h = setup({
+      assembleDecisionContext,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      company: async () => ({
+        characters: 2,
+        attended: true,
+        turnsSincePerson: turns,
+      }),
+    });
+    const line = (agent: string, sender: string, text: string): Stimulus => ({
+      ...stimulus(`${agent}-line`, agent),
+      sessionKey: `agent:${agent}:chat:huddle:office`,
+      sender,
+      text,
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
+    turns = 3;
+    await h.router.receive("alice", line("alice", "natsu", "Where were you?"));
+    expect(h.judged.at(-1)?.action).toBe("STEER");
+    // Four turns since Sensei last spoke: they wait, even named by Natsu.
+    turns = 4;
+    await h.router.receive("bob", line("bob", "natsu", "Bob, say something!"));
+    expect(h.judged.at(-1)).toMatchObject({
+      action: "IGNORE",
+      waitingForPerson: true,
+    });
+    // Sensei's own line is always answered.
+    await h.router.receive("carol", line("carol", "user:sensei", "Sorry!"));
+    expect(h.judged.at(-1)?.action).toBe("STEER");
+  });
+
   it("tires of a conversation among characters only", async () => {
     let person = false;
     const h = setup({

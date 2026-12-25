@@ -126,7 +126,12 @@ export function answerName(
   busy: boolean,
   decision: AttentionDecision & DecisionTrace,
 ): AttentionDecision & DecisionTrace {
-  if (decision.source !== "model" || decision.talkedOut) return decision;
+  if (
+    decision.source !== "model" ||
+    decision.talkedOut ||
+    decision.waitingForPerson
+  )
+    return decision;
   const named = namedIn(agentId);
   if (
     !items.some(
@@ -405,6 +410,11 @@ export interface Company {
   readonly characters: number;
   /** A person plays one of the members. */
   readonly attended: boolean;
+  /**
+   * Turns characters took there since a person there last spoke (runs of lines
+   * from one sender), while one is listening.
+   */
+  readonly turnsSincePerson?: number;
 }
 
 export interface PerceptionDeps {
@@ -1196,6 +1206,38 @@ export class Perception {
     try {
       const present = await company(agentId, item);
       return present !== undefined && !present.attended;
+    } catch (error) {
+      this.warn(error);
+      return false;
+    }
+  }
+
+  /**
+   * Whether every line in `bundle` is a character's, said in person where a
+   * person is listening who hasn't spoken for `waitForPersonTurns` turns of the
+   * characters there (at least one more than there are characters).
+   */
+  private async waitingForPerson(
+    agentId: string,
+    bundle: readonly PendingItem[],
+  ): Promise<boolean> {
+    const limit = this.config.waitForPersonTurns;
+    const company = this.deps.company;
+    if (!limit || !company || bundle.length === 0) return false;
+    for (const item of bundle) {
+      if (!isChatLine(item) || !isHuddle(item)) return false;
+      if (isUser(item.sender) || (await this.played(item.sender))) return false;
+    }
+    try {
+      const around = await Promise.all(
+        bundle.map((item) => company(agentId, item)),
+      );
+      return around.every(
+        (present) =>
+          present?.attended === true &&
+          (present.turnsSincePerson ?? 0) >=
+            Math.max(limit, present.characters + 1),
+      );
     } catch (error) {
       this.warn(error);
       return false;
@@ -2366,6 +2408,20 @@ export class Perception {
           tunedOut: quietIn,
           talkedOut: true,
           note: "talked long enough among characters",
+        };
+      // Characters talking past a person who stopped answering wait for them.
+      if (
+        result.source === "model" &&
+        result.action !== "IGNORE" &&
+        result.action !== "DEFER" &&
+        (await this.waitingForPerson(agentId, bundle))
+      )
+        return {
+          ...result,
+          action: "IGNORE" as const,
+          delayMs: 0,
+          waitingForPerson: true,
+          note: "waiting for the person there to answer",
         };
       // Just spoken there (or just joined), they are still in it: drifting
       // out comes after falling quiet. Live: Plana left 4 seconds after her

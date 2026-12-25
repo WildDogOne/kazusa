@@ -2900,6 +2900,21 @@ export class Messaging {
   }
 
   /**
+   * Who said each line in a chat after sim time `since` (exclusive), oldest
+   * first.
+   */
+  async sendersSince(chatId: string, since: number): Promise<string[]> {
+    await this.ready();
+    const chat = this.chats.get(chatId);
+    if (!chat) return [];
+    return this.deps.store
+      .log({ after: since, limit: COMPANY_LINES, actors: chat.members })
+      .filter((line) => line.chatId === chat.id)
+      .sort((a, b) => a.sequence - b.sequence)
+      .map((line) => line.sender);
+  }
+
+  /**
    * Those of `played` in a conversation in person with `agentId` who have said
    * nothing there for `QUIET_MS` by `now`, with since when.
    */

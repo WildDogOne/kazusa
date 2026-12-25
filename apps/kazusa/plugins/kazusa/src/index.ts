@@ -431,10 +431,31 @@ export default definePluginEntry({
             return since === undefined || now - since < QUIET_MS;
           }),
         );
+        // Turns the characters took since a person there last spoke: past a
+        // few, they wait for that person (`waitForPersonTurns`).
+        const attended = listening.some(Boolean);
+        let turnsSincePerson: number | undefined;
+        if (attended) {
+          const spoke = await Promise.all(
+            members.map((id, at) =>
+              played[at]
+                ? messaging.quietSince(chatId, id)
+                : Promise.resolve(undefined),
+            ),
+          );
+          const last = Math.max(
+            ...spoke.filter((at): at is number => at !== undefined),
+          );
+          if (Number.isFinite(last))
+            turnsSincePerson = (
+              await messaging.sendersSince(chatId, last)
+            ).filter((id, at, all) => at === 0 || all[at - 1] !== id).length;
+        }
         // Only characters crowd a conversation; a person in it does not.
         return {
           characters: played.filter((p) => !p).length,
-          attended: listening.some(Boolean),
+          attended,
+          ...(turnsSincePerson !== undefined ? { turnsSincePerson } : {}),
         };
       },
       thinking: async (agentId) => (await models.read(agentId)).thinking,
