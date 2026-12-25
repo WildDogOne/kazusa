@@ -61,3 +61,44 @@ export function takeUnsaid(agentId: string): string | undefined {
 export function forgetUnsaid(agentId: string): void {
   cell().delete(agentId);
 }
+
+/**
+ * Word they said they sent and never did (`claimedSend`): the same one more
+ * turn, kept apart so one slip never lets the other go.
+ */
+const CLAIMED = Symbol.for("kazusa.perception.claimedSend");
+
+function claimedCell(): Map<string, Unsaid> {
+  const scope = globalThis as { [CLAIMED]?: Map<string, Unsaid> };
+  return (scope[CLAIMED] ??= new Map<string, Unsaid>());
+}
+
+/** As `noteUnsaid`, for a claimed send. */
+export function noteClaimed(agentId: string, text: string): boolean {
+  const entry = claimedCell().get(agentId) ?? { retried: false };
+  claimedCell().set(agentId, entry);
+  if (entry.retried) return false;
+  entry.text = text;
+  return true;
+}
+
+/** As `settledUnsaid`. */
+export function settledClaimed(agentId: string): void {
+  const entry = claimedCell().get(agentId);
+  if (entry) delete entry.text;
+}
+
+/** As `takeUnsaid`. */
+export function takeClaimed(agentId: string): string | undefined {
+  const entry = claimedCell().get(agentId);
+  if (!entry) return undefined;
+  const text = entry.text;
+  delete entry.text;
+  entry.retried = text !== undefined;
+  return text;
+}
+
+/** As `forgetUnsaid`. */
+export function forgetClaimed(agentId: string): void {
+  claimedCell().delete(agentId);
+}

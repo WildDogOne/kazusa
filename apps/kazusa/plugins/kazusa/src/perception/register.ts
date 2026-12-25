@@ -40,7 +40,12 @@ import {
 import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { inlineKeyId, type AuthStoreView } from "../providers/pause.ts";
 import { requestContinuation, takeContinuation } from "./continue.ts";
-import { forgetUnsaid, takeUnsaid } from "./unsaid.ts";
+import {
+  forgetClaimed,
+  forgetUnsaid,
+  takeClaimed,
+  takeUnsaid,
+} from "./unsaid.ts";
 import { remindOnce, unansweredPrompt, type LeftOnRead } from "./unanswered.ts";
 import {
   contextSettings,
@@ -514,6 +519,7 @@ export function registerPerception(
         // the host's retries, and what arrives then joins the expired run.
         const note = takeContinuation(owner.agentId);
         const unsaid = takeUnsaid(owner.agentId);
+        const claimed = takeClaimed(owner.agentId);
         const finishing = runErrors.get(event.runId);
         const error = data.data.error ?? finishing?.error;
         // `finishing`'s observation still explains an end with the same text,
@@ -612,6 +618,30 @@ export function registerPerception(
             );
           }
         }
+        // They said they sent word and sent nothing: one turn to send it. Not
+        // with speech never said, which already asks them to act with tools.
+        if (failed || stoppedOnPurpose || unsaid) forgetClaimed(owner.agentId);
+        else if (claimed) {
+          api.logger.info(
+            `Perception ${owner.agentId}: handing back word said to be sent`,
+          );
+          try {
+            await perception.receive(owner.agentId, {
+              id: `claimed:${owner.agentId}:${event.runId}`,
+              sessionKey: `agent:${owner.agentId}:tasks`,
+              sender: "kazusa:taskman",
+              text: claimedPrompt(claimed),
+              idle: true,
+              resume: true,
+              timestamp: deps.clock.time(),
+            });
+          } catch (err: unknown) {
+            forgetClaimed(owner.agentId);
+            api.logger.warn(
+              `Perception: claimed send not handed back: ${String(err)}`,
+            );
+          }
+        }
       }
     },
   });
@@ -681,5 +711,17 @@ export function unsaidPrompt(text: string): string {
     "Your last turn ended on this, written out but never said, so nobody heard it:",
     quoted,
     "Writing speech or actions out does nothing. If you still mean it, say it now with `speak` (or `send_message` to someone who isn't with you), and act with your tools; if it no longer fits, end with NO_REPLY.",
+  ].join("\n\n");
+}
+
+/** The turn that hands back word they said they sent, and never sent. */
+export function claimedPrompt(text: string): string {
+  const points = Array.from(text);
+  const quoted =
+    points.length > 600 ? `${points.slice(0, 599).join("").trimEnd()}…` : text;
+  return [
+    "You said this aloud, as if you had sent someone word:",
+    quoted,
+    "Nothing was sent: saying or acting out a message reaches nobody. If you meant to tell someone who isn't with you, send it now with `send_message` (to them, or to a group they are in). If it was only talk, or already done another way, end with NO_REPLY.",
   ].join("\n\n");
 }

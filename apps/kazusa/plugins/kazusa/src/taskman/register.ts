@@ -12,8 +12,14 @@ import { shutdownSignal } from "../shutdown.ts";
 import { hostShare, standing } from "../background.ts";
 import { openTaskStore } from "./store.ts";
 import { categoryOf } from "./category.ts";
-import { noteUnsaid, settledUnsaid } from "../perception/unsaid.ts";
 import {
+  noteClaimed,
+  noteUnsaid,
+  settledClaimed,
+  settledUnsaid,
+} from "../perception/unsaid.ts";
+import {
+  claimedSend,
   dropNote,
   unsaidSpeech,
   keepNote,
@@ -277,6 +283,16 @@ export function registerTaskman(
         }: ${JSON.stringify(Array.from(unsaid).length > 300 ? `${Array.from(unsaid).slice(0, 299).join("")}…` : unsaid)}`,
       );
     } else settledUnsaid(owner.agentId);
+    // Word they said they sent, with nothing sent: handed back the same way.
+    const claimed = claimedSend(event.messages);
+    if (claimed) {
+      const again = noteClaimed(owner.agentId, claimed);
+      api.logger.info(
+        `Taskman: ${owner.agentId} said they sent word and sent nothing${
+          again ? "" : " again; letting it go"
+        }: ${JSON.stringify(Array.from(claimed).length > 300 ? `${Array.from(claimed).slice(0, 299).join("")}…` : claimed)}`,
+      );
+    } else settledClaimed(owner.agentId);
     try {
       // A retry that ended on nothing takes back what the run first noted.
       if (!text) return await dropNote(notes, owner.agentId, runId);

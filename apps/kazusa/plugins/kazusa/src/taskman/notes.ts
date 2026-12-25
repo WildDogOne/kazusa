@@ -158,6 +158,66 @@ export function unsaidSpeech(messages: readonly unknown[]): string | undefined {
     : text;
 }
 
+/** Tools that do send word to someone away. */
+const SENDING = new Set(["send_message", "create_group"]);
+
+/**
+ * Speech that says they sent word: "I sent it", "I'll text her now", "I've
+ * informed them", an acted-out "_sending the data burst_", a bare "Sent!".
+ * Live: Arona told Sensei she sent the Foreclosure Task Force the fuel news,
+ * "_I press the icon, sending the data burst toward Abydos_ There! Sent!", and
+ * never called `send_message`.
+ */
+const CLAIMS_SENT = [
+  /\bI(?:'ve|'ll|'m| have| will| am| just| already)?\s+(?:just\s+|already\s+|now\s+)?(?:sent|send(?:ing)?|texted|text(?:ing)?|messaged|messaging|emailed|forwarded|notified|informed|transmitted|let\s+(?:them|her|him|everyone)\s+know)\b/iu,
+  /\*[^*]*\b(?:sends?|sending|sent|texts?|texting|transmit(?:s|ting|ted)?|transmission)\b[^*]*\*/iu,
+  /(?:^|[\s.!?✧♩~])(?:message\s+)?sent\s*[!.✧♩~]/iu,
+];
+
+/** The run's last stretch, since its last prompt: its tool calls. */
+function callsInRun(
+  messages: readonly unknown[],
+): { readonly name: string; readonly arguments: unknown }[] {
+  let calls: { name: string; arguments: unknown }[] = [];
+  for (const message of messages) {
+    if (typeof message !== "object" || message === null) continue;
+    const { role, content } = message as { role?: unknown; content?: unknown };
+    if (role === "user") calls = [];
+    if (role !== "assistant" || !Array.isArray(content)) continue;
+    for (const block of content as unknown[]) {
+      if (typeof block !== "object" || block === null) continue;
+      const call = block as {
+        type?: unknown;
+        name?: unknown;
+        arguments?: unknown;
+      };
+      if (call.type === "toolCall" && typeof call.name === "string")
+        calls.push({ name: call.name, arguments: call.arguments });
+    }
+  }
+  return calls;
+}
+
+/**
+ * What they said aloud that claims they sent someone word, when the run sent
+ * nothing (no `send_message`, no `create_group`): handed back once, so they
+ * send it for real or let it go.
+ */
+export function claimedSend(messages: readonly unknown[]): string | undefined {
+  const calls = callsInRun(messages);
+  if (calls.some((call) => SENDING.has(call.name))) return undefined;
+  for (const call of calls) {
+    if (call.name !== "speak") continue;
+    const text = (call.arguments as { text?: unknown } | undefined)?.text;
+    if (
+      typeof text === "string" &&
+      CLAIMS_SENT.some((claim) => claim.test(text))
+    )
+      return text;
+  }
+  return undefined;
+}
+
 /**
  * The note a run's messages end on: the text of its last assistant message,
  * without `NO_REPLY`, cut to a line's length. None when that is empty or is

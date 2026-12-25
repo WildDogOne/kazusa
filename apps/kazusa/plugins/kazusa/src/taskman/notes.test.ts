@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StateStore } from "../state.ts";
 import {
+  claimedSend,
   unsaidSpeech,
   keepNote,
   noteOf,
@@ -174,5 +175,59 @@ describe("turn notes", () => {
     ]);
     expect(notesWithin(notes, 10, () => 1)).toEqual(notes);
     expect(notesWithin(notes, 0, () => 1)).toEqual([]);
+  });
+});
+
+describe("claimedSend", () => {
+  const turn = (...calls: { name: string; text?: string }[]) => [
+    { role: "user", content: "earlier" },
+    {
+      role: "assistant",
+      content: [
+        { type: "toolCall", name: "send_message", arguments: { text: "old" } },
+      ],
+    },
+    { role: "user", content: "Yep the abydos grils should be in the loop" },
+    {
+      role: "assistant",
+      content: calls.map(({ name, text }) => ({
+        type: "toolCall",
+        name,
+        arguments: text === undefined ? {} : { text },
+      })),
+    },
+  ];
+
+  it("catches word said or acted out as sent, live and otherwise", () => {
+    for (const text of [
+      "[face=cheerful] Understood! Leaving it to me! ✧\n\n*I press the icon, sending the data burst toward Abydos*\n\nThere! Sent! ♩",
+      "The Abydos Foreclosure Task Force! I sent the transmission to the whole group so the girls can get ready. ♩",
+      "Okay, I'll send the official confirmation to the Task Force right now.",
+      "Don't worry, I've already let them know!",
+      "*texts Hoshino under the table*",
+    ])
+      expect(claimedSend(turn({ name: "speak", text }))).toBe(text);
+  });
+
+  it("leaves talk that sends nothing, and a run that did send", () => {
+    for (const text of [
+      "Sensei sent me to fetch the files.",
+      "Did you send it yet?",
+      "Morning! The mail is already piling up.",
+      "*waves at Kei*",
+    ])
+      expect(claimedSend(turn({ name: "speak", text }))).toBeUndefined();
+    expect(
+      claimedSend(
+        turn(
+          { name: "speak", text: "I'll text Hoshino now." },
+          { name: "send_message", text: "Fuel's on the way!" },
+        ),
+      ),
+    ).toBeUndefined();
+    // A send before the latest prompt doesn't count for this one.
+    expect(
+      claimedSend(turn({ name: "speak", text: "There! Sent!" })),
+    ).toBeDefined();
   });
 });

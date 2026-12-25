@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  forgetClaimed,
+  noteClaimed,
+  takeClaimed,
   forgetUnsaid,
   noteUnsaid,
   settledUnsaid,
@@ -60,5 +63,21 @@ describe("unsaid speech", () => {
     expect(takeUnsaid("u7")).toBe("one");
     forgetUnsaid("u7");
     expect(noteUnsaid("u7", "two")).toBe(true);
+  });
+});
+
+describe("claimed sends", () => {
+  it("hands back once, apart from speech never said", () => {
+    expect(noteUnsaid("c1", "unsaid")).toBe(true);
+    expect(noteClaimed("c1", "There! Sent!")).toBe(true);
+    expect(takeClaimed("c1")).toBe("There! Sent!");
+    expect(takeUnsaid("c1")).toBe("unsaid");
+    // The second chance claimed it again: let go, not a loop.
+    expect(noteClaimed("c1", "Sent!")).toBe(false);
+    expect(takeClaimed("c1")).toBeUndefined();
+    forgetClaimed("c1");
+    expect(noteClaimed("c1", "Sent!")).toBe(true);
+    forgetClaimed("c1");
+    forgetUnsaid("c1");
   });
 });
