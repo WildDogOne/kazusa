@@ -29,30 +29,169 @@ export function setStatus(status: ConnectionStatus): void {
   useRealtimeStore.setState({ status });
 }
 
-export function setActiveChat(activeChat: string | null): void {
-  useRealtimeStore.setState((state) => {
-    if (!activeChat || !state.unreadByChat[activeChat]) return { activeChat };
-    const unreadByChat = { ...state.unreadByChat };
-    delete unreadByChat[activeChat];
-    return { activeChat, unreadByChat };
-  });
+/**
+ * Badges outlast the page: per player, how many lines each chat has unread and
+ * the newest line seen in it are kept in the browser, so a reload, a restart of
+ * the world or texts that came while the page was shut still show.
+ */
+interface SavedUnread {
+  readonly unread: Record<string, number>;
+  readonly seen: Record<string, number>;
+}
+let savedKey: string | null = null;
+let seenByChat: Record<string, number> = {};
+let latestByChat: Record<string, number> = {};
+/** Nothing saved yet: what is there now counts as seen, not as unread. */
+let baseline = false;
+
+function storage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
-export function receiveMessage(chatId: string, incoming: boolean): void {
-  useRealtimeStore.setState((state) =>
-    incoming && state.activeChat !== chatId
-      ? {
-          unreadByChat: {
-            ...state.unreadByChat,
-            [chatId]: (state.unreadByChat[chatId] ?? 0) + 1,
-          },
-        }
-      : state,
+function numbers(value: unknown): Record<string, number> {
+  if (typeof value !== "object" || value === null) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, number] => typeof entry[1] === "number",
+    ),
   );
 }
 
-export function clearUnread(): void {
-  useRealtimeStore.setState({ unreadByChat: {} });
+function save(): void {
+  if (!savedKey) return;
+  const saved: SavedUnread = {
+    unread: { ...useRealtimeStore.getState().unreadByChat },
+    seen: seenByChat,
+  };
+  try {
+    storage()?.setItem(savedKey, JSON.stringify(saved));
+  } catch {
+    // A full or refused store only costs the badges after a reload.
+  }
+}
+
+/** The badges saved for this player, read again when the stream (re)opens. */
+export function loadUnread(playerId: string): void {
+  savedKey = `kazusa.unread.${playerId}`;
+  let saved: unknown;
+  try {
+    saved = JSON.parse(storage()?.getItem(savedKey) ?? "null");
+  } catch {
+    saved = null;
+  }
+  const record =
+    typeof saved === "object" && saved !== null
+      ? (saved as Partial<Record<keyof SavedUnread, unknown>>)
+      : null;
+  baseline = record === null;
+  seenByChat = numbers(record?.seen);
+  latestByChat = {};
+  useRealtimeStore.setState({ unreadByChat: numbers(record?.unread) });
+}
+
+/** On screen and looked at: a chat open in a hidden tab reads nothing. */
+function reading(chatId: string, activeChat: string | null): boolean {
+  return (
+    activeChat === chatId &&
+    (typeof document === "undefined" || document.visibilityState === "visible")
+  );
+}
+
+function markSeen(chatId: string): void {
+  const latest = latestByChat[chatId];
+  if (latest !== undefined && latest > (seenByChat[chatId] ?? -Infinity))
+    seenByChat = { ...seenByChat, [chatId]: latest };
+}
+
+function withoutUnread(
+  unreadByChat: Readonly<Record<string, number>>,
+  chatId: string,
+): Readonly<Record<string, number>> {
+  if (!unreadByChat[chatId]) return unreadByChat;
+  const rest = { ...unreadByChat };
+  delete rest[chatId];
+  return rest;
+}
+
+export function setActiveChat(activeChat: string | null): void {
+  useRealtimeStore.setState((state) => {
+    if (!activeChat || !reading(activeChat, activeChat)) return { activeChat };
+    markSeen(activeChat);
+    return {
+      activeChat,
+      unreadByChat: withoutUnread(state.unreadByChat, activeChat),
+    };
+  });
+  save();
+}
+
+/** The tab shown again: the chat open in it is read now. */
+export function seeActiveChat(): void {
+  const { activeChat, unreadByChat } = useRealtimeStore.getState();
+  if (!activeChat || !reading(activeChat, activeChat)) return;
+  markSeen(activeChat);
+  const next = withoutUnread(unreadByChat, activeChat);
+  if (next !== unreadByChat) useRealtimeStore.setState({ unreadByChat: next });
+  save();
+}
+
+export function receiveMessage(
+  chatId: string,
+  incoming: boolean,
+  sequence?: number,
+): void {
+  if (sequence !== undefined && sequence > (latestByChat[chatId] ?? -Infinity))
+    latestByChat = { ...latestByChat, [chatId]: sequence };
+  useRealtimeStore.setState((state) => {
+    if (!incoming || reading(chatId, state.activeChat)) {
+      markSeen(chatId);
+      return state;
+    }
+    return {
+      unreadByChat: {
+        ...state.unreadByChat,
+        [chatId]: (state.unreadByChat[chatId] ?? 0) + 1,
+      },
+    };
+  });
+  save();
+}
+
+/**
+ * The chat list as the world has it, against what was seen: a chat whose newest
+ * line is someone else's and came after the last one seen is unread (at least
+ * one line; how many came while away isn't known). A newest line of the
+ * player's own, said elsewhere, counts as seen.
+ */
+export function reconcileUnread(
+  chats: readonly Pick<Chat, "id" | "lastMessage">[],
+  selfIds: readonly string[],
+): void {
+  useRealtimeStore.setState((state) => {
+    let unreadByChat = state.unreadByChat;
+    for (const chat of chats) {
+      const last = chat.lastMessage;
+      if (!last) continue;
+      if (last.sequence > (latestByChat[chat.id] ?? -Infinity))
+        latestByChat = { ...latestByChat, [chat.id]: last.sequence };
+      if (last.sequence <= (seenByChat[chat.id] ?? -Infinity)) continue;
+      const own =
+        last.senderId === undefined || selfIds.includes(last.senderId);
+      if (baseline || own || reading(chat.id, state.activeChat)) {
+        markSeen(chat.id);
+        unreadByChat = withoutUnread(unreadByChat, chat.id);
+      } else if (!unreadByChat[chat.id]) {
+        unreadByChat = { ...unreadByChat, [chat.id]: 1 };
+      }
+    }
+    baseline = false;
+    return unreadByChat === state.unreadByChat ? state : { unreadByChat };
+  });
+  save();
 }
 
 export function clearTyping(): void {

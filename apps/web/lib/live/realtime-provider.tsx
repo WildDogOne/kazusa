@@ -8,10 +8,12 @@ import {
   applyTyping,
   clearTyping,
   clearTypist,
-  clearUnread,
   expireTyping,
+  loadUnread,
   receiveMessage,
+  reconcileUnread,
   retainMembers,
+  seeActiveChat,
   setStatus,
   useRealtimeStore,
 } from "./realtime-state";
@@ -98,7 +100,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     let retryTimer: number | undefined;
     let retryDelay = RETRY_MIN_MS;
     setStatus("connecting");
-    clearUnread();
+    loadUnread(userId);
     const seenMessages = new Set<string>();
     clearTyping();
     silenceScenes();
@@ -144,6 +146,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       receiveMessage(
         chatId,
         message.senderId !== userId && message.senderId !== operatorId,
+        message.sequence,
       );
     };
 
@@ -257,6 +260,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // Always refresh: messages can arrive between the initial GET and SSE.
           void mutate<ChatsResponse>(chatsKey()).then((current) => {
             if (disposed) return;
+            // Texts that came while the page was shut or the stream down.
+            if (current) reconcileUnread(current.chats, [userId, operatorId]);
             for (const chat of current?.chats ?? [])
               void mutate(messagesCacheKey(chat.id));
           });
@@ -328,8 +333,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       retryDelay = RETRY_MIN_MS;
       connect();
     };
+    const onVisible = () => seeActiveChat();
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
     connect();
 
     return () => {
@@ -342,6 +349,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(retryTimer);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
       disconnect();
     };
     // Only the player changes what the stream means; a new object identity must not reconnect.
