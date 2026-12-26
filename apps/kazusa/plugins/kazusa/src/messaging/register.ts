@@ -1126,8 +1126,8 @@ export function registerMessaging(
                 ),
               );
           }
-          // Calling out to someone just gone, by any name they know them by.
-          const late = await messaging.callingGone(
+          // Calling out to someone not here, by any name they know them by.
+          const late = await messaging.callingAbsent(
             agentId,
             spoken
               .filter((bubble) => bubble.type !== "action")

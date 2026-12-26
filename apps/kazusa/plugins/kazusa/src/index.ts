@@ -105,6 +105,10 @@ import { createRouteRegistrar } from "./http/helpers.ts";
 import { usesOfMessage } from "./memory/familiarity.ts";
 import { registerRecorder } from "./recorder/register.ts";
 
+/** How long the names a speaker knows someone by stay read (`namesFor`). */
+const NAMES_TTL_MS = 5 * 60_000;
+const namesSeen = new Map<string, { at: number; names: string[] }>();
+
 export default definePluginEntry({
   id: "kazusa",
   name: "Kazusa",
@@ -582,6 +586,10 @@ export default definePluginEntry({
         return await location.justLeft(id, clock.time());
       },
       namesFor: async (speaker, id) => {
+        const key = `${speaker}\u0000${id}`;
+        const cached = namesSeen.get(key);
+        if (cached && Date.now() - cached.at < NAMES_TTL_MS)
+          return cached.names;
         const workspace = api.runtime.agent.resolveAgentWorkspaceDir(
           getConfig(),
           speaker,
@@ -589,7 +597,11 @@ export default definePluginEntry({
         const own = readCharacterCard(path.join(workspace, "wiki"), id)?.page;
         const world = readCharacterCard(worldWikiDir(api), id)?.page;
         const who = id.replace(/^user:/u, "");
-        return [...new Set([...namesOf(who, world), ...namesOf(who, own)])];
+        const names = [
+          ...new Set([...namesOf(who, world), ...namesOf(who, own)]),
+        ];
+        namesSeen.set(key, { at: Date.now(), names });
+        return names;
       },
       broadcaster,
       getStatuses,

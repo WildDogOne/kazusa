@@ -1542,25 +1542,62 @@ export class Messaging {
   }
 
   /**
-   * A line calling out to someone who just left where the speaker stands, by
-   * any name the speaker knows them by: it comes too late, as when they are
-   * named in `to`. Live: Sensei left SCHALE Office and Asuna went on with
-   * "Master, your neat pile's getting tall", nobody named (2026-12-26).
+   * A line calling out to someone who isn't where the speaker stands, by any
+   * name the speaker knows them by, as `to` naming them would be refused:
+   * someone just gone hears it too late, anyone else isn't here. Live: Sensei
+   * left SCHALE Office and Asuna, turned to nobody, went on with "Master, your
+   * neat pile's getting tall"; later she asked "Arona~!" to check the cameras,
+   * with Arona in another room (2026-12-26). A name someone present also goes
+   * by is theirs.
    */
-  async callingGone(
+  async callingAbsent(
     sender: string,
     lines: readonly string[],
   ): Promise<string | undefined> {
-    if (!this.deps.justLeft || !lines.length) return undefined;
-    const gone = await this.deps.justLeft(sender).catch((error: unknown) => {
-      this.warn(error);
-      return [];
-    });
-    for (const left of gone) {
-      const names = (await this.deps.namesFor?.(sender, left.id)) ?? [left.id];
-      if (lines.some((line) => callsOut(line, names)))
-        return this.goneRefusal(sender, left);
-    }
+    if (!lines.length) return undefined;
+    const namesOf = async (id: string) =>
+      (await this.deps.namesFor?.(sender, id)) ?? [id];
+    const gone = this.deps.justLeft
+      ? await this.deps.justLeft(sender).catch((error: unknown) => {
+          this.warn(error);
+          return [];
+        })
+      : [];
+    const placeOf = this.deps.placeOf;
+    const where = await placeOf?.(sender).catch(() => undefined);
+    const others = where
+      ? (this.deps.cast?.() ?? []).filter(
+          (id) => id !== sender && !gone.some((left) => left.id === id),
+        )
+      : [];
+    const at = await Promise.all(
+      others.map((id) =>
+        placeOf!(id).then(
+          (place) => place?.placeId === where?.placeId,
+          () => true,
+        ),
+      ),
+    );
+    const present = new Set(
+      (
+        await Promise.all(
+          [sender, ...others.filter((_, i) => at[i])].map(namesOf),
+        )
+      )
+        .flat()
+        .map((name) => name.toLowerCase()),
+    );
+    const calls = async (id: string) => {
+      const names = (await namesOf(id)).filter(
+        (name) => !present.has(name.toLowerCase()),
+      );
+      return lines.some((line) => callsOut(line, names));
+    };
+    for (const left of gone)
+      if (await calls(left.id)) return this.goneRefusal(sender, left);
+    for (const [i, id] of others.entries())
+      if (!at[i] && (await calls(id)))
+        return this.refusal("aloud-not-here", sender, { who: id });
     return undefined;
   }
 

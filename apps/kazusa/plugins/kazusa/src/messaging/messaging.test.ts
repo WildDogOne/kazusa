@@ -3108,17 +3108,54 @@ describe("huddles", () => {
       },
     );
     await expect(
-      h.messaging.callingGone("asuna", [
+      h.messaging.callingAbsent("asuna", [
         "Master, your neat pile's getting tall.",
       ]),
     ).resolves.toBe(
       "sensei has already left, heading toward Training Wing, so they can't hear you. Text them with `send_message`, or go after them.",
     );
     await expect(
-      h.messaging.callingGone("asuna", ["I only sorted Master's pile."]),
+      h.messaging.callingAbsent("asuna", ["I only sorted Master's pile."]),
     ).resolves.toBeUndefined();
     await expect(
-      h.messaging.callingGone("neru", ["Master, your pile."]),
+      h.messaging.callingAbsent("neru", ["Master, your pile."]),
+    ).resolves.toBeUndefined();
+  });
+
+  it("hears a line calling out to someone in another room", async () => {
+    // Live: Asuna asked "Arona~!" to check every camera, with Arona in
+    // another room (2026-12-26).
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new Map([
+        ["asuna", "office"],
+        ["neru", "office"],
+        ["arona", "classroom"],
+        ["hoshino", "abydos"],
+      ]),
+      undefined,
+      undefined,
+      {
+        cast: () => ["asuna", "neru", "arona", "hoshino"],
+        namesFor: async (speaker, id) =>
+          ({ neru: ["neru", "Pres"], hoshino: ["hoshino", "Pres"] })[id] ?? [
+            id,
+          ],
+      },
+    );
+    await expect(
+      h.messaging.callingAbsent("asuna", ["Arona~! Check every camera?"]),
+    ).resolves.toBe(
+      "arona isn't here with you, so they can't hear you. Text them with `send_message`, or go where they are.",
+    );
+    await expect(
+      h.messaging.callingAbsent("asuna", ["Neru, coffee?", "Pres, coffee?"]),
+    ).resolves.toBeUndefined();
+    await expect(
+      h.messaging.callingAbsent("asuna", ["I'll file it with Arona later."]),
     ).resolves.toBeUndefined();
   });
 
