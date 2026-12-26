@@ -32,6 +32,7 @@ import {
   type ComposingRates,
   type Medium,
 } from "./composing.ts";
+import { callsOut } from "../names.ts";
 import { Floors, type SpeechFacts, type SpeechJudgment } from "./floor.ts";
 import {
   DELIVERY,
@@ -423,6 +424,11 @@ export interface MessagingDeps {
    * late.
    */
   readonly justLeft?: (participantId: string) => Promise<readonly Departed[]>;
+  /**
+   * Every name a speaker knows someone by: theirs, and the aliases on the
+   * speaker's own page about them (Asuna's page on Sensei says "Master").
+   */
+  readonly namesFor?: (speaker: string, id: string) => Promise<string[]>;
   /**
    * Who the console is in its chat, the one chat a person is in: the character
    * it wears, or itself. Absent: a world with no console, whose people talk
@@ -1532,6 +1538,34 @@ export class Messaging {
   private notHere(sender: string, other: string): string {
     const gone = this.goneNow.get(sender)?.find(({ id }) => id === other);
     if (!gone) return this.refusal("aloud-not-here", sender, { who: other });
+    return this.goneRefusal(sender, gone);
+  }
+
+  /**
+   * A line calling out to someone who just left where the speaker stands, by
+   * any name the speaker knows them by: it comes too late, as when they are
+   * named in `to`. Live: Sensei left SCHALE Office and Asuna went on with
+   * "Master, your neat pile's getting tall", nobody named (2026-12-26).
+   */
+  async callingGone(
+    sender: string,
+    lines: readonly string[],
+  ): Promise<string | undefined> {
+    if (!this.deps.justLeft || !lines.length) return undefined;
+    const gone = await this.deps.justLeft(sender).catch((error: unknown) => {
+      this.warn(error);
+      return [];
+    });
+    for (const left of gone) {
+      const names = (await this.deps.namesFor?.(sender, left.id)) ?? [left.id];
+      if (lines.some((line) => callsOut(line, names)))
+        return this.goneRefusal(sender, left);
+    }
+    return undefined;
+  }
+
+  private goneRefusal(sender: string, gone: Departed): string {
+    const other = gone.id;
     return this.refusal("aloud-gone", sender, {
       who: other,
       toward: gone.toward

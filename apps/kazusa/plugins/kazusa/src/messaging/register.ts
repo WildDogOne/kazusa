@@ -316,6 +316,7 @@ export function registerMessaging(
     readonly wayOf?: MessagingDeps["wayOf"];
     /** Who someone saw go just now, for a line that comes too late. */
     readonly justLeft?: MessagingDeps["justLeft"];
+    readonly namesFor?: MessagingDeps["namesFor"];
     /** Checks what characters said, after the fact (`speech-check.ts`). */
     readonly speechCheck?: SpeechCheck;
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
@@ -664,6 +665,7 @@ export function registerMessaging(
     ...(deps.placeOf ? { placeOf: deps.placeOf } : {}),
     ...(deps.wayOf ? { wayOf: deps.wayOf } : {}),
     ...(deps.justLeft ? { justLeft: deps.justLeft } : {}),
+    ...(deps.namesFor ? { namesFor: deps.namesFor } : {}),
   });
   api.lifecycle.onDispose?.(() => messaging.dispose());
   // Steering lands at the next tool boundary; an open send_message is that
@@ -1124,6 +1126,14 @@ export function registerMessaging(
                 ),
               );
           }
+          // Calling out to someone just gone, by any name they know them by.
+          const late = await messaging.callingGone(
+            agentId,
+            spoken
+              .filter((bubble) => bubble.type !== "action")
+              .map((bubble) => bubble.text),
+          );
+          if (late) throw new Error(late);
           // To whoever they turn to; else the conversation they are in
           // here, or the one they were called from, or, in none, to
           // themselves (`startHuddle`).

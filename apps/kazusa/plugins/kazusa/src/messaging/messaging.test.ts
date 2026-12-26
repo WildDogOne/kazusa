@@ -3088,6 +3088,40 @@ describe("huddles", () => {
     ).rejects.toThrow("carol isn't here with you, so they can't hear you.");
   });
 
+  it("hears a line calling out to someone just gone, by the name the speaker uses", async () => {
+    // Live: Sensei left SCHALE Office; Asuna, turned to nobody, went on with
+    // "Master, your neat pile's getting tall" (2026-12-26).
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new Map([["asuna", "office"]]),
+      undefined,
+      undefined,
+      {
+        justLeft: async () => [
+          { id: "sensei", at: NOW, toward: "Training Wing" },
+        ],
+        namesFor: async (speaker, id) =>
+          speaker === "asuna" && id === "sensei" ? ["sensei", "Master"] : [id],
+      },
+    );
+    await expect(
+      h.messaging.callingGone("asuna", [
+        "Master, your neat pile's getting tall.",
+      ]),
+    ).resolves.toBe(
+      "sensei has already left, heading toward Training Wing, so they can't hear you. Text them with `send_message`, or go after them.",
+    );
+    await expect(
+      h.messaging.callingGone("asuna", ["I only sorted Master's pile."]),
+    ).resolves.toBeUndefined();
+    await expect(
+      h.messaging.callingGone("neru", ["Master, your pile."]),
+    ).resolves.toBeUndefined();
+  });
+
   it("turns to people one move at a time: joins, never splits or merges", async () => {
     // Live, turning to one person merged both groups, and a huddle grew to 17.
     const h = setup();

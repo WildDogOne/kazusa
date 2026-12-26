@@ -11,6 +11,7 @@ import { runMigrations, type MigrationRecord } from "./migrations/index.ts";
 import { playAsMigration } from "./migrations/0082-play-as.ts";
 import { aronaInWorldMigration } from "./migrations/0151-arona-in-world.ts";
 import { readCharacterCard, worldWikiDir } from "./characters/card.ts";
+import { namesOf } from "./context-engine/decision-context.ts";
 import { cachedStore } from "./state.ts";
 import type { StatRecord } from "@kazusa/client";
 import type { LocationRecord } from "./location/location.ts";
@@ -579,6 +580,16 @@ export default definePluginEntry({
       justLeft: async (id) => {
         await clock.init();
         return await location.justLeft(id, clock.time());
+      },
+      namesFor: async (speaker, id) => {
+        const workspace = api.runtime.agent.resolveAgentWorkspaceDir(
+          getConfig(),
+          speaker,
+        );
+        const own = readCharacterCard(path.join(workspace, "wiki"), id)?.page;
+        const world = readCharacterCard(worldWikiDir(api), id)?.page;
+        const who = id.replace(/^user:/u, "");
+        return [...new Set([...namesOf(who, world), ...namesOf(who, own)])];
       },
       broadcaster,
       getStatuses,
