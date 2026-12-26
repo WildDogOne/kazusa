@@ -524,6 +524,8 @@ export function registerMessaging(
   if (deps.chronicle) {
     const stop = startChronicle({
       ...deps.chronicle,
+      live: () => standing(api),
+      forget: () => forgetRegistration(api),
       ended: (after, limit) => {
         store.closeQuiet(deps.clock.time());
         return store

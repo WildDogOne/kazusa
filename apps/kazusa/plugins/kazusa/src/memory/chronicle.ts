@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { runtimeGone } from "../background.ts";
 import type { LlmComplete } from "../decisions/llm.ts";
 import type { WorldModel } from "./knowledge.ts";
 import type { HistoryLine } from "./page.ts";
@@ -374,6 +375,12 @@ export interface ChronicleDeps {
   readonly tell?: (agentId: string, text: string, id: string) => Promise<void>;
   readonly info: (message: string) => void;
   readonly warn: (message: string) => void;
+  /**
+   * Whether the registration these came from can still be used, and how to say
+   * it cannot (`background.ts`). Absent: always.
+   */
+  readonly live?: () => boolean;
+  readonly forget?: () => void;
 }
 
 /** Conversations read per pass. */
@@ -474,41 +481,60 @@ const RUNNING = Symbol.for("kazusa.chronicle.running");
 /** How often a pass looks for ended conversations (real time). */
 const INTERVAL_MS = 60_000;
 
+interface Running {
+  /** Each registration's deps, oldest first: the oldest still live is used. */
+  readonly candidates: ChronicleDeps[];
+  timer?: ReturnType<typeof setTimeout>;
+}
+
 /**
- * Passes every minute, one at a time for the process: the newest registration's
- * deps are used. Returns how to stop it.
+ * Passes every minute, one at a time for the process, with the oldest
+ * registration's deps that are still live: the Gateway's own. OpenClaw
+ * registers the plugin more than once, and a later registration can stop being
+ * current while the plugin runs on; passes with its deps then throw
+ * (`runtimeGone`). Live, taking the newest's deps stopped every pass from 19:31
+ * until a restart. Returns how to stop this registration's share.
  */
 export function startChronicle(deps: ChronicleDeps): () => void {
-  const scope = globalThis as {
-    [RUNNING]?: { deps: ChronicleDeps; timer?: ReturnType<typeof setTimeout> };
-  };
-  const existing = scope[RUNNING];
-  if (existing) {
-    existing.deps = deps;
-    return () => {};
-  }
-  const running: {
-    deps: ChronicleDeps;
-    timer?: ReturnType<typeof setTimeout>;
-  } = { deps };
-  scope[RUNNING] = running;
-  let stopped = false;
-  const tick = async () => {
-    if (stopped) return;
-    try {
-      await chroniclePass(running.deps);
-    } catch (error) {
-      running.deps.warn(
-        `Chronicle: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    if (!stopped) running.timer = setTimeout(() => void tick(), INTERVAL_MS);
-  };
-  running.timer = setTimeout(() => void tick(), INTERVAL_MS);
-  running.timer.unref?.();
-  return () => {
-    stopped = true;
+  const scope = globalThis as { [RUNNING]?: Running };
+  const drop = (running: Running) => () => {
+    const at = running.candidates.indexOf(deps);
+    if (at >= 0) running.candidates.splice(at, 1);
+    if (running.candidates.length) return;
     clearTimeout(running.timer);
     if (scope[RUNNING] === running) delete scope[RUNNING];
   };
+  const existing = scope[RUNNING];
+  if (existing) {
+    existing.candidates.push(deps);
+    return drop(existing);
+  }
+  const running: Running = { candidates: [deps] };
+  scope[RUNNING] = running;
+  const live = (): ChronicleDeps | undefined =>
+    running.candidates.find((candidate) => candidate.live?.() ?? true);
+  const schedule = (): void => {
+    if (scope[RUNNING] !== running) return;
+    running.timer = setTimeout(() => void tick(), INTERVAL_MS);
+    running.timer.unref?.();
+  };
+  const tick = async () => {
+    const current = live() ?? running.candidates[0];
+    if (!current) return;
+    try {
+      await chroniclePass(current);
+    } catch (error) {
+      // Its registration is gone: the next pass uses another.
+      if (runtimeGone(error)) current.forget?.();
+      const next = live();
+      current.warn(
+        next && next !== current
+          ? `Chronicle: moves to another registration: ${String(error)}`
+          : `Chronicle: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    schedule();
+  };
+  schedule();
+  return drop(running);
 }

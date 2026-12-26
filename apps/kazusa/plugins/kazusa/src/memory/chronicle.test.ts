@@ -16,6 +16,7 @@ import {
   entryOf,
   messengerOf,
   readOutcomes,
+  startChronicle,
   type ChronicleDeps,
   type EndedConversation,
 } from "./chronicle.ts";
@@ -298,5 +299,70 @@ describe("chronicle", () => {
       through: 6,
       entries: [],
     });
+  });
+});
+
+describe("startChronicle", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const gone = () => new Error('Plugin "kazusa" runtime is no longer active.');
+  /** Deps whose first pass only asks where to start: `lastClose`. */
+  const registration = (lastClose: () => number) => {
+    let live = true;
+    const deps = {
+      store: { through: () => -1, add: () => {} },
+      lastClose: vi.fn(lastClose),
+      warn: vi.fn(),
+      live: () => live,
+      forget: vi.fn(() => {
+        live = false;
+      }),
+    } as unknown as ChronicleDeps & {
+      lastClose: ReturnType<typeof vi.fn>;
+      forget: ReturnType<typeof vi.fn>;
+      warn: ReturnType<typeof vi.fn>;
+    };
+    return deps;
+  };
+
+  it("passes with the oldest registration still live, not the newest", async () => {
+    const gateway = registration(() => 1);
+    const turn = registration(() => {
+      throw gone();
+    });
+    const stopGateway = startChronicle(gateway);
+    const stopTurn = startChronicle(turn);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(gateway.lastClose).toHaveBeenCalledOnce();
+    expect(turn.lastClose).not.toHaveBeenCalled();
+    stopTurn();
+    stopGateway();
+  });
+
+  it("moves to another registration when its own is gone", async () => {
+    const first = registration(() => {
+      throw gone();
+    });
+    const second = registration(() => 1);
+    const stopFirst = startChronicle(first);
+    const stopSecond = startChronicle(second);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(first.forget).toHaveBeenCalledOnce();
+    expect(first.warn).toHaveBeenCalledWith(
+      expect.stringContaining("moves to another registration"),
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(second.lastClose).toHaveBeenCalledOnce();
+    expect(first.lastClose).toHaveBeenCalledOnce();
+    stopFirst();
+    stopSecond();
+    // Both stopped: no more passes.
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(second.lastClose).toHaveBeenCalledOnce();
   });
 });
