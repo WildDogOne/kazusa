@@ -398,6 +398,16 @@ describe("withoutSpeakerTag", () => {
     expect(withoutSpeakerTag("[you] I left right after", speakers)).toBe(
       "I left right after",
     );
+    expect(
+      withoutSpeakerTag("[momoi-saiba (you)] Say where Midori is", speakers),
+    ).toBe("Say where Midori is");
+    expect(withoutSpeakerTag("[sensei 11:32] ok!", speakers)).toBe("ok!");
+    expect(
+      withoutSpeakerTag(
+        "[momoi-saiba (you) Tue 2026-12-29 07:35] ok",
+        speakers,
+      ),
+    ).toBe("ok");
   });
   it("keeps any other bracket, and a tag alone", () => {
     for (const line of [
@@ -406,6 +416,8 @@ describe("withoutSpeakerTag", () => {
       "[face=smug] fine",
       "[sensei]",
       "hey [sensei] there",
+      "[midori-saiba] not in this chat",
+      "[18:30 sharp] see you",
     ])
       expect(withoutSpeakerTag(line, speakers)).toBe(line);
   });

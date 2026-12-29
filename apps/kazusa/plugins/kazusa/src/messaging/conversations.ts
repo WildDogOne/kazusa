@@ -451,11 +451,14 @@ export function bareTags(
 }
 
 /**
- * A line without a leading `[<speaker>]`: the name or id of someone in the
- * chat, the writer's own, or `[you]`/`[me]`, copied from how history shows who
- * said what. Qwen4 sent `[sensei] The claw loot receipts…` to Sensei and `[you]
- * I left right after` (live: Momoi, Hibiki, 2026-12-29). Any other bracket
- * stays: `[dont tell mido]` is an aside the writer meant.
+ * A line without a leading `[<speaker>]`: a history label copied into a text.
+ * History shows lines as `[{who} {time}]`, the writer's own as `{id} (you)`
+ * (kazusa-deliveries `record`), and Qwen4 sent `[sensei] The claw loot
+ * receipts…` and `[asuna-ichinose (you)] Say where Midori-san is…` (live:
+ * Momoi, Asuna, 2026-12-29). A tag goes when it names someone in the chat or
+ * the writer, by id or name, with or without `(you)` and a time, or is just
+ * `[you]`/`[me]`. Any other bracket stays: `[dont tell mido]` is an aside the
+ * writer meant.
  */
 export function withoutSpeakerTag(
   line: string,
@@ -464,12 +467,16 @@ export function withoutSpeakerTag(
   const known = new Set(
     [...speakers, "you", "me"].map((name) => name.trim().toLowerCase()),
   );
-  const match = /^(\s*)\[([^\][=:]{1,40})\]\s*(\S[\s\S]*)$/.exec(line);
+  const match =
+    /^(\s*)\[([^\][=:]{1,60}(?::\d{2}[^\][]*)?)\]\s*(\S[\s\S]*)$/.exec(line);
   if (!match) return line;
-  const inner = match[2].trim().toLowerCase();
-  return known.has(inner) || known.has(inner.replace(/^user:/u, ""))
-    ? `${match[1]}${match[3]}`
-    : line;
+  const who = match[2]
+    .toLowerCase()
+    .replace(/\s*\((?:you|me)\)/gu, "")
+    .replace(/(?:\s+[a-z]{3})?(?:\s+\d{4}-\d{2}-\d{2})?\s+\d{1,2}:\d{2}$/u, "")
+    .replace(/^user:/u, "")
+    .trim();
+  return known.has(who) ? `${match[1]}${match[3]}` : line;
 }
 
 /** A `[face=<mood>]` or `[voice=<sound>]` after the start of a line. */
