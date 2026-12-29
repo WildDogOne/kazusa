@@ -1,18 +1,16 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import type { CharacterSummary } from "@kazusa/client";
 import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createElement } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { CharacterActions } from "./character-actions";
 
 let canManage = true;
+let friendship: string | undefined;
+let playing: string | undefined;
+const release = vi.fn(async (_id: string) => {});
 
 vi.mock("@/hooks/use-access", () => ({
   useAccess: () => ({ canPlay: true, canManage, canObserve: true }),
@@ -21,6 +19,10 @@ vi.mock("@/hooks/use-characters", () => ({
   useCharacterStatus: () => ({ onstage: true }),
 }));
 vi.mock("@/hooks/use-chats", () => ({ useChats: () => ({ chats: [] }) }));
+vi.mock("@/hooks/use-friends", () => ({
+  useFriendship: () => () => friendship,
+  useManageFriend: () => async () => "deleted",
+}));
 vi.mock("@/hooks/use-location", () => ({
   usePlace: () => undefined,
   usePlayer: () => ({ id: "operator", live: true }),
@@ -28,6 +30,10 @@ vi.mock("@/hooks/use-location", () => ({
 }));
 vi.mock("@/hooks/use-observed-chats", () => ({
   useObservedChat: () => ({ available: false }),
+}));
+vi.mock("@/hooks/use-play", () => ({ usePlayedBy: () => () => playing }));
+vi.mock("@/lib/source/player/http", () => ({
+  releaseCharacter: (id: string) => release(id),
 }));
 vi.mock("@/hooks/use-stage", () => ({
   useStage: () => ({ apply: canManage ? async () => true : undefined }),
@@ -103,5 +109,42 @@ describe("CharacterActions staging", () => {
     const items = await more();
     expect(items).toContain("Wiki page");
     expect(items).not.toContain("Make inactive");
+  });
+});
+
+describe("CharacterActions friends", () => {
+  afterEach(() => {
+    friendship = undefined;
+  });
+
+  it("offers to delete a friend, and only a friend", async () => {
+    expect(await more()).not.toContain("Delete friend");
+    cleanup();
+    friendship = "friends";
+    expect(await more()).toContain("Delete friend");
+  });
+});
+
+describe("CharacterActions while someone else plays them", () => {
+  afterEach(() => {
+    playing = undefined;
+    canManage = true;
+  });
+
+  it("lets the owner end it, and only the owner", async () => {
+    canManage = true;
+    expect((await more()).join()).not.toContain("playing");
+    cleanup();
+    playing = "Ichika";
+    expect(await more()).toContain("Stop Ichika playing");
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: "Stop Ichika playing" }),
+      );
+    });
+    expect(release).toHaveBeenCalledWith("arona");
+    cleanup();
+    canManage = false;
+    expect(await more()).not.toContain("Stop Ichika playing");
   });
 });

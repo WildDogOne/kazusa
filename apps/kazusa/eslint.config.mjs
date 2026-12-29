@@ -7,6 +7,10 @@ import typescript from "typescript-eslint";
 
 const TEST_FILES = ["**/*.test.ts"];
 
+/** A call that gives a skill section's words (`skill-text.ts`). */
+const SECTION =
+  "CallExpression:matches([callee.name=/^(text|skillText|deliveries|said|say|section)$/], [callee.property.name=/^(text|maybe|refusal)$/])";
+
 /**
  * Everything under apps/kazusa shares this config: the OpenClaw plugin
  * (plugins/kazusa) is the only code, and it runs on Node.
@@ -33,6 +37,14 @@ export default defineConfig([
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", ignoreRestSiblings: true },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: `${SECTION} > ObjectExpression ${SECTION}`,
+          message:
+            "A skill section never fills another's placeholder: put them one after another (skill-text.ts).",
+        },
       ],
     },
   },

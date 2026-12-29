@@ -71,10 +71,14 @@ export function readJsonObject(file: string):
 
 /** A save made over a version that is no longer there. */
 export class EditConflict extends Error {
-  constructor(readonly current: unknown) {
+  readonly current: unknown;
+
+  // A field on its own: Node runs this file as it is, for `picture.mjs`.
+  constructor(current: unknown) {
     super(
       "This changed since you opened it, perhaps in a night's sleep. Your words are kept here; copy what you need and reload.",
     );
+    this.current = current;
   }
 }
 

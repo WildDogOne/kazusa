@@ -3,7 +3,7 @@
 import { MODEL_OFF, type EmbeddingModelOption } from "@kazusa/client";
 import { FolderOpenIcon } from "lucide-react";
 import { useState } from "react";
-import { toast } from "@/ui/toast";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import {
   useDecisionModels,
@@ -22,6 +22,7 @@ import {
   SettingsPage,
   SettingsSection,
 } from "@/ui/settings";
+import { toast } from "@/ui/toast";
 import {
   ModelPicker,
   ModelRow,
@@ -32,9 +33,8 @@ import { ProviderSettings, useProviderRows } from "./provider-settings";
 import { Unavailable } from "./unavailable";
 import { VoiceModelRows } from "./voice-settings";
 
-const count = new Intl.NumberFormat("en");
-
 function ConfigFiles() {
+  const t = useTranslations("settingsPages.models");
   const { isLocal } = useAccess();
   if (!isLocal) return null;
 
@@ -49,16 +49,16 @@ function ConfigFiles() {
       error?: string;
     } | null;
     if (!result?.path) {
-      toast.error("Couldn't open that file", { description: result?.error });
+      toast.error(t("configFile.openFailed"), { description: result?.error });
       return;
     }
-    toast.success("Opened the folder", { description: result.path });
+    toast.success(t("configFile.openedFolder"), { description: result.path });
   }
 
   return (
     <SettingsSection
-      title="OpenClaw settings file"
-      description="Edit advanced Gateway and model options by hand."
+      title={t("configFile.title")}
+      description={t("configFile.description")}
       action={
         <Button
           tone="soft"
@@ -66,7 +66,7 @@ function ConfigFiles() {
           icon={<FolderOpenIcon aria-hidden />}
           onClick={() => reveal()}
         >
-          Show file
+          {t("configFile.showFile")}
         </Button>
       }
     />
@@ -74,44 +74,43 @@ function ConfigFiles() {
 }
 
 function ConsoleRow({ agentId }: { agentId: string }) {
+  const t = useTranslations("settingsPages.models");
   return (
-    <ModelRow
-      title="Console"
-      description="Answers you in the console and builds the world. It needs a model that is good with tools."
-    >
+    <ModelRow title={t("console.title")} description={t("console.description")}>
       <ModelPicker
         agentId={agentId}
-        label="Console model"
-        ownDefault="Console default"
+        label={t("console.modelLabel")}
+        ownDefault={t("console.ownDefault")}
       />
-      <ThinkingPicker agentId={agentId} label="Console reasoning" />
+      <ThinkingPicker agentId={agentId} label={t("console.reasoningLabel")} />
     </ModelRow>
   );
 }
 
 function DecisionRow() {
+  const t = useTranslations("settingsPages.models");
   const { data, error, select } = useDecisionModels();
   const providerLabel = useProviderLabel();
   const options = data?.options ?? [];
   const current = options.find((option) => option.ref === data?.current);
   const missing =
     current && !current.available
-      ? `Add a key for ${providerLabel(current.provider)} under Providers to use this.`
+      ? t("missingKey", { provider: providerLabel(current.provider) })
       : undefined;
 
   return (
     <RoleRow
-      title="Decisions"
-      model="Decision model"
-      description="Judges whether something is worth a character's attention, so they don't react to everything."
+      title={t("decisions.title")}
+      model={t("decisions.modelLabel")}
+      description={t("decisions.description")}
       options={options}
       current={data?.current}
       loading={!data}
       error={error}
       onSelect={(ref) => void select(ref)}
       none={{
-        label: "None",
-        hint: "Characters react to everything, which costs more",
+        label: t("decisions.noneLabel"),
+        hint: t("decisions.noneHint"),
       }}
       note={
         missing ? <p className="text-xs text-ui-danger">{missing}</p> : null
@@ -121,6 +120,7 @@ function DecisionRow() {
 }
 
 function MemorySearchRow() {
+  const t = useTranslations("settingsPages.models");
   const { data, error, select } = useEmbeddingModels();
   const providerLabel = useProviderLabel();
   const [pending, setPending] = useState<EmbeddingModelOption>();
@@ -139,23 +139,29 @@ function MemorySearchRow() {
   const status = !current
     ? undefined
     : !current.available
-      ? `Add a key for ${providerLabel(current.provider)} under Providers to use this.`
+      ? t("missingKey", { provider: providerLabel(current.provider) })
       : progress && progress.embedded < progress.total
-        ? `Indexing ${count.format(progress.embedded)} of ${count.format(progress.total)} passages.`
+        ? t("memorySearch.indexing", {
+            embedded: progress.embedded,
+            total: progress.total,
+          })
         : undefined;
 
   return (
     <>
       <RoleRow
-        title="Memory search"
-        model="Memory search model"
-        description="Finds memories by what they mean, not only by their words."
+        title={t("memorySearch.title")}
+        model={t("memorySearch.modelLabel")}
+        description={t("memorySearch.description")}
         options={options}
         current={data?.current}
         loading={!data}
         error={error}
         onSelect={choose}
-        none={{ label: "None", hint: "Memories are found by keywords" }}
+        none={{
+          label: t("memorySearch.noneLabel"),
+          hint: t("memorySearch.noneHint"),
+        }}
         note={status ? <p className="text-xs text-ui-soft">{status}</p> : null}
       />
 
@@ -166,12 +172,16 @@ function MemorySearchRow() {
         }}
       >
         <AlertPanel
-          title={pending ? `Switch to ${pending.name}?` : "Switch model?"}
-          description="Memories are indexed again in the background. Until that finishes, characters recall by keywords. Switching back is instant."
+          title={
+            pending
+              ? t("memorySearch.switchTitle", { name: pending.name })
+              : t("memorySearch.switchTitleFallback")
+          }
+          description={t("memorySearch.switchDescription")}
           agentConfirm={
             pending
-              ? `Switches memory search to ${pending.name} and re-indexes passages`
-              : "Switches memory search model"
+              ? t("memorySearch.switchConfirm", { name: pending.name })
+              : t("memorySearch.switchConfirmFallback")
           }
           onConfirm={() => {
             if (pending) void select(pending.ref);
@@ -225,6 +235,7 @@ function NightRow() {
 }
 
 function PictureRow() {
+  const t = useTranslations("settingsPages.models");
   const { data, error, select } = usePictureModels();
   const providerLabel = useProviderLabel();
   const options = data?.options ?? [];
@@ -232,30 +243,34 @@ function PictureRow() {
   const note = !data
     ? undefined
     : !data.current && data.configured
-      ? "None picked, so nobody can send a picture."
+      ? t("pictures.nonePicked")
       : !data.current
-        ? "No model here can look at pictures, so none can be sent. Add a key for a provider whose models do."
+        ? t("pictures.noneCapable")
         : current && !current.available
-          ? `Add a key for ${providerLabel(current.provider)} under Providers to use this.`
+          ? t("missingKey", { provider: providerLabel(current.provider) })
           : undefined;
 
   return (
     <RoleRow
-      title="Pictures"
-      model="Picture model"
-      description="Describes each picture you send. Characters read the description."
+      title={t("pictures.title")}
+      model={t("pictures.modelLabel")}
+      description={t("pictures.description")}
       options={options}
       current={data?.current}
       loading={!data}
       error={error}
       onSelect={(ref) => void select(ref)}
-      none={{ label: "None", hint: "Nobody can send pictures" }}
+      none={{
+        label: t("pictures.noneLabel"),
+        hint: t("pictures.noneHint"),
+      }}
       note={note ? <p className="text-xs text-ui-soft">{note}</p> : null}
     />
   );
 }
 
 export function ModelSettings() {
+  const t = useTranslations("settingsPages.models");
   const { enabled, data, error } = useModels();
   const { world } = useSources();
   const console = world?.console?.agent;
@@ -263,13 +278,10 @@ export function ModelSettings() {
   const { phase } = useProviderRows();
 
   return (
-    <SettingsPage title="Models">
+    <SettingsPage title={t("title")}>
       {!enabled ? (
         <>
-          <Unavailable
-            requires={["models"]}
-            title="Model settings need a live Gateway"
-          />
+          <Unavailable requires={["models"]} title={t("unavailableTitle")} />
           <ConfigFiles />
         </>
       ) : (
@@ -278,25 +290,25 @@ export function ModelSettings() {
 
           {phase === "ready" ? (
             <>
-              <SettingsSection title="Main models">
+              <SettingsSection title={t("mainSectionTitle")}>
                 {error && !data ? (
                   <Callout tone="danger">{error.message}</Callout>
                 ) : null}
                 <SettingsGroup>
                   <ModelRow
-                    title="Characters"
-                    description="Runs what characters say, do and think. A character can have a model of their own."
+                    title={t("characters.title")}
+                    description={t("characters.description")}
                   >
-                    <ModelPicker label="Chat model" />
-                    <ThinkingPicker label="Reasoning" />
+                    <ModelPicker label={t("characters.chatModelLabel")} />
+                    <ThinkingPicker label={t("characters.reasoningLabel")} />
                   </ModelRow>
                   {console ? <ConsoleRow agentId={console} /> : null}
                 </SettingsGroup>
               </SettingsSection>
 
               <SettingsSection
-                title="Helpers"
-                description="Each is optional and does one small job."
+                title={t("helpers.title")}
+                description={t("helpers.description")}
               >
                 <SettingsGroup>
                   <DecisionRow />

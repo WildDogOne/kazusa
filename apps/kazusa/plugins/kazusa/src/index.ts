@@ -1,4 +1,9 @@
 import { castOf, createConsole } from "./console.ts";
+import { createVoiceMoments, rubricOf } from "./voices/moment.ts";
+import { openDecisionDatabase } from "./perception/decision-database.ts";
+import { pluginSkillLoader } from "./context-engine/skill-loader.ts";
+import { notesOf, openNotesStore } from "./taskman/notes.ts";
+import { resolveStateDir } from "./state-dir.ts";
 import { createHandBack } from "./stage/hand-back.ts";
 import { conversationId } from "./messaging/conversations.ts";
 import { QUIET_MS } from "./messaging/messaging.ts";
@@ -6,13 +11,14 @@ import { inBackground, rememberRegistration } from "./background.ts";
 import { currentConfig } from "./current-config.ts";
 import { readdirSync } from "node:fs";
 import path from "node:path";
+import { forgetSessions } from "./ledger.ts";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { runMigrations, type MigrationRecord } from "./migrations/index.ts";
 import { playAsMigration } from "./migrations/0082-play-as.ts";
 import { aronaInWorldMigration } from "./migrations/0151-arona-in-world.ts";
 import { readCharacterCard, worldWikiDir } from "./characters/card.ts";
 import { namesOf } from "./context-engine/decision-context.ts";
-import { cachedStore } from "./state.ts";
+import { allOf, cachedStore, forgetState } from "./state.ts";
 import type { StatRecord } from "@kazusa/client";
 import type { LocationRecord } from "./location/location.ts";
 import type { FamiliarityRecord } from "./memory/familiarity.ts";
@@ -22,12 +28,20 @@ import {
 } from "openclaw/plugin-sdk/core";
 import type { CharacterStatus } from "@kazusa/client";
 import { createDecisionContextAssembler } from "./context-engine/decision-sources.ts";
+import { formatSimTime } from "./context-engine/format.ts";
 import { registerClock } from "./clock/register.ts";
 import { DEFAULT_CAPABILITIES, registerClockHttp } from "./clock/http.ts";
 import { registerContextEngine, turnChats } from "./context-engine/register.ts";
 import { brainRequest } from "./memory/retrieve.ts";
 import { registerContextHttp } from "./context-engine/http.ts";
+import { registerSimulation, simulationNow } from "./simulation/settings.ts";
 import { directDecisions, resetDecisionHealth } from "./decisions/direct.ts";
+import {
+  configuredRoot,
+  decidesAt,
+  decisionModels,
+  ownRoot,
+} from "./decisions/catalog.ts";
 import { createJevProvider, gatewayJevDeps } from "./decisions/jev.ts";
 import {
   createSwitchingDecisionProvider,
@@ -82,6 +96,7 @@ import {
   speechCppProblem,
 } from "./voices/register.ts";
 import { registerWelcome } from "./messaging/welcome.ts";
+import { registerMachine } from "./machine/register.ts";
 import { registerMilestones } from "./milestones/milestones.ts";
 import { registerBridges } from "./bridges/register.ts";
 import {
@@ -96,8 +111,10 @@ import {
 import { registerTimelineHttp } from "./timeline/http.ts";
 import { registerUsageHttp } from "./usage/http.ts";
 import { playControl, registerStage, stageControl } from "./stage/register.ts";
-import { createPlayer } from "./player.ts";
+import { createPlayers } from "./player.ts";
+import { createAbsence } from "./stage/absence.ts";
 import { stopBrainRuns } from "./perception/run-limits.ts";
+import { PERCEPTION_CONFIG } from "./perception/types.ts";
 import { characterName } from "./identity.ts";
 import { registerStickerHttp } from "./stickers/http.ts";
 import { registerScene } from "./scene/http.ts";
@@ -108,6 +125,8 @@ import { registerRecorder } from "./recorder/register.ts";
 /** How long the names a speaker knows someone by stay read (`namesFor`). */
 const NAMES_TTL_MS = 5 * 60_000;
 const namesSeen = new Map<string, { at: number; names: string[] }>();
+/** How far back speech in person counts as what just happened to them. */
+const VOICE_LATELY_MS = 30 * 60_000;
 
 export default definePluginEntry({
   id: "kazusa",
@@ -142,11 +161,25 @@ export default definePluginEntry({
     });
     // Still OpenClaw's configured decision model, but Kazusa calls it itself.
     api.registerDecisionProvider(decisionProvider);
-    const decide = directDecisions(decisionProvider);
+    const decide = directDecisions(decisionProvider, async () => {
+      // Whose model decides now: a chat model's provider, or Jev's.
+      const decision = (await modelSelection(api).read()).decision;
+      return isLlmDecision(decision)
+        ? llmDecisionModel(decision).split("/")[0]
+        : (await jev.route())?.provider;
+    });
     registerDecisionModelsHttp(api, {
       selection: modelSelection(api),
       keyConfigured: jev.keyConfigured,
       config: modelsConfig(api.pluginConfig),
+      openclaw: () => currentConfig(api),
+      listed: async (provider) =>
+        decisionModels(
+          provider,
+          configuredRoot(currentConfig(api), provider),
+          (await api.runtime.modelAuth.resolveApiKeyForProvider({ provider }))
+            .apiKey,
+        ),
       chatModels: async () =>
         catalogModels(
           await adminCall(api)("models.list", {
@@ -176,6 +209,7 @@ export default definePluginEntry({
     const broadcaster = sharedBroadcaster();
     const clock = registerClock(api);
     const milestones = registerMilestones(api);
+    registerMachine(api);
     // A world played before milestones were kept, or whose clock runs without
     // anyone pressing play, has been played: say so once it's loaded.
     api.registerService({
@@ -219,15 +253,38 @@ export default definePluginEntry({
     );
 
     const stage = registerStage(api);
-    // The person at the keyboard and who they play; read once at start-up so
-    // a stream's events can be filtered synchronously from then on.
-    const player = createPlayer(api, stage);
+    // Everyone who plays and whom; read once at start-up so a stream's events
+    // can be filtered synchronously from then on.
+    const players = createPlayers(api, stage);
+    const { operator } = players;
+    // Someone invited who has gone leaves nobody standing still in the world:
+    // their character goes back to their own model. The operator's stays theirs.
+    const absence = createAbsence((person) => {
+      // From a timer that a request, long over, set.
+      inBackground(
+        api,
+        async () => {
+          const played = (await players.all()).find(
+            (one) => one.person.id === person,
+          );
+          if (played)
+            await play(played.person, undefined, () => absence.isGone(person));
+        },
+        (error) =>
+          api.logger.warn(`Couldn't end ${person}'s play: ${String(error)}`),
+      );
+    });
     api.on("gateway_start", () => {
-      void player.playing().catch((error: unknown) => {
+      void (async () => {
+        await players.owner.playing();
+        for (const { person } of await players.all())
+          if (person.id !== operator.id) absence.expect(person.id);
+      })().catch((error: unknown) => {
         api.logger.warn(`Who is played couldn't be read: ${String(error)}`);
       });
     });
     const models = registerModels(api);
+    const voices = registerVoices(api, { selection: models });
     const desires = registerDesires(api, { clock });
     registerDesiresHttp(api, { desires, broadcaster });
     const stats = registerStats(api, { clock, broadcaster });
@@ -271,6 +328,8 @@ export default definePluginEntry({
         entry.id === SPEECH_CPP
           ? speechCppProblem(address, key)
           : Promise.resolve(undefined),
+      decidesOnly: (entry, address, key) =>
+        decidesAt(entry.id, ownRoot(entry.id, address), key),
       // A new key may be the one memory search waits for.
       saved: () => memory.fillIn(),
     });
@@ -287,7 +346,7 @@ export default definePluginEntry({
     });
     placesRef.current = location.pages;
     const scene = registerScene(api, createRouteRegistrar(api));
-    registerLocationHttp(api, { location, times: scene.times, player });
+    registerLocationHttp(api, { location, times: scene.times, players });
     registerWorldUpdate(api, { clock, location, broadcaster });
     registerRepoSearch(api);
     // On unless a world turns it off: observing is what the client is for.
@@ -296,7 +355,7 @@ export default definePluginEntry({
         ?.enabled !== false;
     // A world without places has no positions to serve.
     registerClockHttp(api, clock, {
-      player,
+      players,
       onPlay: () => milestones.reach("firstPlay"),
       console: () => {
         const agent = systemConsole.agent();
@@ -329,6 +388,7 @@ export default definePluginEntry({
     } = {};
     registerContextEngine(api, {
       clock,
+      voiceOffer: (agentId) => moments.offered(agentId),
       pageName: memory.pageName,
       feelings: desires.feelings,
       states: stats.situation,
@@ -371,9 +431,10 @@ export default definePluginEntry({
           keys: [],
           sessionKeys: [],
         },
-      player,
+      player: players.owner,
     });
     registerContextHttp(api);
+    registerSimulation(api);
     registerSkills(api);
     registerUsageHttp(api, decisionUsage);
 
@@ -381,10 +442,73 @@ export default definePluginEntry({
       clock,
       chatFacts: async (agentId, sessionKeys) =>
         (await messagingRef.current?.chatFacts(agentId, sessionKeys)) ?? [],
+      phone: async (agentId, simTime) =>
+        (await messagingRef.current?.phone(agentId, simTime)) ?? [],
+      traffic: async (agentId, sessionKey, simTime) =>
+        messagingRef.current?.traffic(agentId, sessionKey, simTime),
       recollections: memory.recollections,
+    });
+    const voiceSkills = pluginSkillLoader(api);
+    const voiceNotes = openNotesStore(api);
+    const messagesOf = () => messagingRef.current;
+    // Stores are one per file and process, so these are their owners' own.
+    const moments = createVoiceMoments({
+      now: () => clock.time(),
+      voiced: voices.voiced,
+      task: (agentId) => taskman.store.lookup(agentId),
+      notes: async (agentId, taskId) =>
+        (await notesOf(voiceNotes, agentId, taskId)).map(({ text }) => text),
+      way: async (agentId) => (await location.wayOf(agentId))?.title,
+      place: async (agentId) => (await location.placeOf(agentId))?.title,
+      company: async (agentId) =>
+        (await location.company(agentId, clock.time())).map((id) => ({
+          id,
+          name: memory.pageName(id) ?? id,
+        })),
+      texted: async (agentId, since) =>
+        (await messagesOf()?.textedWith(agentId, since)) ?? [],
+      sent: async (agentId, since) =>
+        (await messagesOf()?.voicedAt(agentId, since)) ?? [],
+      acquaintance: memory.acquaintance,
+      chat: async (agentId, sessionKey, except) =>
+        (await messagesOf()?.recentLines(
+          agentId,
+          [sessionKey],
+          clock.time(),
+          except,
+        )) ?? [],
+      aloud: async (agentId) => {
+        const messages = messagesOf();
+        if (!messages) return [];
+        const now = clock.time();
+        const since = now - VOICE_LATELY_MS;
+        const chats = await messages.talkedInPerson(agentId, since);
+        if (!chats.length) return [];
+        const lines = await messages.recentLines(agentId, chats, now, [], {
+          closedChunks: 0,
+          minutes: VOICE_LATELY_MS / 60_000,
+          maxTokens: Infinity,
+        });
+        // A slow conversation's open chunk goes back further.
+        return lines.filter(({ timestamp }) => timestamp >= since);
+      },
+      // The world's decision model, a chat model here as for every decision.
+      evaluate: directDecisions(decisionProvider, undefined, {
+        optional: true,
+      }),
+      rubric: (agentId) => rubricOf(voiceSkills, agentId),
+      record: (agentId, record) =>
+        openDecisionDatabase({
+          path: path.join(resolveStateDir(), "kazusa", "decisions.sqlite"),
+        }).recordVoice(agentId, record),
+      warn: (message) => api.logger.warn(message),
+      timeoutMs: PERCEPTION_CONFIG.parse(api.pluginConfig?.perception ?? {})
+        .decisionTimeoutMs,
     });
     const perception = registerPerception(api, {
       clock,
+      prepare: moments.prepare,
+      turnOver: moments.over,
       evaluateDecision: decide,
       assembleDecisionContext,
       broadcaster,
@@ -398,11 +522,21 @@ export default definePluginEntry({
           (id) => stage.isPlayed(id),
           clock.time(),
         )) ?? [],
-      confirm: location.confirm,
+      confirm: async (agentId, item) => {
+        if (!item.silence) return location.confirm(agentId, item);
+        const wroteAt = await messagingRef.current?.stillSilent(agentId, item);
+        return wroteAt === undefined
+          ? undefined
+          : {
+              ...item,
+              text: `nothing new. You last wrote at ${formatSimTime(wroteAt)} and ${item.senderName ?? item.sender} hasn't answered.`,
+            };
+      },
       // The console is outside the world: never offstage.
       onstage: async (agentId) =>
         agentId === systemConsole.agent() || (await stage.isOnstage(agentId)),
       played: (agentId) => stage.isPlayed(agentId),
+      simulation: () => simulationNow(api),
       realtime: async (agentId, item) =>
         item.sessionKey.includes(":chat:") &&
         ((await messagingRef.current?.isHuddle(
@@ -488,10 +622,7 @@ export default definePluginEntry({
     });
     perceptionRef.current = perception;
     registerBrainHttp(api);
-    registerBrainTraceHttp(
-      api,
-      async (agentId) => (await perception.getBrainState(agentId)).failure,
-    );
+    registerBrainTraceHttp(api, (agentId) => perception.getBrainState(agentId));
     location.attachPerception(perception);
     // A night asked for by hand: a turn of their own, like a job's next run.
     sleepTurnRef.current = (agentId, text) =>
@@ -562,7 +693,6 @@ export default definePluginEntry({
       selection: models,
       worldModel: models.worldModel,
     });
-    const voices = registerVoices(api, { selection: models });
     const messaging = registerMessaging(api, {
       clock,
       perception,
@@ -579,6 +709,7 @@ export default definePluginEntry({
         info: (message) => api.logger.info(message),
         warn: (message) => api.logger.warn(message),
       }),
+      knownFromStart: memory.alwaysKnew,
       placeOf: location.placeOf,
       wayOf: location.wayOf,
       justLeft: async (id) => {
@@ -607,7 +738,9 @@ export default definePluginEntry({
       getStatuses,
       observer,
       wearing: stats.wearing,
-      player,
+      voice: moments,
+      players,
+      absence,
       embedder: memory.embedder,
       pictures: sentPictures,
       onSent: () => milestones.reach("firstOwnerMessage"),
@@ -668,7 +801,12 @@ export default definePluginEntry({
     );
     registerWelcome(api, messaging, milestones);
     // Groups linked to Discord channels: guests in, the group's lines out.
-    registerBridges(api, { messaging, player, pictures: sentPictures });
+    registerBridges(api, {
+      messaging,
+      players,
+      absence,
+      pictures: sentPictures,
+    });
 
     // A world character lives by their World Wiki page, which the Wiki edits
     // with their memory, looks, stickers and the world's backdrops.
@@ -680,7 +818,7 @@ export default definePluginEntry({
     location.attachConversations(messaging);
 
     registerGeneral(api, {
-      playing: () => player.playing(),
+      players,
       restartConsole: async (agentId) => {
         stopBrainRuns(agentId, "the system agent wears someone else now");
         await perception.takeOver(agentId);
@@ -703,6 +841,8 @@ export default definePluginEntry({
       stage,
       clock,
       bringOn: (id, person) => setOnstage(id, true, [], person),
+      sendOff: (id) => setOnstage(id, false),
+      operator: operator.id,
       stop: (id) => {
         stopBrainRuns(id, "a person took them over");
         messaging.interrupt(id);
@@ -732,22 +872,20 @@ export default definePluginEntry({
         lookBack: (id, lines) => memory.sleep.lookBack(id, lines),
       }),
       changed: () => {
-        void player
-          .playing()
-          .then((actor) =>
-            broadcaster.broadcast({ type: "player", player: actor ?? null }),
-          );
+        broadcaster.broadcast({ type: "player" });
       },
       warn: (message) => api.logger.warn(message),
     });
     // The world's first start: who the setup guide picked to play, once. Any
     // later start leaves who is played (nobody included) as it was.
     api.on("gateway_start", () => {
-      const first = player.operator.defaultCharacter;
+      const first = operator.defaultCharacter;
       if (!first) return;
       void (async () => {
         if (!(await stage.untouched())) return;
-        await play(player.operator.id, first);
+        // Deleted since, and their record of being played with them.
+        if (!castOf(getConfig()).includes(first)) return;
+        await play(players.owner.person, first);
       })().catch((error: unknown) => {
         api.logger.warn(`Couldn't start as ${first}: ${String(error)}`);
       });
@@ -759,7 +897,7 @@ export default definePluginEntry({
       void runMigrations(
         [
           playAsMigration({
-            operator: player.operator,
+            operator,
             worldWiki: worldWikiDir(api),
             // Every workspace on disk, in the cast or not yet.
             ownWikis: () => {
@@ -796,7 +934,7 @@ export default definePluginEntry({
               }),
             ),
             oldChats: async () =>
-              (await messaging.listChats(player.operator.id)).filter(
+              (await messaging.listChats(operator.id)).filter(
                 (chat) =>
                   !(
                     chat.members.length === 2 &&
@@ -804,8 +942,8 @@ export default definePluginEntry({
                     chat.members.includes(console)
                   ),
               ).length,
-            playing: () => stage.playing(player.operator.id),
-            play: (id) => play(player.operator.id, id),
+            playing: () => stage.playing(operator.id),
+            play: (id) => play(players.owner.person, id),
           }),
           aronaInWorldMigration({
             face: () => systemConsole.face(),
@@ -845,8 +983,18 @@ export default definePluginEntry({
       broadcaster,
       stage,
       setOnstage,
-      player,
+      stopTurn: (id) => stopBrainRuns(id, "they were deleted"),
+      removePage: memory.removePage,
+      hasPageOn: memory.hasPageOn,
+      forget: async (id) => {
+        await allOf([
+          forgetState(api, id).finally(() => stats.load()),
+          forgetSessions(id),
+        ]);
+      },
+      players,
       play,
+      absence,
     });
     registerStickerHttp(api, createRouteRegistrar(api));
   },

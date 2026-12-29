@@ -49,6 +49,8 @@ Check these in order:
   they're made active. On their card: **⋯ → Make active**.
 - **The player is watching, not playing.** An observer can only talk to the
   console. See "Who you are" below.
+- **They aren't friends yet.** The chat shows **Friend request sent** until they
+  say yes, and they may never.
 - **No key, or the provider stopped.** If the status bar at the bottom says
   **Out of credit** or **Key rejected**, time has stopped by itself. Add credit
   or fix the key (Settings → Models → Providers), then resume time.
@@ -68,9 +70,15 @@ Check these in order:
 
 ## Talking
 
-- **Texting** works across the whole world: **Message** on a character, or **New
-  chat** in Chats.
-- **Group chats:** **New chat**, tick several people, give a **Group name** if
+- **Texting** works across the whole world, between friends: **Message** on a
+  character, or **New chat** in Chats.
+- **Friends:** characters can only text their friends, and so can whoever the
+  player is playing. Those who have always known each other start as friends.
+  With anyone else, their chat shows **Add friend** in place of the message box,
+  and they decide whether to say yes. Talking in person needs no friendship.
+  **Friends** on a character's card shows their friends and open requests, and
+  **⋯ → Delete friend** ends one without telling them.
+- **Group chats:** **New chat**, tick several friends, give a **Group name** if
   you like.
 - **In person:** when you're at the same place as them, their card shows **Talk
   in person**. In **World → Who's where**, a talk going on near you shows **Join
@@ -110,6 +118,12 @@ Check these in order:
   own (they start inactive, so make them active when ready). Turn it off for
   someone who's only a wiki page. Or the player can describe someone and you can
   write them.
+- **Delete a character:** their page in the World Wiki, then **⋯ → Delete
+  page**. **It can't be undone**: their page, memories and pictures go. Other
+  characters still remember them, and their old chats can still be read. Suggest
+  making them inactive instead if others know them: that pauses them and keeps
+  everything. Nobody can be deleted while someone plays them. The only way back
+  is loading an earlier save, which takes the whole world back.
 
 ## Time
 
@@ -148,10 +162,33 @@ Check these in order:
   more. **Settings → Usage** shows tokens used and an estimated cost. While time
   is paused the characters cost nothing, but talking with you, the console,
   still uses a model and can still cost tokens.
+- **Characters that seem slow:** someone no player has written to for a while
+  thinks less often, to save tokens. Write to them and they're back at once. The
+  owner can change or turn it off in **Settings → Simulation**.
 - **OpenRP key or Kazusa Cloud:** with an OpenRP key, characters' thinking is
   paid in the owner's OpenRP **Diamonds**, and a world hosted on Kazusa Cloud
   runs on the owner's compute credits. Both are on openrp.ai, not in this app.
 - Settings beyond Appearance and Chat apps are for the world's owner.
+
+## Playing with friends
+
+- A world is private: only its owner can open it until they let others in, under
+  **Settings → Access**. Type a friend's name, **Add**, then **Copy link** and
+  send it. The friend needs no account. **Can play** lets them play a character
+  of their own; **Can view** lets them look around only. The owner pays for what
+  the AI writes.
+- Everyone who joins sees every chat in the world, the owner's included, but not
+  the owner's talks with you. The character you wear remembers those talks,
+  though: friends can read that character's memory, and hear it from them.
+- Friends who play can talk from Discord too, once the owner has connected a
+  bot: **Settings → Chat apps → Link**, then send the bot the code. In linked
+  channels they speak as whoever they play.
+- Removing someone there ends their access right away. **Public** lets anyone
+  with the world's address view it, without playing.
+- "This world is private" asks for an access code: the owner's Gateway token, or
+  the code in a friend's link. Opening the link fills it in.
+- A world on the owner's own computer opens only there until Kazusa runs with
+  `npm run public` and a tunnel.
 
 ## Updates
 
@@ -167,8 +204,12 @@ Check these in order:
 - **Timeline:** everything that has happened, newest on top, filterable by
   person.
 - **Wiki:** the world's pages and each character's own pages and diary.
-- **Settings → Appearance:** light/dark and colours. **Chat apps:** link a
-  Discord bot. **Voice:** spoken replies.
+- **Settings → Appearance:** the app's language (English, Chinese, Spanish,
+  Japanese or Korean, partly translated so far; the browser's own until one is
+  picked, or English), light/dark and colours. **General:** the language
+  characters speak. **Chat apps:** link a Discord bot. **Voice:** spoken
+  replies. Characters with a voice also send voice messages in chats now and
+  then: press play to hear one, or the captions button to read it.
 - On a phone, the status bar items, search, saves and settings are in **Menu**
   (top right). **Add to home screen** is there too.
 

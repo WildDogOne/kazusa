@@ -151,11 +151,18 @@ def _activity(name, args, state):
     s["choices"] += 1
     started = text(s, "kazusa-results", "task-started", type=args["type"], description=args["description"],
                    notes=notes, until=hhmm(until, now), minutes=duration)
+    # Pieces side by side, as Kazusa puts them; older wording (`main-skills`)
+    # has no `task-until` and holds them in its placeholders.
+    apart = skill(s["repo"], "kazusa-results", "task-until") is not None
+    if apart:
+        started += f"{notes} {text(s, 'kazusa-results', 'task-until', until=hhmm(until, now))}"
     prior, summary = s["task"], (args.get("summary") or "").strip()
     s["task"] = args["type"]
     if prior:
         msg = (text(s, "kazusa-results", "task-finished-summary", type=prior, summary=summary, started=started)
                if summary else text(s, "kazusa-results", "task-finished", type=prior, started=started))
+        if apart:
+            msg += f" {started}"
     else:
         msg = started
     if args["type"] == "sleeping" and duration >= SLEEP_MIN:

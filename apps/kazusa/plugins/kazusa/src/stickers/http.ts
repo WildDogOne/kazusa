@@ -1,8 +1,8 @@
-import { stat } from "node:fs/promises";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { currentConfig } from "../current-config.ts";
-import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
+import { sendJson, type RouteRegistrar } from "../http/helpers.ts";
+import { sendPicture } from "../http/picture.ts";
 import { readStickers } from "./stickers.ts";
 
 /**
@@ -25,19 +25,9 @@ export function registerStickerHttp(
             api.runtime.agent.resolveAgentWorkspaceDir(config, id),
           ).stickers.get(name)
         : undefined;
-    const size = sticker && (await stat(sticker.file).catch(() => undefined));
-    if (!sticker || !size?.isFile()) {
+    if (!sticker || !(await sendPicture(res, sticker)))
       sendJson(res, 404, {
         error: `Sticker not found: ${id ?? ""}/${name ?? ""}`,
       });
-      return;
-    }
-    res.writeHead(200, {
-      "Content-Type": sticker.contentType,
-      "Content-Length": size.size,
-      "Cache-Control": "public, max-age=31536000, immutable",
-      "X-Content-Type-Options": "nosniff",
-    });
-    await sendFile(res, sticker.file);
   });
 }

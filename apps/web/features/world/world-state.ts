@@ -7,7 +7,7 @@ import { isCast, useCharacters } from "@/hooks/use-characters";
 import { useOccupancy, usePlaces } from "@/hooks/use-location";
 import { useOffstage } from "@/hooks/use-stage";
 import { useLiveStore } from "@/lib/live/state";
-import { ancestors, placeName } from "@/lib/location/places";
+import { ancestors, placeName } from "@kazusa/pages/map";
 import { useSources } from "@/lib/source/provider";
 import { useWatchlist } from "@/lib/state/preferences-store";
 

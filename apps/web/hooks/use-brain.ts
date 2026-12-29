@@ -33,7 +33,8 @@ export function useBrainTrace(
     ([, agent]: readonly [string, string, number]) =>
       fetchBrainTrace(agent, limit),
     {
-      refreshInterval: thinking ? THINKING_POLL_MS : IDLE_POLL_MS,
+      refreshInterval: (data) =>
+        thinking || data?.turns[0]?.run ? THINKING_POLL_MS : IDLE_POLL_MS,
       keepPreviousData: true,
     },
   );

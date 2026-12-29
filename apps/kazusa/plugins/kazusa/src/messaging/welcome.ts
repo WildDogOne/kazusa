@@ -6,7 +6,7 @@ import { createConsole } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { characterName, operatorOf } from "../identity.ts";
 import type { Milestones } from "../milestones/milestones.ts";
-import type { Messaging } from "./messaging.ts";
+import type { Messaging, Roster } from "./messaging.ts";
 
 /** `plugins.entries.kazusa.config.welcome`: a world's first words to the player. */
 const WELCOME = z.array(z.string().trim().min(1)).min(1).max(9).optional();
@@ -24,7 +24,7 @@ export async function sendWelcome(
     readonly agentName: string;
     readonly userId: string;
     readonly messages: readonly string[];
-    readonly agents: ReadonlySet<string>;
+    readonly agents: Roster;
   },
 ): Promise<boolean> {
   const { agentId, agentName, userId, messages, agents } = welcome;
@@ -62,7 +62,7 @@ export function registerWelcome(
             agentName: await characterName(api, config, agentId),
             userId: operatorOf(api).id,
             messages,
-            agents: new Set(listAgentIds(config)),
+            agents: () => new Set(listAgentIds(currentConfig(api))),
           });
           if (sent) await milestones?.reach("welcome");
         },

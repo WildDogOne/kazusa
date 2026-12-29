@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AccessSchema, accessForRole, type Access } from "@kazusa/client";
+import { AccessSchema, accessForRole } from "@kazusa/client";
 import { computeAccessState } from "./use-access";
 
 describe("computeAccessState", () => {
@@ -95,34 +95,16 @@ describe("computeAccessState", () => {
     ).not.toThrow();
   });
 
-  it("distinguishes local owner from remote/cloud owner", () => {
+  it("tells the owner at this machine from one signed in elsewhere", () => {
     const localOwner = accessForRole("owner", { local: true });
     expect(computeAccessState(localOwner, false, undefined).isLocal).toBe(true);
 
-    const cloudOwner = accessForRole("owner", { local: false });
-    expect(computeAccessState(cloudOwner, false, undefined).isLocal).toBe(
+    const signedInOwner = accessForRole("owner", { local: false });
+    expect(computeAccessState(signedInOwner, false, undefined).isLocal).toBe(
       false,
     );
 
-    const cloudVisitor = accessForRole("visitor", { local: false });
-    expect(computeAccessState(cloudVisitor, false, undefined).isLocal).toBe(
-      false,
-    );
-  });
-
-  it("lets the local owner and a signed-in public owner maintain, nobody else", () => {
-    const maintain = (access: Access) =>
-      computeAccessState(access, false, undefined).canMaintain;
-    expect(maintain(accessForRole("owner", { local: true }))).toBe(true);
-    expect(
-      maintain({ ...accessForRole("owner", { local: false }), signIn: true }),
-    ).toBe(true);
-    expect(
-      maintain({ ...accessForRole("visitor", { local: false }), signIn: true }),
-    ).toBe(false);
-    expect(maintain(accessForRole("owner", { local: false }))).toBe(false);
-    expect(computeAccessState(undefined, true, undefined).canMaintain).toBe(
-      false,
-    );
+    const visitor = accessForRole("visitor", { local: false });
+    expect(computeAccessState(visitor, false, undefined).isLocal).toBe(false);
   });
 });

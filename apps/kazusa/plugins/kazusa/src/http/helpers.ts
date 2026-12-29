@@ -7,11 +7,17 @@ import {
   hasPermission,
   KAZUSA_ROUTES,
   parseAuthMode,
+  readPerson,
   RoleSchema,
+  VIEWER_PERSON_HEADER,
   VIEWER_ROLE_HEADER,
+  type Person,
   type Role,
 } from "@kazusa/client";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type {
+  OpenClawConfig,
+  OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import { prettifyError, ZodError } from "zod";
 import { readJsonBodyWithLimit } from "openclaw/plugin-sdk/webhook-request-guards";
 
@@ -99,12 +105,50 @@ export function checkAuth(
 }
 
 /**
- * Whether a viewer only watches. Without `play` they are nobody in the world,
- * whoever the operator plays: no chat is theirs, and nothing the operator says
- * or is told is shown to them.
+ * Who a request is from, by the server's word and never the request's own: the
+ * owner (the operator), someone they invited to play, or a visitor, who is
+ * nobody.
  */
-export function watchesOnly(role: Role): boolean {
-  return !hasPermission(role, "play");
+export type Viewer =
+  | { readonly role: "owner" }
+  | { readonly role: "collaborator"; readonly person: Person }
+  | { readonly role: "visitor" };
+
+/**
+ * Whether a viewer only watches. Without `play` they are nobody in the world,
+ * whoever others play: no chat is theirs.
+ */
+export function watchesOnly(
+  viewer: Viewer,
+): viewer is { readonly role: "visitor" } {
+  return !hasPermission(viewer.role, "play");
+}
+
+/** For the owner alone: answered 403. */
+export class OwnerOnlyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OwnerOnlyError";
+  }
+}
+
+/**
+ * The system agent talks only with the owner, so what it thinks and remembers
+ * is only theirs to read.
+ */
+export function refuseSystemAgent(
+  config: OpenClawConfig,
+  viewer: Viewer,
+  agentId: string | null | undefined,
+): void {
+  if (
+    agentId &&
+    agentId === config.agents?.defaults?.systemAgent?.agentId &&
+    !hasPermission(viewer.role, "manage")
+  )
+    throw new OwnerOnlyError(
+      "Only the owner can read the system agent's thoughts and memory.",
+    );
 }
 
 export type RouteRegistrar = (
@@ -113,9 +157,24 @@ export type RouteRegistrar = (
   handler: (
     req: IncomingMessage,
     res: ServerResponse,
-    role: Role,
+    viewer: Viewer,
   ) => Promise<void>,
 ) => void;
+
+/** A collaborator is always someone: without a person, they are refused. */
+function viewerOf(role: Role, header: unknown): Viewer | undefined {
+  if (role !== "collaborator") return { role };
+  const person = readPerson(header);
+  return person && { role, person };
+}
+
+/** By name: OpenClaw can load the plugin more than once. */
+const ERROR_STATUS: Readonly<Record<string, number>> = {
+  OwnerOnlyError: 403,
+  // Watching, there is nobody of theirs to act as: a conflict with how things
+  // stand, not a bad request.
+  WatchingError: 409,
+};
 
 /**
  * `gateway` routes are authenticated by the Gateway itself, which is what lets
@@ -171,34 +230,33 @@ export function createRouteRegistrar(
             ? delegated.trim()
             : deploymentRole(mode);
         const parsed = RoleSchema.safeParse(effective);
-        // Collaborator play is not enabled until player identities are scoped
-        // to the authenticated request, including the admin-agent boundary.
-        if (!parsed.success || parsed.data === "collaborator") {
+        const viewer = parsed.success
+          ? viewerOf(
+              mode === "public" ? "visitor" : parsed.data,
+              req.headers[VIEWER_PERSON_HEADER],
+            )
+          : undefined;
+        if (!viewer) {
           sendJson(res, 401, {
             error: "Invalid or unsupported viewer identity.",
           });
           return true;
         }
-        const role = mode === "public" ? "visitor" : parsed.data;
-        if (!hasPermission(role, policy.permission)) {
+        if (!hasPermission(viewer.role, policy.permission)) {
           sendJson(res, 403, {
             error: "Your access does not allow this action.",
           });
           return true;
         }
         try {
-          // Resource-specific checks use this authenticated, mode-clamped role.
-          await handler(req, res, role);
+          // Resource-specific checks use this authenticated, mode-clamped viewer.
+          await handler(req, res, viewer);
         } catch (error) {
           if (res.headersSent) res.end();
           else
-            // Watching, there is nobody of theirs to act as: a conflict with
-            // how things stand, not a bad request.
             sendJson(
               res,
-              error instanceof Error && error.name === "WatchingError"
-                ? 409
-                : 400,
+              ERROR_STATUS[error instanceof Error ? error.name : ""] ?? 400,
               {
                 error:
                   error instanceof ZodError

@@ -1,6 +1,14 @@
-import { CheckCheckIcon, CheckIcon, LoaderCircleIcon } from "lucide-react";
+"use client";
+
+import {
+  CheckCheckIcon,
+  CheckIcon,
+  LoaderCircleIcon,
+  MicIcon,
+} from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 import {
   Popover,
   PopoverContent,
@@ -91,12 +99,15 @@ export function Bubble({
   sending = false,
   enter = false,
   actions,
+  as: Body = "p",
   className,
   children,
   ...props
 }: Omit<ComponentProps<"div">, "children"> & {
   side: Side;
   tone: BubbleTone;
+  /** What the bubble is: a paragraph, or a box for more than words. */
+  as?: "p" | "div";
   position?: RunPosition;
   /** On its way: faded until it lands. */
   sending?: boolean;
@@ -114,7 +125,7 @@ export function Bubble({
         className,
       )}
     >
-      <p
+      <Body
         className={cx(
           "rounded-[1.25rem] px-3.5 py-2 text-[0.9375rem] leading-[1.45] wrap-break-word whitespace-pre-wrap transition-opacity duration-300",
           TONE[tone],
@@ -123,7 +134,7 @@ export function Bubble({
         )}
       >
         {children}
-      </p>
+      </Body>
       {actions ? <ActionsSlot>{actions}</ActionsSlot> : null}
     </div>
   );
@@ -251,6 +262,7 @@ export function Photo({
   enter?: boolean;
   actions?: ReactNode;
 }) {
+  const labels = useUiLabels();
   const picture = (
     <img
       src={src}
@@ -302,7 +314,7 @@ export function Photo({
               aria-hidden
               className="size-3.5 motion-safe:animate-ui-spin"
             />
-            Looking…
+            {labels.looking}
           </figcaption>
         ) : null}
       </figure>
@@ -376,11 +388,24 @@ const DOTS = [
 
 /**
  * Someone writing a reply: three dots that rise in turn, in a bubble of their
- * own. `label` is what a screen reader hears.
+ * own, after a microphone when it is a voice message. `label` is what a screen
+ * reader hears.
  */
-export function TypingBubble({ label }: { label: string }) {
+export function TypingBubble({
+  label,
+  recording = false,
+}: {
+  label: string;
+  recording?: boolean;
+}) {
   return (
     <div className="flex origin-bottom-left items-center gap-1 self-start rounded-[1.25rem] bg-ui-tint px-4 py-3.5 motion-safe:animate-ui-message-in rtl:origin-bottom-right">
+      {recording ? (
+        <MicIcon
+          aria-hidden
+          className="-my-1 me-1 size-4 text-ui-primary motion-safe:animate-ui-pulse"
+        />
+      ) : null}
       {DOTS.map((delay) => (
         <span
           key={delay}

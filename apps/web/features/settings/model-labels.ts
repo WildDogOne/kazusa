@@ -1,28 +1,9 @@
 import {
   CUSTOM_PROVIDER_IDS,
   type ModelOption,
-  type ModelProviderStatus,
   type ThinkingLevel,
 } from "@kazusa/client";
 import { KazusaApiError } from "@/lib/source/http";
-
-export const UNAVAILABLE_LABELS: Record<
-  NonNullable<ModelOption["unavailableReason"]>,
-  string
-> = {
-  "missing-auth": "No key",
-  "auth-failed": "Key rejected",
-  cooldown: "Cooling down",
-};
-
-export const PROVIDER_STATUS_LABELS: Record<
-  ModelProviderStatus["status"],
-  string
-> = {
-  ready: "Ready",
-  "auth-rejected": "Key rejected",
-  unavailable: "Unavailable",
-};
 
 export function modelName(model: ModelOption): string {
   return model.alias ?? model.name;

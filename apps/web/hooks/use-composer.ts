@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useTranslations } from "use-intl";
 import { parseReply } from "@/lib/source/chats/reply";
 import type { MessageType } from "@/lib/source/chats/types";
 import { setMessageDraft, useMessageDraft } from "@/lib/state/chat-draft";
@@ -8,8 +9,6 @@ import { setMessageDraft, useMessageDraft } from "@/lib/state/chat-draft";
 /** Typing is signalled at most this often, and ends after this long idle. */
 const TYPING_EVERY_MS = 3_000;
 const TYPING_IDLE_MS = 4_000;
-/** Face to face, the placeholder teaches how to do something. */
-const ACT_PLACEHOLDER = "Say something, or *do something*";
 
 export interface ComposerProps {
   /** Whose draft this is: the same in a huddle's scene and its transcript. */
@@ -36,12 +35,13 @@ export interface ComposerProps {
  */
 export function useComposer({
   chatId,
-  placeholder = "Message",
+  placeholder,
   onSend,
   onTyping,
   disabled = false,
   canAct = false,
 }: ComposerProps) {
+  const t = useTranslations("hooks.composer");
   const text = useMessageDraft(chatId);
   const reply = parseReply(text, canAct);
   const lastTyping = useRef(0);
@@ -91,7 +91,9 @@ export function useComposer({
     text,
     /** The draft as it stands would be sent as something done. */
     acting: reply.type === "action",
-    placeholder: canAct ? ACT_PLACEHOLDER : placeholder,
+    placeholder: canAct
+      ? t("actPlaceholder")
+      : (placeholder ?? t("placeholder")),
     disabled,
     canSend,
     change,

@@ -77,8 +77,9 @@ export async function buildPlugin(
     platform: "node",
     format: "esm",
     target: "node24",
-    // OpenClaw is the host: its SDK must be the instance it runs.
-    external: ["openclaw", "openclaw/*"],
+    // OpenClaw is the host: its SDK must be the instance it runs. `sharp` loads
+    // a library built for the machine it is on.
+    external: ["openclaw", "openclaw/*", "sharp"],
     plugins: [ownUrl],
     // CommonJS dependencies bundled into ESM still call `require`.
     banner: {

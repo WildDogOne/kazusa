@@ -1,5 +1,6 @@
 import type { FailureReason } from "./failure-reason.ts";
-import { isUser } from "../identity.ts";
+import type { SimulationSettings } from "@kazusa/client";
+import { isOutsider, isUser } from "../identity.ts";
 import { resetContinuations } from "./continue.ts";
 import { deadlineSignal } from "../deadline.ts";
 import { inBackground, runtimeGone } from "../background.ts";
@@ -9,6 +10,7 @@ import {
   type OpenClawPluginApi,
 } from "openclaw/plugin-sdk/core";
 import type {
+  DecisionAnswer,
   DecisionBatch,
   DecisionOutcome,
   DecisionRuntimeV1,
@@ -59,6 +61,8 @@ import {
 } from "./types.ts";
 import { BrainSlots, headStartMs } from "./brain-slots.ts";
 import { replyTiming, type ReplyTimingChoice } from "./reply-timing.ts";
+import { slowedUntil, type Pace } from "./pace.ts";
+import { patience, weighReply, type ReplyFacts } from "./reply-score.ts";
 import { openTaskStore } from "../taskman/store.ts";
 import {
   bundledSkillText,
@@ -83,10 +87,18 @@ export interface PendingItem extends Stimulus {
   burstKeys?: string[];
   /** When the burst's latest message was sent. */
   burstAt?: number;
+  /** Sim time it was first held for the rest of its sender's message. */
+  heldAt?: number;
+  /** Reaches them at once even when slowed (`pace.ts`). */
+  prompt?: boolean;
+  /** Waits, unjudged, for a slowed character's next turn. */
+  paced?: boolean;
 }
 
 /** A sender's messages this close together in sim time are one thing to read. */
 const BURST_WINDOW_MS = 60_000;
+/** Sim time a held text waits for a bubble just sent to join it. */
+const HOLD_SETTLE_MS = 5_000;
 /**
  * Phone reading windows when someone texts into the chat currently open in
  * `send_message`: brief enough to stay responsive, long enough to bundle
@@ -100,6 +112,14 @@ const keysOf = (item: PendingItem): string[] => [
   ...(item.burstKeys ?? []),
 ];
 
+/** Judged like anything else again. */
+const unpace = (item: PendingItem): void => {
+  if (!item.paced) return;
+  delete item.paced;
+  delete item.action;
+  delete item.until;
+};
+
 const LATENCY_ANCHORS = z.array(z.looseObject({ minutes: z.number().min(0) }));
 
 /** One live conversation in person, as opposed to a chat on the phone. */
@@ -111,7 +131,22 @@ const namedIn = calledIn;
 
 /** Someone's line in a chat, as opposed to a sighting or a check-in. */
 const isChatLine = (item: Stimulus): boolean =>
-  !item.deadline && !item.idle && item.sessionKey.includes(":chat:");
+  !item.deadline &&
+  !item.idle &&
+  !item.silence &&
+  item.sessionKey.includes(":chat:");
+
+/** Something in a private chat on the phone: a text, or their own unanswered. */
+const isPrivate = (item: Stimulus): boolean =>
+  !item.deadline && !item.idle && item.sessionKey.includes(":chat:direct:");
+
+/** A text, private or in a group, is scored (`reply-score.ts`). */
+const isScored = (item: Stimulus): boolean =>
+  isPrivate(item) ||
+  (isChatLine(item) && item.sessionKey.includes(":chat:group:"));
+
+/** Sim time after their own text before anything is asked about its silence. */
+const FIRST_SILENCE_MS = 3 * 60_000;
 
 /**
  * Called by name, they at least look up: a line from someone else that names
@@ -142,8 +177,10 @@ export function answerName(
     return decision;
   const { tunedOut: _left, ...kept } = decision;
   if (decision.action !== "IGNORE") return kept;
+  // Not let pass, so not let go of either (`closes`).
+  const { closes: _closes, ...answered } = kept;
   return {
-    ...kept,
+    ...answered,
     action: busy ? "QUEUE_NEXT" : "STEER",
     note: "called by name, not let pass",
   };
@@ -277,7 +314,7 @@ export interface BrainFailure {
   readonly provider?: string;
 }
 
-export interface PerceptionState {
+export interface PerceptionState extends Pace {
   pending: PendingItem[];
   brainRun?: string;
   /** Why the latest run failed, until a run gets through. */
@@ -321,6 +358,10 @@ export interface PerceptionState {
    * times (2026-12-25).
    */
   talkedOut?: { with: string[]; at: number }[];
+  /** Chats they let go, by address. */
+  letGo?: Record<string, LetGo>;
+  /** When a person, or anyone with a real need, last wrote in a chat. */
+  owed?: Record<string, number>;
 }
 
 /** Said where they had already stopped listening. */
@@ -379,6 +420,16 @@ export interface PerceptionDelivery {
   guidance?: string[];
 }
 
+/** A chat they let go: when, until when it counts, and the sends still held. */
+interface LetGo {
+  readonly at: number;
+  readonly until: number;
+  holds: number;
+}
+
+/** Whose lines were read, and which. */
+type ReadLines = Pick<PerceptionDelivery, "agentId" | "keys" | "sessionKeys">;
+
 /** The guidance skills, by what they are for. */
 const GUIDANCE = {
   lifecycle: "task-lifecycle",
@@ -436,6 +487,8 @@ export interface PerceptionDeps {
     delivery: PerceptionDelivery,
     lifecycle: NonNullable<GetReplyOptions["turnAdoptionLifecycle"]>,
   ) => Promise<void>;
+  /** The world's Simulation settings now; absent: nobody slows down. */
+  readonly simulation?: () => SimulationSettings;
   /** Shared by every registration in the process; absent: this one's own. */
   readonly slots?: BrainSlots;
   /** Shared by every registration in the process; absent: this one's own. */
@@ -502,6 +555,17 @@ export interface PerceptionDeps {
    * its first build will wait for (the memory embedding). Must not block.
    */
   readonly warm?: (agentId: string, message: string) => void;
+  /**
+   * What a new turn needs settled before it starts, such as the voice message
+   * it is offered: started at its reservation, awaited before its dispatch.
+   * Never rejects.
+   */
+  readonly prepare?: (
+    delivery: PerceptionDelivery,
+    stop: AbortSignal,
+  ) => Promise<void>;
+  /** Their turn ended, or never started: what `prepare` settled is past. */
+  readonly turnOver?: (agentId: string) => void;
   readonly confirm?: (
     agentId: string,
     item: Stimulus,
@@ -521,10 +585,8 @@ function formatDeliveryMessage(
   simTime: number,
   guidance?: string,
 ): string {
-  const chatItems = bundle.filter(
-    (item) =>
-      !item.deadline && !item.idle && item.sessionKey.includes(":chat:"),
-  );
+  const chatItems = bundle.filter(isChatLine);
+  const silences = bundle.filter((item) => item.silence);
   // Things seen around them, recorded in their own `:tasks` ledger.
   const sightings = bundle.filter(
     (item) =>
@@ -540,6 +602,14 @@ function formatDeliveryMessage(
         .map(
           (item) =>
             `- [${personLabel(item.senderName, item.sender)} ${formatSimTime(item.timestamp)}] (${formatSessionHeader(item.sessionKey)}): ${item.text}`,
+        )
+        .join("\n"),
+    );
+  if (silences.length)
+    parts.push(
+      silences
+        .map(
+          (item) => `- (${formatSessionHeader(item.sessionKey)}): ${item.text}`,
         )
         .join("\n"),
     );
@@ -615,7 +685,7 @@ export class Perception {
   private speech?: SpeechSource;
   private conversations?: ConversationSource;
   private readonly readListeners = new Set<
-    (delivery: PerceptionDelivery) => void | Promise<void>
+    (delivery: ReadLines) => void | Promise<void>
   >();
   private readonly brainStateListeners = new Set<
     (agentId: string, brain: "idle" | "thinking", queued: number) => void
@@ -701,6 +771,15 @@ export class Perception {
       !(await this.deps.onstage(agentId))
     )
       return;
+    const fromPlayer =
+      isChatLine(stimulus) &&
+      (stimulus.byPlayer === true || isOutsider(stimulus.sender));
+    const prompt =
+      fromPlayer ||
+      stimulus.opening === true ||
+      stimulus.resume === true ||
+      (isChatLine(stimulus) &&
+        (await this.slowed(stimulus.sender)) === undefined);
     let pendingCount = 0;
     let shouldDrain = false;
     // A person's line in person: always heard, and it ends any rest from
@@ -740,7 +819,31 @@ export class Perception {
           state.checkedIn = stimulusKey(stimulus);
         }
 
+        // Only their latest text there can be waiting for an answer.
+        if (stimulus.silence) {
+          const handedOver = inCustody(state);
+          const { since } = stimulus.silence;
+          if (
+            state.pending.some(
+              (item) =>
+                item.silence &&
+                item.sessionKey === stimulus.sessionKey &&
+                item.silence.since > since,
+            )
+          )
+            return;
+          state.pending = state.pending.filter(
+            (item) =>
+              !item.silence ||
+              item.sessionKey !== stimulus.sessionKey ||
+              handedOver.has(stimulusKey(item)),
+          );
+        }
         if (!state.deliveries?.length) state.stopped = false;
+        if (fromPlayer) state.playerAt = stimulus.timestamp;
+        // Something new there opens a chat they had let go.
+        if (!stimulus.silence)
+          delete state.letGo?.[formatSessionHeader(stimulus.sessionKey)];
         const burst = this.burstFor(state, stimulus);
         if (burst) {
           burst.text = `${burst.text}\n${stimulus.text}`;
@@ -751,7 +854,11 @@ export class Perception {
             burst.byPlayer = true;
             burst.oneToOne = stimulus.oneToOne === true;
           }
-        } else state.pending.push(stimulus);
+          if (prompt) {
+            burst.prompt = true;
+            unpace(burst);
+          }
+        } else state.pending.push(prompt ? { ...stimulus, prompt } : stimulus);
         pendingCount = state.pending.filter(
           (item) => !item.action && !inCustody(state).has(stimulusKey(item)),
         ).length;
@@ -971,13 +1078,35 @@ export class Perception {
 
   async getBrainState(agentId: string): Promise<{
     brain: "idle" | "thinking";
+    /** Their run, told apart: `waiting` was handed over and hasn't begun. */
+    run?: "waiting" | "thinking";
     queued: number;
+    /** Slowed, with something waiting for their next turn. */
+    waits?: true;
     failure?: BrainFailure;
   }> {
     const state = await this.store.lookup(agentId);
+    const handedOver =
+      state?.brainRun === "external" ||
+      (!state?.brainRun &&
+        !state?.stopped &&
+        state?.deliveries?.some((delivery) => delivery.mode === "followup"));
     return {
+      ...(handedOver
+        ? { run: "waiting" as const }
+        : state?.brainRun
+          ? { run: "thinking" as const }
+          : {}),
       brain: state?.brainRun ? "thinking" : "idle",
       queued: state?.pending?.length ?? 0,
+      ...(state?.pending.some((item) => item.paced) &&
+      ((await this.slowed(
+        agentId,
+        state,
+        await this.taskStore.lookup(agentId),
+      )) ?? 0) > this.deps.clock.time()
+        ? { waits: true as const }
+        : {}),
       ...(state?.failure ? { failure: state.failure } : {}),
     };
   }
@@ -1028,8 +1157,11 @@ export class Perception {
       agentId,
       (state) => {
         if (!failure && !state.failure) return;
-        if (failure) state.failure = failure;
-        else delete state.failure;
+        if (failure) {
+          state.failure = failure;
+          // It did nothing for them: the next need not wait.
+          delete state.turnAt;
+        } else delete state.failure;
         queued = state.pending.length;
         brain = state.brainRun ? "thinking" : "idle";
         changed = true;
@@ -1084,6 +1216,7 @@ export class Perception {
     let changed = false;
     await this.change(agentId, (state) => {
       if (state.brainRun === runId || state.brainRun === "external") {
+        this.deps.turnOver?.(agentId);
         delete state.brainRun;
         delete state.brainContext;
         delete state.guidance;
@@ -1114,6 +1247,8 @@ export class Perception {
           delete state.carried;
         }
         state.stopped = stopped;
+        // Cut off: the next need not wait.
+        if (stopped) delete state.turnAt;
         queued = state.pending.length;
         changed = true;
       } else return;
@@ -1244,25 +1379,44 @@ export class Perception {
     }
   }
 
+  /** Whether the sender of these texts is still typing in that chat. */
+  private unfinished(agentId: string, items: readonly PendingItem[]): boolean {
+    return items.some(
+      (item) =>
+        isChatLine(item) &&
+        !isHuddle(item) &&
+        this.speech?.peerTyping?.(agentId, item.sessionKey) === true,
+    );
+  }
+
+  /** Held for the rest of its sender's message, a minute at most. */
+  private held(agentId: string, item: PendingItem, now: number): boolean {
+    if (item.heldAt === undefined) return false;
+    const waited = now - item.heldAt;
+    return (
+      waited < HOLD_SETTLE_MS ||
+      (waited < BURST_WINDOW_MS && this.unfinished(agentId, [item]))
+    );
+  }
+
   /** Let attention take someone out of a conversation they stopped following. */
   attachConversations(source: ConversationSource): void {
     this.conversations = source;
   }
 
   /**
-   * The brain was shown this delivery: adopted into a turn, or found adopted
-   * when an interrupted handoff is reconciled at startup.
+   * These lines were read: shown to the brain (adopted into a turn, or found
+   * adopted when an interrupted handoff is reconciled at startup), or seen and
+   * let go.
    */
-  onRead(
-    listener: (delivery: PerceptionDelivery) => void | Promise<void>,
-  ): () => void {
+  onRead(listener: (delivery: ReadLines) => void | Promise<void>): () => void {
     this.readListeners.add(listener);
     return () => {
       this.readListeners.delete(listener);
     };
   }
 
-  private async notifyRead(delivery: PerceptionDelivery): Promise<void> {
+  private async notifyRead(delivery: ReadLines): Promise<void> {
     for (const listener of this.readListeners) {
       try {
         await listener(delivery);
@@ -1325,6 +1479,7 @@ export class Perception {
                 `Unconfirmed brain handoff retained for ${agentId}: ${state.deliveries.map((delivery) => delivery.id).join(", ")}`,
               );
             }
+            if (state.brainRun) delete state.turnAt;
             delete state.brainRun;
             delete state.brainContext;
             delete state.guidance;
@@ -1434,6 +1589,7 @@ export class Perception {
     state: PerceptionState,
   ): Promise<undefined> {
     const read = this.clearFor(agentId, state);
+    state.playerAt = this.deps.clock.time();
     await this.save(agentId, state);
     // Read receipts go through Messaging's own queue, never this lock.
     if (read) void this.notifyRead(read);
@@ -1470,6 +1626,7 @@ export class Perception {
       agentId,
       (state) => {
         read = this.clearFor(agentId, state);
+        state.playerAt = this.deps.clock.time();
       },
       false,
     );
@@ -1478,14 +1635,17 @@ export class Perception {
 
   private batch(items: PendingItem[]): PendingItem[] {
     const selected: PendingItem[] = [];
+    let count = 0;
     let chars = 0;
     for (const item of items) {
       if (
-        selected.length >= this.config.maxBatchSize ||
+        count >= this.config.maxBatchSize ||
         chars + item.text.length > this.config.maxBatchChars
       )
         break;
       selected.push(item);
+      // Everything a slowed character's turn waited for comes with it.
+      if (!item.paced) count += 1;
       chars += item.text.length;
     }
     return selected;
@@ -1630,6 +1790,9 @@ export class Perception {
     state: PerceptionState,
     holds: (() => void)[],
   ): Promise<PerceptionDelivery | undefined> {
+    // Saved as it is now (`change`): waiting for a slowed character's turn is
+    // looked at every half minute, mostly to find nothing changed.
+    const stored = JSON.stringify(state);
     while (!state.stopped) {
       this.assertCurrent();
       // A paused world is frozen: nothing is judged or handed over until the
@@ -1669,19 +1832,23 @@ export class Perception {
       const busy = Boolean(state.brainRun || state.deliveries?.length);
       const now = this.deps.clock.time();
       const unjudged = available.filter(
-        (item) => !item.action && item.timestamp <= now,
+        (item) =>
+          !item.action &&
+          item.timestamp <= now &&
+          // Mid-turn they may be writing there; asked once the turn is over.
+          (busy ? !item.silence : !this.held(agentId, item, now)),
       );
       const happened = this.batch(unjudged);
+      // A look they meant to take can wait for a free slot, and be answered
+      // meanwhile.
+      const looking = available.filter(
+        (item) => item.silence && item.action && !item.foreseen,
+      );
       // A foreseen stimulus is kept only if it still happens now.
       const unconfirmed = new Set<string>();
-      for (const item of happened) {
-        if (!item.foreseen || !this.deps.confirm) continue;
-        let happened: Stimulus | undefined;
-        try {
-          happened = await this.deps.confirm(agentId, item);
-        } catch (error) {
-          this.warn(error);
-        }
+      for (const item of [...happened, ...looking]) {
+        if (!(item.foreseen || item.silence) || !this.deps.confirm) continue;
+        const happened = await this.confirmed(agentId, item);
         // Confirmed once is confirmed: it happened as told, and is now ordinary.
         if (happened) {
           item.text = happened.text;
@@ -1692,6 +1859,13 @@ export class Perception {
         state.pending = state.pending.filter(
           (item) => !unconfirmed.has(stimulusKey(item)),
         );
+        await this.save(agentId, state);
+        continue;
+      }
+      if (
+        !systemAgent &&
+        (await this.pace(agentId, state, task, available, now))
+      ) {
         await this.save(agentId, state);
         continue;
       }
@@ -1709,11 +1883,33 @@ export class Perception {
           continue;
         }
       }
+      const asked = systemAgent
+        ? []
+        : unjudged.concat(available.filter((item) => item.reviewAfterRun));
+      const scored = asked.some(isScored);
+      // Texts that come while they think wait for the turn to end, and are
+      // then scored like any other. Only one in the chat they are typing into
+      // can stop them.
+      if (scored && busy) {
+        const typing = this.onScreen(agentId, unjudged);
+        const parked = unjudged.filter(
+          (item) => isScored(item) && !typing.includes(item),
+        );
+        if (parked.length) {
+          for (const item of parked) {
+            item.action = "QUEUE_NEXT";
+            item.reviewAfterRun = true;
+          }
+          await this.save(agentId, state);
+          continue;
+        }
+      }
       const reviewed = !busy
         ? available.filter(
             (item) =>
               item.reviewAfterRun &&
               item.timestamp <= now &&
+              !this.held(agentId, item, now) &&
               this.isReady(item, task),
           )
         : [];
@@ -1751,15 +1947,26 @@ export class Perception {
         ? first.timestamp + this.config.midTurnGatherMs
         : undefined;
       const gathering = gatherUntil !== undefined && gatherUntil > now;
-      const fresh = queuedReview
-        ? review
-        : typedInto.length
-          ? typedInto
-          : gathering
-            ? []
-            : first
-              ? happened.filter((item) => item.sessionKey === first.sessionKey)
-              : happened;
+      // Each scored chat is scored by itself: who writes, and what they need,
+      // differ. Whatever is answered, that one look shows them all of it.
+      // An unanswered text of their own comes last: judged with a text that
+      // waits in that chat, it took the text down with it.
+      const due = queuedReview ? review : happened;
+      const others = due.filter((item) => !item.silence);
+      const next = others.length ? others : due;
+      const chatNow =
+        scored && !busy ? next.find(isScored)?.sessionKey : undefined;
+      const fresh = chatNow
+        ? next.filter((item) => isScored(item) && item.sessionKey === chatNow)
+        : queuedReview
+          ? next
+          : typedInto.length
+            ? typedInto
+            : gathering
+              ? []
+              : first
+                ? next.filter((item) => item.sessionKey === first.sessionKey)
+                : next;
       // An interruption already approved goes into what they are saying
       // before another conversation is judged: that judgment can take seconds,
       // and the words would be out by then.
@@ -1801,7 +2008,7 @@ export class Perception {
             return this.reserve(agentId, state, steer, "steer");
           }
         }
-        await this.save(agentId, state);
+        if (JSON.stringify(state) !== stored) await this.save(agentId, state);
         if (busy || !available.length) {
           // A busy brain drains when it ends; only what has not happened yet
           // needs a timer meanwhile.
@@ -1816,10 +2023,17 @@ export class Perception {
           !available.some(
             (item) =>
               item.timestamp <= now &&
+              !this.held(agentId, item, now) &&
               (systemAgent || this.isReady(item, task)),
           )
         ) {
-          this.armReadiness(agentId, available);
+          this.armReadiness(
+            agentId,
+            available,
+            available.some((item) => this.held(agentId, item, now))
+              ? now + HOLD_SETTLE_MS
+              : undefined,
+          );
           return;
         }
         // Picking up the phone shows everything that was waiting, but not
@@ -1833,6 +2047,7 @@ export class Perception {
         }
         return this.reserve(agentId, state, waiting, "followup");
       }
+      const unfinished = !busy && this.unfinished(agentId, fresh);
       const classified: AttentionDecision & DecisionTrace =
         systemAgent ||
         (!busy && fresh.every((item) => item.deadline || item.idle))
@@ -1865,6 +2080,61 @@ export class Perception {
               })();
       this.assertCurrent();
       const decision = answerName(agentId, fresh, busy, classified);
+      // Not yet: the silence is looked at again when their patience ends.
+      if (decision.lookAt !== undefined) {
+        for (const item of fresh) {
+          item.timestamp = decision.lookAt;
+          item.foreseen = true;
+        }
+        await this.save(agentId, state);
+        continue;
+      }
+      // A chat rests on a whole message, not on its first bubbles: judged one
+      // by one, the next bubble woke them for what they had just let pass.
+      // The sender's typing is read before the judgment too: the last bubble
+      // may land during it, and joins these lines once this drain lets go.
+      if (
+        decision.rests &&
+        (unfinished || this.unfinished(agentId, fresh)) &&
+        fresh.every(
+          (item) =>
+            item.heldAt === undefined || now - item.heldAt < BURST_WINDOW_MS,
+        )
+      ) {
+        // From here, not from before the judgment: at 10x that took the hold.
+        const heldAt = this.deps.clock.time();
+        for (const item of fresh) item.heldAt ??= heldAt;
+        this.api?.logger.info(
+          `Perception ${agentId}: held a text until its sender is done typing`,
+        );
+        await this.save(agentId, state);
+        continue;
+      }
+      if (decision.owed)
+        for (const item of fresh) {
+          const chat = formatSessionHeader(item.sessionKey);
+          const owed = (state.owed ??= {});
+          // An older line may come late: the newest is what they owe.
+          owed[chat] = Math.max(
+            owed[chat] ?? 0,
+            item.burstAt ?? item.timestamp,
+          );
+        }
+      if (decision.closes) {
+        const { ms, holds } = decision.closes;
+        const at = this.deps.clock.time();
+        state.letGo = Object.fromEntries(
+          Object.entries(state.letGo ?? {}).filter(
+            ([, chat]) => chat.until > at,
+          ),
+        );
+        for (const item of fresh)
+          state.letGo[formatSessionHeader(item.sessionKey)] = {
+            at,
+            until: at + ms,
+            holds,
+          };
+      }
       // Out of a conversation they stopped following before anything else, so
       // what is left is judged on its own. Only a leave that happened counts.
       const { tunedOut, ...judged } = decision;
@@ -1964,6 +2234,20 @@ export class Perception {
         activeTask,
         heard,
       );
+      // An answer can come while they decide, also to a look that waited for a
+      // slot and would go along.
+      const answered = new Set<string>();
+      if (action === "STEER" && this.deps.confirm)
+        for (const item of [...current, ...looking])
+          if (item.silence && !(await this.confirmed(agentId, item)))
+            answered.add(stimulusKey(item));
+      if (answered.size) {
+        state.pending = state.pending.filter(
+          (item) => !answered.has(stimulusKey(item)),
+        );
+        await this.save(agentId, state);
+        if (current.some((item) => answered.has(stimulusKey(item)))) continue;
+      }
       if (action === "STEER" && current.length && !busy && delayMs > 0) {
         const notBefore = this.deps.clock.time() + delayMs;
         for (const item of current) {
@@ -1987,6 +2271,7 @@ export class Perception {
             this.isCurrent(item, currentTask) &&
             item.action &&
             !item.reviewAfterRun &&
+            !answered.has(stimulusKey(item)) &&
             !current.some((entry) => stimulusKey(entry) === stimulusKey(item)),
         );
         const admitted = this.batchWithPlayers([
@@ -2022,6 +2307,13 @@ export class Perception {
         (item) => !ignored.has(stimulusKey(item)),
       );
       await this.save(agentId, state);
+      // Let go by its scores, a text is seen and left: they keep what it said.
+      if (decision.rests && ignored.size)
+        await this.notifyRead({
+          agentId,
+          keys: [...ignored],
+          sessionKeys: [...new Set(current.map((item) => item.sessionKey))],
+        });
       // Continue through all unevaluated batches, including after IGNORE.
     }
   }
@@ -2034,6 +2326,138 @@ export class Perception {
       this.warn(error);
       return false;
     }
+  }
+
+  /** The sim time of a slowed character's next turn; undefined at full pace. */
+  private async slowed(
+    agentId: string,
+    state?: PerceptionState,
+    task?: ActiveTask,
+  ): Promise<number | undefined> {
+    const settings = this.deps.simulation?.();
+    if (!settings) return undefined;
+    const pace = state ?? (await this.store.lookup(agentId));
+    if (!pace) return undefined;
+    return slowedUntil(
+      pace,
+      settings,
+      state ? task : await this.taskStore.lookup(agentId),
+      this.deps.clock.time(),
+    );
+  }
+
+  /**
+   * Slowed, what isn't `prompt` waits for their next turn, never judged.
+   * Whether anything changed.
+   */
+  private async pace(
+    agentId: string,
+    state: PerceptionState,
+    task: ActiveTask | undefined,
+    available: readonly PendingItem[],
+    now: number,
+  ): Promise<boolean> {
+    state.playerAt ??= now;
+    const notBefore = await this.slowed(agentId, state, task);
+    const never = this.deps.simulation?.().slowAfterHours === "never";
+    let changed = false;
+    for (const item of available) {
+      if (item.paced) {
+        // Back at full pace, an activity's end is taken up at once; the rest
+        // comes with that turn or another, at its old time at the latest.
+        if (notBefore === undefined) {
+          if (!item.deadline && !item.idle && !never) continue;
+          unpace(item);
+        } else if (item.until?.notBefore !== notBefore)
+          item.until = { notBefore };
+        else continue;
+      } else if (item.action || item.foreseen || item.timestamp > now) continue;
+      else if (item.silence) {
+        // Looked at in their own next turn at the earliest, and judged then,
+        // which is what ends the looking. Nobody wonders at a slowed friend's
+        // silence before that friend had a turn.
+        let look = notBefore ?? 0;
+        const turn = await this.slowed(item.sender);
+        if (turn !== undefined && turn > now) {
+          const { turnAt = 0 } = (await this.store.lookup(item.sender)) ?? {};
+          if (turnAt < item.silence.since)
+            look = Math.max(look, turn + FIRST_SILENCE_MS);
+        }
+        if (look <= now) continue;
+        item.timestamp = look;
+        item.foreseen = true;
+      } else if (notBefore !== undefined && !item.prompt) {
+        item.paced = true;
+        item.action = "QUEUE_NEXT";
+        item.until = { notBefore };
+      } else continue;
+      changed = true;
+    }
+    return changed;
+  }
+
+  /**
+   * Whether to hold back a send of theirs into a chat they let go lately, so
+   * they decide again. Never while a person or a real need there is newer than
+   * their own last line (`spokeAt`). Each one held is logged.
+   */
+  async holdBack(
+    agentId: string,
+    sessionKey: string,
+    spokeAt: number | null,
+  ): Promise<boolean> {
+    const chat = formatSessionHeader(sessionKey);
+    let held: LetGo | undefined;
+    await this.change(
+      agentId,
+      (state) => {
+        const left = state.letGo?.[chat];
+        const owed = state.owed?.[chat];
+        if (!left || left.until <= this.deps.clock.time() || left.holds <= 0)
+          return;
+        if (owed !== undefined && (spokeAt === null || spokeAt < owed)) return;
+        left.holds -= 1;
+        held = left;
+      },
+      false,
+    );
+    if (!held) return false;
+    const minutes = Math.round((this.deps.clock.time() - held.at) / 60_000);
+    this.api?.logger.info(
+      `Perception ${agentId}: held back a send ${JSON.stringify({ chat, minutes })}`,
+    );
+    return true;
+  }
+
+  /** What a foreseen stimulus comes to now; undefined when it doesn't happen. */
+  private async confirmed(
+    agentId: string,
+    item: PendingItem,
+  ): Promise<Stimulus | undefined> {
+    try {
+      return await this.deps.confirm?.(agentId, item);
+    } catch (error) {
+      this.warn(error);
+      return undefined;
+    }
+  }
+
+  /** The look at the phone after this one, should nothing come till then. */
+  private nextLook(
+    item: PendingItem,
+    { messageId, looks }: NonNullable<Stimulus["silence"]>,
+  ): PendingItem {
+    const since = this.deps.clock.time();
+    return {
+      id: `silence:${messageId}:${looks + 1}`,
+      sessionKey: item.sessionKey,
+      sender: item.sender,
+      ...(item.senderName ? { senderName: item.senderName } : {}),
+      text: item.text,
+      timestamp: since + FIRST_SILENCE_MS,
+      foreseen: true,
+      silence: { messageId, looks: looks + 1, since },
+    };
   }
 
   /**
@@ -2253,8 +2677,15 @@ export class Perception {
     )
       ? "DEFER"
       : "QUEUE_NEXT";
+    const silence = bundle.find((item) => item.silence)?.silence;
     const admit = (note: string) =>
-      ({ action: fallback, delayMs: 0, source: "fallback", note }) as const;
+      ({
+        // With no judgment to go on, nobody chases an answer.
+        action: silence ? "IGNORE" : fallback,
+        delayMs: 0,
+        source: "fallback",
+        note,
+      }) as const;
     const assemble = this.deps.assembleDecisionContext;
     const api = this.api;
     const evaluate =
@@ -2269,7 +2700,13 @@ export class Perception {
     const timeout = new AbortController();
     const signal = AbortSignal.any([this.lifetime.signal, timeout.signal]);
     const timer = setTimeout(
-      () => timeout.abort(new Error("Perception decision deadline exceeded")),
+      () =>
+        timeout.abort(
+          new DOMException(
+            "Perception decision deadline exceeded",
+            "TimeoutError",
+          ),
+        ),
       this.config.decisionTimeoutMs,
     );
     const question = busy ? "attention_allocation" : "wake_decision";
@@ -2292,9 +2729,10 @@ export class Perception {
       let minutesIn: number | undefined;
       /** How long they have said nothing there, in sim minutes, when known. */
       let quietMinutes: number | undefined;
+      let reply: ReplyFacts | undefined;
       const work = async (): Promise<DecisionOutcome> => {
         const speech = busy ? this.speech?.current(agentId) : undefined;
-        const batch = await assemble(agentId, {
+        const { reply: facts, ...batch } = await assemble(agentId, {
           activeTask: task,
           brainStatus: busy ? "busy_thinking" : "idle",
           brainContext: state.brainContext,
@@ -2324,6 +2762,7 @@ export class Perception {
           signal,
         });
         signal.throwIfAborted();
+        reply = facts;
         quietIn = batch.questions.still_following
           ? quietConversationOf(batch)
           : undefined;
@@ -2352,7 +2791,20 @@ export class Perception {
         outcome.status === "ok"
           ? outcome.result.answers.still_following
           : undefined;
+      const about = bundle.find((item) => item.silence) ?? bundle[0];
       const verdict = (): AttentionDecision & DecisionTrace => {
+        if (reply) {
+          if (outcome.status !== "ok") {
+            this.warn(
+              `Decision unavailable: ${outcome.reason}; falling back to ${fallback}`,
+            );
+            return admit(`decision unavailable: ${outcome.reason}`);
+          }
+          return (
+            this.weigh(reply, outcome.result.answers, task, about) ??
+            admit("unusable scores")
+          );
+        }
         const answer =
           outcome.status === "ok"
             ? outcome.result.answers[question]
@@ -2367,7 +2819,10 @@ export class Perception {
           return admit(`no choice answer to ${question}`);
         }
         const { choice } = answer;
-        const model = { source: "model", choice } as const;
+        const model = {
+          source: "model",
+          choice,
+        } as const;
         if (choice === "IGNORE")
           return { action: "IGNORE", delayMs: 0, ...model };
         if (choice === "DEFER")
@@ -2444,6 +2899,88 @@ export class Perception {
       clearTimeout(timer);
       if (onAbort) signal.removeEventListener("abort", onAbort);
     }
+  }
+
+  /** What a private text's scores come to (`reply-score.ts`). */
+  private weigh(
+    facts: ReplyFacts,
+    answers: Readonly<Record<string, DecisionAnswer>>,
+    task: ActiveTask | undefined,
+    { sessionKey, silence }: Stimulus,
+  ): (AttentionDecision & DecisionTrace) | undefined {
+    const scores = Object.fromEntries(
+      Object.entries(answers).flatMap(([name, answer]) =>
+        answer.type === "choice" ? [[name, answer.choice]] : [],
+      ),
+    );
+    const now = this.deps.clock.time();
+    const trace = {
+      source: "model",
+      note: JSON.stringify({
+        chat: formatSessionHeader(sessionKey),
+        ...scores,
+        habit: facts.habit,
+        ...facts.counts,
+      }),
+    } as const;
+    if (facts.about === "silence") {
+      if (!silence) return undefined;
+      const minutes = patience(scores, facts, silence.looks);
+      if (minutes === undefined)
+        return { action: "IGNORE", delayMs: 0, choice: "LEAVE_IT", ...trace };
+      // Hands full or asleep, they look once what they are doing is over.
+      const busyHands = scores.free === "NO" || facts.counts.asleep;
+      const due = silence.since + minutes * 60_000;
+      const over = task ? Date.parse(task.endAt) : now;
+      const lookAt = busyHands
+        ? Math.max(due, over > now ? over : now + FIRST_SILENCE_MS)
+        : due;
+      return lookAt > now
+        ? { action: "QUEUE_NEXT", delayMs: 0, choice: "WAIT", lookAt, ...trace }
+        : { action: "STEER", delayMs: 0, choice: "LOOK", ...trace };
+    }
+    const verdict = weighReply(scores, facts);
+    if (!verdict) return undefined;
+    const real = scores.need === "ASK" || scores.need === "STUCK";
+    const { player, outsider, group } = facts.counts;
+    // What a visitor said to them by name is theirs to answer, once admitted.
+    const owed =
+      real ||
+      (player && scores.need !== "NOTHING") ||
+      (outsider && group?.named && verdict.when !== "rest")
+        ? { owed: true }
+        : {};
+    if (verdict.when === "rest")
+      return {
+        action: "IGNORE",
+        delayMs: 0,
+        choice: "REST",
+        rests: true,
+        // Nothing from a person, nothing real and no desk they hold is shut.
+        ...(real || player || outsider || scores.duty === "YES"
+          ? {}
+          : {
+              closes: {
+                ms: facts.weights.closed * 60_000,
+                holds: facts.weights.holds,
+              },
+            }),
+        ...owed,
+        ...trace,
+      };
+    // With nothing to wait for the end of, a break is now.
+    if (verdict.when === "break")
+      return task && Date.parse(task.endAt) > now
+        ? { action: "DEFER", delayMs: 0, choice: "BREAK", ...owed, ...trace }
+        : { action: "STEER", delayMs: 0, choice: "BREAK", ...owed, ...trace };
+    if (verdict.when !== "now" && verdict.when !== "later") return undefined;
+    return {
+      action: "STEER",
+      delayMs: Math.round(verdict.minutes * 60_000),
+      choice: verdict.when.toUpperCase(),
+      ...owed,
+      ...trace,
+    };
   }
 
   /**
@@ -2529,9 +3066,9 @@ export class Perception {
     state: PerceptionState,
     stimulus: Stimulus,
   ): PendingItem | undefined {
-    if (!stimulus.sessionKey.includes(":chat:")) return undefined;
+    if (!isChatLine(stimulus)) return undefined;
     const last = state.pending.findLast(
-      (item) => item.sessionKey === stimulus.sessionKey,
+      (item) => item.sessionKey === stimulus.sessionKey && !item.silence,
     );
     if (
       !last ||
@@ -2757,6 +3294,7 @@ export class Perception {
     // existing run ID. Never label a turn with its source message ID.
     state.brainRun ??= "external";
     const steer = delivery.mode === "steer";
+    if (!steer) state.turnAt = this.deps.clock.time();
     state.guidance = [
       ...new Set([
         ...(steer ? (state.guidance ?? []) : []),
@@ -2805,16 +3343,34 @@ export class Perception {
         } catch (error: unknown) {
           this.warn(error);
         }
+        void this.deps.prepare?.(delivery, this.lifetime.signal);
         this.slots.dispatch(agentId);
       } else steerCustody().set(delivery.id, new AbortController());
       state.deliveries = [...(state.deliveries ?? []), delivery];
+      // What is handed over is theirs to answer after all.
+      for (const item of bundle)
+        delete state.letGo?.[formatSessionHeader(item.sessionKey)];
+      // One look, and if still nothing comes, a later one: planned as this one
+      // is handed over, so it never comes due while this one waits for a slot.
+      for (const item of bundle) {
+        if (!item.silence) continue;
+        const later = this.nextLook(item, item.silence);
+        // There already when this look had to be handed over again.
+        state.pending = state.pending.filter(
+          (entry) => stimulusKey(entry) !== stimulusKey(later),
+        );
+        state.pending.push(later);
+      }
       await this.save(agentId, state);
       return delivery;
     } catch (error) {
       // `submit` gives a new turn's slot back; it never runs now. A new turn
       // only starts with no other dispatch of theirs, so the slot is this
       // one's (a steer holds none).
-      if (mode === "followup") this.slots.release(agentId, this.brainLimit());
+      if (mode === "followup") {
+        this.deps.turnOver?.(agentId);
+        this.slots.release(agentId, this.brainLimit());
+      }
       throw error;
     }
   }
@@ -2854,6 +3410,8 @@ export class Perception {
                 return;
               state.stopped = true;
               if (!uncertain) {
+                if (delivery.mode === "followup")
+                  this.deps.turnOver?.(delivery.agentId);
                 state.deliveries = state.deliveries?.filter(
                   (item) => item.id !== delivery.id,
                 );
@@ -2934,6 +3492,8 @@ export class Perception {
               resolve();
               return;
             }
+            if (delivery.mode === "followup" && this.deps.prepare)
+              await this.deps.prepare(delivery, this.lifetime.signal);
             await this.deps.deliver(delivery, lifecycle);
           } finally {
             if (delivery.mode === "followup")
@@ -3000,7 +3560,8 @@ export class Perception {
             state.pending = state.pending.filter(
               (item) => !keys.has(stimulusKey(item)),
             );
-          }
+          } else if (delivery.mode === "followup")
+            this.deps.turnOver?.(failed.agentId);
           state.deliveries = state.deliveries?.filter(
             (item) => item !== delivery,
           );

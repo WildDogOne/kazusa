@@ -6,7 +6,7 @@ const welcome = {
   agentName: "ARONA",
   userId: "user:player",
   messages: ["Welcome!", "Ask me anything."],
-  agents: new Set(["arona"]),
+  agents: () => new Set(["arona"]),
 };
 
 function fakeMessaging(chats: readonly { kind: string }[]) {

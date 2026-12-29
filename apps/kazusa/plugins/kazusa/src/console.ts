@@ -42,6 +42,11 @@ export interface SystemConsole {
   readonly brainFor: (member: string, sessionKey: string) => string;
   /** Whether these are the members of the console's chat. */
   readonly isChat: (members: readonly string[]) => boolean;
+  /**
+   * Whether only the operator may act in a chat with these members: the
+   * console's agent is among them, or a person from outside the world.
+   */
+  readonly isOperators: (members: readonly string[]) => boolean;
 }
 
 /** The ids `brainFor`, `speaksAs` and `isChat` go by, read once per call. */
@@ -154,5 +159,9 @@ export function createConsole(
     speaksAs: (agentId) => speaksAs(ids(), agentId),
     brainFor: (member, sessionKey) => brainFor(ids(), member, sessionKey),
     isChat: (members) => isConsoleChat(ids(), members),
+    isOperators: (members) => {
+      const { agent } = ids();
+      return members.some((id) => id === agent || isUser(id));
+    },
   };
 }

@@ -16,3 +16,6 @@ node_modules
 .next-*/
 .DS_Store
 tsconfig.tsbuildinfo
+
+# Next.js writes this at every start and build. Tracked, it blocks in-app updates.
+next-env.d.ts

@@ -8,8 +8,14 @@ import { bundledSkillText } from "../skill-text.ts";
 import type { DecisionContextRequest } from "../context-engine/decision-context.ts";
 import {
   assembleDecisionBatch,
+  parsePerceptionSkill,
   textTokens,
 } from "../context-engine/decision-context.ts";
+import {
+  kazusaSkillsDir,
+  readSkillFile,
+} from "../context-engine/skill-loader.ts";
+import path from "node:path";
 import type { DecisionBatch } from "openclaw/plugin-sdk/decisions";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActiveTask } from "../taskman/types.ts";
@@ -28,10 +34,12 @@ import {
   type PerceptionState,
 } from "./perception.ts";
 import { BrainSlots } from "./brain-slots.ts";
+import { REPLY_RUBRIC, type Habit } from "./reply-score.ts";
 import type { DecisionStore } from "./decision-database.ts";
 
 const NOW = Date.parse("2026-10-24T12:00:00Z");
 
+/** Something said in person; `texted` is the same as a text from Bob. */
 function stimulus(
   id: string,
   agentId = "alice",
@@ -39,13 +47,18 @@ function stimulus(
 ): Stimulus {
   return {
     id,
-    sessionKey: `agent:${agentId}:chat:direct:bob`,
+    sessionKey: `agent:${agentId}:chat:huddle:hall`,
     // Distinct senders, so only the burst tests fold messages together.
     sender: `sender-${id}`,
     text,
     timestamp: NOW,
   };
 }
+
+const texted = (item: Stimulus): Stimulus => ({
+  ...item,
+  sessionKey: "agent:alice:chat:direct:bob",
+});
 
 type SetupOptions = Partial<PerceptionConfig> & {
   backgroundWork?: BackgroundWork;
@@ -56,6 +69,7 @@ type SetupOptions = Partial<PerceptionConfig> & {
   realtime?: PerceptionDeps["realtime"];
   company?: PerceptionDeps["company"];
   replyTiming?: PerceptionDeps["replyTiming"];
+  simulation?: PerceptionDeps["simulation"];
   systemAgentId?: string;
 };
 
@@ -134,6 +148,7 @@ function setup(options: SetupOptions = {}) {
     realtime,
     company,
     replyTiming,
+    simulation,
     systemAgentId,
     ...configOptions
   } = options;
@@ -207,6 +222,7 @@ function setup(options: SetupOptions = {}) {
     ...(realtime ? { realtime } : {}),
     ...(company ? { company } : {}),
     ...(replyTiming ? { replyTiming } : {}),
+    ...(simulation ? { simulation } : {}),
     api: {
       lifecycle: { runInBackgroundContext: backgroundWork },
       runtime: {
@@ -574,6 +590,547 @@ describe("Wanting the floor", () => {
     expect(await h.router.judgeSpeech("alice", facts)).toEqual({
       floor: "NEXT",
     });
+  });
+});
+
+describe("Scoring private texts", () => {
+  const rubric = REPLY_RUBRIC.omit({ questions: true, group: true }).parse({});
+  type Scores = Record<string, string>;
+  const talk = { need: "TALK", pull: "FRIEND", free: "YES", spark: "NO" };
+
+  /** Each batch is scored by `scores`, from its chat and what it says. */
+  const phone = (
+    scores: (texts: string[], sessionKey: string) => Scores,
+    options: SetupOptions = {},
+    habit: Habit = "ORDINARY",
+  ) => {
+    const batches: string[][] = [];
+    const h = setup({
+      confirm: async (_agentId, item) => ({ ...item, text: "still nothing" }),
+      assembleDecisionContext: async (_agentId, request) => {
+        const [first] = request.incomingBundle;
+        batches.push(request.incomingBundle.map((item) => item.text));
+        const idle = request.brainStatus === "idle";
+        return {
+          state: { key: first.sessionKey },
+          questions: {},
+          ...(idle
+            ? {
+                reply: {
+                  about: first.silence ? "silence" : "text",
+                  habit,
+                  counts: {
+                    texts: 2,
+                    live: 0,
+                    ago: 5,
+                    minutesLeft: 30,
+                    asleep: false,
+                    player: false,
+                    outsider: first.sender?.startsWith("guest:") ?? false,
+                    ...(first.sessionKey.includes(":group:")
+                      ? { group: { named: true, mine: 0 } }
+                      : {}),
+                  },
+                  weights: rubric.weights,
+                  again: rubric.again,
+                },
+              }
+            : {}),
+        };
+      },
+      ...options,
+    });
+    h.evaluateDecision.mockImplementation(
+      async ({ state }: { state: { key: string } }) => ({
+        status: "ok",
+        result: {
+          answers: Object.fromEntries(
+            Object.entries(scores(batches.at(-1) ?? [], state.key)).map(
+              ([name, choice]) => [name, { type: "choice", choice }],
+            ),
+          ),
+        },
+      }),
+    );
+    return { ...h, batches };
+  };
+  const from = (who: string, text: string, at = NOW): Stimulus => ({
+    id: `${who}-${text}`,
+    sessionKey: `agent:alice:chat:direct:${who}`,
+    sender: who,
+    text,
+    timestamp: at,
+  });
+  const silence = (looks = 0): Stimulus => ({
+    ...from("bob", "nothing new", NOW + 3 * 60_000),
+    id: `silence:m1:${looks}`,
+    foreseen: true,
+    silence: { messageId: "m1", looks, since: NOW },
+  });
+
+  it("scores each chat by itself, and one look shows them all of it", async () => {
+    const h = phone((_texts, key) =>
+      key.endsWith("carol") ? { ...talk, need: "ASK", free: "NO" } : talk,
+    );
+    h.tasks.set("alice", {
+      id: "lesson",
+      type: "studying",
+      description: "In a lesson",
+      startedAt: new Date(NOW).toISOString(),
+      endAt: new Date(NOW + 30 * 60_000).toISOString(),
+    } as unknown as ActiveTask);
+    await h.router.receive("alice", from("carol", "lol"));
+    expect(h.deliveries).toEqual([]);
+    await h.router.receive("alice", from("bob", "hey"));
+    expect(h.batches).toEqual([["lol"], ["hey"]]);
+    expect(h.judged.map((item) => item.choice)).toEqual(["BREAK", "NOW"]);
+    // Bob's is answered after 15 seconds; Carol's is on the same screen.
+    h.setTime(NOW + 15_000);
+    await h.router.drain("alice");
+    expect(h.deliveries).toHaveLength(1);
+    expect(h.deliveries[0].ids).toEqual(["carol-lol", "bob-hey"]);
+  });
+
+  it("keeps what they let go as read, and holds one send back there", async () => {
+    let need = "TALK";
+    const h = phone(() => ({
+      ...talk,
+      pull: need === "ASK" ? "FRIEND" : "NONE",
+      need,
+    }));
+    const read: string[] = [];
+    h.router.onRead(({ keys }) => {
+      read.push(...keys);
+    });
+    const held = (chat = "bob", spokeAt: number | null = null) =>
+      h.router.holdBack("alice", `chat:direct:${chat}`, spokeAt);
+    await h.router.receive("alice", from("bob", "haha"));
+    expect(h.deliveries).toEqual([]);
+    expect(read).toHaveLength(1);
+    expect(await held("carol")).toBe(false);
+    // Reminded once; sent again, it goes.
+    expect(await held()).toBe(true);
+    expect(await held()).toBe(false);
+
+    // Long after, nothing is held.
+    await h.router.receive("alice", from("bob", "heh", NOW + 1));
+    h.setTime(NOW + 60_000);
+    await h.router.drain("alice");
+    expect(read).toHaveLength(2);
+    h.setTime(NOW + 92 * 60_000);
+    expect(await held()).toBe(false);
+
+    // A real question is never held back, nor by what follows it.
+    need = "ASK";
+    await h.router.receive("alice", from("bob", "free later?", NOW + 2));
+    h.setTime(NOW + 93 * 60_000);
+    await h.router.drain("alice");
+    need = "TALK";
+    await h.router.ended("alice", "external", false);
+    await h.router.receive("alice", from("bob", "lol", NOW + 3));
+    expect(await held()).toBe(false);
+    // Once they have written since, it can be again.
+    expect(await held("bob", NOW + 4)).toBe(true);
+  });
+
+  it("scores a group's lines too", async () => {
+    const h = phone(() => ({ ...talk, need: "NOTHING" }));
+    await h.router.receive("alice", {
+      ...from("bob", "lol"),
+      sessionKey: "agent:alice:chat:group:club",
+    });
+    expect(h.judged.map((item) => item.choice)).toEqual(["REST"]);
+    expect(await h.router.holdBack("alice", "chat:group:club", null)).toBe(
+      true,
+    );
+  });
+
+  it("never holds a send back from a visitor, and keeps their question owed", async () => {
+    let need = "NOTHING";
+    const h = phone(() => ({ ...talk, need }));
+    const say = (text: string, at: number) =>
+      h.router.receive("alice", {
+        ...from("guest:discord-1", text, at),
+        sessionKey: "agent:alice:chat:group:club",
+      });
+    const held = () => h.router.holdBack("alice", "chat:group:club", null);
+    await say("lol", NOW);
+    expect(h.judged.map((item) => item.choice)).toEqual(["REST"]);
+    expect(await held()).toBe(false);
+
+    // A character's line closes the chat; a real question of theirs opens it.
+    await h.router.receive("alice", {
+      ...from("bob", "lol", NOW + 1),
+      sessionKey: "agent:alice:chat:group:club",
+    });
+    need = "ASK";
+    await say("alice, open today?", NOW + 2);
+    h.setTime(NOW + 5 * 60_000);
+    await h.router.drain("alice");
+    expect(h.snapshot().owed).toMatchObject({ "chat:group:club": NOW + 2 });
+    expect(await held()).toBe(false);
+  });
+
+  it("owes the newest question, though an older one comes after it", async () => {
+    const h = phone(() => ({ ...talk, need: "ASK" }));
+    let now = NOW;
+    for (const [text, sent] of [
+      ["free later?", NOW + 2],
+      ["you there?", NOW + 1],
+    ] as const) {
+      await h.router.receive("alice", from("bob", text, sent));
+      for (let i = 0; i < 2; i += 1) {
+        h.setTime((now += 5 * 60_000));
+        await h.router.drain("alice");
+      }
+      await h.router.started("alice", text);
+      await h.router.ended("alice", text, false);
+    }
+    expect(h.deliveries).toHaveLength(2);
+    expect(h.snapshot().owed).toEqual({ "chat:direct:bob": NOW + 2 });
+  });
+
+  it("owes a question as of its last bubble", async () => {
+    const h = phone(() => ({ ...talk, need: "ASK" }));
+    await h.router.started("alice", "run");
+    await h.router.receive("alice", from("bob", "hey", NOW + 1));
+    await h.router.receive("alice", from("bob", "free later?", NOW + 3));
+    h.setTime(NOW + 5 * 60_000);
+    await h.router.ended("alice", "run", false);
+    expect(h.batches).toEqual([["hey\nfree later?"]]);
+    expect(h.snapshot().owed).toEqual({ "chat:direct:bob": NOW + 3 });
+  });
+
+  it("asks nothing mid-turn, and scores what came once the turn is over", async () => {
+    const h = phone(() => ({ ...talk, need: "NOTHING" }));
+    await h.router.started("alice", "run");
+    await h.router.receive("alice", from("bob", "ok"));
+    await h.router.receive("alice", from("carol", "night!"));
+    expect(h.evaluateDecision).not.toHaveBeenCalled();
+    await h.router.ended("alice", "run", false);
+    expect(h.batches).toEqual([["ok"], ["night!"]]);
+    expect(h.snapshot().pending).toEqual([]);
+    expect(h.deliveries).toEqual([]);
+  });
+
+  it("lets someone who floods look again after 3 and 6 minutes, then leave it", async () => {
+    const h = phone(
+      () => ({ left: "TALK", pull: "FRIEND", free: "YES" }),
+      {},
+      "FLOODS",
+    );
+    await h.router.receive("alice", silence());
+    const looked: number[] = [];
+    for (let minute = 1; minute <= 40; minute++) {
+      h.setTime(NOW + minute * 60_000);
+      const before = h.deliveries.length;
+      await h.router.drain("alice");
+      if (h.deliveries.length > before) {
+        looked.push(minute);
+        await h.router.ended("alice", "external", false);
+      }
+    }
+    expect(looked).toEqual([3, 9]);
+    expect(h.deliveries[0].message).toContain(
+      "- (chat:direct:bob): still nothing",
+    );
+    expect(h.snapshot().pending).toEqual([]);
+  });
+
+  it("makes an ordinary person wait longer for an answer, and not at all after a goodbye", async () => {
+    let left = "ASK";
+    const h = phone(() => ({ left, pull: "FRIEND", free: "YES" }));
+    await h.router.receive("alice", silence());
+    h.setTime(NOW + 3 * 60_000);
+    await h.router.drain("alice");
+    expect(h.judged).toEqual([]);
+    expect(h.deliveries).toEqual([]);
+    h.setTime(NOW + 30 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries).toHaveLength(1);
+
+    left = "NOTHING";
+    await h.router.ended("alice", "external", false);
+    h.setTime(NOW + 90 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries).toHaveLength(1);
+    expect(h.snapshot().pending).toEqual([]);
+  });
+
+  it("waits for a lesson to end before looking again, and asks only once", async () => {
+    let free = "NO";
+    const h = phone(
+      () => ({ left: "ASK", pull: "FRIEND", free }),
+      {},
+      "FLOODS",
+    );
+    h.tasks.set("alice", {
+      id: "lesson",
+      type: "studying",
+      description: "In a lesson",
+      startedAt: new Date(NOW).toISOString(),
+      endAt: new Date(NOW + 60 * 60_000).toISOString(),
+    } as unknown as ActiveTask);
+    await h.router.receive("alice", silence());
+    for (let minute = 3; minute < 60; minute += 3) {
+      h.setTime(NOW + minute * 60_000);
+      await h.router.drain("alice");
+    }
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+    expect(h.deliveries).toEqual([]);
+    free = "YES";
+    h.setTime(NOW + 60 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it("drops a look that waited for a free slot once an answer came", async () => {
+    let answered = false;
+    const h = phone(() => ({ left: "ASK", pull: "FRIEND", free: "YES" }), {
+      confirm: async (_agentId, item) => (answered ? undefined : item),
+    });
+    await h.router.receive("alice", silence());
+    const state = h.snapshot();
+    state.pending = [
+      { ...state.pending[0], action: "QUEUE_NEXT", foreseen: undefined },
+    ];
+    h.states.set("alice", state);
+    answered = true;
+    h.setTime(NOW + 15 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries).toEqual([]);
+    expect(h.snapshot().pending).toEqual([]);
+  });
+
+  it("leaves a look that waited for a slot out of a turn its answer came before", async () => {
+    let answered = false;
+    const h = setupWake({
+      confirm: async (_agentId, item) => (answered ? undefined : item),
+    });
+    await h.router.receive("alice", silence());
+    const state = h.snapshot();
+    const { foreseen: _, ...look } = state.pending[0];
+    state.pending = [{ ...look, action: "QUEUE_NEXT" }];
+    h.states.set("alice", state);
+    const wake = h.evaluateDecision.getMockImplementation();
+    h.evaluateDecision.mockImplementation(async (...args: unknown[]) => {
+      answered = true;
+      return (await wake?.(...args)) as unknown;
+    });
+    h.setTime(NOW + 15 * 60_000);
+    await h.router.receive("alice", {
+      ...from("carol", "hey", NOW + 15 * 60_000),
+      sessionKey: "agent:alice:chat:group:club",
+    });
+    expect(h.deliveries.map((item) => item.ids)).toEqual([["carol-hey"]]);
+    expect(h.snapshot().pending.map((item) => item.id)).not.toContain(
+      "silence:m1:0",
+    );
+  });
+
+  it("stops looking at an unanswered text when slowed too", async () => {
+    const h = phone(() => ({ left: "STUCK", pull: "COMPELS", free: "YES" }), {
+      simulation: () => ({
+        slowAfterHours: 6,
+        slowTurnMinutes: 90,
+        minActivityMinutes: 10,
+      }),
+    });
+    h.states.set("alice", {
+      pending: [],
+      playerAt: NOW - 24 * 3_600_000,
+      turnAt: NOW,
+    });
+    await h.router.receive("alice", silence());
+    for (let minutes = 10; minutes < 24 * 60; minutes += 10) {
+      h.setTime(NOW + minutes * 60_000);
+      await h.router.drain("alice");
+      if (h.states.get("alice")?.brainRun)
+        await h.router.ended("alice", "external", false);
+    }
+    expect(h.deliveries.map(({ ids }) => ids)).toEqual([
+      ["silence:m1:0"],
+      ["silence:m1:1"],
+    ]);
+    expect(h.snapshot().pending).toEqual([]);
+  });
+
+  it("plans the next look only once this one gets its slot", async () => {
+    const slots = new BrainSlots();
+    const h = phone(() => ({ left: "STUCK", pull: "FRIEND", free: "YES" }), {
+      maxConcurrentBrains: 1,
+    });
+    const router = h.restart({ slots });
+    slots.acquire("bob", 1, () => {}, 0);
+    slots.dispatch("bob");
+    await router.receive("alice", silence());
+    for (const minute of [3, 6, 9, 30]) {
+      h.setTime(NOW + minute * 60_000);
+      await router.drain("alice");
+      expect(h.snapshot().pending.map((item) => item.id)).toEqual([
+        "silence:m1:0",
+      ]);
+    }
+    expect(h.deliveries).toEqual([]);
+    slots.release("bob", 1);
+    await vi.waitFor(() =>
+      expect(h.deliveries.map((item) => item.ids)).toEqual([["silence:m1:0"]]),
+    );
+    expect(h.snapshot().pending.map((item) => item.id)).toContain(
+      "silence:m1:1",
+    );
+    router.dispose();
+  });
+
+  it("drops a look when the answer comes while it is scored", async () => {
+    let answered = false;
+    const h = phone(
+      () => {
+        answered = true;
+        return { left: "ASK", pull: "FRIEND", free: "YES" };
+      },
+      { confirm: async (_agentId, item) => (answered ? undefined : item) },
+      "FLOODS",
+    );
+    await h.router.receive("alice", silence());
+    h.setTime(NOW + 15 * 60_000);
+    await h.router.drain("alice");
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+    expect(h.deliveries).toEqual([]);
+    expect(h.snapshot().pending).toEqual([]);
+  });
+
+  it("drops a silence that an answer ended", async () => {
+    const answered = phone(() => talk, { confirm: async () => undefined });
+    await answered.router.receive("alice", silence());
+    answered.setTime(NOW + 3 * 60_000);
+    await answered.router.drain("alice");
+    expect(answered.evaluateDecision).not.toHaveBeenCalled();
+    expect(answered.snapshot().pending).toEqual([]);
+  });
+
+  it("lets a text rest only once its sender is done typing", async () => {
+    const h = phone((texts) => ({
+      ...talk,
+      need: texts.join(" ").includes("where") ? "ASK" : "NOTHING",
+    }));
+    let typing = true;
+    h.router.attachSpeech({
+      current: () => undefined,
+      interrupt: () => false,
+      peerTyping: () => typing,
+    });
+    await h.router.receive("alice", from("bob", "ok"));
+    expect(h.batches).toEqual([["ok"]]);
+    expect(h.snapshot().pending).toHaveLength(1);
+    typing = false;
+    await h.router.receive("alice", from("bob", "where are you?", NOW + 5_000));
+    h.setTime(NOW + 6_000);
+    await h.router.drain("alice");
+    expect(h.batches).toEqual([["ok"], ["ok\nwhere are you?"]]);
+    expect(h.judged.map((item) => item.choice)).toEqual(["NOW"]);
+  });
+
+  it("reads a text that came before their own last one, and looks for an answer after it", async () => {
+    const h = phone(
+      (texts): Scores =>
+        texts.includes("are you coming?")
+          ? { ...talk, need: "ASK" }
+          : { left: "NOTHING", pull: "FRIEND", free: "YES" },
+      {
+        // As the plugin's own: only a silence, or something seen, is confirmed.
+        confirm: async (_agentId, item) => (item.silence ? item : undefined),
+      },
+    );
+    await h.router.started("alice", "run");
+    await h.router.receive("alice", from("bob", "are you coming?"));
+    // They write there without having seen it, and the turn goes on.
+    await h.router.receive("alice", silence());
+    h.setTime(NOW + 4 * 60_000);
+    await h.router.ended("alice", "run", false);
+    expect(h.batches).toEqual([["are you coming?"], ["nothing new"]]);
+    expect(h.judged.map((item) => item.choice)).toEqual(["NOW", "LEAVE_IT"]);
+    h.setTime(NOW + 5 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries.map((item) => item.ids)).toEqual([
+      ["bob-are you coming?"],
+    ]);
+  });
+
+  it("looks at the phone after everything else there is to take in", async () => {
+    const h = phone(
+      (texts): Scores =>
+        texts.includes("lol")
+          ? talk
+          : { left: "STUCK", pull: "FRIEND", free: "YES" },
+      { coalesceWindowMs: 60_000 },
+    );
+    await h.router.receive("alice", silence());
+    await h.router.receive("alice", from("carol", "lol", NOW + 60_000));
+    h.setTime(NOW + 3 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries.map((item) => item.ids)).toEqual([
+      ["silence:m1:0", "carol-lol"],
+    ]);
+    h.router.dispose();
+  });
+
+  it("plans one later look, however often a look has to be handed over", async () => {
+    const h = phone(() => ({ left: "STUCK", pull: "FRIEND", free: "YES" }));
+    h.deliver.mockRejectedValueOnce(new Error("refused"));
+    await h.router.receive("alice", silence());
+    h.setTime(NOW + 3 * 60_000);
+    await expect(h.router.drain("alice")).rejects.toThrow("refused");
+    // Nothing reached the brain: found so after a restart, it is handed over.
+    const restarted = h.restart({ adopted: async () => false });
+    await restarted.recover();
+    expect(h.deliveries.map((item) => item.ids)).toEqual([["silence:m1:0"]]);
+    expect(h.snapshot().pending.map((item) => item.id)).toEqual([
+      "silence:m1:1",
+    ]);
+  });
+
+  it("holds a text for the next bubble from when it was judged, however long that took", async () => {
+    let typing = true;
+    let late: Promise<void> | undefined;
+    const h = phone((texts) => {
+      // At 10x, a second of judging is ten in the world.
+      if (!late) {
+        h.setTime(NOW + 10_000);
+        typing = false;
+        late = h.router.receive(
+          "alice",
+          from("bob", "where are you?", NOW + 9_000),
+        );
+      }
+      return {
+        ...talk,
+        need: texts.join(" ").includes("where") ? "ASK" : "NOTHING",
+      };
+    });
+    h.router.attachSpeech({
+      current: () => undefined,
+      interrupt: () => false,
+      peerTyping: () => typing,
+    });
+    await h.router.receive("alice", from("bob", "ok"));
+    await late;
+    h.setTime(NOW + 16_000);
+    await h.router.drain("alice");
+    expect(h.batches).toEqual([["ok"], ["ok\nwhere are you?"]]);
+  });
+
+  it("chases nobody when the scores can't be had", async () => {
+    const h = phone(() => talk);
+    h.evaluateDecision.mockResolvedValue({
+      status: "unavailable",
+      reason: "timeout",
+    });
+    await h.router.receive("alice", silence());
+    h.setTime(NOW + 3 * 60_000);
+    await h.router.drain("alice");
+    expect(h.deliveries).toEqual([]);
+    expect(h.snapshot().pending).toEqual([]);
   });
 });
 
@@ -1102,6 +1659,11 @@ describe("Attention regression cases", () => {
           },
           wiki: ["Beliefs ".repeat(4000)],
           rubric: {
+            reply: parsePerceptionSkill(
+              readSkillFile(
+                path.join(kazusaSkillsDir(), "perception", "SKILL.md"),
+              )!.document,
+            ).reply,
             instructions:
               "Judge attention strictly from this character's identity, values, memories, and evidence.",
             questions: {
@@ -1386,7 +1948,7 @@ describe("Attention regression cases", () => {
     expect(h.deliveries).toHaveLength(1);
     await h.router.receive("alice", {
       ...item,
-      sessionKey: "agent:alice:chat:direct:carol",
+      sessionKey: "agent:alice:chat:huddle:cafe",
     });
     expect(h.deliveries).toHaveLength(2);
     expect(h.deliveries[0].message).toContain("Sat 2026-10-24 11:57");
@@ -1502,6 +2064,29 @@ describe("Brain handoff custody", () => {
     expect(h.snapshot().pending).toEqual([]);
     expect(h.snapshot().deliveries?.[0]).toBeUndefined();
     expect(h.snapshot().brainRun).toBe("real-run");
+  });
+
+  it("tells a run that hasn't begun from one under way", async () => {
+    const h = setupWake();
+    const run = async () => (await h.router.getBrainState("alice")).run;
+    const seen: unknown[] = [await run()];
+    h.deliver.mockImplementationOnce(async (_delivery, lifecycle) => {
+      seen.push(await run());
+      await lifecycle.onAdopted();
+    });
+    await h.router.receive("alice", stimulus("a"));
+    seen.push(await run());
+    await h.router.started("alice", "real-run");
+    seen.push(await run());
+    await h.router.ended("alice", "real-run", false);
+    seen.push(await run());
+    expect(seen).toEqual([
+      undefined,
+      "waiting",
+      "waiting",
+      "thinking",
+      undefined,
+    ]);
   });
 
   it("sends one steer at a time and merges what is steered meanwhile", async () => {
@@ -1998,6 +2583,81 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       );
     });
 
+    it("starts no new turn until what it needs is settled", async () => {
+      const h = setup();
+      let settle: () => void = () => {};
+      const settled = new Promise<void>((resolve) => (settle = resolve));
+      const prepare = vi.fn(() => settled);
+      const router = h.restart({ prepare });
+      h.evaluateDecision.mockResolvedValueOnce({
+        status: "ok",
+        result: {
+          answers: {
+            wake_decision: {
+              type: "choice",
+              choice: "WAKE",
+              probabilities: { WAKE: 0.8, IGNORE: 0.2 },
+            },
+          },
+        },
+      });
+
+      const received = router.receive("alice", stimulus("a"));
+      await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+      expect(h.deliver).not.toHaveBeenCalled();
+      settle();
+      await received;
+
+      await vi.waitFor(() => expect(h.deliver).toHaveBeenCalledTimes(1));
+      // The signal that ends their wait when this registration stops.
+      const [, stop] = prepare.mock.calls[0] as unknown as [
+        unknown,
+        AbortSignal,
+      ];
+      expect(stop.aborted).toBe(false);
+      router.dispose();
+      expect(stop.aborted).toBe(true);
+    });
+
+    it("says when a turn is over, so nothing it was given outlives it", async () => {
+      const h = setup();
+      const turnOver = vi.fn();
+      const router = h.restart({ turnOver });
+      await router.started("alice", "run");
+      await router.ended("alice", "another", false);
+      expect(turnOver).not.toHaveBeenCalled();
+      await router.ended("alice", "run", false);
+      expect(turnOver).toHaveBeenCalledExactlyOnceWith("alice");
+    });
+
+    it("says so for a turn that never started, once that is certain", async () => {
+      const h = setupWake({ handoffRetryMs: 0 });
+      const turnOver = vi.fn();
+      let known = (): void => {};
+      const adopted = async () => {
+        await new Promise<void>((resolve) => (known = resolve));
+        return false;
+      };
+      const router = h.restart({ turnOver, adopted });
+      h.deliver.mockImplementationOnce(async (_delivery, lifecycle) => {
+        lifecycle.onAbandoned?.();
+        lifecycle.onSettled?.();
+      });
+      await expect(router.receive("alice", stimulus("a"))).rejects.toThrow(
+        "rejected",
+      );
+      expect(turnOver).toHaveBeenCalledExactlyOnceWith("alice");
+
+      // It may have started: only the transcript tells.
+      h.deliver.mockRejectedValueOnce(new Error("Connection failed"));
+      await expect(router.receive("alice", stimulus("b"))).rejects.toThrow();
+      expect(turnOver).toHaveBeenCalledOnce();
+      await vi.waitFor(() => {
+        known();
+        expect(turnOver).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it("hands the brain its messages even if starting the embedding fails", async () => {
       const h = setup();
       const router = h.restart({
@@ -2167,7 +2827,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       });
       await h.router.started("alice", "run-1");
       answering(h, "QUEUE_NEXT");
-      await h.router.receive("alice", heardAt("a", NOW));
+      await h.router.receive("alice", texted(heardAt("a", NOW)));
       expect(judgedIds(h)).toEqual([["a"]]);
     });
 
@@ -2237,13 +2897,13 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       answering(h, "QUEUE_NEXT");
       const club = (id: string) => ({
         ...heardAt(id, NOW),
-        sessionKey: "agent:alice:chat:group:club",
+        sessionKey: "agent:alice:chat:huddle:club",
       });
       await h.router.receive("alice", club("x"));
       await h.router.receive("alice", club("y"));
       expect(h.evaluateDecision).not.toHaveBeenCalled();
       // Beyond the batch the club fills: still judged at once, on its own.
-      await h.router.receive("alice", heardAt("b", NOW));
+      await h.router.receive("alice", texted(heardAt("b", NOW)));
       expect(judgedIds(h)).toEqual([["b"]]);
       h.setTime(NOW + 10_000);
       await h.router.drain("alice");
@@ -2271,11 +2931,11 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       await h.router.receive("alice", heardAt("a", NOW));
       await h.router.receive("alice", {
         ...heardAt("x", NOW + 3_000),
-        sessionKey: "agent:alice:chat:group:club",
+        sessionKey: "agent:alice:chat:huddle:club",
       });
       h.setTime(NOW + 10_000);
       await h.router.drain("alice");
-      // Only Bob's chat is due; the club's line keeps gathering.
+      // Only the hall's line is due; the club's keeps gathering.
       expect(judgedIds(h)).toEqual([["a"]]);
       h.setTime(NOW + 13_000);
       await h.router.drain("alice");
@@ -2314,7 +2974,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
       await h.router.receive("alice", heardAt("a", NOW));
       await h.router.receive("alice", {
         ...heardAt("x", NOW),
-        sessionKey: "agent:alice:chat:group:club",
+        sessionKey: "agent:alice:chat:huddle:club",
       });
       h.setTime(NOW + 10_000);
       await h.router.drain("alice");
@@ -3088,7 +3748,7 @@ describe("Perception Universal Gate with Jev Decision Model", () => {
     it("formats delivery message as human and LLM-readable markdown envelope without raw JSON", async () => {
       const h = setup();
       await h.router.receive("alice", {
-        ...stimulus("chat-msg", "alice", "Can you help me?"),
+        ...texted(stimulus("chat-msg", "alice", "Can you help me?")),
         sender: "bob",
       });
 
@@ -3294,7 +3954,7 @@ describe("Human reply timing and task boundaries", () => {
     expect(h.deliveries[0].guidance).toEqual(["task-lifecycle"]);
     expect(await h.router.runInput("alice")).toEqual({
       keys: [stimulusKey(stimulus("first"))],
-      sessionKeys: ["agent:alice:chat:direct:bob"],
+      sessionKeys: ["agent:alice:chat:huddle:hall"],
       nudge: false,
     });
 
@@ -3341,7 +4001,7 @@ describe("Human reply timing and task boundaries", () => {
       `task-deadline:study:${new Date(NOW + HOUR).toISOString()}`,
       "text",
     ]);
-    expect(h.deliveries[0].message).toContain("(chat:direct:bob): ");
+    expect(h.deliveries[0].message).toContain("(chat:huddle:hall): ");
     expect(h.deliveries[0].message).toContain(
       "Around now you should be wrapping up.",
     );
@@ -3696,15 +4356,15 @@ describe("Human reply timing and task boundaries", () => {
     h.tasks.set("alice", study());
     // Seen, and answered within the hour: nothing to show.
     h.evaluateDecision.mockResolvedValue(answer("WAKE", 1));
-    await h.router.receive("alice", stimulus("text"));
+    await h.router.receive("alice", texted(stimulus("text")));
     // Set aside until studying ends.
     h.evaluateDecision.mockResolvedValue(answer("DEFER"));
-    await h.router.receive("alice", stimulus("homework"));
+    await h.router.receive("alice", texted(stimulus("homework")));
     // Left unread.
     h.evaluateDecision.mockResolvedValue(answer("IGNORE"));
     await h.router.receive(
       "alice",
-      stimulus("spam", "alice", `  Buy\n ${"now ".repeat(40)}`),
+      texted(stimulus("spam", "alice", `  Buy\n ${"now ".repeat(40)}`)),
     );
     // Someone else's line in person, not caught: nothing to show.
     await h.router.receive("alice", {
@@ -3796,7 +4456,7 @@ describe("Human reply timing and task boundaries", () => {
     h.evaluateDecision.mockResolvedValue(answer("IGNORE"));
     await h.router.receive(
       "alice",
-      stimulus("long", "alice", `${"a".repeat(98)}😀😀😀`),
+      texted(stimulus("long", "alice", `${"a".repeat(98)}😀😀😀`)),
     );
     await vi.waitFor(() => expect(h.decisions.size).toBe(1));
     expect([...h.decisions.values()][0].lines[0].excerpt).toBe(
@@ -3983,12 +4643,12 @@ describe("Human reply timing and task boundaries", () => {
       await h.router.started("alice", "busy");
       h.evaluateDecision.mockResolvedValue(answer("QUEUE_NEXT"));
 
-      await h.router.receive("alice", stimulus("wait"));
+      await h.router.receive("alice", texted(stimulus("wait")));
       await vi.advanceTimersByTimeAsync(2_600);
       // Still waiting for the rest of the peer's burst while peerTyping is true.
       expect(h.evaluateDecision).not.toHaveBeenCalled();
 
-      await h.router.receive("alice", stimulus("actually cancel that"));
+      await h.router.receive("alice", texted(stimulus("actually cancel that")));
       await vi.advanceTimersByTimeAsync(2_400);
       expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
       expect(requests[0]?.incomingBundle.map((item) => item.id)).toEqual([
@@ -3998,7 +4658,7 @@ describe("Human reply timing and task boundaries", () => {
 
       // When peer is not typing, uses the 2.5s phone reading window (not 250ms or 10s).
       peerTyping.mockReturnValue(false);
-      await h.router.receive("alice", stimulus("ok"));
+      await h.router.receive("alice", texted(stimulus("ok")));
       await vi.advanceTimersByTimeAsync(300);
       expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(2_200);
@@ -4289,7 +4949,7 @@ describe("Foreseen stimuli", () => {
   it("hands a played character's input to the person, never to the model", async () => {
     const h = setupWake({ played: async (id) => id === "alice" });
     h.setSpeed(0);
-    const read: PerceptionDelivery[] = [];
+    const read: Partial<PerceptionDelivery>[] = [];
     h.router.onRead((delivery) => {
       read.push(delivery);
     });
@@ -4314,7 +4974,7 @@ describe("Foreseen stimuli", () => {
     h.setSpeed(0);
     await h.router.receive("alice", stimulus("waiting"));
     h.states.set("alice", { ...h.snapshot(), stopped: true });
-    const read: PerceptionDelivery[] = [];
+    const read: Partial<PerceptionDelivery>[] = [];
     h.router.onRead((delivery) => {
       read.push(delivery);
     });
@@ -4718,5 +5378,280 @@ describe("Brain runs that keep failing", () => {
     await h.router.noteRunOutcome("bob", undefined, true);
     await h.router.idleWake("erin");
     expect(checkedInOn(h)).toEqual([]);
+  });
+});
+
+describe("Minor characters", () => {
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const SETTINGS = {
+    slowAfterHours: 6 as number | "never",
+    slowTurnMinutes: 90,
+    minActivityMinutes: 10,
+  };
+  const fromBob = (id: string, timestamp: number): Stimulus => ({
+    ...texted(stimulus(id)),
+    sender: "bob",
+    timestamp,
+  });
+
+  /** Alice and Bob heard no player for a day; Alice just had a turn. */
+  function slowed(settings = SETTINGS, options: SetupOptions = {}) {
+    const h = setupWake({ simulation: () => settings, ...options });
+    for (const id of ["alice", "bob"])
+      h.states.set(id, {
+        pending: [],
+        playerAt: NOW - 24 * HOUR,
+        turnAt: NOW,
+      });
+    const at = (minutes: number): number => {
+      h.setTime(NOW + minutes * MINUTE);
+      return NOW + minutes * MINUTE;
+    };
+    const drain = () => h.router.drain("alice");
+    return { ...h, at, drain };
+  }
+
+  it("reads what waited in one turn, without asking Jev", async () => {
+    const h = slowed(undefined, { maxBatchSize: 2 });
+    for (const minutes of [5, 30, 60])
+      await h.router.receive(
+        "alice",
+        fromBob(`text-${minutes}`, h.at(minutes)),
+      );
+    h.at(89);
+    await h.drain();
+    expect(h.deliveries).toEqual([]);
+    expect((await h.router.getBrainState("alice")).waits).toBe(true);
+
+    h.at(90);
+    expect((await h.router.getBrainState("alice")).waits).toBeUndefined();
+    await h.drain();
+    expect(h.deliveries.map(({ ids }) => ids)).toEqual([
+      ["text-5", "text-30", "text-60"],
+    ]);
+    expect(h.evaluateDecision).not.toHaveBeenCalled();
+    // The next wait is counted from this turn.
+    expect(h.snapshot().turnAt).toBe(NOW + 90 * MINUTE);
+  });
+
+  it("waits with an ended activity too", async () => {
+    const h = slowed();
+    h.tasks.set("alice", {
+      id: "nap",
+      type: "miscellaneous",
+      description: "Resting",
+      startedAt: new Date(NOW).toISOString(),
+      endAt: new Date(NOW + 10 * MINUTE).toISOString(),
+      duration: 10,
+    });
+    h.at(10);
+    await h.router.deadline("alice");
+    expect(h.deliveries).toEqual([]);
+    h.at(90);
+    await h.drain();
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it("takes up an ended activity once a player writes", async () => {
+    const h = slowed();
+    await h.router.receive("alice", {
+      ...stimulus("idle"),
+      sessionKey: "agent:alice:tasks",
+      idle: true,
+      timestamp: h.at(5),
+    });
+    expect(h.deliveries).toEqual([]);
+    h.evaluateDecision.mockResolvedValue({
+      status: "ok",
+      result: {
+        answers: { wake_decision: { type: "choice", choice: "IGNORE" } },
+      },
+    });
+    await h.router.receive("alice", {
+      ...stimulus("player"),
+      byPlayer: true,
+      timestamp: h.at(6),
+    });
+    await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+    expect(h.deliveries[0].ids).toContain("idle");
+  });
+
+  it("lets them sleep", async () => {
+    const h = slowed();
+    h.tasks.set("alice", {
+      id: "night",
+      type: "sleeping",
+      description: "Asleep",
+      startedAt: new Date(NOW).toISOString(),
+      endAt: new Date(NOW + 8 * HOUR).toISOString(),
+      duration: 480,
+    });
+    await h.router.receive("alice", fromBob("late", h.at(5)));
+    h.at(200);
+    await h.drain();
+    expect(h.deliveries).toEqual([]);
+    h.at(8 * 60);
+    await h.drain();
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it.each([
+    ["the operator", { sender: "user:jo" }],
+    ["a guest", { sender: "guest:discord-abc" }],
+    ["a character a person plays", { sender: "bob", byPlayer: true }],
+  ])("is back at full pace when %s writes", async (_who, line) => {
+    const h = slowed();
+    await h.router.receive("alice", fromBob("waits", h.at(5)));
+    expect(h.deliveries).toEqual([]);
+    await h.router.receive("alice", {
+      ...fromBob("player", h.at(6)),
+      sessionKey: "agent:alice:chat:group:lounge",
+      ...line,
+    });
+    await vi.waitFor(() => expect(h.deliveries).not.toEqual([]));
+    expect(h.deliveries.map(({ ids }) => ids)).toEqual([["player", "waits"]]);
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+    expect(h.snapshot().playerAt).toBe(NOW + 6 * MINUTE);
+  });
+
+  it.each([
+    [
+      "a character who isn't minor",
+      (h: ReturnType<typeof slowed>) => {
+        h.states.set("bob", { pending: [], playerAt: NOW - HOUR });
+        return fromBob("now", h.at(5));
+      },
+    ],
+    [
+      "the first lines of a conversation in person",
+      (h) => ({
+        ...stimulus("now"),
+        sender: "bob",
+        opening: true,
+        timestamp: h.at(5),
+      }),
+    ],
+  ] as [string, (h: ReturnType<typeof slowed>) => Stimulus][])(
+    "hears %s at once",
+    async (_who, line) => {
+      const h = slowed();
+      await h.router.receive("alice", line(h));
+      expect(h.deliveries.map(({ ids }) => ids)).toEqual([["now"]]);
+      expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+      expect(h.snapshot().playerAt).toBe(NOW - 24 * HOUR);
+    },
+  );
+
+  it("never slows anyone when the world says so, or who is new", async () => {
+    const never = slowed({ ...SETTINGS, slowAfterHours: "never" });
+    await never.router.receive("alice", fromBob("text", never.at(5)));
+    expect(never.deliveries).toHaveLength(1);
+
+    const h = slowed();
+    h.states.delete("alice");
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    expect(h.deliveries).toHaveLength(1);
+    expect(h.snapshot().playerAt).toBe(NOW + 5 * MINUTE);
+  });
+
+  it("follows a change of the settings while they wait", async () => {
+    const settings = { ...SETTINGS };
+    const h = slowed(settings);
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    settings.slowTurnMinutes = 30;
+    h.at(30);
+    await h.drain();
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it("tries again at once after a turn that failed", async () => {
+    const h = slowed();
+    await h.router.noteRunOutcome("alice", {
+      error: "no",
+      at: 1,
+      runId: "run",
+    });
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    expect(h.deliveries).toHaveLength(1);
+  });
+
+  it("is picked back up after a turn that failed with something waiting", async () => {
+    const h = slowed();
+    await h.router.receive("alice", fromBob("first", h.at(90)));
+    await h.router.started("alice", "run");
+    await h.router.receive("alice", fromBob("mid-turn", h.at(91)));
+    await h.router.ended("alice", "run", true);
+    await h.router.noteRunOutcome("alice", {
+      error: "no",
+      at: 1,
+      runId: "run",
+    });
+    // The supervisor passes over whoever `waits`.
+    expect((await h.router.getBrainState("alice")).waits).toBeUndefined();
+    h.at(92);
+    await h.router.idleWake("alice");
+    expect(h.deliveries).toHaveLength(2);
+    expect(h.deliveries[1].ids).toContain("mid-turn");
+  });
+
+  it.each(["stopped", "left open by a restart"])(
+    "doesn't count a turn that was %s",
+    async (how) => {
+      const h = slowed();
+      await h.router.receive("alice", fromBob("first", h.at(90)));
+      await h.router.started("alice", "run");
+      expect(h.snapshot().turnAt).toBe(NOW + 90 * MINUTE);
+      if (how === "stopped") await h.router.ended("alice", "run", true);
+      const again = h.restart();
+      await again.recover();
+      h.at(91);
+      await again.idleWake("alice");
+      expect(h.deliveries).toHaveLength(2);
+    },
+  );
+
+  it("doesn't count a turn that never began", async () => {
+    const h = slowed();
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    h.deliver.mockImplementationOnce(async (_delivery, lifecycle) => {
+      lifecycle.onAbandoned?.();
+    });
+    h.at(90);
+    await expect(h.drain()).rejects.toThrow("rejected");
+    h.at(91);
+    await h.router.idleWake("alice");
+    expect(h.deliveries.at(-1)?.ids).toContain("text");
+  });
+
+  it("lets go of what waited once nobody is slowed", async () => {
+    const settings = { ...SETTINGS };
+    const h = slowed(settings);
+    await h.router.receive("alice", fromBob("text", h.at(5)));
+    settings.slowAfterHours = "never";
+    expect((await h.router.getBrainState("alice")).waits).toBeUndefined();
+    h.at(6);
+    await h.drain();
+    expect(h.deliveries).toHaveLength(1);
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't wonder at a slowed friend's silence before their turn", async () => {
+    const h = slowed(undefined, {
+      confirm: async (_agentId, item) => item,
+    });
+    h.states.set("alice", { pending: [], playerAt: NOW });
+    const since = h.at(5);
+    await h.router.receive("alice", {
+      ...fromBob("silence:1:0", since + 3 * MINUTE),
+      text: "nothing new",
+      foreseen: true,
+      silence: { messageId: "1", looks: 0, since },
+    });
+    h.at(8);
+    await h.drain();
+    expect(h.deliveries).toEqual([]);
+    expect(h.evaluateDecision).not.toHaveBeenCalled();
+    expect(h.snapshot().pending[0].timestamp).toBe(NOW + 93 * MINUTE);
   });
 });

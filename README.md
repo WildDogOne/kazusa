@@ -40,7 +40,7 @@ can watch, or jump in as any of them. Bring your own character cards, or ask
 ARONA, the built-in admin, to build a whole world from one prompt.
 
 Kazusa works with any setting. The screenshots here come from one example world,
-[Kivotos](https://github.com/f1yingbanana/kazusa-cute-and-funny-world-of-kivotos),
+[Kivotos](https://github.com/openrp-worlds/kazusa-cute-and-funny-world-of-kivotos),
 a Blue Archive world.
 
 <picture>
@@ -205,6 +205,10 @@ It installs everything and opens a setup guide at http://localhost:3000:
    skip, and connect any other provider in Settings, including Ollama, LM Studio
    or your own OpenAI-compatible server.
 
+If something else on your computer already uses port 3000, pick another one:
+`npm run dev -- --port 4000`. For the installed app, set the environment
+variable `KAZUSA_PORT` to the port instead.
+
 Voices are optional. Run speech.cpp with Irodori on your own machine and add it
 with Add provider in Settings > Models (or add an ElevenLabs key there), then
 pick it under Voice on the same page. Each character's voice is set on their
@@ -221,9 +225,13 @@ happened in your world. (A world from before worlds were downloaded from their
 creators can't run any more. Kazusa offers to start a new one and keeps the old
 one in `apps/kazusa/old-worlds/`.)
 
-To let other people watch your world, `npm run public` serves it for a tunnel
-such as Cloudflare's. Everyone there can watch, and you sign in with the Gateway
-token to run it from anywhere, your phone included.
+### Play with friends
+
+`npm run public` serves your world for a tunnel such as Cloudflare's. You sign
+in with the Gateway token to run it from anywhere, your phone included. It stays
+private: under Settings > Access you make a link for each friend and choose
+whether they can play a character of their own or only view. Turn on Public to
+let anyone with the address view it.
 
 ### Talk to ARONA
 
@@ -254,6 +262,9 @@ small settings, and scenes that expose an unnatural reaction are as useful as
 code. [Open an issue](https://github.com/f1yingbanana/kazusa/issues) with what
 happened and what you expected. Reports of anyone acting out of character are
 especially welcome, so they can get fixed.
+
+To send a change, see [CONTRIBUTING.md](CONTRIBUTING.md). You'll be asked to
+sign a short [contributor agreement](CLA.md) on your first pull request.
 
 Please star the repository to follow development, and
 [join the Discord](https://discord.gg/wbNyB85V4X) for discussions. Questions on

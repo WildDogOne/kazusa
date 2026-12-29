@@ -49,6 +49,24 @@ describe("baseUrls", () => {
 });
 
 describe("listedModels", () => {
+  it("believes a server that says which of its models decide", () => {
+    const uses = listedModels({
+      data: [
+        { id: "mine-a", architecture: { output_modalities: ["decisions"] } },
+        { id: "mine-b", type: "decision" },
+        { id: "mine-c", architecture: { output_modalities: ["text"] } },
+        // `llama-server` says "text" of any file without decision metadata.
+        { id: "kev-old", architecture: { output_modalities: ["text"] } },
+      ],
+    })?.map(({ id, use }) => [id, use]);
+    expect(uses).toEqual([
+      ["kev-old", "decision"],
+      ["mine-a", "decision"],
+      ["mine-b", "decision"],
+      ["mine-c", "chat"],
+    ]);
+  });
+
   it("reads what the common servers say of a model", () => {
     expect(
       listedModels({

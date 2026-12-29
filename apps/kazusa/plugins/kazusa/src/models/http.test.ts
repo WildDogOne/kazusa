@@ -307,7 +307,7 @@ describe("registerModelsHttp", () => {
       agentId: "airi",
       current: "zai/glm-5.3",
     });
-    expect(deps.list).toHaveBeenLastCalledWith({
+    expect(deps.list).toHaveBeenCalledWith({
       agentId: "airi",
       refresh: false,
     });
@@ -323,7 +323,7 @@ describe("registerModelsHttp", () => {
       thinking: "low",
       overrides: { model: "zai/glm-5.3" },
     });
-    expect(deps.list).toHaveBeenLastCalledWith({
+    expect(deps.list).toHaveBeenCalledWith({
       agentId: "airi",
       refresh: true,
     });
@@ -334,6 +334,46 @@ describe("registerModelsHttp", () => {
     const world = await call(routes["/kazusa/models"], "GET", "/");
     expect(world.body.current).toBe("zai/glm-5.3-flash");
     expect(world.body.agentId).toBeUndefined();
+  });
+
+  it("offers a character what only the world's catalog has yet", async () => {
+    const { routes, deps, selection } = setup(CONFIG);
+    const added = { ...LIST.models[1], id: "glm-6", name: "GLM 6" };
+    deps.list.mockImplementation(async ({ agentId }: { agentId?: string }) =>
+      agentId
+        ? LIST
+        : {
+            ...LIST,
+            // The world has a login for `claude-cli` that this character lacks.
+            models: [
+              ...LIST.models.map((model) =>
+                model.provider === "claude-cli"
+                  ? {
+                      ...LIST.models[1],
+                      id: model.id,
+                      provider: model.provider,
+                    }
+                  : model,
+              ),
+              added,
+            ],
+          },
+    );
+    const { body } = await call(
+      routes["/kazusa/models"],
+      "GET",
+      "/?agentId=airi",
+    );
+    const refs = ModelsResponseSchema.parse(body).models.map(({ ref }) => ref);
+    expect(refs.filter((ref) => ref === "zai/glm-6")).toHaveLength(1);
+    expect(new Set(refs).size).toBe(refs.length);
+    expect(refs).not.toContain("claude-cli/claude-opus");
+    const picked = await call(routes["/kazusa/model"], "POST", "/", {
+      agentId: "airi",
+      ref: "zai/glm-6",
+    });
+    expect(picked.status).toBe(200);
+    expect(await selection.overrides("airi")).toEqual({ model: "zai/glm-6" });
   });
 
   it("validates thinking against the agent's effective model and catalog", async () => {

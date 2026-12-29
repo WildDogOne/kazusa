@@ -7,13 +7,14 @@ import {
   SaveIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { useSaves } from "@/hooks/use-saves";
-import { andList } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
 import { openSavesDialog } from "@/lib/state/ui-store";
-import { formatSimDate, formatSimTime, simPhase } from "@/lib/time/sim";
+import { formatSimTime, simPhase } from "@/lib/time/sim";
 import { Button } from "@/ui/button";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
-import { formatSkip, type Waker } from "./skip";
+import type { Waker } from "./skip";
 
 const NAMED = 4;
 
@@ -36,13 +37,6 @@ function Point({
   );
 }
 
-/** Who wakes, by name while that's short. */
-function whoWakes(wakers: readonly Waker[]): string {
-  const names = wakers.slice(0, NAMED).map((waker) => waker.name);
-  const rest = wakers.length - names.length;
-  return rest > 0 ? `${names.join(", ")} and ${rest} more` : andList(names);
-}
-
 /**
  * Before a big skip: what a jump in time does, in the terms a player weighs it
  * by (what they miss, what it costs, how the characters take it).
@@ -62,15 +56,37 @@ export function SkipDialog({
   wakers: readonly Waker[];
   onSkip: () => void;
 }) {
+  const t = useTranslations("shell.clock");
+  const fmt = useFormatters();
   const saves = useSaves();
   const n = wakers.length;
+  const hours = Math.floor(minutes / 60);
+  const restMinutes = minutes % 60;
+  const duration = !hours
+    ? t("skipDurationMinutes", { minutes: restMinutes })
+    : restMinutes
+      ? t("skipDurationHoursMinutes", { hours, minutes: restMinutes })
+      : t("skipDurationHours", { hours });
+  const named = wakers.slice(0, NAMED).map((waker) => waker.name);
+  const moreWakers = wakers.length - named.length;
+  const names =
+    moreWakers > 0
+      ? t("confirm.whoWakesMore", {
+          names: named.join(", "),
+          count: moreWakers,
+        })
+      : fmt.list(named);
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertPanel
         size="md"
-        title={`Skip ${formatSkip(minutes)}?`}
-        description={`The world jumps straight to ${formatSimDate(landing)}, ${formatSimTime(landing)} (${simPhase(landing).toLowerCase()}).`}
-        agentConfirm={`Moves the world's clock forward ${formatSkip(minutes)}; it can't be undone`}
+        title={t("confirm.title", { duration })}
+        description={t("confirm.description", {
+          date: fmt.simDate(landing),
+          time: formatSimTime(landing),
+          phase: fmt.phase(simPhase(landing)).toLowerCase(),
+        })}
+        agentConfirm={t("confirm.agentConfirm", { duration })}
         onConfirm={onSkip}
         aside={
           saves.enabled ? (
@@ -82,7 +98,7 @@ export function SkipDialog({
                 openSavesDialog();
               }}
             >
-              Save first
+              {t("confirm.saveFirst")}
             </Button>
           ) : null
         }
@@ -90,32 +106,33 @@ export function SkipDialog({
         <ul className="flex flex-col gap-3">
           <Point
             icon={<FastForwardIcon aria-hidden />}
-            lead="Nothing happens in between."
+            lead={t("confirm.nothingBetweenLead")}
           >
-            No one talks, travels or texts in the skipped time, and nobody is
-            told: they just find it's later.
+            {t("confirm.nothingBetweenBody")}
           </Point>
           {n === 0 ? (
-            <Point icon={<CoinsIcon aria-hidden />} lead="Little token use.">
-              Nobody's plans end by then, so nobody wakes early.
+            <Point
+              icon={<CoinsIcon aria-hidden />}
+              lead={t("confirm.littleTokensLead")}
+            >
+              {t("confirm.littleTokensBody")}
             </Point>
           ) : (
             <Point
               icon={<CoinsIcon aria-hidden />}
-              lead="A burst of token use."
+              lead={t("confirm.burstTokensLead")}
             >
-              {`${n === 1 ? "1 person" : `${n} people`} (${whoWakes(wakers)}) ${n === 1 ? "finishes" : "finish"} what they were doing and ${n === 1 ? "decides" : "all decide"} what's next at once: a model call each, then more as they answer each other.`}
+              {t("confirm.burstTokensBody", { count: n, names })}
             </Point>
           )}
           <Point
             icon={<HeartPulseIcon aria-hidden />}
-            lead="They feel the hours."
+            lead={t("confirm.feelHoursLead")}
           >
-            Their needs move as if they had lived them: hungrier, more tired, or
-            missing people more.
+            {t("confirm.feelHoursBody")}
           </Point>
-          <Point icon={<SaveIcon aria-hidden />} lead="No undo.">
-            Save first if you might want to come back to now.
+          <Point icon={<SaveIcon aria-hidden />} lead={t("confirm.noUndoLead")}>
+            {t("confirm.noUndoBody")}
           </Point>
         </ul>
       </AlertPanel>

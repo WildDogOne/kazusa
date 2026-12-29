@@ -6,18 +6,21 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { zstdDecompressSync } from "node:zlib";
 import type { GameSave, SaveKind, SaveRequest } from "@kazusa/client";
 import { SENT_PICTURES } from "../sent-pictures/place.ts";
-import { text, type Git } from "./git.ts";
+import { repoGit, streamGit, text, type Git, type GitBinary } from "./git.ts";
 import {
   commitOf,
   downloadedRelease,
+  leaveSent,
   PLAY,
-  RELEASE_TAG,
+  releasesHere,
   standOn,
   versionOf,
   WORLD_FILES,
@@ -68,6 +71,8 @@ const CACHES = new Set([".state/kazusa/memory-vectors.sqlite"]);
 const SQLITE_LOGS = ["-wal", "-shm", "-journal"] as const;
 /** The world update being resolved: a game is never saved in the middle of one. */
 const UPDATE_REPORT = ".state/kazusa/world-update/report.json";
+export const isUpdating = (world: string): boolean =>
+  existsSync(path.join(world, UPDATE_REPORT));
 
 /** The world's databases, relative to it with `/`: what a save adds of `.state`. */
 export function stateDatabases(world: string): string[] {
@@ -134,22 +139,153 @@ function settleDatabases(world: string): void {
 
 const SHARED_DB = ".state/state/openclaw.sqlite";
 
-function readRow(world: string, sql: string, ...params: string[]) {
+/** Throws when a folder on the way can't be looked in. */
+const isMissing = (file: string): boolean =>
+  statSync(file, { throwIfNoEntry: false }) === undefined;
+
+function readRows(world: string, sql: string): Record<string, unknown>[] {
   const file = path.join(world, SHARED_DB);
-  if (!existsSync(file)) return undefined;
-  const handle = new DatabaseSync(file, { readOnly: true });
+  if (isMissing(file)) return [];
+  const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
   try {
-    return handle.prepare(sql).get(...params) as
-      Record<string, unknown> | undefined;
+    return handle.prepare(sql).all();
   } finally {
     handle.close();
+  }
+}
+
+/**
+ * Everyone with a night in Kazusa's `memory` store (`memory/sleep.ts`), by id:
+ * the sign every Kazusa leaves of a night it finished. Throws when it can't be
+ * read, for nobody to pass as never having slept.
+ */
+export const everyoneWhoSlept = (world: string): Set<string> =>
+  new Set(
+    readRows(
+      world,
+      "SELECT entry_key FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = '@retained.memory'",
+    ).map((row) => String(row.entry_key)),
+  );
+
+/** A night's pages before and after it (`SleepRun` in `memory/sleep.ts`). */
+export interface KeptNight {
+  readonly preimages: Readonly<Record<string, string | null>>;
+  readonly postimages: Readonly<Record<string, string>>;
+}
+
+/** The nights kept of each character, latest first, by their id. */
+export const keptNights = (world: string): Map<string, readonly KeptNight[]> =>
+  new Map(
+    readRows(
+      world,
+      "SELECT entry_key, value_json FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace = '@retained.memory'",
+    ).map((row) => [
+      String(row.entry_key),
+      (JSON.parse(String(row.value_json)) as { runs: KeptNight[] }).runs,
+    ]),
+  );
+
+/** Every event of `id`'s own transcript with `word` in it. */
+function* eventsOf(world: string, id: string, word: string): Generator<string> {
+  const file = path.join(
+    world,
+    `.state/agents/${id}/agent/openclaw-agent.sqlite`,
+  );
+  if (isMissing(file)) return;
+  const handle = new DatabaseSync(file, { readOnly: true, timeout: 5_000 });
+  try {
+    const plain = handle
+      .prepare(
+        "SELECT event_json FROM transcript_events WHERE instr(event_json, ?)",
+      )
+      .iterate(word) as Iterable<{ event_json: string }>;
+    for (const { event_json } of plain) yield event_json;
+    const packed = handle
+      .prepare(
+        "SELECT event_zstd FROM transcript_events WHERE event_zstd IS NOT NULL",
+      )
+      .iterate() as Iterable<{ event_zstd: Uint8Array }>;
+    for (const { event_zstd } of packed) {
+      const event = zstdDecompressSync(event_zstd);
+      if (event.includes(word)) yield event.toString();
+    }
+  } finally {
+    handle.close();
+  }
+}
+
+/** What an event says of a call or its result. */
+interface Said {
+  readonly message?: {
+    readonly role?: string;
+    readonly toolCallId?: string;
+    readonly toolName?: string;
+    readonly isError?: boolean;
+    readonly content?: unknown;
+    readonly details?: { readonly openclawSyntheticMissingToolResult?: true };
+    readonly __openclaw?: { readonly runId?: string };
+  };
+}
+
+/**
+ * The turns of `id`'s that went over a day, by their own transcript: those with
+ * a `reflect` that ran, since by day it refuses. Each night is one turn, cut
+ * short or not. `isSure` unless some call has no result, as when Kazusa was
+ * killed in between. Throws when it can't be read.
+ */
+function readNights(world: string, id: string) {
+  const turns = new Set<string | undefined>();
+  const called = new Set<string>();
+  const answered = new Set<string>();
+  for (const event of eventsOf(world, id, '"reflect"')) {
+    const { message } = JSON.parse(event) as Said;
+    const turn = message?.__openclaw?.runId;
+    if (message?.role === "assistant" && Array.isArray(message.content))
+      for (const part of message.content as { name?: string; id?: string }[])
+        if (part.name === "reflect") called.add(`${turn} ${part.id}`);
+    if (message?.role !== "toolResult" || message.toolName !== "reflect")
+      continue;
+    // OpenClaw's own words for a result that never came.
+    if (message.details?.openclawSyntheticMissingToolResult) continue;
+    answered.add(`${turn} ${message.toolCallId}`);
+    if (!message.isError) turns.add(turn);
+  }
+  const isSure =
+    !turns.has(undefined) && [...called].every((call) => answered.has(call));
+  return { turns: turns.size, isSure };
+}
+
+/**
+ * How many turns of theirs went over a day. Undefined when the transcript can't
+ * say. Only with nobody awake: a call under way has no result yet.
+ */
+export function turnsOfNights(world: string, id: string): number | undefined {
+  try {
+    const { turns, isSure } = readNights(world, id);
+    return isSure ? turns : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether they ever went over a day: a night cut short on 0.11.2 or before
+ * changed their pages and left no other sign. Yes when it can't be read. A call
+ * without a result doesn't count: people fall asleep and go over the day in one
+ * message.
+ */
+export function wentOverADay(world: string, id: string): boolean {
+  try {
+    return readNights(world, id).turns > 0;
+  } catch {
+    return true;
   }
 }
 
 /** The world's clock as the Gateway last kept it (Kazusa's `clock` store). */
 function storedSimTime(world: string): number | null {
   try {
-    const row = readRow(
+    const [row] = readRows(
       world,
       "SELECT value_json FROM plugin_state_entries WHERE plugin_id = 'kazusa' AND namespace LIKE '%clock' AND entry_key = 'primary'",
     );
@@ -199,10 +335,10 @@ const MACHINE: readonly {
     where: "1",
   },
   {
-    what: "model, context and provider settings",
+    what: "model, context, simulation and provider settings",
     table: "plugin_state_entries",
     where:
-      "plugin_id = 'kazusa' AND namespace IN ('@retained.models', '@retained.embedding', '@retained.contextSettings', '@retained.providerSettings')",
+      "plugin_id = 'kazusa' AND namespace IN ('@retained.models', '@retained.embedding', '@retained.contextSettings', '@retained.simulationSettings', '@retained.providerSettings')",
   },
   {
     what: "Discord links and each person's own settings",
@@ -321,7 +457,7 @@ export function saveGame(
   },
 ): string {
   if (!isSaveRef(ref)) throw new Error(`${ref} isn't a save.`);
-  if (existsSync(path.join(world, UPDATE_REPORT)))
+  if (isUpdating(world))
     throw new Error(
       "A world update is still open. Finish it, or load a save, before saving.",
     );
@@ -479,21 +615,14 @@ export function listSaves(git: Git): GameSave[] {
 
 /** Release versions by the commit each names. */
 function releaseVersions(git: Git): Map<string, string> {
-  const versions = new Map<string, string>();
   try {
-    for (const line of text(git, [
-      "for-each-ref",
-      "--format=%(refname:short)%00%(objectname)%00%(*objectname)",
-      "refs/tags/",
-    ]).split("\n")) {
-      const [tag, own, named] = line.split("\0");
-      if (tag && RELEASE_TAG.test(tag))
-        versions.set(named || own, tag.replace(/^v/, ""));
-    }
+    return new Map(
+      releasesHere(git).map(({ commit, version }) => [commit, version]),
+    );
   } catch {
-    // No tags: no versions shown.
+    // Shown without their versions.
+    return new Map();
   }
-  return versions;
 }
 
 /** The save `ref` names, if it's a game save. */
@@ -512,6 +641,8 @@ export function loadGame(git: Git, world: string, ref: string): string[] {
   if (!save) throw new Error(`There's no save ${ref}.`);
   const head = commitOf(git, PLAY);
   if (!head) throw new Error("This world isn't standing on a release.");
+  // First, for a publish that ends while the files are half in.
+  leaveSent(git);
   const machine = readMachine(world);
   // Every database of the game being left goes, logs first: an old log over
   // another database corrupts it, and one the save lacks isn't the save's.
@@ -549,6 +680,73 @@ export function deleteSave(git: Git, world: string, ref: string): void {
   } catch {
     // Deleted all the same; the space comes back at the next delete.
   }
+}
+
+/** What git leaves in `.git` while a merge or rebase by hand is unfinished. */
+const BY_HAND = /^(rebase-.+|sequencer|(MERGE|CHERRY_PICK|REVERT)_HEAD)$/;
+
+/** Whether one is, in the world or a work tree somebody added to it. */
+function openByHand(world: string): boolean {
+  const own = path.join(world, ".git");
+  const added = path.join(own, "worktrees");
+  const trees = existsSync(added)
+    ? readdirSync(added, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map(({ name }) => path.join(added, name))
+    : [];
+  return [own, ...trees].some((dir) =>
+    readdirSync(dir).some((name) => BY_HAND.test(name)),
+  );
+}
+
+const looseBytes = (git: Git): number =>
+  1024 *
+  Number(/^size: (\d+)$/m.exec(text(git, ["count-objects", "-v"]))?.[1] ?? 0);
+
+/**
+ * Frees what no save holds any more: each stop's autosave replaces the last,
+ * whose databases stay in the repository until something removes them. Git
+ * decides what goes: nothing a ref, a reflog, an index or a work tree reaches,
+ * and nothing from the last hour, or as long as `gc.pruneExpire` says. It needs
+ * no free disk and never repacks, so what an earlier `git gc` packed stays. A
+ * kill part way leaves the rest for the next time.
+ *
+ * Nothing goes while a world update is open, or a merge or rebase by hand, or
+ * when a listed save isn't whole (it throws). Turned off for a world by `git
+ * config gc.pruneExpire never`. Only with the Gateway stopped. Returns the
+ * bytes freed, and whether `signal` cut it short.
+ */
+export async function freeReplacedSaves(
+  bin: GitBinary,
+  world: string,
+  signal?: AbortSignal,
+): Promise<{ readonly freed: number; readonly cutShort: boolean }> {
+  const git = repoGit(bin, world);
+  let expire = "1.hour.ago";
+  try {
+    expire = text(git, ["config", "gc.pruneExpire"]) || expire;
+  } catch {
+    // Not set.
+  }
+  if (expire === "never" || isUpdating(world) || openByHand(world))
+    return { freed: 0, cutShort: false };
+  const before = looseBytes(git);
+  const options = { cwd: world, repo: world, signal };
+  try {
+    // `prune` stops at a missing commit or folder, but not a missing file.
+    await streamGit(
+      bin,
+      ["rev-list", "--objects", "--all", "--quiet"],
+      options,
+    );
+    await streamGit(bin, ["prune", `--expire=${expire}`], options);
+  } catch (error) {
+    if (!signal?.aborted) throw error;
+  }
+  return {
+    freed: Math.max(0, before - looseBytes(git)),
+    cutShort: signal?.aborted ?? false,
+  };
 }
 
 // ------------------------------------------------------------ the request
@@ -610,7 +808,7 @@ export function stageRequest(
     name = save.name ?? undefined;
     ref = save.ref;
   } else {
-    if (existsSync(path.join(world, UPDATE_REPORT)))
+    if (isUpdating(world))
       throw new Error(
         "A world update is still open. Finish it, or load a save, first.",
       );

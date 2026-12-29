@@ -5,10 +5,30 @@ import { Logo } from "@/features/shell/logo";
 import { useAppearance } from "@/features/shell/use-palette";
 import { cx } from "@/ui/cx";
 
+/** What this screen is, and a line on what to do about it. */
+export function SetupIntro({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h1 className="text-xl font-extrabold tracking-[-0.015em] text-ui-ink">
+        {title}
+      </h1>
+      <p className="text-sm leading-relaxed text-pretty text-ui-soft">
+        {children}
+      </p>
+    </div>
+  );
+}
+
 /**
- * Shared canvas for pre-world flows (owner sign-in, outdated world, first-run
- * setup): syncs the active theme palette onto `<html>` and frames the task on a
- * lifted surface card.
+ * Shared canvas for pre-world flows (owner sign-in, private world, outdated
+ * world, first-run setup): syncs the active theme palette onto `<html>` and
+ * frames the task on a lifted surface card.
  */
 export function SetupFrame({
   wide = false,

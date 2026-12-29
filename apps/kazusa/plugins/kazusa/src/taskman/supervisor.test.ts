@@ -106,6 +106,39 @@ describe("startIdleSupervisor", () => {
     }
   });
 
+  it("leaves a slowed character waiting for their turn alone", async () => {
+    vi.useFakeTimers();
+    try {
+      const idleWake = vi.fn().mockResolvedValue(undefined);
+      const config = { agents: { list: [{ id: "alice" }, { id: "bob" }] } };
+      const dispose = startIdleSupervisor(
+        {
+          config,
+          runtime: { config: { current: () => config } },
+          logger: { warn: vi.fn() },
+        } as unknown as OpenClawPluginApi,
+        {
+          clock: createMockClock(),
+          store: createMockTaskStore(),
+          perception: {
+            getBrainState: async (id: string) => ({
+              brain: "idle",
+              queued: 1,
+              ...(id === "alice" ? { waits: true } : {}),
+            }),
+            idleWake,
+          } as unknown as Perception,
+          intervalMs: 10_000,
+        },
+      );
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(idleWake.mock.calls).toEqual([["bob"]]);
+      dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("never checks in on an offstage character", async () => {
     vi.useFakeTimers();
     try {

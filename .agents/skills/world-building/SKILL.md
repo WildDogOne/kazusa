@@ -92,10 +92,10 @@ names each of these.
 **Rename or remove a place with its tools, never by hand.** `map_rename_place`
 moves the page and changes the id everywhere (other pages, characters' cards,
 whoever is there or on the way). `map_remove_place` takes it off the map: places
-inside it move up to its area, connections to it go, homes there and anyone
-there move to its area. Editing `place_id` or deleting the file yourself keeps
-people from being stranded, but leaves every link to the old id for `wiki_lint`
-to report.
+inside it move up to its area, connections to it go, links to it become plain
+text, homes there and anyone there move to its area. Editing `place_id` or
+deleting the file yourself keeps people from being stranded, but leaves every
+link to the old id for `wiki_lint` to report.
 
 **Every id is shared.** Characters, places and concepts share one namespace of
 ids, and of names and aliases too. Two pages with one id hide each other, and a
@@ -115,7 +115,11 @@ First decide with what the user asked for:
 If the user gave only a rough idea, make the creative choices yourself and tell
 the user what you chose. Don't stop to ask.
 
-1. Pick an id in kebab-case, unused in `shared/wiki/characters/`.
+1. Pick an id in kebab-case, unused in `shared/wiki/characters/`. If other
+   characters have a page by that id in `workspaces/*/wiki/`, they already know
+   someone by it, perhaps a character deleted since: before you write anything,
+   ask the user whether the new character should take over what they remember,
+   or use another id.
 2. Pick a `home`: a place in `shared/wiki/concepts/`. Create a place first if
    they need their own room.
 3. Write their page, `shared/wiki/characters/<id>.md`, in layers: each character
@@ -216,16 +220,31 @@ workspaces/<id>/stickers/
   shy, flustered, sheepish, surprised, confused, worried, sad, crying, annoyed,
   angry, determined, thinking, sleepy. Another plain word is fine when none
   does. Each name is distinct, so never `happy-2`; give the second one a truer
-  mood instead.
+  mood instead. A general sticker's mood never starts with an outfit's word:
+  with a `band` outfit, `band-practice` is a band sticker.
 - **`outfits`** describes every outfit except their usual clothes, once, as
-  someone would see it. Only words declared here count as outfits in a name.
-  Each one is also something the character can change into, and they can send
-  only the stickers of what they are wearing (see States).
+  someone would see it. Only words declared here count as outfits in a name, and
+  a new one takes every picture whose name already starts with it, so choose a
+  word none does. Each one is also something the character can change into (see
+  States). They are offered the stickers of what they are wearing, or when that
+  outfit has none, the ones that name no outfit. So one set without outfits is
+  enough.
 - **`look`** starts with the mood and says what the face and hands do. It is
   optional, but without it others read only the mood word.
 - **Files** are raster images (`.webp`, `.png`, `.gif`, `.jpg`), square, about
   256 px, ideally with a transparent background. The filename without its
   extension is the name.
+- **From portraits.** Whole figures in `portraits/`, named the same way, are how
+  they are drawn in scenes. When an outfit's portraits differ only in the face,
+  they give its stickers too, with no files in `stickers/`. After portraits are
+  added, run `node ../../../scripts/picture.mjs pack workspaces/<id>` with
+  `exec` from the world's folder: it keeps what they share once, a tenth of the
+  size, and finds the square around the face. To move that square, edit
+  `placement.<outfit>.sticker` in `portraits/portraits.json`
+  (`[left, top, side]` in the portrait's pixels, `""` for the usual clothes). To
+  cut one sticker its own way, or from another portrait, give it
+  `"cut": { "portrait": "happy", "square": [360, 20, 380] }` in `stickers.json`.
+  To drop one of these stickers, give it `"hidden": true` in `stickers.json`.
 - Others read "<Name>, <look>, in <outfit>". Describe only what is visible: no
   franchise names, and nothing the picture doesn't show.
 
@@ -287,6 +306,10 @@ or make a voice from words (`describe`), their voice on it, and the model's own
   there, else, on a model that clones, their recording, which every model that
   clones uses. Voices picked on other models stay.
 
+A character with a voice also sends a voice message now and then, when something
+is better heard than typed. One who loves sending them, or never does, has that
+in their page's inner voice.
+
 You can't hear a voice: tell the user to listen on the character's page, Voice
 tab, where they can play any line with any face. A recording of the character is
 the best voice on a model that clones; the user gives one there (5 to 30 seconds
@@ -346,9 +369,13 @@ before the first `##`), who **knows it well** the sections, when one comes up.
   it**, in their words, so it is theirs to forget or get wrong. Never on the
   world page, whose only `Known by:` is a character's inner voice on their own
   page.
-- Kazusa reads only `name`, `aliases`, `summary`, `known`, and on a character
-  `in` and `home`, on a group `group: true`, on a place its map fields. Anything
-  else is a line in the text, where characters read it.
+- On character cards, set `short_name` when the familiar name differs from the
+  first word of `name`. Characters answer to it in group chats. Use aliases for
+  additional names they answer to. Keep the full name in the world's preferred
+  order.
+- Kazusa reads `name`, `aliases`, `summary`, `known`, and on a character `in`
+  and `home`, on a group `group: true`, on a place its map fields. Anything else
+  is a line in the text, where characters read it.
 - An undated edit is a retcon: it was always true. A dated line under
   `## History` is something that happened, and `(news)` after the date makes it
   public.
@@ -397,6 +424,11 @@ where the drama comes from. Relations are words; don't use numbers. For a human
 player, name the file after their id without `user:` and add
 `peer_id: user:<id>`.
 
+Characters can only text their friends. Two people start as friends when
+**each** has a page on the other with `learned: always known`; otherwise they
+must meet or send a request. So when you add someone, also write the pages
+others have on them, and leave out whoever they haven't met.
+
 **A place** (`wiki/concepts/<place_id>.md`). The places a character knows are
 exactly the ones they have a card for, so give them their home and everyday
 haunts. Anywhere else, they take in the whole description on their first visit.
@@ -424,6 +456,25 @@ first-person lead and `## Notes`.
 
 **`MEMORY.md`** has `## Lately` (who they are these days), `## Goals` and
 `## Plans`. Never write where they are, their hunger or their activity there.
+
+## Starting memories for the published world
+
+Everyone in a published world is as they were before their first night. For
+someone who has slept, that is kept in `workspaces/<id>/.start/`: a `MEMORY.md`
+and a `wiki/`, laid out like their own. Edit those to change what they start
+with there.
+
+Someone who has slept and has no `.start/` starts as the last published version
+has them, or with no memories if there is none. Say so, and don't write one:
+what you know of them is from play.
+
+## Files left out of the published world
+
+Settings, Publishing names the files that stay behind because play may have
+written them, such as a new data file of a plugin. When its creator wants one to
+go, list it, or its folder, in the world's `package.json`:
+`"files": ["shared/<plugin>/rules.json"]`. Chats, diaries, stats, databases and
+keys never go, listed or not.
 
 ## Creating a place
 

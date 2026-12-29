@@ -44,6 +44,18 @@ export interface Conversation {
   readonly lastRead?: ReceivedMessage;
 }
 
+/** A private chat since it was last quiet, as one of the two sees it. */
+export interface TextExchange {
+  /** Every message in it, theirs included. */
+  readonly messages: number;
+  /** From its first message to its latest (simulation time). */
+  readonly minutes: number;
+  /** Whether they have written in it: before that there is nothing to end. */
+  readonly answered: boolean;
+  /** Whether anyone else has, that they could see. */
+  readonly heard: boolean;
+}
+
 /** A message as stored, with the real time it was first saved. */
 export interface StoredMessage {
   readonly value: MessageDelivery;
@@ -206,6 +218,21 @@ export interface MessageStore {
     from?: number,
   ): Conversation;
   /**
+   * The chat's messages as `participant` received them, their own included,
+   * back from the latest to the last silence longer than `gapMs`; none when
+   * they received nothing there.
+   */
+  exchange(
+    participant: string,
+    chatId: string,
+    gapMs: number,
+  ): TextExchange | undefined;
+  /**
+   * How many times `participant` wrote in the chat since anyone else did there;
+   * messages no more than `gapMs` apart are one time.
+   */
+  unansweredBursts(participant: string, chatId: string, gapMs: number): number;
+  /**
    * The newest `limit` messages of a chat before sequence `before`: only those
    * `participant` received, when given.
    */
@@ -223,12 +250,28 @@ export interface MessageStore {
   audienceOf(chatId: string): string[];
   /** Messages for the timeline, newest first. */
   log(window: LogWindow): MessageDelivery[];
+  /** When `sender` sent voice messages, from sim time `since` on. */
+  voicedAt(sender: string, since: number): number[];
+  /** How many messages `sender` sent in the chat, from sim time `since` on. */
+  sentSince(sender: string, chatId: string, since: number): number;
+  /** How many messages the chat has, up to and including `sequence`. */
+  linesUpTo(chatId: string, sequence: number): number;
   /**
    * The chats whose id starts with `prefix` in which both `participant` and
    * someone else sent or received a message from sim time `since` on, the one
    * with their latest message first.
    */
   sharedSince(participant: string, since: number, prefix: string): string[];
+  /** Everyone else who heard any of a chunk `participant` heard some of. */
+  companyOf(participant: string): string[];
+  /** The name `sender` last spoke under. */
+  lastName(sender: string): string | undefined;
+  /** Whether both received one same message in the chat from `since` on. */
+  together(
+    participants: readonly [string, string],
+    chatId: string,
+    since: number,
+  ): boolean;
   /**
    * The agent's messages in the chat from the oldest one of theirs still unread
    * on, oldest first; none when everything there is read.
@@ -277,6 +320,11 @@ export interface MessageStore {
   chunkBefore(
     chunk: Pick<Chunk, "chatId" | "firstSequence">,
   ): Chunk | undefined;
+  /**
+   * Which conversation of its chat a chunk is part of: the same number for
+   * every chunk the size cap cut from one, however long it ran.
+   */
+  conversationOf(chunk: Pick<Chunk, "chatId" | "firstSequence">): number;
   /** The closed chunk of the same chat that began after this one. */
   chunkAfter(chunk: Pick<Chunk, "chatId" | "firstSequence">): Chunk | undefined;
   /**
@@ -613,6 +661,8 @@ CREATE TABLE IF NOT EXISTS chunks (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS chunks_by_chat ON chunks (chat, last_sequence)
   WHERE closed IS NOT NULL;
+CREATE INDEX IF NOT EXISTS chunks_ended ON chunks (chat, first_sequence)
+  WHERE closed IS NOT NULL AND closed <> 'size';
 CREATE UNIQUE INDEX IF NOT EXISTS chunks_open ON chunks (chat)
   WHERE closed IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS chunks_by_close ON chunks (closed_seq)
@@ -655,6 +705,9 @@ function cosine(a: Float32Array, b: Float32Array): number {
   }
   return aa && bb ? dot / Math.sqrt(aa * bb) : 0;
 }
+
+/** How much of the file is mapped into memory; past it, reads are copied. */
+const MAPPED_BYTES = 2 ** 31;
 
 export interface MessageDatabaseOptions {
   /** The database file, or `:memory:`. */
@@ -701,8 +754,12 @@ function createStore({
   silence: silences = EPISODE_SILENCE_MS,
 }: MessageDatabaseOptions): MessageStore {
   const db = new DatabaseSync(file);
+  // Recall searches this file on the main thread on every turn. SQLite's own
+  // cache is 2 MB, so a world days old copied most pages in again for each
+  // search. Mapped, they are read where the system already holds them: 2 to 4
+  // times faster on a 593 MB file.
   db.exec(
-    "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;",
+    `PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA mmap_size = ${MAPPED_BYTES};`,
   );
 
   /**
@@ -831,6 +888,11 @@ function createStore({
      WHERE r.participant = ? AND r.chat = ? AND r.sequence > ?
      GROUP BY m.sender`,
   );
+  const backwards = db.prepare(
+    `SELECT own, timestamp FROM received
+     WHERE participant = ? AND chat = ?
+     ORDER BY sequence DESC`,
+  );
   // An unread copy has an `unread` row; any other they received is read.
   const lastRead = db.prepare(
     `SELECT m.id, m.sender, m.sender_name AS senderName, r.timestamp
@@ -856,6 +918,16 @@ function createStore({
   const audience = db.prepare(
     "SELECT DISTINCT participant FROM received WHERE chat = ? ORDER BY participant",
   );
+  const voiced = db.prepare(
+    "SELECT timestamp FROM messages WHERE sender = ? AND timestamp >= ? AND json_extract(body, '$.params.type') = 'voice'",
+  );
+  // `+chat`: by sender and time, never through everything in the chat.
+  const sentIn = db.prepare(
+    "SELECT count(*) AS n FROM messages WHERE sender = ? AND timestamp >= ? AND +chat = ?",
+  );
+  const upTo = db.prepare(
+    "SELECT count(*) AS n FROM messages WHERE chat = ? AND sequence <= ?",
+  );
   // Someone else is looked for once a chat, not once a message.
   const shared = db.prepare(
     `SELECT c.chat_id FROM
@@ -867,6 +939,12 @@ function createStore({
                    WHERE o.chat = r.chat AND o.timestamp >= :since
                      AND (o.participant < :who OR o.participant > :who))
      ORDER BY r.last DESC`,
+  );
+  const bothReceived = db.prepare(
+    `SELECT 1 FROM received r
+     JOIN received o ON o.participant = ? AND o.chat = r.chat
+       AND o.sequence = r.sequence AND o.n = r.n
+     WHERE r.participant = ? AND r.chat = ? AND r.timestamp >= ? LIMIT 1`,
   );
   const oldestUnread = db.prepare(
     "SELECT min(sequence) AS n FROM unread WHERE agent_id = ? AND chat = ?",
@@ -960,6 +1038,15 @@ function createStore({
      WHERE k.chat = ? AND k.closed IS NOT NULL AND k.first_sequence < ?
      ORDER BY k.first_sequence DESC LIMIT 1`,
   );
+  // Where the conversation before this chunk's ended. `chunks_ended` holds only
+  // such ends: a chat that never falls quiet is one conversation of thousands
+  // of chunks, and none of them is stepped over.
+  const endedBefore = db.prepare(
+    `SELECT first_sequence AS sequence FROM chunks
+     WHERE chat = ? AND closed IS NOT NULL AND closed <> 'size'
+       AND first_sequence < ?
+     ORDER BY first_sequence DESC LIMIT 1`,
+  );
   const closedNext = db.prepare(
     `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
      WHERE k.chat = ? AND k.closed IS NOT NULL AND k.first_sequence > ?
@@ -1002,6 +1089,15 @@ function createStore({
          SELECT 1 FROM chunk_vectors v
          WHERE v.hash = k.hash AND v.model = :noVector))
      ORDER BY rank LIMIT :limit`,
+  );
+  const company = db.prepare(
+    `SELECT DISTINCT o.value AS id FROM chunk_audience a
+       JOIN chunks k ON k.n = a.chunk, json_each(k.audience) o
+     WHERE a.participant = ?1 AND o.value <> ?1`,
+  );
+  const named = db.prepare(
+    `SELECT sender_name AS name FROM messages
+     WHERE sender = ? ORDER BY timestamp DESC LIMIT 1`,
   );
   const vectorsHeard = db.prepare(
     `SELECT ${CHUNK}, v.vector FROM chunk_audience a
@@ -1413,6 +1509,45 @@ function createStore({
     unsettled: () => (unfinished.all() as unknown as MessageRow[]).map(decode),
     // Their last line in the chat, then everything they received after it:
     // three index reads, however long the chat.
+    exchange(participant, chatId, gapMs) {
+      const chat = numberOf(chatId);
+      if (chat === undefined) return undefined;
+      let latest: number | undefined;
+      let first = 0;
+      let messages = 0;
+      let answered = false;
+      let heard = false;
+      for (const row of backwards.iterate(participant, chat)) {
+        const { own, timestamp } = row as { own: number; timestamp: number };
+        if (latest === undefined) latest = timestamp;
+        else if (first - timestamp > gapMs) break;
+        first = timestamp;
+        messages += 1;
+        answered ||= own === 1;
+        heard ||= own !== 1;
+      }
+      return latest === undefined
+        ? undefined
+        : {
+            messages,
+            minutes: Math.round((latest - first) / 60_000),
+            answered,
+            heard,
+          };
+    },
+    unansweredBursts(participant, chatId, gapMs) {
+      const chat = numberOf(chatId);
+      if (chat === undefined) return 0;
+      let bursts = 0;
+      let later: number | undefined;
+      for (const row of backwards.iterate(participant, chat)) {
+        const { own, timestamp } = row as { own: number; timestamp: number };
+        if (own !== 1) break;
+        if (later === undefined || later - timestamp > gapMs) bursts += 1;
+        later = timestamp;
+      }
+      return bursts;
+    },
     conversation(participant, chatId, from) {
       const chat = numberOf(chatId);
       const own =
@@ -1464,12 +1599,41 @@ function createStore({
           );
     },
     log,
+    voicedAt: (sender, since) =>
+      (voiced.all(sender, since) as unknown as { timestamp: number }[]).map(
+        (row) => row.timestamp,
+      ),
+    sentSince: (sender, chatId, since) => {
+      const chat = numberOf(chatId);
+      return chat === undefined
+        ? 0
+        : (sentIn.get(sender, since, chat) as unknown as { n: number }).n;
+    },
+    linesUpTo: (chatId, sequence) => {
+      const chat = numberOf(chatId);
+      return chat === undefined
+        ? 0
+        : (upTo.get(chat, sequence) as unknown as { n: number }).n;
+    },
     sharedSince: (participant, since, prefix) =>
       (
         shared.all({ who: participant, since, prefix }) as unknown as {
           chat_id: string;
         }[]
       ).map((row) => row.chat_id),
+    companyOf: (participant) =>
+      (company.all(participant) as unknown as { id: string }[]).map(
+        (row) => row.id,
+      ),
+    lastName: (sender) =>
+      (named.get(sender) as { name: string } | undefined)?.name,
+    together([one, other], chatId, since) {
+      const chat = numberOf(chatId);
+      return (
+        chat !== undefined &&
+        bothReceived.get(other, one, chat, since) !== undefined
+      );
+    },
     // Their oldest unread message in the chat, from `unread`, then every
     // message they received from there on: read receipts need the read ones in
     // between to know how far a shown message reaches.
@@ -1527,6 +1691,15 @@ function createStore({
           ? undefined
           : (closedBefore.get(chat, firstSequence) as ChunkRow | undefined);
       return row ? chunkOf(row) : undefined;
+    },
+    conversationOf: ({ chatId, firstSequence }) => {
+      const chat = numberOf(chatId);
+      const ended =
+        chat === undefined
+          ? undefined
+          : (endedBefore.get(chat, firstSequence) as
+              { sequence: number } | undefined);
+      return ended?.sequence ?? -1;
     },
     chunkAfter: ({ chatId, firstSequence }) => {
       const chat = numberOf(chatId);

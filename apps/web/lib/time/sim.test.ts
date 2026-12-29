@@ -1,14 +1,22 @@
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
+import { formatDuration } from "@/lib/i18n/format";
+import en from "@/messages/en.json";
 import {
   HOUR,
   MINUTE,
   bucket,
   dayPhase,
-  formatSimDuration,
   formatSimTime,
   progress,
   simTimeAt,
 } from "./sim";
+
+const tTime = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "time",
+});
 
 const anchor = {
   simTime: Date.UTC(2026, 3, 14, 14, 0),
@@ -32,9 +40,9 @@ describe("sim clock interpolation", () => {
 describe("formatting", () => {
   it("formats UTC wall time and durations in sim minutes", () => {
     expect(formatSimTime(Date.UTC(2026, 3, 14, 9, 5))).toBe("09:05");
-    expect(formatSimDuration(34 * MINUTE + 59_000)).toBe("34m");
-    expect(formatSimDuration(80 * MINUTE)).toBe("1h 20m");
-    expect(formatSimDuration(27 * HOUR)).toBe("1d 3h");
+    expect(formatDuration(34 * MINUTE + 59_000, tTime)).toBe("34m");
+    expect(formatDuration(80 * MINUTE, tTime)).toBe("1h 20m");
+    expect(formatDuration(27 * HOUR, tTime)).toBe("1d 3h");
   });
   it("labels day phases", () => {
     expect([4, 5, 12, 17, 22].map(dayPhase)).toEqual([

@@ -1,18 +1,13 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import {
   withNuqsTestingAdapter,
   type UrlUpdateEvent,
 } from "nuqs/adapters/testing";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { buildPlaceIndex } from "@/lib/location/places";
+import { render } from "@/lib/i18n/testing";
+import { buildPlaceIndex } from "@kazusa/pages/map";
 import {
   resetPreferences,
   usePreferencesStore,
@@ -54,6 +49,7 @@ const CHARACTERS = [
     groups: ["foreclosure-task-force"],
     summary: "Sleepy upperclassman.",
     aliases: ["Hoshino"],
+    shortName: "Naptime",
   },
   {
     id: "shiroko",
@@ -114,6 +110,14 @@ vi.mock("@/hooks/use-wiki", () => ({
     data: {
       pages: [
         {
+          id: "robert-smith",
+          kind: "person",
+          name: "Robert Smith",
+          shortName: "Bob",
+          summary: "A visitor.",
+          aliases: [],
+        },
+        {
           id: "foreclosure-task-force",
           name: "Foreclosure Task Force",
           group: true,
@@ -128,7 +132,7 @@ vi.mock("@/hooks/use-wiki", () => ({
 vi.mock("@/hooks/use-access", () => ({
   useAccess: () => ({
     canPlay: true,
-    canMaintain: true,
+    canManage: true,
     hasPermission: () => true,
   }),
 }));
@@ -165,8 +169,8 @@ vi.mock("./sections", async () => {
   const { GlobeIcon, MessagesSquareIcon } = await import("lucide-react");
   return {
     useSections: () => [
-      { id: "world", label: "World", icon: GlobeIcon },
-      { id: "chats", label: "Chats", icon: MessagesSquareIcon },
+      { id: "world", icon: GlobeIcon },
+      { id: "chats", icon: MessagesSquareIcon },
     ],
   };
 });
@@ -177,8 +181,6 @@ vi.mock("../settings/settings-sidebar", async () => {
     useAllowedSettingsCategories: () => [
       {
         id: "context",
-        label: "Context",
-        description: "Memory window and prompt limits",
         icon: HistoryIcon,
       },
     ],
@@ -257,6 +259,19 @@ describe("CommandPalette", () => {
     expect(screen.getByText("Shiroko Sunaookami")).toBeTruthy();
     expect(screen.getByText("Play as…")).toBeTruthy();
     expect(screen.queryByText("Abydos")).toBeNull();
+  });
+
+  it.each([
+    ["naptime", "Hoshino Takanashi (Naptime)"],
+    ["nap time", "Hoshino Takanashi (Naptime)"],
+    ["hosh ino", "Hoshino Takanashi"],
+    ["bob", "Robert Smith (Bob)"],
+    ["smith", "Robert Smith"],
+  ])("searches for %s and labels the result %s", async (query, name) => {
+    open();
+    type(query);
+    await waitFor(() => expect(headings()[0]).toBe("Characters"));
+    expect(screen.getByText(name)).toBeTruthy();
   });
 
   it("puts the best match first, with what to do next under it", async () => {

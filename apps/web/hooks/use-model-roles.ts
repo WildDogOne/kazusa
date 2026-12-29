@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import type {
   DecisionModelsResponse,
@@ -98,21 +99,23 @@ function useRole<T extends { readonly current?: string }>(
 
 /** The decision model: which judge decides what reaches a character. */
 export function useDecisionModels() {
+  const t = useTranslations("hooks.models");
   return useRole<DecisionModelsResponse>(
     DECISION_MODELS_KEY,
     fetchDecisionModels,
     selectDecisionModel,
-    "Couldn't change the decision model",
+    t("decisionError"),
   );
 }
 
 /** The memory search model, and how much of the wikis it has covered. */
 export function useEmbeddingModels() {
+  const t = useTranslations("hooks.models");
   return useRole<EmbeddingModelsResponse>(
     EMBEDDING_MODELS_KEY,
     fetchEmbeddingModels,
     selectEmbeddingModel,
-    "Couldn't change the memory search model",
+    t("embeddingError"),
   );
 }
 
@@ -128,26 +131,29 @@ export function useNightModels() {
 
 /** The picture model: who describes the pictures people send. */
 export function usePictureModels() {
+  const t = useTranslations("hooks.models");
   return useRole<PictureModelsResponse>(
     PICTURE_MODELS_KEY,
     fetchPictureModels,
     selectPictureModel,
-    "Couldn't change the picture model",
+    t("pictureError"),
   );
 }
 
 /** What speaks characters' lines aloud. */
 export function useVoiceModels() {
+  const t = useTranslations("hooks.models");
   return useRole<VoiceModelsResponse>(
     VOICE_MODELS_KEY,
     fetchVoiceModels,
     selectVoiceModel,
-    "Couldn't change the voice model",
+    t("voiceError"),
   );
 }
 
 /** How lines are spoken: their language, and whether they're translated. */
 export function useVoiceSettings() {
+  const t = useTranslations("hooks.models");
   const { resolved } = useSources();
   const { canManage } = useAccess();
   const enabled = canManage && resolved.models === "live";
@@ -166,13 +172,13 @@ export function useVoiceSettings() {
         await refresh([VOICE_CAST_KEY]);
         return true;
       } catch (error) {
-        toast.error("Couldn't change how lines are spoken", {
+        toast.error(t("voiceSettingsError"), {
           description: describe(error),
         });
         return false;
       }
     },
-    [mutate, refresh],
+    [mutate, refresh, t],
   );
   return { enabled, data: resource.data, error: resource.error, save };
 }

@@ -40,6 +40,23 @@ export function usePlay() {
 }
 
 /**
+ * The name of whoever else plays a character now, or nothing: nobody does, or
+ * you do.
+ */
+export function usePlayedBy(): (id: string) => string | undefined {
+  const { worldResource, operator } = useSources();
+  const players = worldResource.data?.players;
+  return useCallback(
+    (id) =>
+      players?.find(
+        ({ character, person }) =>
+          character === id && person.id !== operator.id,
+      )?.person.name,
+    [players, operator.id],
+  );
+}
+
+/**
  * Who you play changed (here, in another tab, or by anyone): what was written
  * but not sent was written as the one before, so it goes (an unsent chat, left
  * if it was open, and text in any chat's box but the console's), rather than be

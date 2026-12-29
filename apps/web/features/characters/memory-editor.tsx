@@ -2,6 +2,7 @@
 
 import type { EditedText } from "@kazusa/client";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { saveMemory } from "@/lib/source/wiki/editor";
 import { Button } from "@/ui/button";
@@ -28,6 +29,7 @@ export function MemoryEditor({
   onClose: () => void;
   onSaved: () => Promise<unknown>;
 }) {
+  const t = useTranslations("characters.memoryEditor");
   const [draft, setDraft] = useState<{ base: string | null; text: string }>();
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -43,11 +45,11 @@ export function MemoryEditor({
       await saveMemory({ id, text: draft.text, base: draft.base });
       await onSaved();
       setDraft(undefined);
-      toast.success("Saved what they keep in mind");
+      toast.success(t("saved"));
       onClose();
     } catch (failure) {
       if (isConflict(failure)) setConflict(true);
-      else toast.error("Couldn't save", { description: failureText(failure) });
+      else toast.error(t("saveError"), { description: failureText(failure) });
     } finally {
       setSaving(false);
     }
@@ -56,7 +58,7 @@ export function MemoryEditor({
   return (
     <div ref={guard.scope} className="flex flex-col gap-3">
       <TextArea
-        aria-label="What they keep in mind"
+        aria-label={t("fieldLabel")}
         value={text}
         rows={14}
         spellCheck
@@ -78,7 +80,7 @@ export function MemoryEditor({
       />
       <div
         role="region"
-        aria-label="Editing"
+        aria-label={t("editingBarLabel")}
         className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-[1.25rem] ui-raised px-3 py-2"
       >
         <p
@@ -89,10 +91,10 @@ export function MemoryEditor({
           )}
         >
           {conflict
-            ? "Rewritten by their sleep meanwhile."
+            ? t("conflict")
             : dirty
-              ? "Unsaved changes"
-              : "No changes yet"}
+              ? t("unsavedChanges")
+              : t("noChanges")}
         </p>
         {conflict ? (
           <Button
@@ -104,7 +106,7 @@ export function MemoryEditor({
               void onSaved();
             }}
           >
-            Load the new version
+            {t("loadNewVersion")}
           </Button>
         ) : (
           <>
@@ -120,7 +122,7 @@ export function MemoryEditor({
                 onClose();
               }}
             >
-              {discarding ? "Discard changes" : "Cancel"}
+              {discarding ? t("discardChanges") : t("cancel")}
             </Button>
             <Button
               tone="primary"
@@ -129,7 +131,7 @@ export function MemoryEditor({
               disabled={!dirty}
               onClick={() => void save()}
             >
-              Save
+              {t("save")}
             </Button>
           </>
         )}

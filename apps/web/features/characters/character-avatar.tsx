@@ -2,8 +2,9 @@
 
 import type { CharacterKind } from "@kazusa/client";
 import { memo } from "react";
+import { useTranslations } from "use-intl";
 import { Avatar } from "@/ui/avatar";
-import { PRESENCE_TEXT, usePresence } from "./presence";
+import { usePresence, usePresenceText } from "./presence";
 
 /** A character's face, its ring following their live presence. */
 export const CharacterAvatar = memo(function CharacterAvatar({
@@ -22,15 +23,17 @@ export const CharacterAvatar = memo(function CharacterAvatar({
   /** Inside a control that already names them. */
   decorative?: boolean;
 }) {
+  const t = useTranslations("characters.avatar");
   const { presence } = usePresence({ id, kind });
-  const text = PRESENCE_TEXT[presence];
+  const presenceText = usePresenceText();
+  const text = presenceText(presence);
   return (
     <Avatar
       name={name}
       src={avatarUrl}
       presence={presence}
       size={size}
-      label={text ? `${name}, ${text}` : name}
+      label={text ? t("labelWithPresence", { name, presence: text }) : name}
       decorative={decorative}
     />
   );

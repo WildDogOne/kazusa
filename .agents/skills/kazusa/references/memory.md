@@ -89,6 +89,7 @@ shared/wiki/                          WORLD WIKI (canon; author and ARONA write)
 workspaces/<agent_id>/                PERSONAL (the character's mind)
 ├── (who they are: their World Wiki page; SOUL.md and IDENTITY.md are not read)
 ├── MEMORY.md                         always loaded: who I am lately, goals, plans
+├── .start/                           both as before their first night, for publishing
 └── wiki/
     ├── characters/<id>.md            people (same id as the world page)
     ├── concepts/<id>.md              places and views on world concepts, or their own

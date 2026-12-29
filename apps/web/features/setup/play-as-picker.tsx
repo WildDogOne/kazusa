@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "use-intl";
 import type { WorldOption } from "@/lib/setup/setup";
 import { Avatar } from "@/ui/avatar";
 import { ChooseList } from "@/ui/choose-list";
@@ -20,6 +21,7 @@ export function PlayAsPicker({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useTranslations("setup.playAsPicker");
   const groupNames = useMemo(() => world.groupNames ?? {}, [world.groupNames]);
   const byId = useMemo(
     () => new Map(world.characters.map((c) => [c.id, c])),
@@ -60,13 +62,16 @@ export function PlayAsPicker({
 
     return [
       {
-        label: "Watch",
+        label: t("watchGroup"),
         items: [
           {
             value: OBSERVER,
-            label: "Observer",
-            sub: "Watch without playing anyone",
-            keywords: ["observer", "watch", "nobody"],
+            label: t("observerLabel"),
+            sub: t("observerSub"),
+            keywords: t("observerKeywords")
+              .split(",")
+              .map((word) => word.trim())
+              .filter(Boolean),
             media: <WatchMark />,
           },
         ],
@@ -74,32 +79,32 @@ export function PlayAsPicker({
       ...(suggested
         ? [
             {
-              label: "Recommended",
-              items: [itemFor(suggested, "World default")],
+              label: t("recommendedGroup"),
+              items: [itemFor(suggested, t("worldDefault"))],
             },
           ]
         : []),
       ...(rest.length
         ? [
             {
-              label: "Characters",
+              label: t("charactersGroup"),
               items: rest,
             },
           ]
         : []),
     ];
-  }, [world.characters, suggested, groupNames]);
+  }, [world.characters, suggested, groupNames, t]);
 
   const chosen = value === OBSERVER ? undefined : byId.get(value);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_19rem] sm:gap-4">
       <ChooseList
-        label="Who to play"
+        label={t("listLabel")}
         groups={groups}
         value={value}
         onValueChange={onChange}
-        placeholder={`Search ${world.characters.length} characters`}
+        placeholder={t("searchPlaceholder", { count: world.characters.length })}
         className="min-h-0 flex-1 sm:h-full"
       />
       <SetupCharacterCard

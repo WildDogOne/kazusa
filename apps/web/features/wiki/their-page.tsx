@@ -6,20 +6,20 @@ import type {
   WikiPage,
   WikiSourceResponse,
 } from "@kazusa/client";
+import { Prose, RichText, WikiLink } from "@kazusa/pages";
 import { GlobeIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { usePageLookup, usePageName, useWikiPage } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { Note } from "@/ui/note";
 import { CharacterAvatar } from "../characters/character-avatar";
-import { Prose } from "../entities/prose";
 import { PageArticle } from "./article";
-import { RichText, WikiLink } from "./links";
 import { BODY_TRANSITION, withTransition } from "./motion";
 import { PageEditor } from "./page-editor";
 import { Eyebrow, PageHead, PageProblems, Sheet } from "./page-header";
@@ -28,23 +28,18 @@ import { wikiPatch } from "./open";
 import { wikiParsers, type WikiSide } from "./search-params";
 import { useRefreshWiki } from "./refresh";
 
-const DEPTH_WORD: Readonly<Record<Knowledge["depth"], string>> = {
-  none: "Never heard of",
-  "heard of": "Heard of",
-  familiar: "Knows",
-  intimate: "Knows well",
-};
-
 /** Where a note came from, the person who told it a link. */
 function NoteSource({ source }: { source: string }) {
+  const t = useTranslations("wiki");
   const who = /^(told by|overheard) (.+)$/.exec(source);
-  return who ? (
+  if (!who) return <>{source}</>;
+  const person = () => <WikiLink id={who[2].replace(/^user:/, "")} />;
+  return (
     <>
-      {`${who[1]} `}
-      <WikiLink id={who[2].replace(/^user:/, "")} />
+      {who[1] === "told by"
+        ? t.rich("theirPage.noteSourceToldBy", { person })
+        : t.rich("theirPage.noteSourceOverheard", { person })}
     </>
-  ) : (
-    <>{source}</>
   );
 }
 
@@ -62,6 +57,7 @@ function TheirNotes({
   by: string;
   about: string;
 }) {
+  const t = useTranslations("wiki");
   const summary = page.summary.trim();
   const lead = page.lead.trim();
   return (
@@ -73,14 +69,14 @@ function TheirNotes({
       ) : null}
       {summary && !lead.startsWith(summary) ? (
         <p className="text-[1.0625rem] leading-[1.55] font-bold text-pretty italic">
-          <RichText text={`“${summary}”`} />
+          <RichText text={t("theirPage.quotedSummary", { summary })} />
         </p>
       ) : null}
       {lead ? <Prose text={lead} /> : null}
       {page.theyThinkOfMe ? (
         <div className="flex flex-col gap-1 rounded-2xl bg-ui-surface px-3.5 py-3 shadow-[0_1px_0_var(--ui-line)]">
           <span className="text-xs font-extrabold text-ui-accent-ink">
-            {`${by} guesses ${about} thinks`}
+            {t("theirPage.guessesThinks", { by, about })}
           </span>
           <span className="text-[0.9375rem] leading-relaxed italic">
             <RichText text={page.theyThinkOfMe} />
@@ -89,7 +85,9 @@ function TheirNotes({
       ) : null}
       {page.openThreads.length ? (
         <div className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-extrabold text-ui-soft">Still open</h3>
+          <h3 className="text-xs font-extrabold text-ui-soft">
+            {t("theirPage.stillOpen")}
+          </h3>
           <ul className="flex list-disc flex-col gap-1 ps-5 text-[0.9375rem] leading-relaxed marker:text-ui-accent">
             {page.openThreads.map((thread) => (
               <li key={thread}>
@@ -111,7 +109,9 @@ function TheirNotes({
       ))}
       {page.notes.length ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-extrabold text-ui-soft">Notes</h3>
+          <h3 className="text-xs font-extrabold text-ui-soft">
+            {t("theirPage.notesHeading")}
+          </h3>
           <ol className="flex flex-col gap-3">
             {page.notes.map((note) => (
               <li
@@ -185,6 +185,7 @@ function Column({
  * opens to be written while the other stays in view.
  */
 export function TheirPage({ id, agent }: { id: string; agent: string }) {
+  const t = useTranslations("wiki");
   const read = useWikiPage(id, agent);
   const { byId } = useCharacters();
   const [params, setParams] = useQueryStates(wikiParsers);
@@ -193,14 +194,14 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
   const viewer = byId.get(agent);
   const pageName = usePageName();
   const lookup = usePageLookup();
-  const called = firstName(viewer?.name ?? pageName(agent));
+  const called = shortName(viewer ?? pageName(agent));
   const world = read.data?.world;
   const own = read.data?.personal;
   const knowledge = read.data?.knowledge;
   const listed = lookup(id);
   const title =
     world?.name ?? own?.name ?? listed?.name ?? params["wiki.name"] ?? id;
-  const about = firstName(title);
+  const about = shortName(world ?? byId.get(id) ?? listed ?? title);
   const kind: WikiKind | undefined =
     params["wiki.kind"] ?? world?.kind ?? own?.kind;
   const paramRaw = params["wiki.raw"] === "1";
@@ -267,7 +268,7 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
 
   const worldColumn = (
     <Column
-      label="The world"
+      label={t("theirPage.worldColumn")}
       tone="world"
       face={
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ui-tint text-ui-primary [&_svg]:size-4">
@@ -277,7 +278,7 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
       action={
         world && canManage && editing !== "world" ? (
           <IconButton
-            label="Edit the world's page"
+            label={t("theirPage.editWorldPage")}
             size="sm"
             onClick={() => edit("world")}
           >
@@ -296,14 +297,14 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
           reader={reader}
         />
       ) : (
-        <Note>Not in the World Wiki.</Note>
+        <Note>{t("theirPage.notInWorldWiki")}</Note>
       )}
     </Column>
   );
 
   const ownColumn = (
     <Column
-      label={`${called}'s notes`}
+      label={t("theirPage.ownColumn", { name: called })}
       tone="own"
       face={
         viewer ? (
@@ -322,7 +323,7 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
           {own && canManage && editing !== "own" ? (
             <>
               <IconButton
-                label={`Edit ${called}'s notes`}
+                label={t("theirPage.editOwnNotes", { name: called })}
                 size="sm"
                 className="text-current"
                 onClick={() => edit("own")}
@@ -331,7 +332,10 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
               </IconButton>
               <PageMenu
                 id={id}
-                name={`${called}'s page on ${title}`}
+                name={t("theirPage.pageMenuName", {
+                  owner: called,
+                  page: title,
+                })}
                 agent={agent}
                 kind={kind}
                 onDeleted={() => void read.mutate()}
@@ -356,26 +360,26 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
                 icon={<PlusIcon aria-hidden />}
                 onClick={() => edit("own")}
               >
-                Write notes
+                {t("theirPage.writeNotes")}
               </Button>
             ) : undefined
           }
         >
-          {`${called} keeps no page on ${about}.`}
+          {t("theirPage.noOwnPage", { owner: called, about })}
         </Note>
       )}
     </Column>
   );
 
   return (
-    <Sheet label={`${title}, as ${called} knows it`} wide>
+    <Sheet label={t("theirPage.sheetLabel", { title, owner: called })} wide>
       <PageHead
         eyebrow={
           <Eyebrow
             page={world ?? own ?? listed ?? { id, kind: kind ?? "concept" }}
             lead={
               <span className="inline-flex items-center gap-1.5 text-ui-accent-ink">
-                {`In ${called}'s wiki`}
+                {t("theirPage.inOwnerWiki", { owner: called })}
                 <span aria-hidden>·</span>
               </span>
             }
@@ -392,7 +396,7 @@ export function TheirPage({ id, agent }: { id: string; agent: string }) {
       />
       <PageProblems pages={[`${agent}/${id}`, `world/${id}`]} />
       {read.error ? (
-        <Note>{"Couldn't read this page."}</Note>
+        <Note>{t("page.loadError")}</Note>
       ) : read.isLoading ? null : (
         <div
           style={BODY_TRANSITION}
@@ -422,10 +426,15 @@ function KnowledgeLine({
   knowledge: Knowledge;
   called: string;
 }) {
+  const t = useTranslations("wiki");
+  const depth =
+    knowledge.depth === "heard of"
+      ? t("levels.depth.heardOf")
+      : t(`levels.depth.${knowledge.depth}`);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-ui-soft">
       <span className="rounded-full bg-ui-accent-tint px-2.5 py-0.5 font-bold text-ui-accent-ink">
-        {`${called} · ${DEPTH_WORD[knowledge.depth]}`}
+        {t("theirPage.knowledgeBadge", { name: called, depth })}
       </span>
       {knowledge.why ? <span>{knowledge.why}</span> : null}
     </p>

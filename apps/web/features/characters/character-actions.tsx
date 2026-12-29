@@ -16,22 +16,29 @@ import {
   SpeechIcon,
   SquareIcon,
   StarIcon,
+  UserMinusIcon,
+  UserXIcon,
 } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacterStatus } from "@/hooks/use-characters";
 import { useChats } from "@/hooks/use-chats";
+import { useFriendship } from "@/hooks/use-friends";
 import { usePlace, usePlayer, usePosition } from "@/hooks/use-location";
 import { useObservedChat } from "@/hooks/use-observed-chats";
+import { usePlayedBy } from "@/hooks/use-play";
 import { useStage } from "@/hooks/use-stage";
 import { usePageName } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
+import { releaseCharacter } from "@/lib/source/player/http";
 import { useSources } from "@/lib/source/provider";
 import { useDraftChat } from "@/lib/state/chat-draft";
 import { toggleWatch, useWatchlist } from "@/lib/state/preferences-store";
 import type { Presence } from "@/ui/avatar";
 import { Button, IconButton } from "@/ui/button";
+import { toast } from "@/ui/toast";
 import { DetailActions, DetailActionsEnd } from "@/ui/detail";
 import {
   Menu,
@@ -44,11 +51,12 @@ import { BrainSheet } from "./brain-sheet";
 import { useStopBrain } from "./stop";
 import { chatsParsers } from "../chats/search-params";
 import { wikiParsers } from "../wiki/search-params";
+import { DeleteFriend } from "../chats/friend-gate";
 import { conversationParsers } from "../chats/open";
 import { timelineParsers, timelinePatch } from "../timeline/search-params";
 import { wikiPatch } from "../wiki/open";
 import { StageDialog, type StageRequest } from "./stage-dialog";
-import { PRESENCE_TEXT } from "./presence";
+import { usePresenceText } from "./presence";
 import { profilePatch } from "./search-params";
 import { FailureCard } from "../shell/status/failure-card";
 
@@ -62,10 +70,12 @@ export function CharacterActions({
 }: {
   character: CharacterSummary;
 }) {
+  const t = useTranslations("characters.actions");
   const id = character.id;
   const isAgent = character.kind === "agent";
   const status = useCharacterStatus(isAgent ? id : undefined);
-  const { canPlay } = useAccess();
+  const { canPlay, canManage } = useAccess();
+  const playedBy = usePlayedBy()(id);
   const { resolved, watching, operator, world } = useSources();
   const player = usePlayer();
   const position = usePosition(id);
@@ -78,6 +88,8 @@ export function CharacterActions({
   const { chats } = useChats();
   const draft = useDraftChat();
   const [brainOpen, setBrainOpen] = useState(false);
+  const isFriend = useFriendship()(id) === "friends";
+  const [deleting, setDeleting] = useState(false);
   const [cast, setCast] = useState<StageRequest | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -97,7 +109,7 @@ export function CharacterActions({
     ...wikiParsers,
   });
 
-  const called = firstName(character.name);
+  const called = shortName(character);
   const yourself = id === player.id;
   const offstage = status?.onstage === false;
   const starred = watchlist.includes(id);
@@ -142,6 +154,16 @@ export function CharacterActions({
     void setParams({ ...profilePatch(id), "wiki.part": "memory" });
   const showBrain = isAgent && resolved.brain === "live";
   const showChats = canMessage && canObserve;
+  const canEndPlay = canManage && playedBy !== undefined;
+  async function endPlay() {
+    try {
+      await releaseCharacter(id);
+    } catch (error) {
+      toast.error(t("endPlayError"), {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  }
   const canStage = isAgent && stageLive && !status?.playedBy;
   const onProfile = params.view === "characters" && params.character === id;
 
@@ -180,7 +202,7 @@ export function CharacterActions({
 
   return (
     <>
-      <DetailActions ref={actionsRef} label={`Actions for ${called}`}>
+      <DetailActions ref={actionsRef} label={t("barLabel", { name: called })}>
         {canMessage && !inTheirDm ? (
           <Button
             tone="primary"
@@ -188,36 +210,40 @@ export function CharacterActions({
             disabled={!canPlay}
             onClick={() => void setParams({ view: "chats", "chats.dm": id })}
           >
-            Message
+            {t("message")}
           </Button>
         ) : null}
         {canTalk ? (
           <Button
             collapse
-            title="Talk in person"
+            title={t("talkInPerson")}
             icon={<SpeechIcon aria-hidden />}
             disabled={!canPlay}
             onClick={() => void setParams({ view: "world", "world.with": id })}
           >
-            Talk in person
+            {t("talkInPerson")}
           </Button>
         ) : canGo ? (
           <Button
             collapse
-            title={`Go to ${there.name}`}
-            aria-label={`Go to ${there.name}`}
+            title={t("goToPlace", { place: there.name })}
+            aria-label={t("goToPlace", { place: there.name })}
             icon={<MapPinIcon aria-hidden />}
             disabled={!player.moveTo}
             onClick={() => player.moveTo?.(there.id)}
           >
-            Go there
+            {t("goThere")}
           </Button>
         ) : null}
         {canWatch ? (
           // Stays once pressed, so focus stays on it.
           <Button
             collapse
-            title={watchingThem ? `Watching ${called}` : `Watch ${called}`}
+            title={
+              watchingThem
+                ? t("watchingName", { name: called })
+                : t("watchName", { name: called })
+            }
             icon={<EyeIcon aria-hidden />}
             aria-pressed={watchingThem}
             onClick={() => {
@@ -230,25 +256,25 @@ export function CharacterActions({
               });
             }}
           >
-            Watch
+            {t("watch")}
           </Button>
         ) : null}
         {stopper.shown ? (
           <Button
             collapse
-            title="Stop"
+            title={t("stop")}
             icon={<SquareIcon aria-hidden />}
             pending={stopper.stopping}
             onClick={stopper.stop}
           >
-            Stop
+            {t("stop")}
           </Button>
         ) : null}
 
         <DetailActionsEnd>
           {showBrain && !brainInMore ? (
             <IconButton
-              label="Brain"
+              label={t("brain")}
               tone="soft"
               size="md"
               onClick={() => setBrainOpen(true)}
@@ -258,7 +284,7 @@ export function CharacterActions({
           ) : null}
           {isAgent && !memoryInMore ? (
             <IconButton
-              label="Memory"
+              label={t("memory")}
               tone="soft"
               size="md"
               onClick={openMemory}
@@ -270,8 +296,8 @@ export function CharacterActions({
             <MenuTrigger
               render={
                 <IconButton
-                  label={`More for ${character.name}`}
-                  title="More"
+                  label={t("moreFor", { name: character.name })}
+                  title={t("more")}
                   tone="soft"
                   size="md"
                 />
@@ -287,7 +313,7 @@ export function CharacterActions({
                       icon={<BrainIcon aria-hidden />}
                       onSelect={() => setBrainOpen(true)}
                     >
-                      Brain
+                      {t("brain")}
                     </MenuItem>
                   ) : null}
                   {memoryInMore ? (
@@ -295,7 +321,7 @@ export function CharacterActions({
                       icon={<NotebookPenIcon aria-hidden />}
                       onSelect={openMemory}
                     >
-                      Memory
+                      {t("memory")}
                     </MenuItem>
                   ) : null}
                   <MenuSeparator />
@@ -307,21 +333,21 @@ export function CharacterActions({
                 }
                 onSelect={() => toggleWatch(id)}
               >
-                {starred ? "Unfavorite" : "Favorite"}
+                {starred ? t("unfavorite") : t("favorite")}
               </MenuItem>
               {onProfile ? null : (
                 <MenuItem
                   icon={<IdCardIcon aria-hidden />}
                   onSelect={() => void setParams(profilePatch(id))}
                 >
-                  Profile
+                  {t("profile")}
                 </MenuItem>
               )}
               <MenuItem
                 icon={<BookOpenIcon aria-hidden />}
                 onSelect={() => void setParams(wikiPatch(id))}
               >
-                Wiki page
+                {t("wikiPage")}
               </MenuItem>
               {showChats ? (
                 <MenuItem
@@ -334,31 +360,47 @@ export function CharacterActions({
                     })
                   }
                 >
-                  Their chats
+                  {t("theirChats")}
                 </MenuItem>
               ) : null}
               <MenuItem
                 icon={<HistoryIcon aria-hidden />}
                 onSelect={() => void setParams(timelinePatch([id]))}
               >
-                Timeline
+                {t("timeline")}
               </MenuItem>
+              {(isFriend && canPlay) || canStage || canEndPlay ? (
+                <MenuSeparator />
+              ) : null}
+              {canEndPlay ? (
+                <MenuItem
+                  icon={<UserXIcon aria-hidden />}
+                  onSelect={() => void endPlay()}
+                >
+                  {t("endPlay", { name: playedBy })}
+                </MenuItem>
+              ) : null}
+              {isFriend && canPlay ? (
+                <MenuItem
+                  icon={<UserMinusIcon aria-hidden />}
+                  onSelect={() => setDeleting(true)}
+                >
+                  {t("deleteFriend")}
+                </MenuItem>
+              ) : null}
               {canStage ? (
-                <>
-                  <MenuSeparator />
-                  <MenuItem
-                    icon={<PowerIcon aria-hidden />}
-                    onSelect={() =>
-                      setCast({
-                        label: character.name,
-                        cast: [character],
-                        intent: offstage ? "onstage" : "offstage",
-                      })
-                    }
-                  >
-                    {offstage ? "Make active" : "Make inactive"}
-                  </MenuItem>
-                </>
+                <MenuItem
+                  icon={<PowerIcon aria-hidden />}
+                  onSelect={() =>
+                    setCast({
+                      label: character.name,
+                      cast: [character],
+                      intent: offstage ? "onstage" : "offstage",
+                    })
+                  }
+                >
+                  {offstage ? t("makeActive") : t("makeInactive")}
+                </MenuItem>
               ) : null}
             </MenuContent>
           </Menu>
@@ -373,6 +415,13 @@ export function CharacterActions({
           onOpenChange={setBrainOpen}
         />
       ) : null}
+      <DeleteFriend
+        id={id}
+        called={called}
+        name={character.name}
+        open={deleting}
+        onOpenChange={setDeleting}
+      />
       <StageDialog request={cast} onOpenChange={() => setCast(null)} />
     </>
   );
@@ -380,8 +429,8 @@ export function CharacterActions({
 
 /**
  * Thinking, typing or offstage when they are (being awake is the ordinary case,
- * the dot says it), NPC, then their nearest group or, with `doing`, what
- * they're doing now, their group when nothing.
+ * the dot says it), NPC, then who else plays them, else their nearest group or,
+ * with `doing`, what they're doing now, their group when nothing.
  */
 export function StatusLine({
   character,
@@ -392,7 +441,10 @@ export function StatusLine({
   presence: Presence;
   doing?: boolean;
 }) {
+  const t = useTranslations("characters.statusLine");
+  const presenceText = usePresenceText();
   const pageName = usePageName();
+  const playedBy = usePlayedBy()(character.id);
   const status = useCharacterStatus(
     character.kind === "agent" ? character.id : undefined,
   );
@@ -400,9 +452,9 @@ export function StatusLine({
   const task =
     doing && status?.onstage !== false ? status?.task?.description : undefined;
   const text = [
-    presence === "idle" ? null : PRESENCE_TEXT[presence] || "Not simulated",
-    character.kind === "npc" ? "NPC" : null,
-    task ?? group,
+    presence === "idle" ? null : presenceText(presence) || t("notSimulated"),
+    character.kind === "npc" ? t("npc") : null,
+    playedBy ? t("playedBy", { name: playedBy }) : (task ?? group),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -429,5 +481,8 @@ export function FailureLine({
 }: {
   failure: NonNullable<CharacterStatus["failure"]>;
 }) {
-  return <FailureCard title="Latest turn failed" failure={failure} details />;
+  const t = useTranslations("characters.actions");
+  return (
+    <FailureCard title={t("latestTurnFailed")} failure={failure} details />
+  );
 }

@@ -62,20 +62,38 @@ type PreparedContext = (
   readonly sections: SectionTokens;
 };
 
+/** When a message was written; compaction summaries can carry a date string. */
+export const writtenAt = (message: Message): number =>
+  new Date(message.timestamp).getTime();
+
 /**
  * What of the brain transcript the model sees: only the turn under way. Past
  * turns are in the records, and replaying them teaches the model to copy its
  * own tool calls. When the host gives a `prompt`, it appends the turn itself
  * after what we return, so `messages` holds nothing current.
+ *
+ * `since` is when the transcript ended as the console's run began. A job too
+ * long for the model's window is summarized and taken up again in the same run,
+ * with a prompt that only says to go on: what is newer than `since` is then
+ * that job, and nothing else shows it.
  */
 function brainHistory(
   messages: Message[],
   prompt: string | undefined,
+  since?: number,
 ): { readonly summaries: Message[]; readonly turn: Message[] } {
-  const summaries = messages.filter(
-    (message) =>
-      message.role === "compactionSummary" || message.role === "branchSummary",
-  );
+  const isSummary = (message: Message): boolean =>
+    message.role === "compactionSummary" || message.role === "branchSummary";
+  if (since !== undefined && prompt) {
+    const newer = messages.filter((message) => writtenAt(message) > since);
+    const turn = newer.filter((message) => !isSummary(message));
+    return {
+      summaries: newer.filter(isSummary),
+      // Only the stimulus: the host sends that again itself.
+      turn: turn.some((message) => message.role !== "user") ? turn : [],
+    };
+  }
+  const summaries = messages.filter(isSummary);
   if (prompt) return { summaries, turn: [] };
   const start = messages.findLastIndex((message) => message.role === "user");
   return { summaries, turn: start < 0 ? [] : messages.slice(start) };
@@ -119,11 +137,20 @@ export async function prepareContext(params: {
   readonly roleplay?: boolean;
   /** The console's turn: it has no activity in the world. */
   readonly outsideWorld?: boolean;
+  /**
+   * When the transcript ended as this run began, for a run whose own work is
+   * shown when it is taken up again (`brainHistory`).
+   */
+  readonly runSince?: number;
   readonly authoredGuidance?: string;
   readonly authoredMemory?: string;
   readonly pageName?: (id: string) => string | undefined;
   /** Who they are and how they sound, said again just before the turn. */
   readonly voice?: CharacterVoice;
+  /** Whom this turn may send a voice message, when it was offered one. */
+  readonly voiceFor?: string;
+  /** What characters speak, by name, if the world picks a language. */
+  readonly language?: string;
   readonly agentId: string;
   readonly workspaceDir?: string;
   /** Their task ledger from the activities' start on (`ledgerCutoff`). */
@@ -202,6 +229,14 @@ export async function prepareContext(params: {
     params.characterPage === undefined
       ? undefined
       : renderAuthoredPage(params.characterPage, nameOf);
+  const text = createSkillText(skillLoader);
+  const inLanguage = (section: string): string | undefined =>
+    params.language &&
+    text.maybe(
+      `kazusa-deliveries#${section}`,
+      { language: params.language },
+      resolutionContext,
+    );
   const systemPrompt =
     card === undefined
       ? undefined
@@ -212,6 +247,7 @@ export async function prepareContext(params: {
                 config.skills.roleplay,
                 resolutionContext,
               ),
+          params.roleplay === false ? undefined : inLanguage("language-header"),
           card,
           params.authoredGuidance &&
             renderAuthoredPage(params.authoredGuidance, nameOf),
@@ -220,7 +256,6 @@ export async function prepareContext(params: {
           .join("\n\n");
   const task = params.activeTask;
   const needsActivity = !task || Date.parse(task.endAt) <= params.simTime;
-  const text = createSkillText(skillLoader);
   const templates = new Map(
     [
       "activities",
@@ -228,7 +263,6 @@ export async function prepareContext(params: {
       "inbox",
       "inbox-row",
       "inbox-unread",
-      "inbox-title",
       "inbox-awaiting",
       "mind-chats",
       "mind-chat-earlier",
@@ -242,6 +276,7 @@ export async function prepareContext(params: {
       "record-you",
       "record-unknown",
       "voice-anchor",
+      "voice-message",
       "with-you",
       "with-you-in-person",
       "asked",
@@ -386,26 +421,24 @@ export async function prepareContext(params: {
     .map((row) => {
       const values = {
         chat: formatSessionHeader(row.sessionKey),
-        title: row.title
-          ? ` ${deliveries("inbox-title", { title: row.title })}`
-          : "",
+        title: row.title ? ` "${row.title}"` : "",
         members: row.others.map((id) => who(id)).join(", "),
         who: who(row.last.sender, row.last.senderName),
         time: formatSimTime(row.last.timestamp),
         when: formatAgo(row.last.timestamp, params.simTime),
         count: String(row.unread),
-        awaiting: row.awaiting ? ` ${deliveries("inbox-awaiting")}` : "",
       };
       // The newest line shows as a preview whether read or not.
-      return deliveries(row.unread > 0 ? "inbox-unread" : "inbox-row", {
+      const shown = deliveries(row.unread > 0 ? "inbox-unread" : "inbox-row", {
         ...values,
         text: clip(row.last.text, DIALOGUE.inboxLineTokens),
       });
+      return row.awaiting ? `${shown} ${deliveries("inbox-awaiting")}` : shown;
     });
   const inbox: Message | undefined = rows.length
     ? {
         role: "user",
-        content: deliveries("inbox", { rows: rows.join("\n") }),
+        content: `${deliveries("inbox")}\n\n${rows.join("\n")}`,
         timestamp: params.simTime,
       }
     : undefined;
@@ -434,9 +467,7 @@ export async function prepareContext(params: {
   const noted =
     noteRows.length && templates.get("noted")
       ? [
-          deliveries("noted", {
-            notes: noteRows.map((row) => row.text).join("\n"),
-          }),
+          `${deliveries("noted")}\n\n${noteRows.map((row) => row.text).join("\n")}`,
         ]
       : [];
   const situation: Message = {
@@ -526,10 +557,18 @@ export async function prepareContext(params: {
   // after everything else they read.
   const anchorText =
     params.voice && templates.get("voice-anchor")
-      ? deliveries("voice-anchor", {
-          name: params.voice.name,
-          who: renderAuthoredPage(params.voice.who, nameOf),
-        })
+      ? [
+          deliveries("voice-anchor", {
+            name: params.voice.name,
+            who: renderAuthoredPage(params.voice.who, nameOf),
+          }),
+          params.voiceFor && templates.get("voice-message")
+            ? deliveries("voice-message", { who: params.voiceFor })
+            : "",
+          inLanguage("language-footer"),
+        ]
+          .filter(Boolean)
+          .join("\n\n")
       : "";
   const anchor: Message | undefined = anchorText
     ? { role: "user", content: anchorText, timestamp: params.simTime }
@@ -600,8 +639,6 @@ export async function prepareContext(params: {
   const mindTokens = mind ? estimateTokens(mind) : 0;
   const anchorTokens = anchor ? estimateTokens(anchor) : 0;
   const askedTokens = asked ? estimateTokens(asked) : 0;
-  const summaries = brainHistory(run.messages, run.prompt).summaries;
-
   // The conversation gets about as much room as who they are: the card's size,
   // the incoming stimulus counted in it. An oversized stimulus still arrives
   // whole; older lines go first.
@@ -621,19 +658,25 @@ export async function prepareContext(params: {
           ? Math.min(hostBudget, maximum)
           : hostBudget - Math.max(0, contextWindow - maximum),
     );
-    if (systemPromptTokens + memoryTokens > budget) {
-      throw new Error(
-        "Kazusa context budget cannot fit its system prompt additions.",
+    // "Context overflow" is what makes OpenClaw compact the run and retry it,
+    // which only the console's can (`register.ts`).
+    const tooFull = (what: string): Error =>
+      new Error(
+        `${params.runSince === undefined ? "" : "Context overflow: "}Kazusa context budget cannot fit ${what}.`,
       );
-    }
+    if (systemPromptTokens + memoryTokens > budget)
+      throw tooFull("its system prompt additions");
     // What comes to mind is part of the situation, as it was inside it.
     if (
       systemPromptTokens + memoryTokens + situationTokens + mindTokens >
       budget
-    ) {
-      throw new Error("Kazusa context budget cannot fit current activity.");
-    }
-    const { turn } = brainHistory(request.messages, request.prompt);
+    )
+      throw tooFull("current activity");
+    const { summaries, turn } = brainHistory(
+      request.messages,
+      request.prompt,
+      params.runSince,
+    );
     const turnTokens = [...summaries, ...turn].reduce(
       (sum, message) => sum + estimateTokens(message),
       0,
@@ -670,7 +713,7 @@ export async function prepareContext(params: {
     const tail: Message | undefined = tailText
       ? {
           role: "user",
-          content: deliveries("chat-tail", { records: tailText }),
+          content: `${deliveries("chat-tail")}\n\n${tailText}`,
           timestamp: params.simTime,
         }
       : undefined;
@@ -701,25 +744,36 @@ export async function prepareContext(params: {
     const activities: Message | undefined = records.text
       ? {
           role: "user",
-          content: `[${formatSimTime(stamp)}] ${deliveries("activities", { records: records.text })}`,
+          content: `[${formatSimTime(stamp)}] ${deliveries("activities")}\n\n${records.text}`,
           timestamp: stamp,
         }
       : undefined;
 
     // The host appends the pending turn after this history. Never replay
     // records as assistant/tool messages or persist these synthetic views.
+    // The console's are stamped no later than its run began: the host hands
+    // them back for the run's next model call, where a simulation clock ahead
+    // of the real one would make them look like the run's own work.
+    const { runSince } = params;
+    const made = (message: Message | undefined): Message[] => {
+      if (!message) return [];
+      if (runSince === undefined) return [message];
+      return [
+        { ...message, timestamp: Math.min(writtenAt(message), runSince) },
+      ];
+    };
     const messages = [
-      ...(memory ? [memory] : []),
-      ...(activities ? [activities] : []),
-      ...(shownInbox ? [shownInbox] : []),
-      ...(tail ? [tail] : []),
-      situation,
-      ...(mind ? [mind] : []),
+      ...made(memory),
+      ...made(activities),
+      ...made(shownInbox),
+      ...made(tail),
+      ...made(situation),
+      ...made(mind),
       ...summaries,
-      ...(shownAnchor ? [shownAnchor] : []),
-      ...(shownAsked ? [shownAsked] : []),
-      ...(shownQuiet ? [shownQuiet] : []),
-      ...(shownHabits ? [shownHabits] : []),
+      ...made(shownAnchor),
+      ...made(shownAsked),
+      ...made(shownQuiet),
+      ...made(shownHabits),
       ...turn,
     ];
     return {

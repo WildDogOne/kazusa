@@ -1,0 +1,148 @@
+{
+  "layers": {
+    "summary": "概要",
+    "opening": "導入",
+    "close": "詳細",
+    "self": "内面",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "{subject}のみ"
+  },
+  "history": "出来事",
+  "facts": {
+    "label": "{name}の基本情報",
+    "aliases": "別名",
+    "home": "拠点",
+    "inside": "所属エリア",
+    "plane": "階層",
+    "placesInside": "中の場所",
+    "placeCount": "{count, plural, other {#か所}}",
+    "routeCount": "{count, plural, other {#本}}",
+    "groups": "グループ",
+    "members": "メンバー",
+    "memberCount": "{count, plural, other {#人}}",
+    "knownBy": "知っている人",
+    "gettingAround": "移動ルート",
+    "everyone": "全員"
+  },
+  "kind": {
+    "places": "場所",
+    "people": "キャラクター",
+    "groups": "グループ",
+    "concepts": "概念",
+    "days": "日記"
+  },
+  "missingPage": "「{id}」というページはまだありません",
+  "onFoot": "徒歩{minutes}分",
+  "byMode": "{mode}で{minutes}分",
+  "shelves": {
+    "places": "場所",
+    "people": "キャラクター",
+    "groups": "グループ",
+    "concepts": "概念",
+    "days": "日記"
+  },
+  "alsoA": "{kinds}としても登録",
+  "alsoShelf": {
+    "places": "場所",
+    "people": "キャラクター",
+    "groups": "グループ",
+    "concepts": "概念",
+    "days": "日記"
+  },
+  "pagesLabel": "ページ",
+  "partsLabel": "{name}の項目",
+  "parts": {
+    "page": "ページ",
+    "people": "キャラクター",
+    "relationships": "人間関係",
+    "looks": "見た目",
+    "memory": "記憶",
+    "voice": "音声",
+    "backdrop": "背景"
+  },
+  "knowing": {
+    "heardOf": "名前だけ知っている",
+    "knows": "ある程度知っている",
+    "close": "よく知っている"
+  },
+  "membership": {
+    "heardOf": "関係者",
+    "knows": "メンバー",
+    "close": "中心メンバー"
+  },
+  "looks": {
+    "usualClothes": "普段着",
+    "resetLook": "いつもの見た目に戻す",
+    "tryItOn": "試着する",
+    "stickers": "スタンプ",
+    "wearingNow": "着用中"
+  },
+  "pictures": {
+    "profilePicture": "{name}のプロフィール画像",
+    "add": "画像を追加",
+    "rejectTitle": "この画像は追加できません",
+    "rejectDescription": "{maxMb} MB以下の{formats}形式を使用してください。",
+    "dropToReplace": "ドロップして差し替え",
+    "dropHere": "ここにドロップ",
+    "replace": "{what}を差し替え",
+    "remove": "{what}を削除",
+    "change": "{what}を変更"
+  },
+  "whoKnows": "{name}の知り合い",
+  "people": {
+    "byOnAbout": "{by}から見た{about}",
+    "guessesThinks": "{by}が想像する{about}の気持ち",
+    "openThreads": "今後やりたいこと・未解決",
+    "profileOf": "{name}のプロフィール",
+    "noPageOn": "{by}は{about}のページを持っていません。",
+    "reading": "読み込み中…",
+    "readNotesError": "{name}のメモを読み込めませんでした。"
+  },
+  "quote": "「{text}」",
+  "cast": {
+    "label": "キャラクター",
+    "back": "戻る",
+    "backTitle": "一覧に戻る",
+    "position": "{index} / {total}",
+    "previous": "前へ",
+    "previousName": "前へ：{name} (←)",
+    "next": "次へ",
+    "nextName": "次へ：{name} (→)"
+  },
+  "map": {
+    "canvasLabel": "ワールドマップ",
+    "roleDescription": "マップ",
+    "zoomMessage": "マップ倍率 {percent}%",
+    "controls": {
+      "toolbarLabel": "マップ",
+      "zoomIn": "拡大",
+      "zoomOut": "縮小",
+      "fitAll": "全体を表示",
+      "findMe": "現在地へ"
+    },
+    "planes": {
+      "label": "マップ階層",
+      "elsewhere": "その他"
+    },
+    "marker": {
+      "edit": "{name}を編集",
+      "youAreHere": "現在地",
+      "countHere": "{count}人",
+      "peopleTalking": "会話中",
+      "join": "{first}、{second}"
+    },
+    "youLabel": "あなた（{name}）",
+    "liveHere": "住民{count}人",
+    "livesAt": "住まい：{place}",
+    "openPlace": "{place}を開く",
+    "placePeek": {
+      "nobodyHere": "誰もいません",
+      "nobodyLivesHere": "誰も住んでいません",
+      "placesInside": "{count, plural, other {中に#か所}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "{count, plural, other {ほか#本の道}}",
+      "youAreHere": "現在地",
+      "clickToLookInside": "クリックして中を見る"
+    }
+  }
+}

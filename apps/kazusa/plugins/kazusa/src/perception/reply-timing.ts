@@ -123,7 +123,7 @@ class ReplyTimingCell {
       const value = overrides?.[key];
       if (typeof value === "number") next[key] = value;
     }
-    this.chosen = next as ReplyTimingChoice;
+    this.chosen = next;
   }
 
   current(): ReplyTimingChoice {

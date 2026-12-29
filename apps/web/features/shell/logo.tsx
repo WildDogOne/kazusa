@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { TextButton } from "@/ui/button";
 
 /** Mostly a mew; very rarely she's had enough. */
@@ -8,7 +9,7 @@ const HISS_CHANCE = 0.006;
 
 interface Word {
   readonly id: number;
-  readonly text: string;
+  readonly hiss: boolean;
   readonly driftX: number;
   readonly driftY: number;
 }
@@ -18,13 +19,14 @@ interface Word {
  * or so, "Hiss!". Each word drifts down and right from her as it fades.
  */
 export function Logo() {
+  const t = useTranslations("shell.logo");
   const [words, setWords] = useState<readonly Word[]>([]);
   const next = useRef(0);
   const poke = () => {
     const hiss = Math.random() < HISS_CHANCE;
     const word = {
       id: next.current++,
-      text: hiss ? "Hiss!" : "Nya~",
+      hiss,
       driftX: Math.round(18 + Math.random() * 18),
       driftY: Math.round(20 + Math.random() * 12),
     };
@@ -33,7 +35,7 @@ export function Logo() {
   return (
     <div className="relative flex shrink-0 items-center gap-2.5">
       <TextButton
-        aria-label="Kazusa"
+        aria-label={t("brand")}
         className="rounded-[0.625rem] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary active:scale-85"
         onClick={poke}
       >
@@ -47,7 +49,7 @@ export function Logo() {
         />
       </TextButton>
       <span className="text-lg font-extrabold tracking-[-0.01em] max-md:hidden">
-        Kazusa
+        {t("brand")}
       </span>
       {words.map((word) => (
         <span
@@ -56,7 +58,7 @@ export function Logo() {
           className="pointer-events-none absolute top-5 left-6 z-20"
         >
           <span
-            data-hiss={word.text === "Hiss!" || undefined}
+            data-hiss={word.hiss || undefined}
             style={
               {
                 "--ui-drift-x": `${word.driftX}px`,
@@ -68,7 +70,7 @@ export function Logo() {
               setWords((shown) => shown.filter((one) => one.id !== word.id))
             }
           >
-            {word.text}
+            {word.hiss ? t("hiss") : t("meow")}
           </span>
         </span>
       ))}

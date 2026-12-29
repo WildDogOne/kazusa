@@ -99,9 +99,7 @@ just settle in.
 
 You're not asleep yet; the day isn't quite gone over.
 
-{people}
-
-{day}
+## follow-up-end
 
 Do just that, then sleep. Say nothing to anyone, and do nothing else.
 

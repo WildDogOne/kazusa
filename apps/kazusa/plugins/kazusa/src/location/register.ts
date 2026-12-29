@@ -2,7 +2,7 @@ import { castOf } from "../console.ts";
 import { currentConfig } from "../current-config.ts";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { characterFile } from "../wiki-layout.ts";
+import { characterFile, withStart } from "../wiki-layout.ts";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
 import type { Clock } from "../clock/clock.ts";
@@ -189,6 +189,11 @@ export interface LocationService {
     at: number,
   ) => Promise<readonly string[]>;
   /**
+   * The people they know are here. Reads huddles without waiting behind
+   * Messaging's writes, for a read a turn waits on.
+   */
+  readonly company: (agentId: string, at: number) => Promise<readonly string[]>;
+  /**
    * Who they saw go from where they stand, a few minutes ago at most, and not
    * back: a line to one of them is too late to be heard.
    */
@@ -255,7 +260,10 @@ export function forgetDepartures(): void {
 
 /** The part of Messaging that Location reads and drives. */
 export interface Conversations {
-  huddlesAt(placeId: string): Promise<readonly Huddle[]>;
+  huddlesAt(
+    placeId: string,
+    options?: { readonly asTheyStand?: boolean },
+  ): Promise<readonly Huddle[]>;
   /** Huddles at `from` go on at `to`. */
   renamePlace(from: string, to: string): Promise<void>;
   leavePlace(
@@ -527,8 +535,11 @@ export function registerLocation(
   // Registered after Location; until attached there are no sightings or huddles.
   let perception: Pick<Perception, "receive"> | undefined;
   let conversations: Conversations | undefined;
-  const huddlesAt = async (placeId: string): Promise<readonly Huddle[]> =>
-    (await conversations?.huddlesAt(placeId)) ?? [];
+  const huddlesAt = async (
+    placeId: string,
+    options?: { readonly asTheyStand?: boolean },
+  ): Promise<readonly Huddle[]> =>
+    (await conversations?.huddlesAt(placeId, options)) ?? [];
   const label = async (id: string): Promise<string> =>
     personLabel(await displayName(id), id);
   const nameOfPlace = (id: string | undefined): string | undefined =>
@@ -548,6 +559,29 @@ export function registerLocation(
       }),
     );
     return here.filter((id): id is string => id !== undefined);
+  };
+
+  /** Where they stand, and who they know is there; nothing on a trip. */
+  const knownHere = async (
+    agentId: string,
+    at: number,
+    options?: { readonly asTheyStand?: boolean },
+  ): Promise<{ placeId: string; people: string[] } | undefined> => {
+    const current = await record(agentId);
+    const position = current && positionAt(current, at);
+    if (position?.kind !== "at") return undefined;
+    const here = await occupants(position.placeId, at);
+    const huddle = (await huddlesAt(position.placeId, options)).find(
+      ({ members }) => members.includes(agentId),
+    );
+    const known = new Set([
+      ...(current?.noticed ?? []),
+      ...(huddle?.members ?? []),
+    ]);
+    return {
+      placeId: position.placeId,
+      people: here.filter((id) => id !== agentId && known.has(id)),
+    };
   };
 
   /** Where someone is at `at`: their place, or the place they are passing. */
@@ -1174,7 +1208,8 @@ export function registerLocation(
   const workspaces = (): string[] =>
     castOf(getConfig())
       .map(workspaceOf)
-      .filter((dir): dir is string => dir !== undefined);
+      .filter((dir): dir is string => dir !== undefined)
+      .flatMap(withStart);
   const pages: PlaceEdits = {
     // A page left off the map (it doesn't parse) can be renamed and removed
     // too: that is often how it gets fixed.
@@ -1200,6 +1235,7 @@ export function registerLocation(
     remove: async (id, file, keepAs) => {
       const { changed } = removePlacePages({
         wikiDir: config.wikiDir,
+        workspaces: workspaces(),
         id,
         ...(file === undefined ? {} : { file }),
         ...(keepAs === undefined ? {} : { keepAs }),
@@ -1499,22 +1535,11 @@ export function registerLocation(
     },
     settle: arriveNow,
     presence: async (agentId, at) => {
-      const current = await record(agentId);
-      const position = current && positionAt(current, at);
-      if (position?.kind !== "at") return [];
-      const here = await occupants(position.placeId, at);
-      const huddle = (await huddlesAt(position.placeId)).find(({ members }) =>
-        members.includes(agentId),
-      );
-      const known = new Set([
-        ...(current?.noticed ?? []),
-        ...(huddle?.members ?? []),
-      ]);
-      return [
-        ...here.filter((id) => id !== agentId && known.has(id)),
-        position.placeId,
-      ];
+      const here = await knownHere(agentId, at);
+      return here ? [...here.people, here.placeId] : [];
     },
+    company: async (agentId, at) =>
+      (await knownHere(agentId, at, { asTheyStand: true }))?.people ?? [],
     justLeft: async (agentId, at) => {
       const current = await record(agentId);
       const position = current && positionAt(current, at);

@@ -3,6 +3,7 @@
 import { MessagesSquareIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useEffect, useRef } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useChatActions, useChats } from "@/hooks/use-chats";
@@ -28,6 +29,7 @@ import { conversationParsers } from "./open";
  * who arrives with nothing open gets the liveliest text, once.
  */
 export function ChatsStage() {
+  const t = useTranslations("chats.stage");
   const docked = useMediaQuery("(min-width: 1024px)");
   const { player, operator, watching, world } = useSources();
   const consoleMember = world?.console?.member;
@@ -38,7 +40,7 @@ export function ChatsStage() {
   }, [player.id]);
   const { canPlay, isLoading: accessLoading } = useAccess();
   const { chats, isLoading: chatsLoading, error: chatsError } = useChats();
-  const { byId } = useCharacters();
+  const { byId, isLoading: castLoading } = useCharacters();
   const { createChat } = useChatActions();
   const [params, setParams] = useQueryStates({
     ...conversationParsers,
@@ -51,6 +53,10 @@ export function ChatsStage() {
   const showing = useRef(chatId);
   useEffect(() => {
     showing.current = chatId;
+    // Leaving Chats is moving on too.
+    return () => {
+      showing.current = null;
+    };
   }, [chatId]);
   const dmTarget = params["chats.dm"];
   const talkTarget = params["chats.talk"];
@@ -108,8 +114,10 @@ export function ChatsStage() {
       handledDm.current = null;
       return;
     }
-    // With the chat list still loading, an existing DM looks like none: wait.
-    if (accessLoading || chatsLoading || handledDm.current === dmTarget) return;
+    // With the chats still loading, an existing DM looks like none, and with the
+    // cast still loading a new one has no name: wait.
+    if (accessLoading || chatsLoading || castLoading) return;
+    if (handledDm.current === dmTarget) return;
     handledDm.current = dmTarget;
     // You and them: the one you play, or you yourself while playing nobody (to
     // the console operator: your console). The console always is you.
@@ -141,7 +149,7 @@ export function ChatsStage() {
     const next = createChat(
       {
         type: "direct",
-        name: byId.get(target)?.name ?? (toConsole ? "Console" : target),
+        name: byId.get(target)?.name ?? (toConsole ? t("console") : target),
         members: [target],
       },
       self,
@@ -163,6 +171,8 @@ export function ChatsStage() {
     canPlay,
     accessLoading,
     chatsLoading,
+    castLoading,
+    t,
   ]);
 
   const everyone = useObservedChats();
@@ -227,17 +237,22 @@ export function ChatsStage() {
     // failed line kept for retry never goes out as the next character.
     const sentAs = player.id;
     const sentFrom = selected.id;
+    // Moved on (another chat, another draft): leave that be; the list picks
+    // the sent chat up on its own.
+    const movedOn = () =>
+      playing.current !== sentAs || showing.current !== sentFrom;
     return (
       <Conversation
         key={`${selected.id}:${selfOf(selected)}`}
         chat={selected}
         onSent={(chat) => {
-          // Moved on (another chat, another draft): leave that be; the list
-          // picks the sent chat up on its own.
-          if (playing.current !== sentAs || showing.current !== sentFrom)
-            return;
+          if (movedOn()) return;
           setDraftChat(chat);
           void setParams({ "chats.id": chat.id });
+        }}
+        onAsked={(id) => {
+          if (!movedOn())
+            void setParams({ "chats.dm": id }, { history: "replace" });
         }}
         onTalkInPerson={(id) =>
           void setParams({ view: "world", "world.with": id, "chats.id": null })
@@ -251,21 +266,19 @@ export function ChatsStage() {
   if (!docked)
     return (
       <Note inset="panel">
-        {chatsError || everyone.error
-          ? "Couldn't load conversations."
-          : "Loading…"}
+        {chatsError || everyone.error ? t("loadError") : t("loading")}
       </Note>
     );
 
   return (
     <section
-      aria-label="Chats"
+      aria-label={t("sectionLabel")}
       className="grid flex-1 place-content-center justify-items-center gap-3 p-8 text-center"
     >
       <span className="grid size-14 place-items-center rounded-[1.25rem] bg-ui-tint text-ui-primary motion-safe:animate-ui-bob [&_svg]:size-6">
         <MessagesSquareIcon aria-hidden />
       </span>
-      <h2 className="text-lg font-extrabold">Pick a conversation</h2>
+      <h2 className="text-lg font-extrabold">{t("pickConversation")}</h2>
     </section>
   );
 }

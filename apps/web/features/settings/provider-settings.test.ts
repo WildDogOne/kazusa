@@ -2,14 +2,17 @@
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import { CUSTOM_MODELS_MAX, type ProviderSummary } from "@kazusa/client";
 import { createElement } from "react";
+import { createTranslator } from "use-intl";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { andList } from "@/lib/format";
+import { render } from "@/lib/i18n/testing";
+import en from "@/messages/en.json";
 import { createAgent } from "@/ui/agent";
 import { hostOf, modelFacts } from "./custom-provider-dialog";
 import { ModelSettings } from "./model-settings";
@@ -161,6 +164,24 @@ async function openCustomForm() {
 }
 
 it("groups what each provider runs", () => {
+  const tUses = createTranslator({
+    locale: "en",
+    messages: en,
+    namespace: "settingsPages.providers.uses",
+  });
+  const list = (items: readonly string[]) => andList(items, "en");
+  const runsFormat = {
+    runs: (used: string) => tUses("runs", { uses: used }),
+    notUsedYet: tUses("notUsedYet"),
+    list,
+  };
+  const removalFormat = {
+    removalRuns: (used: string) => tUses("removalRuns", { uses: used }),
+    removalRunsOwn: (used: string) => tUses("removalRunsOwn", { uses: used }),
+    removalUnused: tUses("removalUnused"),
+    removalUnusedOwn: tUses("removalUnusedOwn"),
+    list,
+  };
   const uses = usesByProvider([
     ["characters", "custom-1/my-org/qwen"],
     ["console", undefined],
@@ -169,40 +190,73 @@ it("groups what each provider runs", () => {
   ]);
   expect(uses.get("custom-1")).toEqual(["characters", "memory search"]);
   expect(uses.get("openrp")).toEqual(["decisions"]);
-  expect(runsLine(uses.get("custom-1"))).toBe(
+  expect(runsLine(uses.get("custom-1"), runsFormat)).toBe(
     "Runs characters and memory search",
   );
-  expect(runsLine(undefined)).toBe("Not used yet");
-  expect(removalNote(uses.get("openrp"), false)).toBe(
+  expect(runsLine(undefined, runsFormat)).toBe("Not used yet");
+  expect(removalNote(uses.get("openrp"), false, removalFormat)).toBe(
     "It runs decisions, which will need another model. So will any character set to one of its models.",
   );
-  expect(removalNote(undefined, true)).toContain("model list are forgotten");
+  expect(removalNote(undefined, true, removalFormat)).toContain(
+    "model list are forgotten",
+  );
 });
 
 it("says what is wrong with a provider", () => {
+  const t = createTranslator({
+    locale: "en",
+    messages: en,
+    namespace: "settingsPages.providers.problem",
+  });
+  const problemMessages = {
+    authRejectedLabel: t("authRejectedLabel"),
+    authRejectedDetail: t("authRejectedDetail"),
+    unavailableLabel: t("unavailableLabel"),
+    unavailableDetail: t("unavailableDetail"),
+    unavailableDetailAt: (address: string) =>
+      t("unavailableDetailAt", { address }),
+    noModelsLabel: t("noModelsLabel"),
+    noModelsLocal: (label: string) => t("noModelsLocal", { label }),
+    noModelsLocalAt: (label: string, address: string) =>
+      t("noModelsLocalAt", { label, address }),
+    noModelsRemote: t("noModelsRemote"),
+  };
   const row = { provider: own, models: 1, status: undefined };
-  expect(providerProblem(row)).toBeUndefined();
-  expect(providerProblem({ ...row, status: "auth-rejected" })?.[0]).toBe(
-    "Key rejected",
+  expect(providerProblem(row, problemMessages)).toBeUndefined();
+  expect(
+    providerProblem({ ...row, status: "auth-rejected" }, problemMessages)?.[0],
+  ).toBe("Key rejected");
+  expect(
+    providerProblem({ ...row, status: "unavailable" }, problemMessages)?.[1],
+  ).toBe("It didn't answer at 192.168.1.20:8000/v1.");
+  expect(providerProblem({ ...row, models: 0 }, problemMessages)?.[0]).toBe(
+    "No models",
   );
-  expect(providerProblem({ ...row, status: "unavailable" })?.[1]).toBe(
-    "It didn't answer at 192.168.1.20:8000/v1.",
-  );
-  expect(providerProblem({ ...row, models: 0 })?.[0]).toBe("No models");
 });
 
 it("names a server by its host and sums a model up", () => {
+  const tDialog = createTranslator({
+    locale: "en",
+    messages: en,
+    namespace: "settingsPages.providers.customDialog",
+  });
   expect(hostOf("http://localhost:8000/v1")).toBe("localhost:8000");
   expect(hostOf("localhost:8000/v1")).toBe("localhost:8000");
   expect(hostOf(`https://${"a".repeat(80)}.example`)).toHaveLength(60);
   expect(
-    modelFacts({
-      id: "org/qwen",
-      name: "qwen",
-      use: "chat",
-      contextWindow: 40_960,
-      pictures: true,
-    }),
+    modelFacts(
+      {
+        id: "org/qwen",
+        name: "qwen",
+        use: "chat",
+        contextWindow: 40_960,
+        pictures: true,
+      },
+      {
+        seesPictures: tDialog("factsSeesPictures"),
+        reasons: tDialog("factsReasons"),
+      },
+    ),
   ).toBe("org/qwen · 41K · sees pictures");
 });
 

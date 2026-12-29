@@ -10,6 +10,7 @@ import {
   speakSchema,
   stickerBubbles,
   tidyBubbles,
+  spokenWords,
   written,
 } from "./conversations.ts";
 
@@ -100,6 +101,28 @@ describe("tidyBubbles", () => {
     expect(tidyBubbles(["Thanks!! [sticker=happy]"], false)).toEqual([
       "Thanks!!",
       "[sticker=happy]",
+    ]);
+  });
+
+  it("moves a lone voice onto the next line of a text, and starts one at a voice written inside it", () => {
+    expect(
+      tidyBubbles(["[voice=giggling]", "You had to be there."], false),
+    ).toEqual(["[voice=giggling] You had to be there."]);
+    expect(tidyBubbles(["wait [voice=singing] La la la~"], false)).toEqual([
+      "wait",
+      "[voice=singing] La la la~",
+    ]);
+    // Said face to face there is nothing to send.
+    expect(tidyBubbles(["[voice=giggling]", "Hi."], true)).toEqual(["Hi."]);
+    // With a face too: a text keeps the voice, a line said aloud the face.
+    const both = ["[voice=sleepy] [face=calm] Night.", "[face=shy] [voice] Hi"];
+    expect(tidyBubbles(both, false)).toEqual([
+      "[voice=sleepy] Night.",
+      "[voice] Hi",
+    ]);
+    expect(tidyBubbles(both, true)).toEqual([
+      "[face=calm] Night.",
+      "[face=shy] Hi",
     ]);
   });
 
@@ -235,6 +258,44 @@ describe("sendMessageSchema", () => {
   });
 });
 
+describe("spokenWords", () => {
+  it("leaves stage directions out of what a voice message says", () => {
+    expect(spokenWords("*fast footsteps on the floor* I'm at the door!!")).toBe(
+      "I'm at the door!!",
+    );
+    expect(spokenWords("I'm literally... *gasp*... sprinting")).toBe(
+      "I'm literally... sprinting",
+    );
+    expect(spokenWords("wait *pants* i'm here")).toBe("wait i'm here");
+    expect(spokenWords("Okay. *Waves* See you")).toBe("Okay. See you");
+    expect(spokenWords("*sighs*")).toBe("");
+    expect(spokenWords("so *hums* yeah *giggling* no")).toBe("so yeah no");
+    expect(spokenWords("wait *breathy voice* hi")).toBe("wait hi");
+    expect(spokenWords("*ため息* 会いたい")).toBe("会いたい");
+  });
+
+  it("leaves emoji out, and nothing else", () => {
+    expect(spokenWords("Go go Hanae-chan!! 🌸🚀")).toBe("Go go Hanae-chan!!");
+    expect(spokenWords("💖 so 👩🏽‍💻 busy ❤️, bye 🇯🇵 👍🏿!")).toBe("so busy, bye!");
+    expect(spokenWords("room 1️⃣ 🕵️‍♀️")).toBe("room 1");
+    const kept = "がんばって、先輩♪ 漢字も☆ カ\u3099 ♡ ★";
+    expect(spokenWords(kept)).toBe(kept);
+    expect(spokenWords("🌸🚀 ✨")).toBe("");
+    expect(spokenWords("*waves* 👋")).toBe("");
+    // A row too long to try in every way.
+    expect(spokenWords(`${"👍🏻".repeat(900)}hello 👍🏻!`)).toBe("hello!");
+  });
+
+  it("keeps a stressed word without its asterisks", () => {
+    expect(spokenWords("I *really* mean it")).toBe("I really mean it");
+    expect(spokenWords("**so** tired")).toBe("so tired");
+    expect(spokenWords("I am *human* too, and *humble*")).toBe(
+      "I am human too, and humble",
+    );
+    expect(spokenWords("*本当に* 会いたい")).toBe("本当に 会いたい");
+  });
+});
+
 describe("written", () => {
   it("takes a bubble wholly inside asterisks as an action, in person", () => {
     expect(written("*sets the bag down*")).toEqual({
@@ -304,5 +365,24 @@ describe("written", () => {
     });
     expect(sticker).toBe("[sticker=laughing]");
     expect(written(sticker)).toEqual({ sticker: "laughing" });
+  });
+
+  it("takes a texted line that opens with how it sounds as a voice message, and reads it back the same", () => {
+    const voice = {
+      text: "Good night, Sensei.",
+      type: "voice",
+      voice: { sound: "sleepy" },
+    } as const;
+    expect(written("[voice=sleepy] Good night, Sensei.", [], false)).toEqual(
+      voice,
+    );
+    expect(readAs(voice)).toBe("[voice=sleepy] Good night, Sensei.");
+    expect(heardAs(voice)).toBe(readAs(voice));
+    const plain = { text: "Hey.", type: "voice", voice: {} } as const;
+    expect(written(readAs(plain), [], false)).toEqual(plain);
+    // No longer than a voice takes as its mood.
+    expect(written(`[voice=${"so ".repeat(30)}] Hi`, [], false)).toMatchObject({
+      voice: { sound: expect.stringMatching(/^.{1,40}$/) },
+    });
   });
 });

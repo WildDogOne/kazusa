@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ChevronDownIcon, Volume2Icon } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Button, IconButton } from "@/ui/button";
 import { useHearLine } from "@/hooks/use-voice";
 import { useCharacters } from "@/hooks/use-characters";
@@ -72,6 +73,7 @@ export function DialogueBox({
   /** A view transition name for the panel, to morph into the reply box. */
   morph?: string;
 }) {
+  const t = useTranslations("world.scene");
   const line = useSceneLine(chatId);
   const behind = useSceneBehind(chatId);
   const nameOf = useSpeakerName();
@@ -133,14 +135,16 @@ export function DialogueBox({
                 applySceneEvent(chatId, { type: "jump", at: Date.now() })
               }
             >
-              <span className="tabular-nums">{behind}</span>
-              {" behind · Jump to live"}
+              {t.rich("behindJumpToLive", {
+                count: behind,
+                num: (chunks) => <span className="tabular-nums">{chunks}</span>,
+              })}
             </Button>
           ) : null}
           <div className="relative flex min-h-[max(3.5rem,min(5.5rem,20cqh))] flex-1 flex-col">
             {replay ? (
               <IconButton
-                label="Hear it again"
+                label={t("hearAgain")}
                 size="sm"
                 className="absolute inset-e-2 top-2 z-10"
                 pending={voices.hearing === replayKey}
@@ -159,7 +163,7 @@ export function DialogueBox({
               ref={text}
               role="log"
               aria-live="polite"
-              aria-label="What is being said"
+              aria-label={t("dialogueLogLabel")}
               className={cx(
                 "min-h-0 flex-1 overflow-y-auto px-5 pb-3",
                 plated ? "pt-5" : "pt-3.5",
@@ -171,11 +175,7 @@ export function DialogueBox({
                   // The height of the line to come, so the panel doesn't jump.
                   <p aria-hidden className="h-7" />
                 ) : (
-                  (idle ?? (
-                    <p className="text-sm text-ui-soft">
-                      Nobody has said anything yet.
-                    </p>
-                  ))
+                  (idle ?? <p className="text-sm text-ui-soft">{t("empty")}</p>)
                 )
               ) : (
                 <Line
@@ -205,6 +205,7 @@ function Line({
   name: string;
   className?: string;
 }) {
+  const t = useTranslations("world.scene");
   if (line.kind === "action") {
     const { subject, rest } = actionLine(name, line.text);
     return (
@@ -229,7 +230,7 @@ function Line({
         className,
       )}
     >
-      <span className="sr-only">{`${name}: `}</span>
+      <span className="sr-only">{t("speakerPrefix", { name })}</span>
       <Said line={line} />
     </p>
   );
@@ -257,15 +258,16 @@ function Said({ line }: { line: SceneLine }) {
  * line is coming; otherwise nothing. No animated dots.
  */
 function ReadingCorner({ status }: { status: ReadingStatus }) {
+  const t = useTranslations("world.scene.reading");
   const { byId } = useCharacters();
   const name = (id: string) => byId.get(id)?.name ?? id;
   const words =
     status.kind === "speaking"
-      ? `${name(status.id)} is speaking`
+      ? t("speaking", { name: name(status.id) })
       : status.kind === "thinking"
-        ? `${name(status.id)} is thinking`
+        ? t("thinking", { name: name(status.id) })
         : status.kind === "waiting"
-          ? "Waiting for someone to speak"
+          ? t("waiting")
           : undefined;
   return (
     <div
@@ -275,9 +277,7 @@ function ReadingCorner({ status }: { status: ReadingStatus }) {
       <span role="status">
         {words}
         {status.kind === "ready" ? (
-          <span className="sr-only">
-            A line is ready: click the scene or press Space.
-          </span>
+          <span className="sr-only">{t("ready")}</span>
         ) : null}
       </span>
       {status.kind === "ready" ? (

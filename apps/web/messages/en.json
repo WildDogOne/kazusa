@@ -1,0 +1,3671 @@
+{
+  "entry": {
+    "openAtLocalhost": "Open Kazusa at localhost.",
+    "authMisconfigured": "Kazusa authentication is not configured correctly."
+  },
+  "ui": {
+    "newerKazusa": {
+      "title": "Made with Kazusa {version}",
+      "body": "<link>Update Kazusa</link> first, or it may not work right."
+    },
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "closeNamed": "Close {name}",
+    "dismiss": "Dismiss",
+    "notifications": "Notifications",
+    "actions": "Actions",
+    "backTo": "Back to {label}",
+    "saveChanges": "Save changes",
+    "discard": "Discard",
+    "unsavedChanges": "Unsaved changes",
+    "jumpToLatest": "Jump to latest",
+    "searchByName": "Search by name",
+    "picked": "Picked",
+    "removeItem": "Remove {name}",
+    "nobodyByThatName": "Nobody by that name.",
+    "nothingByThatName": "Nothing by that name.",
+    "nothingByThatNameYet": "Nothing by that name yet.",
+    "typeToAddOne": "Type to add one.",
+    "newItem": "New “{query}”",
+    "clearField": "Clear {label}",
+    "messageActions": "Message actions",
+    "showAll": "Show all",
+    "showLess": "Show less",
+    "moreCount": "{count} more",
+    "looking": "Looking…",
+    "showField": "Show {label}",
+    "decreaseField": "Decrease {label}",
+    "increaseField": "Increase {label}"
+  },
+  "time": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "paused": "Paused",
+    "phases": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "night": "Night"
+    },
+    "duration": {
+      "minutes": "{minutes}m",
+      "hours": "{hours}h",
+      "hoursMinutes": "{hours}h {minutes}m",
+      "days": "{days}d",
+      "daysHours": "{days}d {hours}h"
+    },
+    "typing": {
+      "one": "{name} is typing",
+      "two": "{first} and {second} are typing",
+      "many": "{name} and {others, plural, one {# other} other {# others}} are typing"
+    },
+    "speaking": {
+      "one": "{name} is speaking",
+      "two": "{first} and {second} are speaking",
+      "many": "{name} and {others, plural, one {# other} other {# others}} are speaking"
+    },
+    "recording": {
+      "one": "{name} is recording a voice message",
+      "two": "{first} and {second} are recording voice messages",
+      "many": "{name} and {others, plural, one {# other} other {# others}} are recording voice messages"
+    }
+  },
+  "sections": {
+    "nav": "Sections",
+    "viewOf": "{section} view",
+    "listOf": "{section} list",
+    "world": {
+      "label": "World",
+      "list": "Who's where",
+      "stage": "Map"
+    },
+    "chats": {
+      "label": "Chats",
+      "list": "Conversations",
+      "stage": "Thread"
+    },
+    "timeline": {
+      "label": "Timeline",
+      "list": "Characters",
+      "stage": "Timeline"
+    },
+    "characters": {
+      "label": "Characters",
+      "list": "List",
+      "stage": "Characters"
+    },
+    "wiki": {
+      "label": "Wiki",
+      "list": "Index",
+      "stage": "Page"
+    },
+    "settings": {
+      "label": "Settings",
+      "list": "Settings",
+      "stage": "Settings"
+    }
+  },
+  "settings": {
+    "groups": {
+      "app": "App",
+      "world": "World",
+      "system": "System"
+    },
+    "tabs": {
+      "connection": {
+        "label": "Connection",
+        "description": "Server status and Gateway target"
+      },
+      "appearance": {
+        "label": "Appearance",
+        "description": "Language, light/dark and colors"
+      },
+      "general": {
+        "label": "General",
+        "description": "Name, console and new games"
+      },
+      "access": {
+        "label": "Access",
+        "description": "Who can open this world"
+      },
+      "publishing": {
+        "label": "Publishing",
+        "description": "Let others start their own copy"
+      },
+      "models": {
+        "label": "Models",
+        "description": "Chat, decision, and memory models"
+      },
+      "voice": {
+        "label": "Voice",
+        "description": "Voice model and spoken language"
+      },
+      "context": {
+        "label": "Context",
+        "description": "Memory window and prompt limits"
+      },
+      "simulation": {
+        "label": "Simulation",
+        "description": "How often characters think"
+      },
+      "states": {
+        "label": "States",
+        "description": "Variables on characters and world"
+      },
+      "chat-apps": {
+        "label": "Chat apps",
+        "description": "Discord bot and linked channels"
+      },
+      "usage": {
+        "label": "Usage",
+        "description": "System resources and LLM cost"
+      },
+      "updates": {
+        "label": "Updates",
+        "description": "Kazusa and world versions"
+      }
+    },
+    "invited": {
+      "chat-apps": "Your Discord account"
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "Language, color mode and palette for this browser.",
+    "language": {
+      "title": "Language",
+      "description": "Changes the app's own text, not what characters say."
+    },
+    "mode": {
+      "title": "Color mode",
+      "description": "Follow your device setting, or keep light or dark mode on.",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "palette": {
+      "title": "Color palette",
+      "description": "Structure uses the first tone; live presence and highlights use the second."
+    }
+  },
+  "palettes": {
+    "command": "{palette} palette",
+    "sky": {
+      "label": "Sky & Sakura",
+      "hint": "Sky blue and pink"
+    },
+    "crimson": {
+      "label": "Crimson & Gold",
+      "hint": "Deep red and gold"
+    },
+    "cyan": {
+      "label": "Cyan & Lime",
+      "hint": "Cyan and lime green"
+    },
+    "sand": {
+      "label": "Sand & Teal",
+      "hint": "Warm sand and teal"
+    }
+  },
+  "hooks": {
+    "stage": {
+      "bringOnstageError": "Couldn't bring them onstage",
+      "sendOffstageError": "Couldn't send them offstage"
+    },
+    "models": {
+      "switchError": "Couldn't switch models",
+      "reasoningError": "Couldn't change reasoning",
+      "refreshError": "Couldn't refresh models",
+      "decisionError": "Couldn't change the decision model",
+      "embeddingError": "Couldn't change the memory search model",
+      "pictureError": "Couldn't change the picture model",
+      "voiceError": "Couldn't change the voice model",
+      "voiceSettingsError": "Couldn't change how lines are spoken"
+    },
+    "voice": {
+      "noVoice": "This line has no voice to be heard in.",
+      "playError": "Couldn't play the line"
+    },
+    "location": {
+      "moveError": "Couldn't go there"
+    },
+    "context": {
+      "saveError": "Couldn't save that setting"
+    },
+    "simulation": {
+      "saveError": "Couldn't save that setting"
+    },
+    "sceneReplay": {
+      "replayError": "Couldn't replay the conversation"
+    },
+    "participants": {
+      "you": "You"
+    },
+    "composer": {
+      "placeholder": "Message",
+      "actPlaceholder": "Say something, or *do something*"
+    },
+    "stats": {
+      "conflictReload": "The states changed somewhere else, and could not be read again. Reload the page before saving.",
+      "conflictUpdated": "The states changed somewhere else. They are up to date now: check them and save again."
+    },
+    "saves": {
+      "listError": "Couldn't list the saves.",
+      "actionError": "That didn't work."
+    },
+    "worldUpdate": {
+      "fallbackAdmin": "your admin",
+      "checkError": "Couldn't check for a new version.",
+      "downloadError": "Couldn't start the download."
+    }
+  },
+  "shell": {
+    "connecting": "Connecting…",
+    "resizePane": "Resize {label}",
+    "details": {
+      "title": "Details",
+      "resize": "Resize details",
+      "empty": "Pick someone or somewhere to see them here.",
+      "tabs": {
+        "you": "You",
+        "character": "Character",
+        "place": "Place",
+        "chat": "Chat"
+      }
+    },
+    "logo": {
+      "brand": "Kazusa",
+      "meow": "Nya~",
+      "hiss": "Hiss!"
+    },
+    "topBar": {
+      "search": "Search anything"
+    },
+    "unread": {
+      "texts": "unread",
+      "talks": "unheard"
+    },
+    "social": {
+      "navLabel": "Community",
+      "cloud": "Kazusa Cloud",
+      "runYourOwn": "Run your own in {cloud}",
+      "runYourOwnNewTab": "Run your own in {cloud} (opens in a new tab)",
+      "opensInNewTab": "{name} (opens in a new tab)",
+      "links": {
+        "github": "GitHub",
+        "discord": "Discord",
+        "x": "X",
+        "qq": "QQ"
+      }
+    },
+    "visitorWelcome": {
+      "watchingWorld": "You're watching {world}",
+      "watchingLive": "You're watching a live world",
+      "defaultDescription": "The characters here get on with their lives on their own. You can watch everything they do, but nobody here can see you.",
+      "runOnCloud": "Run on {cloud}",
+      "explore": "Explore"
+    },
+    "worldUpdate": {
+      "yourWorld": "Your world",
+      "versionOut": "Version {version} of {name} is out",
+      "newVersionOut": "A new version of {name} is out",
+      "downloadSize": "{size} to download.",
+      "canBringInAfterDownload": "{admin} can bring it into your world once it's downloaded, keeping everything that happened in it.",
+      "viewUpdate": "View update",
+      "versionDownloaded": "Version {version} of {name} is downloaded",
+      "downloaded": "{name} is downloaded",
+      "canBringIn": "{admin} can bring it into your world, keeping everything that happened in it.",
+      "askAdmin": "Ask {admin}",
+      "unknownVersion": "Unknown"
+    },
+    "commandPalette": {
+      "title": "Search",
+      "label": "Search people, places, chats and actions",
+      "placeholder": "Search anything",
+      "empty": "Nothing by that name.",
+      "groups": {
+        "character": "Characters",
+        "chat": "Your chats",
+        "place": "Places",
+        "group": "Groups",
+        "command": "Go to",
+        "page": "Wiki",
+        "observed": "Other chats"
+      },
+      "suggestions": {
+        "chats": "Your chats",
+        "happeningNow": "Happening now",
+        "watching": "Watching",
+        "goTo": "Go to"
+      },
+      "actions": {
+        "message": "Message",
+        "showOnMap": "Show on map at {place}",
+        "theirChats": "Their chats",
+        "timeline": "Timeline",
+        "wikiPage": "Wiki page"
+      },
+      "details": {
+        "npc": "NPC",
+        "inactive": "Inactive",
+        "earlier": "Earlier",
+        "notSimulated": "Not simulated",
+        "place": "Place",
+        "clock": "Clock"
+      },
+      "commands": {
+        "playAs": "Play as…",
+        "runAtSpeed": "Run at {speed}× speed",
+        "skipHour": "Skip ahead an hour",
+        "skipSixHours": "Skip ahead six hours"
+      },
+      "keywords": {
+        "switchCharacter": "Switch character",
+        "observer": "Observer",
+        "time": "time",
+        "clock": "clock",
+        "theme": "theme",
+        "colour": "colour",
+        "color": "color"
+      }
+    },
+    "saves": {
+      "button": "Save or load",
+      "buttonBusy": "Saving or loading…",
+      "title": "Saves",
+      "titleSaving": "Saving",
+      "titleLoading": "Loading",
+      "description": "A save keeps the whole world as it is now: chats, characters and what they remember.",
+      "descriptionRunning": "Everyone pauses while this runs. It takes a moment.",
+      "failedTitle": "That didn't work",
+      "somethingWentWrong": "Something went wrong.",
+      "requiresApp": "Saving and loading need Kazusa's app or <code>npm run dev</code>.",
+      "namePlaceholder": "Name (optional)",
+      "nameLabel": "Save name",
+      "saveNow": "Save now",
+      "loadingSaves": "Loading saves",
+      "empty": "No saves yet.",
+      "autosave": "Autosave",
+      "defaultName": "Save",
+      "worldTime": "World time {time}",
+      "savedAt": "Saved {time}",
+      "factWorld": "World version {version}",
+      "factBranch": "Branch {branch}",
+      "factKazusa": "Kazusa {version}",
+      "cautionKazusa": "Made with Kazusa {version}, so it may not load correctly.",
+      "cautionWorld": "Takes the world back to version {version}.",
+      "deleting": "Deleting",
+      "delete": "Delete",
+      "load": "Load",
+      "confirmAction": "Confirm {action}",
+      "loadedWithProblem": "Loaded, with a problem",
+      "savedNamed": "Saved “{name}”",
+      "saved": "Saved",
+      "steps": {
+        "pausing": "Pausing",
+        "stopping": "Waiting for everyone to finish",
+        "saving": "Saving",
+        "resuming": "Resuming",
+        "loading": "Loading",
+        "resumingPaused": "Resuming, paused"
+      }
+    },
+    "more": {
+      "trigger": "Menu",
+      "triggerAttention": "Menu, something needs a look",
+      "title": "Menu",
+      "search": "Search",
+      "addToHomeScreen": "Add to home screen",
+      "yourDetails": "Your details",
+      "youWatching": "You're watching",
+      "youAre": "You are <highlight>{name}</highlight>",
+      "watchingSub": "Nobody here can see you.",
+      "atPlace": "at <placeLink>{place}</placeLink>",
+      "somewhere": "Somewhere in the world",
+      "switch": "Switch",
+      "iosInstall": {
+        "title": "Add Kazusa to your home screen",
+        "description": "It opens full screen, like an app, straight into your world.",
+        "gotIt": "Got it",
+        "step1": "Tap <share>Share</share> in Safari's toolbar.",
+        "shareIconLabel": "(the square with an arrow)",
+        "step2": "Choose Add to Home Screen, then Add."
+      }
+    },
+    "clock": {
+      "unavailable": "Clock unavailable",
+      "ownerOnly": "Only the world's owner can change the clock.",
+      "resume": "Resume time",
+      "pause": "Pause time",
+      "speedBadge": "{speed}× speed",
+      "triggerLabelPaused": "{date}, paused. Clock options",
+      "triggerLabelRunning": "{date}, {speed}× speed. Clock options",
+      "dateAndPhase": "{date} · {phase}",
+      "panelSubtitle": "{phase}. Everyone in the world lives by this clock.",
+      "speedHeading": "Speed",
+      "speedAriaLabel": "Simulation speed",
+      "speedLinePaused": "Time stands still. Nobody thinks or moves.",
+      "speedLineRealtime": "Real time: an hour here takes an hour.",
+      "speedLineMinutes": "An hour here takes {minutes, plural, one {# minute} other {# minutes}}.",
+      "speedLineSeconds": "An hour here takes {seconds, plural, one {# second} other {# seconds}}.",
+      "speedCautionHours": "Characters still think in real time, so half a minute of thinking costs them {hours, plural, one {an hour} other {# hours}} of their day. Replies and meetups land later than they meant.",
+      "speedCautionMinutes": "Characters still think in real time, so half a minute of thinking costs them {minutes, plural, one {# minute} other {# minutes}} of their day. Replies and meetups land later than they meant.",
+      "skipHeading": "Skip ahead",
+      "skipAriaLabel": "How far to skip",
+      "skipNext": "Next",
+      "presets": {
+        "10": "10 min",
+        "60": "1 h",
+        "360": "6 h",
+        "1440": "24 h"
+      },
+      "skipTo": "Skip to",
+      "dayToday": "today",
+      "dayTomorrow": "tomorrow",
+      "dayLater": "later",
+      "nextSummary": "When {name} finishes <task>{type}</task> and decides what's next.",
+      "nextSummaryWithMore": "When {name} finishes <task>{type}</task> and decides what's next. {more, plural, one {# more wakes} other {# more wake}} then too.",
+      "nobodyWakes": "Nobody's plans end before then.",
+      "someWake": "{count, plural, one {# person finishes what they're doing and decides what's next.} other {# people finish what they're doing and decide what's next.}}",
+      "skipDurationMinutes": "{minutes} min",
+      "skipDurationHours": "{hours, plural, one {# hour} other {# hours}}",
+      "skipDurationHoursMinutes": "{hours} h {minutes} min",
+      "skipButton": "Skip {duration}",
+      "skipButtonEmpty": "Skip",
+      "confirm": {
+        "title": "Skip {duration}?",
+        "description": "The world jumps straight to {date}, {time} ({phase}).",
+        "agentConfirm": "Moves the world's clock forward {duration}; it can't be undone",
+        "saveFirst": "Save first",
+        "whoWakesMore": "{names} and {count} more",
+        "nothingBetweenLead": "Nothing happens in between.",
+        "nothingBetweenBody": "No one talks, travels or texts in the skipped time, and nobody is told: they just find it's later.",
+        "littleTokensLead": "Little token use.",
+        "littleTokensBody": "Nobody's plans end by then, so nobody wakes early.",
+        "burstTokensLead": "A burst of token use.",
+        "burstTokensBody": "{count, plural, one {# person ({names}) finishes what they were doing and decides what's next at once: a model call each, then more as they answer each other.} other {# people ({names}) finish what they were doing and all decide what's next at once: a model call each, then more as they answer each other.}}",
+        "feelHoursLead": "They feel the hours.",
+        "feelHoursBody": "Their needs move as if they had lived them: hungrier, more tired, or missing people more.",
+        "noUndoLead": "No undo.",
+        "noUndoBody": "Save first if you might want to come back to now."
+      }
+    },
+    "status": {
+      "connection": {
+        "open": "Live",
+        "connecting": "Reconnecting…",
+        "error": "Offline"
+      },
+      "activity": {
+        "title": "Activities",
+        "triggerLabel": "Activities: {count}",
+        "empty": "Nobody is thinking, writing or waiting right now.",
+        "groupHeading": "{heading} · {count}",
+        "more": "and {count} more",
+        "waitingCount": "{count} waiting",
+        "waitingWithTask": "{count} waiting · {task}",
+        "groups": {
+          "thinking": {
+            "heading": "Thinking",
+            "about": "Deciding what to do or say."
+          },
+          "composing": {
+            "heading": "Writing",
+            "about": "Typing a message, or saying something aloud."
+          },
+          "waiting": {
+            "heading": "Waiting their turn",
+            "about": "Something to notice or answer, like a text or someone coming in. They take it in on their next turn."
+          }
+        }
+      },
+      "failures": {
+        "tryAgain": "They'll try again on their next turn.",
+        "openModels": "Open Models",
+        "details": "Details",
+        "clearAll": "Clear all",
+        "count": "{count} failed",
+        "title": "Latest failures",
+        "foldTitle": "Failures",
+        "more": "and {count} more",
+        "aiService": "The AI service",
+        "decision": "Decisions: {cause}",
+        "reasons": {
+          "billingDiamonds": {
+            "cause": "{provider} is out of Diamonds."
+          },
+          "billingCredit": {
+            "cause": "{provider} is out of credit."
+          },
+          "billing": {
+            "fix": "Add more, or pick another model."
+          },
+          "auth": {
+            "cause": "{provider} rejected its key.",
+            "fix": "Check the key."
+          },
+          "sessionExpired": {
+            "cause": "{provider} signed you out.",
+            "fix": "Sign in again where you first did, or pick another model."
+          },
+          "noKey": {
+            "cause": "No key is saved for {provider}.",
+            "fix": "Add one, or pick another model."
+          },
+          "modelNotFound": {
+            "cause": "{provider} didn't know the model it was asked for.",
+            "fix": "If it happens again, pick another."
+          },
+          "contextOverflow": {
+            "cause": "This turn had more to read than the model can take at once.",
+            "fix": "Pick a model that reads more."
+          },
+          "rateLimit": {
+            "cause": "{provider} is limiting how often it answers."
+          },
+          "overloaded": {
+            "cause": "{provider} is overloaded."
+          },
+          "serverError": {
+            "cause": "{provider} had an error on its side."
+          },
+          "timeout": {
+            "cause": "{provider} took too long or dropped the connection."
+          },
+          "toolLoop": {
+            "cause": "A tool kept failing, so the turn was stopped."
+          },
+          "format": {
+            "cause": "{provider} turned the request down as malformed.",
+            "fix": "If it happens again, pick another model."
+          },
+          "emptyResponse": {
+            "cause": "{provider} sent back an empty answer."
+          },
+          "tlsCertificate": {
+            "cause": "{provider} couldn't be reached securely."
+          },
+          "generic": {
+            "cause": "{provider} couldn't finish the turn."
+          },
+          "unreachable": {
+            "cause": "{provider} couldn't be reached.",
+            "fix": "Check that it's running."
+          },
+          "badAnswer": {
+            "cause": "{provider} sent back an answer that couldn't be used."
+          },
+          "decisionOverflow": {
+            "cause": "There was more to read than the model can take at once.",
+            "fix": "Raise its context length where it runs, or pick another model."
+          }
+        }
+      },
+      "hold": {
+        "creditTitle": "{provider} is out of credit",
+        "keyTitle": "{provider} rejected its key",
+        "whatToDo": {
+          "credit": "Time stopped so characters don't fail their turns. Add credit or raise the key's limit, then resume time.",
+          "key": "Time stopped so characters don't fail their turns. Check the key under Models, then resume time."
+        },
+        "openModels": "Open Models",
+        "badgeCredit": "Out of credit",
+        "badgeKey": "Key rejected"
+      },
+      "machine": {
+        "badge": {
+          "memory": "Low on memory",
+          "storage": "Low on storage",
+          "processor": "Low on processing power",
+          "several": "Low on resources"
+        },
+        "title": {
+          "memory": "Running low on memory",
+          "storage": "Running low on storage",
+          "processor": "Running low on processing power"
+        },
+        "description": {
+          "memory": "Your world has used about {used, number, ::.#} of {limit, number, ::.#} GB for the last half hour. If it runs out, part of it restarts.",
+          "storage": "{used, number, ::.#} of {limit, number, ::.#} GB used. Once it's full, your world can't save anything new.",
+          "processor": "Your world used nearly all of its processing power over the last half hour, so characters may take longer to act."
+        },
+        "help": {
+          "memory": "Make fewer characters active to free some up.",
+          "processor": "Make fewer characters active, or let fewer think at once."
+        }
+      },
+      "problems": {
+        "title": "Problems in the wiki",
+        "ariaLabel": "Problems in the wiki: {summary}",
+        "errors": "{count, plural, one {# error} other {# errors}}",
+        "warnings": "{count, plural, one {# warning} other {# warnings}}",
+        "both": "{errors}, {warnings}"
+      },
+      "update": {
+        "availableTitle": "Kazusa {version} is available",
+        "availableDescription": "Updating restarts Kazusa. Your world stays as it is.",
+        "viewUpdate": "View update",
+        "button": "Update to {version}"
+      },
+      "youAre": {
+        "observer": "an observer",
+        "switchVisitor": "What you can do here",
+        "switchWatching": "Play as someone",
+        "switchPlaying": "Play as someone else",
+        "withPlace": "You are <who>{name}</who> at <placeLink>{place}</placeLink>",
+        "withoutPlace": "You are <who>{name}</who>"
+      }
+    }
+  },
+  "entities": {
+    "chatFallback": "A chat",
+    "activities": {
+      "sleeping": "sleeping",
+      "traveling": "traveling",
+      "eating": "eating",
+      "studying": "studying",
+      "working": "working",
+      "socializing": "socializing",
+      "having_fun": "having fun",
+      "miscellaneous": "miscellaneous"
+    }
+  },
+  "places": {
+    "loading": "Loading places…",
+    "notFound": "No place called \"{id}\" on this map.",
+    "breadcrumbLabel": "Inside",
+    "actionsFor": "Actions for {name}",
+    "hereBadge": "You're here",
+    "goHere": "Go here",
+    "onTheMap": "On the map",
+    "moreFor": "More for {name}",
+    "more": "More",
+    "wikiPage": "Wiki page",
+    "nobodyHere": "Nobody is standing here.",
+    "arrivingIn": "in {duration}",
+    "sections": {
+      "gettingAround": "Getting around",
+      "hereNow": "Here now",
+      "inside": "Inside",
+      "onTheWay": "On the way here"
+    },
+    "ways": {
+      "none": "Not connected to anywhere.",
+      "onFoot": "{minutes} min on foot",
+      "byMode": "{minutes} min by {mode}",
+      "out": "out · {way}",
+      "in": "in · {way}"
+    }
+  },
+  "stats": {
+    "changeFailed": "Couldn't change {stat}",
+    "provenance": {
+      "character": "Set by the character at {time}",
+      "reviewed": "Set by their night's sleep at {time}",
+      "user": "Set by you at {time}",
+      "system": "Set by the system agent at {time}"
+    },
+    "world": {
+      "triggerLabel": "The world's states",
+      "title": "The world",
+      "description": "What is true for everyone right now. Characters read these each turn."
+    }
+  },
+  "chats": {
+    "sections": {
+      "inPerson": "In person",
+      "messages": "Messages",
+      "earlier": "Earlier in person"
+    },
+    "display": {
+      "justYou": "Just you",
+      "preview": {
+        "sticker": "Sticker",
+        "picture": "Picture",
+        "you": "You: {text}",
+        "sender": "{name}: {text}",
+        "voice": "Voice message"
+      },
+      "receipt": {
+        "sent": "Sent",
+        "notObservedYet": "Not observed yet",
+        "readAt": "Read {time}",
+        "observedByAt": "Observed by {names} {time}",
+        "readByEveryoneAt": "Read by everyone {time}",
+        "observedByEveryoneAt": "Observed by everyone {time}",
+        "readBySome": "Read by {names} · {read} of {total}",
+        "observedBySome": "Observed by {names} · {read} of {total}"
+      },
+      "talkingAt": "Talking at {place}",
+      "onTheWayTo": "On the way to {place}"
+    },
+    "stage": {
+      "console": "Console",
+      "loadError": "Couldn't load conversations.",
+      "loading": "Loading…",
+      "sectionLabel": "Chats",
+      "pickConversation": "Pick a conversation"
+    },
+    "list": {
+      "searchLabel": "Search chats",
+      "searchMemberPlaceholder": "Search {name}'s chats",
+      "console": "Console",
+      "newChat": "New chat",
+      "newChatDisabled": "Play as someone to start a chat",
+      "filterLabel": "Filter chats",
+      "memberFilter": "{name}'s chats",
+      "memberFilterClear": "Show all chats again",
+      "filters": {
+        "all": {
+          "label": "All",
+          "searchPlaceholder": "Search all chats"
+        },
+        "direct": {
+          "label": "DMs",
+          "searchPlaceholder": "Search DMs"
+        },
+        "group": {
+          "label": "Group Chats",
+          "searchPlaceholder": "Search group chats"
+        },
+        "favorites": {
+          "label": "Favorites",
+          "searchPlaceholder": "Search favorites"
+        }
+      },
+      "retry": "Retry",
+      "error": {
+        "partial": "Some chats couldn't be loaded.",
+        "unreachable": "Can't reach the Kazusa server, so your chats aren't loaded."
+      },
+      "empty": {
+        "noMatch": "No chats match “{query}”.",
+        "loading": "Loading chats…",
+        "memberEmpty": "They haven't texted anyone yet.",
+        "noDirect": "No direct messages yet.",
+        "noGroups": "No group chats yet.",
+        "noTexts": "No texts yet. They show up here as people start messaging.",
+        "favoritesTitle": "No chats with favorites",
+        "favoritesBody": "None of your favorites have texted anyone yet.",
+        "noFavoritesTitle": "No favorites yet",
+        "noFavoritesBody": "Favorite someone from the More menu on their panel to follow them here."
+      },
+      "loadingOlder": "Loading older chats…",
+      "showOlder": "Show older chats",
+      "noMessages": "No messages yet",
+      "adminBadge": "Admin",
+      "readingAlong": "Reading along",
+      "unread": "unread"
+    },
+    "header": {
+      "aboutCharacter": "About {name}",
+      "peopleIn": "People in {title}",
+      "details": "Details",
+      "typing": "typing",
+      "speaking": "speaking",
+      "inPersonWith": "In person · {names}",
+      "inPersonAlone": "In person · just you",
+      "wasInPersonWith": "Was in person · {names}",
+      "wasInPersonAlone": "Was in person · just you",
+      "justYou": "Just you",
+      "noOneHere": "No one here",
+      "directMessage": "Direct message",
+      "timeLeft": "· {duration} left",
+      "talkInPerson": "Talk in person",
+      "recording": "recording"
+    },
+    "conversation": {
+      "messagePlaceholder": "Message {name}",
+      "observingLabel": "{name}, observing",
+      "observingEnded": "Observing a conversation that has ended.",
+      "observingReadOnly": "Observing, read-only. Nobody here can tell.",
+      "observingCreateWorld": "Talk to them in a world of your own",
+      "pictureNotSent": "Picture not sent",
+      "messageNotDelivered": "Message not delivered"
+    },
+    "aiNotice": {
+      "written": "Messages are written by AI, not a human.",
+      "withPeople": "Characters are written by AI unless a person plays them."
+    },
+    "replyBox": {
+      "label": "Message",
+      "messagePlaceholder": "Message",
+      "actPlaceholder": "Say something, or *do something*",
+      "pictureCaptionPlaceholder": "Add a message",
+      "sendPicture": "Send picture",
+      "sendAction": "Send action",
+      "sendMessage": "Send message",
+      "attachPicture": "Attach a picture",
+      "picturePreviewAlt": "Picture to send",
+      "removePicture": "Remove picture",
+      "pictureRejectedTitle": "That picture can't be sent",
+      "pictureRejectedDescription": "Use a WebP, PNG, JPEG, GIF or AVIF of at most 10 MB."
+    },
+    "transcript": {
+      "logLabel": "Messages in {name}",
+      "aboutCharacter": "About {name}",
+      "pictureCaptionTitle": "What characters see",
+      "empty": {
+        "direct": {
+          "title": "Say hello to {name}",
+          "body": "Messages here are private between you and them."
+        },
+        "group": {
+          "title": "Welcome to {name}",
+          "body": "Everyone in this group sees your message and can reply."
+        },
+        "huddle": {
+          "title": "Nobody has spoken yet",
+          "body": "You're face to face: everyone here can hear you."
+        },
+        "observed": {
+          "title": "Nothing said yet",
+          "body": "Messages appear here as they're sent."
+        }
+      },
+      "actions": {
+        "copy": "Copy text",
+        "copied": "Copied",
+        "copyFailed": "Couldn't copy: the browser blocked the clipboard.",
+        "readAloud": "Read aloud",
+        "replay": "Replay from here",
+        "screenshot": "Screenshot"
+      },
+      "status": {
+        "sending": "Sending…",
+        "notDelivered": "Not delivered",
+        "retry": "Retry"
+      }
+    },
+    "notices": {
+      "failure": {
+        "couldNotRespondOne": "{name} couldn't respond",
+        "couldNotRespondMany": "{name} and {others, plural, one {# other} other {# others}} couldn't respond",
+        "consoleRetry": "Send another message to try again."
+      },
+      "alone": {
+        "label": "No one else here"
+      },
+      "emptyRoom": {
+        "label": "No one here",
+        "title": "The room is empty",
+        "body": "Everyone has left. Wait for someone to wander in."
+      }
+    },
+    "controls": {
+      "alone": {
+        "inPersonTitle": "Nobody else is around",
+        "groupTitle": "It's just you in here",
+        "inPersonCanAdd": "Call someone over to start talking.",
+        "groupCanAdd": "Messages wait until someone joins. Add characters to get it going.",
+        "cannotAdd": "No one else is here yet."
+      },
+      "rename": {
+        "button": "Rename group",
+        "inputLabel": "Group name",
+        "save": "Save name",
+        "failed": "Couldn't rename the group"
+      },
+      "candidates": {
+        "active": "Active",
+        "inactive": "Inactive",
+        "inactiveHint": "Inactive: won't reply right away",
+        "here": "Here",
+        "talkingWith": "Talking with {names}"
+      },
+      "addPeople": {
+        "callOverButton": "Call over",
+        "addButton": "Add characters",
+        "callOverTitle": "Call characters over",
+        "addTitle": "Add characters",
+        "emptyAtPlace": "Nobody else is at {place} to call over.",
+        "emptyHere": "Nobody else is here to call over.",
+        "emptyGroup": "Nobody left to add.",
+        "listLabel": "Characters",
+        "searchHere": "Find among {count} here",
+        "searchGroup": "Find among {count}",
+        "callOverNote": "They hear you call them over.",
+        "addNote": "They see messages from now on.",
+        "callOverAction": "waves {names} over",
+        "joinedToast": "You joined {names}'s conversation",
+        "calledOverToast": "Called {names} over",
+        "addedToast": "Added {names}",
+        "callOverFailed": "Couldn't call them over",
+        "addFailed": "Couldn't add them"
+      },
+      "removeMember": {
+        "button": "Remove {name}",
+        "title": "Remove {name}?",
+        "description": "Everyone in the chat sees it, and they stop getting its messages.",
+        "agentConfirm": "Removes {name} from the group",
+        "success": "Removed {name}",
+        "failed": "Couldn't remove {name}"
+      },
+      "leave": {
+        "inPersonTitle": "Leave the conversation?",
+        "groupTitle": "Leave {title}?",
+        "inPersonDescriptionAtPlace": "You stay at {place} and the others carry on without you. Say something to them to join again.",
+        "inPersonDescriptionHere": "You stay where you are and the others carry on without you. Say something to them to join again.",
+        "openGroupDescription": "Everyone in it sees that you left. It's open, so you can join again.",
+        "closedGroupDescription": "Everyone in it sees that you left. You can still read it, but you can't write in it unless someone adds you back.",
+        "agentConfirm": "Leaves {title}",
+        "inPersonSuccess": "You left the conversation",
+        "groupSuccess": "You left {title}",
+        "inPersonFailed": "Couldn't leave the conversation",
+        "groupFailed": "Couldn't leave the group"
+      },
+      "join": {
+        "button": "Join group",
+        "success": "You joined {title}",
+        "failed": "Couldn't join the group"
+      },
+      "openToJoin": {
+        "label": "Open to join",
+        "hint": "Characters and people can come in by themselves, as into a server channel.",
+        "failed": "Couldn't change who can join"
+      },
+      "discord": {
+        "label": "Discord channel",
+        "placeholder": "Paste a channel ID",
+        "link": "Link",
+        "unlink": "Unlink",
+        "linkedToast": "Linked to Discord",
+        "unlinkedToast": "Unlinked from Discord",
+        "failed": "Couldn't change the Discord link",
+        "linkedChannel": "Linked to <strong>#{channel}</strong>",
+        "linkedInServer": "Linked to <strong>#{channel}</strong> in {server}",
+        "hintDirect": "Its lines show there, and your linked account speaks there as whoever you play.",
+        "hintGroup": "Its lines show there, and people writing there join in as guests.",
+        "hintDisconnected": "Connect a Discord bot in Settings, Chat apps, first."
+      }
+    },
+    "detail": {
+      "type": {
+        "direct": "Direct message",
+        "group": "Group chat",
+        "huddle": "In person"
+      },
+      "meta": {
+        "startsOnSend": "starts when you send a message",
+        "ended": "ended",
+        "watching": "you're watching",
+        "justYou": "just you",
+        "youAndNames": "you and {names}",
+        "youAndOthers": "you and {count, plural, one {# other} other {# others}}"
+      },
+      "unavailable": "Reading this chat isn't available.",
+      "actionsLabel": "Actions for {title}",
+      "open": {
+        "joinTalk": "Join the talk",
+        "listenIn": "Listen in",
+        "openChat": "Open chat",
+        "readAlong": "Read along"
+      },
+      "more": "More",
+      "moreLabel": "More for {title}",
+      "leave": "Leave",
+      "characters": "Characters",
+      "empty": {
+        "title": "No one's here",
+        "body": "Everyone has left."
+      },
+      "guest": "Guest",
+      "sharing": {
+        "title": "Sharing",
+        "openToJoin": "Open to join",
+        "onDiscord": "On Discord",
+        "private": "Private"
+      },
+      "presence": {
+        "idle": "Awake",
+        "thinking": "Thinking",
+        "composing": "Typing",
+        "offstage": "Inactive"
+      }
+    },
+    "newChat": {
+      "title": "New chat",
+      "description": "Text a friend, or ask someone to be friends.",
+      "listLabel": "Characters",
+      "searchPlaceholder": "Find among {count}",
+      "groupNameLabel": "Group name",
+      "groupNamePlaceholder": "Name the group (optional)",
+      "hereWithYou": "Here with you",
+      "inactiveHint": "Inactive: won't reply right away",
+      "groupNeedsFriends": "Only your friends can join. Remove {names}.",
+      "groups": {
+        "hereWithYou": "Here with you",
+        "friends": "Friends",
+        "everyone": "Everyone",
+        "strangers": "Not friends",
+        "inactive": "Inactive"
+      }
+    },
+    "friends": {
+      "noneTitle": "You and {name} aren't friends",
+      "noneBody": "You can text once {name} accepts your request.",
+      "messageLabel": "A message with your request",
+      "messagePlaceholder": "Message (optional)",
+      "add": "Add friend",
+      "outgoingTitle": "Friend request sent",
+      "takeBack": "Cancel request",
+      "incomingTitle": "{name} wants to be friends",
+      "incomingBody": "Accept to text each other.",
+      "accept": "Accept",
+      "acceptName": "Accept {name}",
+      "decline": "Decline",
+      "declineName": "Decline {name}",
+      "failed": "Couldn't update your friends list",
+      "deleteTitle": "Delete {name} as a friend?",
+      "deleteBody": "You can't text each other until you're friends again. {name} isn't told.",
+      "deleteAgentConfirm": "Deletes {name} as a friend",
+      "deleted": "{name} is no longer your friend"
+    },
+    "brain": {
+      "showEarlierCalls": "Show {count, plural, one {# earlier model call} other {# earlier model calls}}",
+      "thinking": "Thinking",
+      "modelCall": "Model call",
+      "tokens": "{count} tokens",
+      "noUsage": "No usage reported",
+      "run": {
+        "waiting": "Waiting to start",
+        "working": "Getting ready",
+        "thinking": "Waiting for the model",
+        "model": "Waiting for {model}"
+      },
+      "elapsed": {
+        "seconds": "{seconds}s",
+        "minutes": "{minutes}m {seconds}s"
+      },
+      "closing": {
+        "typed": "Not run: tool call typed as text",
+        "note": "Note to self",
+        "silent": "Chose to do nothing",
+        "empty": "The model's reply was empty"
+      },
+      "thought": "Thought",
+      "usage": {
+        "input": "{count, number} in",
+        "output": "{count, number} out",
+        "cached": "{count, number} cached",
+        "cacheWrite": "{count, number} cache write",
+        "reasoning": "{count, number} reasoning"
+      },
+      "tool": {
+        "input": "Input",
+        "error": "Error",
+        "result": "Result",
+        "noResult": "No result recorded. The call may still have run."
+      }
+    },
+    "screenshot": {
+      "byAuthor": "by {author}",
+      "leftOut": "Left out",
+      "topHandleLabel": "Top of the screenshot. Arrow keys move it a message.",
+      "bottomHandleLabel": "Bottom of the screenshot. Arrow keys move it a message.",
+      "selectUpToHere": "Select up to here",
+      "toolbarLabel": "Screenshot",
+      "messageCount": "{count, plural, one {# message} other {# messages}}",
+      "hintPointer": "Click to add or remove",
+      "hintTouch": "Tap to add or remove",
+      "createImage": "Create image",
+      "title": "Screenshot",
+      "saveImage": "Save image",
+      "share": "Share",
+      "copyImage": "Copy image",
+      "previewAlt": "Screenshot of {count, plural, one {# message} other {# messages}}",
+      "makingImage": "Making the image",
+      "tooManyMessages": "That's too many messages for one image. Select fewer and try again.",
+      "failed": "The image couldn't be made.",
+      "copied": "Image copied",
+      "copyFailed": "Couldn't copy: the browser blocked the clipboard. Save it instead.",
+      "saved": "Image saved",
+      "shareFailed": "Couldn't share the image. Save it instead."
+    },
+    "voiceMessage": {
+      "play": "Play voice message",
+      "making": "Getting the voice…",
+      "stop": "Stop",
+      "showWords": "Show the words",
+      "position": "Position"
+    },
+    "gone": {
+      "title": "{name} was deleted"
+    }
+  },
+  "world": {
+    "stage": {
+      "label": "World",
+      "inPerson": "In person"
+    },
+    "noMap": {
+      "title": "No map yet",
+      "description": "Places added to this world appear here, with every active character where they are."
+    },
+    "whosWhere": {
+      "searchLabel": "Search people, places and talk",
+      "searchPlaceholder": "Search people and places",
+      "youAreHere": "You're here",
+      "loading": "Loading who's here…",
+      "error": "Couldn't load who's here.",
+      "groups": {
+        "traveling": "On the way",
+        "unplaced": "Somewhere"
+      },
+      "filter": {
+        "label": "Show",
+        "all": "All",
+        "talking": "Talking",
+        "favorites": "Favorites"
+      },
+      "empty": {
+        "noMatches": "Nothing matches “{query}”.",
+        "allQuietTitle": "All quiet",
+        "allQuietDescription": "Nobody is talking face to face right now. Talks show up here as people start one.",
+        "seeEveryone": "See everyone",
+        "noFavoritesAroundTitle": "No favorites around",
+        "noFavoritesAroundDescription": "Nobody you've favorited is active right now.",
+        "noFavoritesYetTitle": "No favorites yet",
+        "noFavoritesYetDescription": "Favorite someone from the More menu on their panel to follow them here.",
+        "nobodyActive": "Nobody is active yet."
+      }
+    },
+    "placePeople": {
+      "you": "You",
+      "quote": "“{text}”",
+      "said": "{name}: {text}",
+      "thinkingAloud": "{names}, thinking aloud",
+      "talking": "{names}, talking",
+      "joinTalk": "Join the talk",
+      "listenIn": "Listen in",
+      "watch": "Watch {name}"
+    },
+    "watch": {
+      "label": "{name}, watching",
+      "onTheWay": "On the way",
+      "somewhere": "Somewhere",
+      "doing": "<person>{name}</person> · {doing}",
+      "alone": "<person>{name}</person> is on their own.",
+      "thought": "“{thought}”",
+      "footer": "Watching: when {name} speaks or someone talks to them, it shows here."
+    },
+    "talk": {
+      "readingMode": "Reading mode",
+      "fullscreen": "Full screen",
+      "replay": "Replay",
+      "stopReplay": "Stop the replay",
+      "showAs": "Show as",
+      "modeScene": "Scene",
+      "modeTranscript": "Transcript",
+      "backToMap": "Back to the map",
+      "showFailed": "Show",
+      "replayingNote": "Replaying. Click for the next line.",
+      "observingLabel": "{name}, observing"
+    },
+    "scene": {
+      "inPerson": "In person",
+      "regionLabel": "Scene at {place}",
+      "behindJumpToLive": "<num>{count}</num> behind · Jump to live",
+      "hearAgain": "Hear it again",
+      "dialogueLogLabel": "What is being said",
+      "empty": "Nobody has said anything yet.",
+      "speakerPrefix": "{name}: ",
+      "transcriptTitle": "Transcript",
+      "controlsLabel": "Scene",
+      "transcript": "Transcript",
+      "readingHint": "Reading mode: the world waits while a line is unread. Click or press Space for the next.",
+      "exitFullscreen": "Exit full screen",
+      "figureAltMood": "{name}, {mood}",
+      "reading": {
+        "speaking": "{name} is speaking",
+        "thinking": "{name} is thinking",
+        "waiting": "Waiting for someone to speak",
+        "ready": "A line is ready: click the scene or press Space."
+      }
+    },
+    "map": {
+      "traveler": {
+        "label": "{name}, on the way"
+      },
+      "personPeek": {
+        "youName": "{name} (you)",
+        "timeLeft": "{duration} left",
+        "atPlace": "At {place}",
+        "onTheWayTo": "On the way to {place} · {duration}",
+        "presence": {
+          "thinking": "Thinking",
+          "composing": "Typing",
+          "offstage": "Inactive"
+        }
+      },
+      "editor": {
+        "editButton": "Edit map",
+        "editing": "Editing",
+        "toolbarLabel": "Edit",
+        "undo": "Undo",
+        "undoAction": "Undo {action}",
+        "redo": "Redo",
+        "redoAction": "Redo {action}",
+        "addPlace": "Add a place",
+        "autoArrange": "Arrange the whole map automatically",
+        "close": "Close",
+        "save": "Save",
+        "saving": "Saving",
+        "closeCard": "Close {label}",
+        "roadHandleTooltip": "Drag onto a place to build a road",
+        "addRoadFrom": "Add a road from {name}",
+        "dropInto": "Into {area}",
+        "roadTo": "Road to {place}",
+        "newPlaceName": "New place",
+        "minutesUnit": "min",
+        "minutes": "{minutes} min",
+        "saveSuccess": "Map saved",
+        "saveRelocated": "{count, plural, one {Someone moved out of deleted places.} other {# people moved out of deleted places.}}",
+        "saveSkipped": "Skipped edits to {places}, gone meanwhile.",
+        "saveDescriptionBoth": "{relocated} {skipped}",
+        "saveError": "Couldn't save the map",
+        "summary": {
+          "created": "{count, plural, one {# new} other {# new}}",
+          "removed": "{count, plural, one {# deleted} other {# deleted}}",
+          "renamed": "{count, plural, one {# renamed} other {# renamed}}",
+          "nested": "{count, plural, one {# nested} other {# nested}}",
+          "roads": "{count, plural, one {# road} other {# roads}}",
+          "moved": "{count, plural, one {# moved} other {# moved}}"
+        },
+        "place": {
+          "cardLabel": "Edit {name}",
+          "nameLabel": "Name",
+          "openWiki": "Open Wiki",
+          "rearrange": "Rearrange",
+          "delete": "Delete",
+          "inside": "Inside",
+          "insidePlaceholder": "Nothing",
+          "walkIn": "Walk in",
+          "roads": "Roads",
+          "editRoadTo": "Edit the road to {name}",
+          "removeRoadTo": "Remove the road to {name}",
+          "addRoadLabel": "Add a road to",
+          "addRoadPlaceholder": "Add a road"
+        },
+        "road": {
+          "cardLabel": "Road between {from} and {to}",
+          "delete": "Delete",
+          "usualWayBy": "Usual way, by",
+          "wayBy": "Way {index}, by",
+          "usualWayMinutes": "Usual way, minutes",
+          "wayMinutes": "Way {index}, minutes",
+          "removeWay": "Remove way {index}",
+          "anotherWay": "Another way",
+          "noteLabel": "Note",
+          "notePlaceholder": "Note"
+        },
+        "history": {
+          "move": "Move {name}",
+          "putIn": "Put {name} in {area}",
+          "moveToTop": "Move {name} to the top",
+          "rename": "Rename {name}",
+          "add": "Add {name}",
+          "remove": "Delete {name}",
+          "addRoad": "Add a road from {from} to {to}",
+          "removeRoad": "Remove the road from {from} to {to}",
+          "changeWalk": "Change the walk to {name}",
+          "arrangeInside": "Arrange inside {name}",
+          "arrangeMap": "Arrange the map",
+          "changeRoad": "Change a road",
+          "removeWay": "Remove a way",
+          "addWay": "Add a way",
+          "changeRoadNote": "Change a road's note"
+        },
+        "discardDialog": {
+          "title": "Discard changes?"
+        },
+        "deleteDialog": {
+          "titleOne": "Delete {place}?",
+          "titleMany": "Delete {count, plural, one {# place} other {# places}}?",
+          "movingToPlace": "{count, plural, one {# person in {place} moves to {destination}.} other {# people in {place} move to {destination}.}}",
+          "movingToNearest": "{count, plural, one {# person in {place} moves to the nearest place.} other {# people in {place} move to the nearest place.}}"
+        }
+      }
+    }
+  },
+  "timeline": {
+    "facets": {
+      "social": "Encounters",
+      "mind": "Sleep & dreams",
+      "chat": "Chats",
+      "task": "Activities",
+      "world": "Clock"
+    },
+    "kinds": {
+      "task_started": "Started",
+      "task_delayed": "Stayed longer",
+      "task_stopped": "Interrupted",
+      "message_sent": "Messages",
+      "chat_created": "New talk",
+      "chat_renamed": "Renamed",
+      "chat_members_changed": "Members changed",
+      "clock_changed": "Clock",
+      "attention_decided": "Ignored / deferred",
+      "location_noticed": "Noticed",
+      "memory_consolidated": "Sleep & dreams"
+    },
+    "presets": {
+      "highlights": "Highlights",
+      "activity": "Activity",
+      "everything": "Everything"
+    },
+    "search": {
+      "clock": "clock",
+      "speed": "speed"
+    },
+    "sidebar": {
+      "searchLabel": "Search cast and clubs",
+      "searchPlaceholder": "Search cast & clubs",
+      "followingEveryone": "Following everyone",
+      "followingMany": "{name} +{others}",
+      "showEveryone": "Show everyone",
+      "noMatches": "Nothing matches “{query}”.",
+      "everyone": "Everyone",
+      "everyoneSub": "The whole world at once",
+      "favorites": "Favorites",
+      "favoritesSub": "Characters you starred",
+      "clubsLabel": "Clubs and groups",
+      "stopFollowing": "Stop following {name}",
+      "alsoFollow": "Also follow {name}"
+    },
+    "stage": {
+      "label": "Timeline",
+      "title": "Timeline",
+      "live": "Live",
+      "searchEvents": "Search events",
+      "detailLevel": "Detail level",
+      "eventsLabel": "Events",
+      "worldEventsLabel": "World events",
+      "newEvents": "{count, plural, one {# new event} other {# new events}}",
+      "beginning": "Beginning of the world"
+    },
+    "filters": {
+      "eventTypes": "Event types",
+      "filterEventTypes": "Filter event types"
+    },
+    "actions": {
+      "tryAgain": "Try again",
+      "loadEarlier": "Load earlier events",
+      "searchEarlier": "Search earlier events",
+      "showEverything": "Show everything"
+    },
+    "errors": {
+      "loadTimeline": "Couldn't load the timeline: {message}",
+      "loadEarlier": "Couldn't load earlier events: {message}"
+    },
+    "empty": {
+      "noFavoritesTitle": "No favorites yet",
+      "noFavoritesBody": "Favorite someone from the More menu on their panel to follow them here.",
+      "noSearchMatchesTitle": "Nothing matches “{query}”",
+      "noSearchMatchesBody": "Search checks loaded events. Try another word or load earlier history.",
+      "noFilterMatchesTitle": "No events match these filters",
+      "noFilterMatchesBody": "Try widening the detail level or picking another person.",
+      "nothingRecordedTitle": "Nothing recorded yet",
+      "nothingRecordedBody": "Events appear here as characters act, travel, meet, and dream."
+    },
+    "chips": {
+      "newPage": "new",
+      "openTalk": "Open talk",
+      "listenIn": "Listen in",
+      "openChat": "Open chat",
+      "peekChat": "Peek chat"
+    },
+    "events": {
+      "clock": {
+        "advanced": "Clock advanced {duration}",
+        "paused": "Simulation paused",
+        "speedSet": "Speed set to {speed}"
+      },
+      "taskStarted": {
+        "toward": "toward {destination}",
+        "estimatedTimeLeft": "Estimated time left"
+      },
+      "taskDelayed": {
+        "title": "<actors></actors> <soft>stayed longer</soft>"
+      },
+      "taskStopped": {
+        "title": "<actors></actors> <soft>stopped</soft> <task></task>"
+      },
+      "messageSent": {
+        "inChat": "<actors></actors> <soft>in</soft> <chat></chat>",
+        "inUnknownChat": "<actors></actors> <soft>in</soft> a chat"
+      },
+      "chatCreated": {
+        "huddleWith": "<actors></actors> started talking with <others></others>",
+        "huddleAlone": "<actors></actors> started thinking aloud",
+        "group": "<actors></actors> started group <name>{title}</name>",
+        "chat": "<actors></actors> started chat <name>{title}</name>"
+      },
+      "chatRenamed": {
+        "withChat": "<actors></actors> <soft>renamed</soft> <chat></chat> <soft>to</soft> <name>{title}</name>",
+        "withoutChat": "<actors></actors> <soft>renamed</soft> a chat <soft>to</soft> <name>{title}</name>"
+      },
+      "chatMembersChanged": {
+        "added": "<actors></actors> <soft>added</soft> <added></added>",
+        "addedInChat": "<actors></actors> <soft>added</soft> <added></added> <soft>in</soft> <chat></chat>",
+        "removed": "<actors></actors> <soft>removed</soft> <removed></removed>",
+        "removedInChat": "<actors></actors> <soft>removed</soft> <removed></removed> <soft>in</soft> <chat></chat>",
+        "addedAndRemoved": "<actors></actors> <soft>added</soft> <added></added> <soft>removed</soft> <removed></removed>",
+        "addedAndRemovedInChat": "<actors></actors> <soft>added</soft> <added></added> <soft>removed</soft> <removed></removed> <soft>in</soft> <chat></chat>",
+        "updatedInChat": "<actors></actors> <soft>in</soft> <chat></chat>"
+      },
+      "attention": {
+        "messagesFromOne": "{count, plural, one {<sender></sender>'s message} other {<sender></sender>'s # messages}}",
+        "messagesFromTwo": "{count, plural, one {<first></first>'s and <second></second>'s message} other {<first></first>'s and <second></second>'s # messages}}",
+        "messagesMany": "{count, plural, one {a message} other {# messages}}",
+        "ignored": "ignored <what></what>",
+        "ignoredInGroup": "ignored <what></what> in <chat></chat>",
+        "deferred": "set <what></what> aside for later",
+        "deferredInGroup": "set <what></what> in <chat></chat> aside for later",
+        "deferredUntil": "set <what></what> aside until <task></task> ends ({time})",
+        "deferredInGroupUntil": "set <what></what> in <chat></chat> aside until <task></task> ends ({time})",
+        "stoppedFollowing": "stopped following <chat></chat>",
+        "andStoppedFollowing": "; stopped following <chat></chat>",
+        "whileActivity": "· while <task></task>",
+        "excerpt": "“{excerpt}”",
+        "excerptsSummary": "{count, plural, one {# excerpt} other {# excerpts}}"
+      },
+      "noticed": {
+        "arrive": "<actors></actors> walked in on <subjects></subjects> at <place></place>",
+        "comes": "<actors></actors> saw <subjects></subjects> at <place></place>",
+        "cross": "<actors></actors> crossed paths with <subjects></subjects> at <place></place>",
+        "meet": "<actors></actors> passed <subjects></subjects> at <place></place>",
+        "arriveBetween": "<actors></actors> walked in on <subjects></subjects> between <place></place> and <other></other>",
+        "comesBetween": "<actors></actors> saw <subjects></subjects> between <place></place> and <other></other>",
+        "crossBetween": "<actors></actors> crossed paths with <subjects></subjects> between <place></place> and <other></other>",
+        "meetBetween": "<actors></actors> passed <subjects></subjects> between <place></place> and <other></other>",
+        "encounterRollSummary": "Encounter roll",
+        "encounterRollDetail": "{word} · {percent}% chance (roll {roll})"
+      },
+      "memory": {
+        "dreamedOvernight": "<actors></actors> dreamed overnight",
+        "sleptOnTheDay": "<actors></actors> slept on the day",
+        "memoriesUpdated": "Memories updated"
+      }
+    },
+    "heard": {
+      "othersTalked": "Others talked",
+      "othersTalkedInChats": "Others talked in {count, plural, one {# chat} other {# chats}}",
+      "showMessages": "{count, plural, one {Show # message} other {Show # messages}}"
+    },
+    "burst": {
+      "speakerInChat": "<speaker></speaker> <soft>in</soft> <chat></chat>",
+      "showConversation": "Show conversation",
+      "oneSpentTime": "<actor></actor> spent time {activity}",
+      "severalPeople": "Several people {activity}",
+      "showActivityNotes": "Show {activity} notes"
+    },
+    "recent": {
+      "attention": {
+        "ignored": "{count, plural, one {Ignored a message} other {Ignored # messages}}",
+        "deferred": "{count, plural, one {Deferred a message} other {Deferred # messages}}",
+        "stoppedFollowing": "Stopped following a conversation",
+        "changed": "Attention changed",
+        "quote": "{sender}: “{excerpt}”",
+        "until": "Until {time} · {description}",
+        "stoppedFollowingDetail": "Stopped following the conversation."
+      },
+      "noticed": {
+        "someone": "someone",
+        "arrive": "Walked in on {people}",
+        "comes": "Saw {people}",
+        "cross": "Crossed paths with {people}",
+        "meet": "Passed {people}",
+        "between": "Between {place} and {between}",
+        "at": "At {place}"
+      }
+    }
+  },
+  "characters": {
+    "favorites": {
+      "empty": "Favorite someone from the More menu on their panel to follow them here."
+    },
+    "presence": {
+      "idle": "Awake",
+      "thinking": "Thinking",
+      "composing": "Typing",
+      "offstage": "Inactive"
+    },
+    "grouping": {
+      "noGroup": "No group"
+    },
+    "stop": {
+      "notStopped": "No brain run was stopped for {name}.",
+      "requested": "Stop requested for {name}.",
+      "error": "Couldn't stop {name}"
+    },
+    "avatar": {
+      "labelWithPresence": "{name}, {presence}"
+    },
+    "brain": {
+      "title": "{name}'s brain",
+      "subtitle": "Turns from the current session, in real time.",
+      "failed": "Failed",
+      "ended": "Ended, nothing recorded",
+      "modelCalls": "{count, plural, one {# model call} other {# model calls}}",
+      "tokens": "{count} tokens",
+      "models": "{count, plural, one {# model} other {# models}}",
+      "loading": "Loading…",
+      "readError": "Couldn't read this brain: {message}",
+      "empty": "No turns yet in this session.",
+      "showOlderTurns": "Show older turns"
+    },
+    "actions": {
+      "barLabel": "Actions for {name}",
+      "message": "Message",
+      "talkInPerson": "Talk in person",
+      "goToPlace": "Go to {place}",
+      "goThere": "Go there",
+      "watch": "Watch",
+      "watchName": "Watch {name}",
+      "watchingName": "Watching {name}",
+      "stop": "Stop",
+      "brain": "Brain",
+      "memory": "Memory",
+      "more": "More",
+      "moreFor": "More for {name}",
+      "favorite": "Favorite",
+      "unfavorite": "Unfavorite",
+      "profile": "Profile",
+      "wikiPage": "Wiki page",
+      "theirChats": "Their chats",
+      "timeline": "Timeline",
+      "deleteFriend": "Delete friend",
+      "endPlay": "Stop {name} playing",
+      "endPlayError": "Couldn't stop them playing",
+      "makeActive": "Make active",
+      "makeInactive": "Make inactive",
+      "latestTurnFailed": "Latest turn failed"
+    },
+    "statusLine": {
+      "notSimulated": "Not simulated",
+      "npc": "NPC",
+      "playedBy": "Played by {name}"
+    },
+    "chooser": {
+      "nobodyKeyword": "nobody",
+      "you": "You",
+      "searchPlaceholder": "Search {count, plural, one {# character} other {# characters}}"
+    },
+    "detail": {
+      "notFound": "They aren't in this world.",
+      "folds": {
+        "states": "States",
+        "friends": "Friends",
+        "recent": "Recent",
+        "model": "Model",
+        "context": "Context"
+      }
+    },
+    "friends": {
+      "loading": "Loading friends…",
+      "loadError": "Couldn't load friends",
+      "incoming": "Friend requests",
+      "outgoing": "Requests sent",
+      "empty": "No friends yet.",
+      "showAll": "Show all {count}",
+      "showFewer": "Show fewer",
+      "summaryWithRequests": "{count} · {requests, plural, one {# request} other {# requests}}"
+    },
+    "stage": {
+      "loading": "Finding them…",
+      "notFound": "No one called “{id}” was found."
+    },
+    "clubGroup": {
+      "showPeopleIn": "Show people in {group}"
+    },
+    "desires": {
+      "title": "How they feel",
+      "paused": "Paused",
+      "pausedHint": "Desires stop changing while a character is inactive.",
+      "fewer": "Fewer",
+      "allCount": "All {count}",
+      "risingTo": "Rising to {state} by {time}",
+      "fallingTo": "Falling to {state} by {time}",
+      "turnsIn": "Turns {state} in {duration}",
+      "holdingWhileInactive": "Holding while inactive",
+      "movingTo": "{state}, moving to {target}",
+      "tileLabel": "{name}: {reading}",
+      "names": {
+        "energy": "Energy",
+        "satiety": "Satiety",
+        "social": "Social",
+        "stimulation": "Stimulation",
+        "composure": "Composure",
+        "purpose": "Purpose",
+        "expression": "Expression"
+      },
+      "levels": {
+        "depleted": "depleted",
+        "low": "low",
+        "fine": "fine",
+        "full": "full"
+      }
+    },
+    "gallery": {
+      "title": "Characters",
+      "activeCount": "{active} of {total} active",
+      "searchLabel": "Find a character or group",
+      "searchPlaceholder": "Name or group",
+      "showLabel": "Show",
+      "show": {
+        "all": "Everyone",
+        "onstage": "Active",
+        "offstage": "Inactive",
+        "favorites": "Favorites"
+      },
+      "arrangeLabel": "Arrange",
+      "arrange": {
+        "group": "Groups",
+        "name": "A–Z"
+      },
+      "more": "More",
+      "newCharacter": "New character",
+      "whosActive": "Who's active…",
+      "playAs": "Play as character…",
+      "empty": {
+        "noMatch": "Nobody matches “{query}”.",
+        "noFavoritesTitle": "No favorites yet",
+        "nobodyInactiveTitle": "Nobody inactive",
+        "nobodyInactive": "Everyone is active, thinking and acting.",
+        "nobodyActiveTitle": "Nobody active",
+        "nobodyActiveManage": "Activate people from Who's active in the ⋯ menu.",
+        "nobodyActive": "Nobody is being simulated right now.",
+        "noCharactersTitle": "No characters yet",
+        "noCharactersManage": "New character in the ⋯ menu adds someone.",
+        "noCharacters": "This world has nobody in it yet."
+      },
+      "writingWikiPage": "Writing {name}'s page in the Wiki",
+      "writingWikiPageDescription": "People who aren't simulated live in the Wiki, not in Characters.",
+      "activeInGroup": "Active in {group}",
+      "makeAllActive": "Make all active",
+      "makeAllInactive": "Make all inactive",
+      "favoriteBadge": "Favorite"
+    },
+    "looksEditor": {
+      "usualClothes": "Usual clothes",
+      "outfitDescriptionLabel": "What the {outfit} outfit is",
+      "whatIsWorn": "What is worn",
+      "outfitDescriptionRequired": "Say what the outfit is, or remove it.",
+      "removeOutfit": "Remove outfit",
+      "removeOutfitTitle": "Remove the {outfit} outfit?",
+      "removeOutfitDescription": "It has no pictures.",
+      "portraitWhat": "{name}'s {picture} look",
+      "addLook": "Add a look",
+      "stickers": "Stickers",
+      "stickerWhat": "{name}'s {picture} sticker",
+      "stickerShowsLabel": "What the {sticker} sticker shows",
+      "stickerShowsPlaceholder": "{mood}, and what shows",
+      "addSticker": "Add a sticker",
+      "newOutfit": "New outfit",
+      "newOutfitPlaceholder": "swimsuit",
+      "whatIsWornPlaceholder": "A navy one-piece and a white sun hat",
+      "addOutfit": "Add outfit",
+      "outfitTakesPicture": "The {picture} picture would move into this outfit. Use another name.",
+      "addStickerTitle": "A sticker for {name}",
+      "addLookTitle": "A look for {name}",
+      "addedPicture": "Added {picture}",
+      "editingBarLabel": "Editing",
+      "autosaveNote": "Every change is saved as you make it.",
+      "closeEditor": "Close editor"
+    },
+    "looks": {
+      "loading": "Fetching {name}'s pictures…",
+      "readError": "Couldn't read their pictures.",
+      "empty": "{name} has no portraits or stickers yet."
+    },
+    "memoryEditor": {
+      "saved": "Saved what they keep in mind",
+      "saveError": "Couldn't save",
+      "fieldLabel": "What they keep in mind",
+      "editingBarLabel": "Editing",
+      "conflict": "Rewritten by their sleep meanwhile.",
+      "unsavedChanges": "Unsaved changes",
+      "noChanges": "No changes yet",
+      "loadNewVersion": "Load the new version",
+      "discardChanges": "Discard changes",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "memory": {
+      "counts": {
+        "characters": "{count, plural, one {# character} other {# characters}}",
+        "concepts": "{count, plural, one {# concept} other {# concepts}}",
+        "days": "{count, plural, one {# day in a diary} other {# days in a diary}}"
+      },
+      "keptInMindLabel": "Kept in mind",
+      "keptInMindTitle": "What {name} keeps in mind",
+      "keptInMindDescription": "Their notes on their life and plans, rewritten by each night’s sleep.",
+      "reading": "Reading…",
+      "readError": "Couldn't read their memory.",
+      "empty": "Nothing yet: {name} hasn't slept on anything.",
+      "wikiLabel": "{name}'s wiki",
+      "wikiTitle": "{name}'s own wiki",
+      "wikiDescriptionWithCounts": "Longer memories of {summary}.",
+      "wikiDescriptionEmpty": "Longer memories of people, places and concepts, once they have some.",
+      "openWiki": "Open {name}'s wiki"
+    },
+    "newDialog": {
+      "title": "New character",
+      "nameLabel": "Name",
+      "idLabel": "Id",
+      "idDescription": "Links and files use it, so it can't change later.",
+      "customizeId": "Customize",
+      "useNameId": "Use the name's",
+      "simulatedLabel": "Simulated",
+      "simulatedHint": "They think, talk and live on their own. They start inactive, costing nothing until made active.",
+      "wikiOnlyHint": "Only a page in the World Wiki: others can know of them, but they never act.",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "createdTitle": "{name} joined the cast, inactive",
+      "createdDescription": "Make them active when they're ready to start thinking.",
+      "createCharacterError": "Couldn't add the character",
+      "createPageError": "Couldn't make the page",
+      "idProblem": {
+        "empty": "Enter an id.",
+        "taken": "Another page already uses this id.",
+        "tooLong": "Keep it to {max} characters.",
+        "invalid": "Use lowercase a–z, digits, - or _, starting with a letter or digit."
+      }
+    },
+    "people": {
+      "readingNotes": "Reading {name}'s notes on people…",
+      "readWikiError": "Couldn't read {name}'s wiki.",
+      "empty": "{name} hasn't written about anyone yet.",
+      "notSimulated": "Not simulated",
+      "noTakeYet": "{name} keeps a page on them, with no line about them yet.",
+      "noMoreWritten": "{by} has no more written on {about}.",
+      "notSimulatedNoView": "{name} isn't simulated, so has no view of their own."
+    },
+    "playAs": {
+      "title": "Play as character",
+      "description": "Be someone in the world, or watch it.",
+      "cancel": "Cancel",
+      "justWatch": "Just watch",
+      "confirm": "Confirm",
+      "chooserLabel": "Who to play",
+      "chooserGroup": "Play",
+      "playedBy": "Played by {name}",
+      "playedBySomeoneElse": "Played by someone else",
+      "switchError": "Couldn't switch",
+      "observer": {
+        "group": "Watch",
+        "label": "Observer",
+        "sub": "Watch without playing anyone",
+        "summary": "See everything, everywhere, and talk to nobody but the world's console.",
+        "summaryInvited": "See everything, everywhere, and talk to nobody."
+      },
+      "outcome": {
+        "systemAgent": "{name} is the console operator. Pick someone else for that in Settings first.",
+        "reserved": "{name} runs the owner's console, so nobody can play them.",
+        "playedElsewhere": "Someone else is already playing as {name}.",
+        "alreadyPlaying": "You're already playing as {name}.",
+        "alreadyWatching": "You're watching now.",
+        "takeOver": "You take over {name}: they say and do only what you choose, and become active if they were inactive.",
+        "takeOverFrom": "You take over {next}: they say and do only what you choose, and become active if they were inactive. {current} goes back to thinking for themselves, after looking back on what you did as them.",
+        "stopPlaying": "You stop playing and watch.",
+        "stopPlayingFrom": "You stop playing and watch. {current} goes back to thinking for themselves, after looking back on what you did as them."
+      }
+    },
+    "recent": {
+      "loading": "Loading…",
+      "empty": "Nothing recorded yet.",
+      "openInTimeline": "Open in Timeline",
+      "latestAt": "{title} at {time}"
+    },
+    "rightNow": {
+      "title": "Right now",
+      "inactiveWaiting": "Inactive. {count} waiting for when they're back.",
+      "inactive": "Inactive: not simulated until they're back.",
+      "notSimulated": "Not simulated: no activity or position.",
+      "noStatus": "No status reported yet.",
+      "notPlaced": "Not placed anywhere yet.",
+      "arrivesAt": "arrives {time}",
+      "toPlace": "<to>To</to><place>{name}</place>",
+      "durationHere": "{duration} here",
+      "with": "With",
+      "timeLeft": "{duration} left",
+      "due": "Due",
+      "taskProgress": "Task progress, {span}"
+    },
+    "settingsFolds": {
+      "model": {
+        "chatModel": "Chat model",
+        "useWorldDefault": "Use world default",
+        "chatModelFor": "Chat model for {name}",
+        "loadError": "Couldn't load their model. Reset to the world default to recover.",
+        "chosenFor": "Chosen for {name}.",
+        "ownDefault": "Its own default.",
+        "followsWorldDefault": "Follows the world default.",
+        "reasoning": "Reasoning",
+        "reasoningFor": "Reasoning for {name}",
+        "followsModelDefault": "Follows the model's own default.",
+        "worldDefaults": "World defaults",
+        "worldSuffix": "{name} (world)"
+      },
+      "context": {
+        "dialogTitle": "Memory and context for {name}",
+        "dialogDescription": "Each setting follows the world until you change it here. <link>How context works</link>",
+        "cancel": "Cancel",
+        "confirm": "Confirm",
+        "loadError": "Couldn't load their settings: {message}",
+        "loading": "Loading their settings…",
+        "followsWorld": "Follows the world's settings.",
+        "customize": "Customize",
+        "summaryWorld": "Follows the world",
+        "summaryOwn": "{count, plural, one {# of their own} other {# of their own}}"
+      }
+    },
+    "stageDialog": {
+      "title": "Who's active",
+      "description": "Active characters think, act and spend tokens. Inactive characters are frozen until made active again.",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "searchLabel": "Search the cast",
+      "searchPlaceholder": "Search {count, plural, one {# character} other {# characters}}",
+      "all": "All",
+      "none": "None",
+      "noMatch": "Nobody by that name.",
+      "played": "Played",
+      "stepsOn": "Steps on",
+      "stepsOff": "Steps off",
+      "groupCount": "{active} of {total}",
+      "tickWhoActive": "Tick who should be active.",
+      "summaryBoth": "{active} active, {inactive} inactive. {note}",
+      "summaryActive": "{active} active. {note}",
+      "summaryInactive": "{inactive} inactive.",
+      "makeActiveTitle": "Make {name} active?",
+      "makeActiveDescription": "{name} starts thinking and acting again. {note}",
+      "makeInactiveTitle": "Make {name} inactive?",
+      "makeInactiveDescription": "{name} stops thinking and acting. Anything sent to them waits for when they become active again.",
+      "onNote": {
+        "onePaused": "They start thinking once the clock runs.",
+        "onePausedWaiting": "They start thinking once the clock runs, reading {waiting, plural, one {# waiting message} other {# waiting messages}} first.",
+        "oneNow": "They start thinking right away.",
+        "oneNowWaiting": "They start thinking right away, reading {waiting, plural, one {# waiting message} other {# waiting messages}} first.",
+        "manyPaused": "They all start thinking once the clock runs.",
+        "manyPausedWaiting": "They all start thinking once the clock runs, reading {waiting, plural, one {# waiting message} other {# waiting messages}} first.",
+        "manyNow": "They all start thinking right away.",
+        "manyNowWaiting": "They all start thinking right away, reading {waiting, plural, one {# waiting message} other {# waiting messages}} first."
+      }
+    },
+    "states": {
+      "loading": "Loading…",
+      "defineStates": "Define states",
+      "empty": "This world defines no states for characters.",
+      "toward": "Toward",
+      "meterNote": "This moves the meter, not how they treat {name}. That comes from their page on {name} in the Wiki.",
+      "nobodyYet": "Nobody yet.",
+      "someoneElse": "Someone else",
+      "someoneElseCount": "Someone else ({count})"
+    },
+    "voice": {
+      "microphoneError": "Couldn't use the microphone",
+      "voiceLabel": "Voice",
+      "searchOrPasteId": "Search or paste an ID",
+      "searchVoices": "Search voices",
+      "emptyLibrary": "Not here. Paste an ID from the Voice Library.",
+      "emptyVoices": "No voice by that name.",
+      "useId": "Use ID {id}",
+      "inUse": "In use",
+      "removeVoice": "Remove {title}",
+      "hearError": "Couldn't hear {name}",
+      "assignError": "Couldn't give {name} that voice",
+      "readError": "Couldn't read their voice.",
+      "loading": "Listening for {name}'s voice…",
+      "noModel": "No voice model can be heard right now. Settings → Voice says why.",
+      "saveStyleError": "Couldn't save the speaking style",
+      "removeError": "Couldn't remove the voice",
+      "voicesListLabel": "{name}'s voices",
+      "designedVoice": "Designed voice",
+      "designed": "Designed",
+      "recording": "Recording",
+      "seconds": "{seconds} s",
+      "noVoiceYet": "No voice yet.",
+      "libraryHint": "Find more in the <link>Voice Library</link> and paste its ID here.",
+      "notRecordingTitle": "That isn't a recording",
+      "notRecordingDescription": "Use a WAVE, MP3, M4A or WebM file.",
+      "stopRecording": "Stop ({seconds} s)",
+      "record": "Record",
+      "recordAgain": "Record again",
+      "upload": "Upload",
+      "recordingLengthHint": "10 to 30 s of them alone",
+      "describeLabel": "Describe the voice",
+      "describePlaceholder": "a calm, low-voiced girl",
+      "makeVoice": "Make voice",
+      "cancel": "Cancel",
+      "designVoice": "Design a voice",
+      "modelOffersNoVoices": "{model} offers no voices. Pick another model in Settings.",
+      "speakingStyleLabel": "Speaking style",
+      "speakingStylePlaceholder": "cheerful, energetic",
+      "speakingStylePresetHint": "Optional. Said before each line, with the face's mood.",
+      "speakingStyleDesignedHint": "Not used with a designed voice, which already sounds like {name}: lines get only the face's mood. Used with a picked voice.",
+      "speakingStyleRecordingHint": "Not used with a recording, which already sounds like {name}: lines get only the face's mood. Used with a picked voice.",
+      "testVoiceLabel": "Test voice",
+      "testVoicePlaceholder": "Type a line to hear",
+      "testVoiceDescription": "In scenes, each line's mood is one from the Looks tab.",
+      "plainMood": "plain",
+      "defaultMoods": {
+        "happy": "happy",
+        "sad": "sad",
+        "angry": "angry",
+        "shy": "shy",
+        "surprised": "surprised"
+      },
+      "removePickTitle": "Remove {name}'s {provider} voice?",
+      "deleteRecordingTitle": "Delete {name}'s recording?",
+      "removePickDescription": "Their {provider} models go silent unless they clone.",
+      "deleteRecordingDescription": "Every model that clones uses it.",
+      "removePickConfirm": "Removes {name}'s {provider} voice",
+      "deleteRecordingConfirm": "Deletes {name}'s recording"
+    },
+    "idPast": {
+      "named": "{name} had this id before",
+      "unnamed": "Others already know someone by this id",
+      "body": "What others remember, and old chats, will be about the new character. Confirm to use it anyway, or change the id."
+    },
+    "stickerDialog": {
+      "usualDescription": "Sent in any outfit without stickers of its own.",
+      "outfitDescription": "In the {outfit} outfit, only its own stickers are sent.",
+      "picture": "Picture",
+      "crop": "Crop",
+      "zoom": "Zoom",
+      "upload": "Upload",
+      "uploaded": "Uploaded",
+      "ownPicture": "Current",
+      "moving": "Animations are kept whole.",
+      "cropOthers": "{count, plural, =2 {Same crop for both} other {Same crop for all #}}",
+      "unreadable": "Couldn't open that picture."
+    }
+  },
+  "wiki": {
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "confirm": "Confirm",
+      "edit": "Edit",
+      "create": "Create",
+      "duplicate": "Duplicate",
+      "everyone": "Everyone",
+      "worldWiki": "World Wiki",
+      "ownerWiki": "{owner}'s wiki",
+      "theirWiki": "Their wiki",
+      "errorLevel": "Error",
+      "warningLevel": "Warning"
+    },
+    "page": {
+      "loadError": "Couldn't read this page."
+    },
+    "layers": {
+      "readers": {
+        "none": "No readers",
+        "count": "{count, plural, one {# reader} other {# readers}}"
+      }
+    },
+    "pageKind": {
+      "place": "Place",
+      "group": "Group",
+      "concept": "Concept",
+      "person": "Character"
+    },
+    "levels": {
+      "depth": {
+        "none": "Never heard of",
+        "heardOf": "Heard of",
+        "familiar": "Knows",
+        "intimate": "Knows well"
+      }
+    },
+    "idProblem": {
+      "empty": "Enter an id.",
+      "taken": "Another page already uses this id.",
+      "tooLong": "Keep it to {max} characters.",
+      "invalid": "Use lowercase a–z, digits, - or _, starting with a letter or digit."
+    },
+    "route": {
+      "minuteUnit": "min"
+    },
+    "article": {
+      "veil": {
+        "showAnyway": "Show anyway",
+        "onlySubject": "Only {subject} knows this",
+        "neverHeardPerson": "{reader} has never heard of {subject}",
+        "neverHeardThing": "{reader} has never heard of it",
+        "notClosePerson": "{reader} doesn't know {subject} this well",
+        "notCloseThing": "{reader} doesn't know it this well",
+        "onlyHeardPerson": "{reader} has only heard of {subject}",
+        "onlyHeardThing": "{reader} has only heard of it"
+      }
+    },
+    "backdrop": {
+      "loadError": "Couldn't read the backdrops.",
+      "slotWhat": "the {picture} backdrop",
+      "addSlot": "Add {label}",
+      "emptySlot": "No {label}",
+      "alsoBehind": "Also behind <places></places>",
+      "usualState": "Usual",
+      "otherPictures": "Other pictures",
+      "sameAsArea": "Same as {area}",
+      "noAreaSet": "None",
+      "savedToast": "Saved the backdrop",
+      "saveErrorToast": "Couldn't save the backdrop",
+      "setSelectLabel": "Backdrop set",
+      "newSetButton": "New set",
+      "setFromArea": "{set} · from <area></area>",
+      "empty": "No backdrop.",
+      "newSetDialog": {
+        "title": "New backdrop set",
+        "description": "One picture per time of day. Places can share a set.",
+        "nameLabel": "Name",
+        "namePlaceholder": "Rooftop garden",
+        "nameTaken": "There is a set called {name} already.",
+        "savedAs": "Saved as {name}",
+        "submit": "Make set"
+      }
+    },
+    "leaveGuard": {
+      "title": "Discard your changes?",
+      "description": "They won't be saved."
+    },
+    "linkField": {
+      "empty": "No page by that name."
+    },
+    "newPage": {
+      "title": "New page",
+      "inOwnerWiki": "In {owner}'s wiki.",
+      "inTheirWiki": "In their wiki.",
+      "kindLabel": "What it is",
+      "nameLabel": "Name",
+      "insideLabel": "Inside",
+      "insidePlaceholder": "Nowhere",
+      "idLabel": "Id",
+      "idDescription": "Links use it. It can't change later.",
+      "customizeId": "Customize",
+      "useAutoId": "Use the name's",
+      "simulatedLabel": "Simulated",
+      "simulatedOnHint": "Lives and acts on their own.",
+      "simulatedOffHint": "Only a page.",
+      "characterCreated": "{name} joined the world, inactive",
+      "createError": "Couldn't make it"
+    },
+    "dialogs": {
+      "delete": {
+        "title": "Delete {name}?",
+        "placeDescription": "Places inside move up to its area. This can't be undone.",
+        "characterDescription": "Their page, memories and pictures are deleted for good. Their chats stay.",
+        "description": "This can't be undone.",
+        "agentConfirm": "Deletes {name} for good",
+        "success": "Deleted {name}",
+        "error": "Couldn't delete {name}",
+        "relocated": "{id} is now at {to}",
+        "updatedPages": "Updated {count, plural, one {# other page} other {# other pages}}",
+        "knownBy": "{names} {count, plural, one {knows} other {know}} them",
+        "others": "{count, plural, one {# other} other {# others}}",
+        "stillRemembered": "They'll still remember {name}, but can't reach them.",
+        "orInactive": "They'll still remember {name}, but can't reach them. Making {name} inactive pauses them and keeps everything.",
+        "makeInactive": "Make inactive",
+        "madeInactive": "{name} is now inactive"
+      },
+      "duplicate": {
+        "title": "Duplicate {name}",
+        "defaultName": "{name} (copy)",
+        "success": "Made {name}",
+        "error": "Couldn't duplicate it"
+      }
+    },
+    "editor": {
+      "discardSwitchDescription": "Your changes won't carry over.",
+      "discardCloseDescription": "Your changes won't be saved.",
+      "savingRegion": "Saving",
+      "editWithLabel": "Edit with",
+      "modeForm": "Form",
+      "modeMarkdown": "Markdown",
+      "conflictStatus": "Changed since you opened it",
+      "unsavedChanges": "Unsaved changes",
+      "noChangesYet": "No changes yet",
+      "loadNewVersion": "Load the new version",
+      "nameLabel": "Name",
+      "pageIdTitle": "Page id (linked to filename; can't change)",
+      "aliasesLabel": "Also called",
+      "aliasesPlaceholder": "Also called…",
+      "chipPlaceLabel": "A place",
+      "chipPlaceTitle": "On the map: somewhere to be",
+      "chipGroupLabel": "A group",
+      "chipGroupTitle": "Something people are in",
+      "unplaceWarning": "Saving takes it off the map: places in it move to its area, and anyone there goes too.",
+      "relationToOwnerLabel": "Who {subject} is to {owner}",
+      "relationToThemLabel": "Who {subject} is to them",
+      "relationPlaceholder": "little sister, rival, mentor",
+      "homeLabel": "Home",
+      "homePlaceholder": "No home",
+      "whoKnowsThemTitle": "Who knows them",
+      "whoKnowsItTitle": "Who knows it",
+      "subjectIsIn": "{subject} is in",
+      "memberInvolvementLabel": "How involved {subject} is in {group}",
+      "addGroupTheyAreIn": "Add a group they're in",
+      "alsoKnownBy": "Also known by",
+      "howWellKnowsLabel": "How well {who} knows {subject}",
+      "addWhoKnowsLabel": "Add who knows it",
+      "addWhoKnowsPlaceholderMore": "Add group or someone",
+      "addWhoKnowsPlaceholderEmpty": "Everyone, a group, or someone",
+      "inGroup": "In {subject}",
+      "groupMemberInvolvementLabel": "How involved {name} is",
+      "addMemberLabel": "Add a member",
+      "addMemberPlaceholder": "Add someone",
+      "legacyAudienceTitle": "Who knows it is set in Markdown",
+      "legacyAudienceBody": "This world is in an older format.",
+      "ownerSectionTitle": "What {owner} makes of it",
+      "theirSectionTitle": "What they make of it",
+      "pageSectionTitle": "The page",
+      "personalSummaryLabel": "In a line",
+      "summaryFromOpening": "From the opening: {sentence}",
+      "summaryPlaceholder": "One line",
+      "personalOpeningLabel": "Their impression",
+      "personalOpeningPlaceholder": "What they think of it, plainly.",
+      "worldOpeningPlaceholder": "Who or what {subject} is, plainly.",
+      "personalCloseLabel": "The rest",
+      "closePlaceholder": "## Habits\n\nWhat only those close would know.",
+      "onlyPlaceholder": "How they think and speak, what they want, what they hide.",
+      "unreadFieldsTitle": "Unread fields",
+      "moveUnreadFieldsLabel": "Move into the text on save",
+      "savedToast": "Saved {name}",
+      "saveErrorToast": "Couldn't save the page",
+      "removeItem": "Take out {name}",
+      "newGroupOption": "New group “{query}”"
+    },
+    "facts": {
+      "timelineAction": "Timeline",
+      "theirWikiAction": "Their wiki",
+      "onTheMapAction": "On the map"
+    },
+    "header": {
+      "problemsLabel": "Problems on this page",
+      "allProblems": "All"
+    },
+    "menu": {
+      "copiedToast": "Copied as Markdown",
+      "copyErrorToast": "Couldn't copy the page",
+      "moreFor": "More for {name}",
+      "more": "More",
+      "details": "Details",
+      "favorite": "Favorite",
+      "unfavorite": "Unfavorite",
+      "newPlaceInside": "New place inside",
+      "copyAsMarkdown": "Copy as Markdown",
+      "deletePage": "Delete page"
+    },
+    "pictures": {
+      "removeTitle": "Remove {what}?",
+      "removeDescription": "The picture is deleted. This can't be undone.",
+      "addDialog": {
+        "outfitDescription": "In the {outfit} outfit.",
+        "usualDescription": "In their usual clothes.",
+        "moodLabel": "Mood",
+        "moodPlaceholder": "happy",
+        "nameTaken": "{name} is there already: replace it from its own tile.",
+        "otherOutfit": "Names that start with {outfit} belong to that outfit.",
+        "savedAs": "Saved as {name}",
+        "chooseOrDrop": "Choose or drop a picture"
+      }
+    },
+    "placeEditor": {
+      "sectionTitle": "Where it is",
+      "insideLabel": "Inside",
+      "insidePlaceholder": "Nowhere",
+      "onFootFromThereLabel": "On foot from there",
+      "insideList": "Inside it: <places></places>",
+      "insideListMore": "Inside it: <places></places> and {count} more",
+      "routesLabel": "Routes",
+      "remoteRoute": "<place></place> · {ways} · set on its page",
+      "addRoute": "Add a route",
+      "routeToLabel": "Route to",
+      "routeToPlaceholder": "To where",
+      "removeRouteLabel": "Take out this route",
+      "wayByLabel": "By",
+      "wayByPlaceholder": "walk",
+      "minutesByLabel": "Minutes by {mode}",
+      "minutesByDefaultLabel": "Minutes by this way",
+      "removeWayLabel": "Take out {mode}",
+      "removeWayDefaultLabel": "Take out this way",
+      "anotherWay": "Another way",
+      "routeNoteLabel": "Note on this route",
+      "routeNotePlaceholder": "Note, like “only by day”"
+    },
+    "reach": {
+      "namesPair": "<initial></initial> and <last></last>",
+      "namesAndOthers": "<names></names> <others>and {count, plural, one {# other} other {# others}}</others>",
+      "summaryKnowingAndHeardPerson": "{knowing, plural, one {# knows} other {# know}} them · {heard} heard of them",
+      "summaryKnowingAndHeardThing": "{knowing, plural, one {# knows} other {# know}} it · {heard} heard of it",
+      "summaryKnowingPerson": "{knowing, plural, one {# knows} other {# know}} them",
+      "summaryKnowingThing": "{knowing, plural, one {# knows} other {# know}} it",
+      "summaryHeardPerson": "{heard, plural, one {# has} other {# have}} heard of them",
+      "summaryHeardThing": "{heard, plural, one {# has} other {# have}} heard of it",
+      "summaryNonePerson": "Nobody knows them",
+      "summaryNoneThing": "Nobody knows it",
+      "popoverTitle": "Who reads what"
+    },
+    "sourceEditor": {
+      "worldSavingNote": "Dated events go under ## History.",
+      "ownerSavingNote": "{owner} may rewrite this in their sleep.",
+      "theirSavingNote": "They may rewrite this in their sleep.",
+      "savedRenamedToast": "Saved, and renamed to {id}",
+      "saveAnyway": "Save mine anyway",
+      "conflictBody": "Load the new version to start again from it, or save yours over it.",
+      "newPageBadge": "New page",
+      "markdownLabel": "Markdown of {name}"
+    },
+    "theirPage": {
+      "noteSourceToldBy": "told by <person></person>",
+      "noteSourceOverheard": "overheard <person></person>",
+      "quotedSummary": "“{summary}”",
+      "guessesThinks": "{by} guesses {about} thinks",
+      "stillOpen": "Still open",
+      "notesHeading": "Notes",
+      "worldColumn": "The world",
+      "editWorldPage": "Edit the world's page",
+      "notInWorldWiki": "Not in the World Wiki.",
+      "ownColumn": "{name}'s notes",
+      "editOwnNotes": "Edit {name}'s notes",
+      "pageMenuName": "{owner}'s page on {page}",
+      "writeNotes": "Write notes",
+      "noOwnPage": "{owner} keeps no page on {about}.",
+      "sheetLabel": "{title}, as {owner} knows it",
+      "inOwnerWiki": "In {owner}'s wiki",
+      "knowledgeBadge": "{name} · {depth}"
+    },
+    "whoKnows": {
+      "heading": "Who knows",
+      "awareOfTotal": "{aware} of {total}",
+      "searchLabel": "Look up someone",
+      "searchPlaceholder": "Look up someone…",
+      "noMatch": "Nobody matching “{query}” found.",
+      "showingFirst": "Showing first {shown} of {total} — keep typing to narrow down.",
+      "noOneHeard": "No one has heard.",
+      "showAllCount": "Show all {count}",
+      "tabs": {
+        "well": "Know well",
+        "knows": "Know",
+        "heard": "Heard of"
+      },
+      "badges": {
+        "well": "Knows well",
+        "knows": "Knows",
+        "heard": "Heard of",
+        "none": "Haven't heard"
+      },
+      "reasons": {
+        "member": "Member",
+        "ownNotes": "Own notes",
+        "everyone": "Everyone",
+        "direct": "Direct",
+        "home": "Home",
+        "nearHome": "Near home"
+      }
+    },
+    "castNotes": {
+      "heading": "What people think",
+      "empty": "No one has kept notes yet.",
+      "openThreads": "Open threads",
+      "openNotes": "Open notes"
+    },
+    "sidebar": {
+      "searchLabel": "Search pages",
+      "searchPlaceholder": "Search",
+      "searchPlaceholderCount": "Search {count, plural, one {# page} other {# pages}}",
+      "newPage": "New page",
+      "loadError": "Couldn't read this wiki.",
+      "noMatches": "Nothing matches “{query}”.",
+      "ownerEmpty": "{owner} has no pages yet.",
+      "worldEmpty": "No pages yet.",
+      "nights": "Nights",
+      "whoseWikiLabel": "Whose wiki: {label}",
+      "readAsPlaceholder": "Read as…",
+      "nobodyByThatName": "Nobody by that name.",
+      "newKind": {
+        "place": "New place",
+        "person": "New character",
+        "group": "New group",
+        "concept": "New concept"
+      },
+      "duplicateAction": "Duplicate…",
+      "deleteAction": "Delete…",
+      "theirPagesLabel": "Their pages"
+    },
+    "stage": {
+      "unreachable": "The wiki isn't reachable right now.",
+      "errorCount": "{count, plural, one {# error} other {# errors}}",
+      "warningCount": "{count, plural, one {# warning} other {# warnings}}",
+      "theirOwnWiki": "Their own wiki",
+      "worldAsItIs": "The world as it is",
+      "latestDiaryAria": "Latest diary days",
+      "latestDiaryHeading": "Latest in the diary",
+      "problems": {
+        "title": "Problems",
+        "eyebrow": "Every wiki",
+        "loadError": "Couldn't read problems",
+        "countFound": "{count} found",
+        "none": "None",
+        "theWorld": "The world"
+      },
+      "nights": {
+        "sheetLabel": "What each night changed for {name}",
+        "title": "Nights",
+        "description": "What each night's sleep rewrote.",
+        "empty": "{name} hasn't slept on anything yet.",
+        "fileCount": "{count, plural, one {# file} other {# files}}"
+      }
+    },
+    "worldPage": {
+      "editingSheetLabel": "Editing {name}",
+      "writeIt": "Write it",
+      "empty": "Nothing written yet."
+    }
+  },
+  "settingsPages": {
+    "unavailable": {
+      "defaultTitle": "Not available from this backend yet",
+      "unreachableTitle": "Can't reach the Kazusa server",
+      "retry": "Retry",
+      "connection": "Connection",
+      "noAnswer": "The Gateway did not answer.",
+      "unreachableBody": "{reason} Start the Gateway, or point Connection settings at a running one.",
+      "needs": "Needs: <code>{domains}</code>"
+    },
+    "connection": {
+      "title": "Connection",
+      "description": "Your browser talks to this proxy; Gateway credentials stay on the server.",
+      "retry": "Retry",
+      "status": {
+        "open": "Connected",
+        "connecting": "Reconnecting…",
+        "error": "Offline",
+        "unreachable": "Can't reach the server"
+      },
+      "detail": {
+        "proxying": "Proxying through this app to {url}",
+        "sameOrigin": "Same-origin proxy"
+      },
+      "errors": {
+        "readFailed": "Couldn't read connection settings.",
+        "saveFailed": "Couldn't save connection settings.",
+        "ownerReachFailed": "Couldn't reach Kazusa. Try again.",
+        "urlRequired": "Enter the Gateway URL.",
+        "urlInvalid": "Enter a valid http:// or https:// Gateway URL.",
+        "urlProtocol": "Gateway URL must start with http:// or https://.",
+        "urlCredentials": "Put the Gateway token in the token field, not inside the URL.",
+        "tokenRequired": "Enter the Gateway token for this server."
+      },
+      "remote": {
+        "title": "OpenClaw Gateway target",
+        "description": "Point this web client at your local Gateway or a remote OpenClaw server. Saved in .env.local on this machine.",
+        "loadErrorTitle": "Couldn't load Gateway target",
+        "urlLabel": "Gateway URL",
+        "urlDescription": "Use http://127.0.0.1:18789 for this computer, or your remote Tailscale / HTTPS / tunneled Gateway URL.",
+        "tokenLabel": "Gateway token",
+        "tokenPlaceholderSaved": "Token saved (leave blank to keep)",
+        "tokenPlaceholderEmpty": "Paste Gateway token",
+        "tokenDescription": "Kept only on this server in .env.local and never sent to browsers.",
+        "saveAndConnect": "Save and connect",
+        "resetToLocal": "Reset to local",
+        "savedToast": "Gateway target saved",
+        "restoredToast": "Restored local Gateway",
+        "reloadingDescription": "Reloading to connect…",
+        "guideTitle": "Connecting to a remote OpenClaw",
+        "guideStep1": "Reach the remote Gateway over a private network or tunnel, such as Tailscale Serve or <code>ssh -N -L 18789:127.0.0.1:18789 user@host</code>.",
+        "guideStep2": "Copy <code>OPENCLAW_GATEWAY_TOKEN</code> from the remote host's <path>apps/kazusa/world/.state/.env</path>.",
+        "guideStep3": "Paste the URL and token above, then click Save and connect. Changes apply without restarting."
+      },
+      "owner": {
+        "accessTitle": "Owner access",
+        "accessDescription": "This browser is signed in as the owner.",
+        "signOut": "Sign out"
+      },
+      "access": {
+        "title": "Access code",
+        "description": "Paste the link you were given, or the Gateway token if you own this world.",
+        "linkOnly": "Paste the link you were given."
+      }
+    },
+    "general": {
+      "title": "General",
+      "description": "What this world is called, who answers in its console, and how a new game starts.",
+      "unavailableTitle": "General settings need a live Gateway",
+      "loadErrorTitle": "Couldn't load these settings",
+      "loading": "Loading…",
+      "change": "Change",
+      "charactersGroup": "Characters",
+      "savedToast": "Saved",
+      "saveFailedToast": "Couldn't save",
+      "world": {
+        "title": "World",
+        "version": "Version {version}",
+        "nameLabel": "Name",
+        "descriptionLabel": "Description",
+        "picturesHint": "Setup shows the cover before the world is downloaded. A WebP, PNG, JPEG or AVIF of at most 1 MB.",
+        "pictures": {
+          "cover": {
+            "name": "Cover",
+            "what": "the world's cover",
+            "add": "Add a cover"
+          },
+          "avatar": {
+            "name": "Display picture",
+            "what": "the world's display picture",
+            "add": "Add a display picture"
+          }
+        }
+      },
+      "console": {
+        "title": "System console",
+        "description": "The console lets you create a new world or make broad changes to an existing world.",
+        "operatorLabel": "Console operator",
+        "operatorDescription": "Who you talk with in the console.",
+        "changeAriaLabel": "Change console operator",
+        "nobody": {
+          "group": "Console",
+          "label": "Nobody",
+          "sub": "A plain console",
+          "summary": "A console with no character's face or memories."
+        },
+        "detailChosen": "The same {name} who lives in the world.",
+        "detailNobody": "No character. It remembers only its console chats.",
+        "outcomeAlreadyPlaying": "You're already playing as {name}.",
+        "outcomeDefaultPlayer": "New games play {name}. Change that below first.",
+        "outcomeSameChosen": "{name} already has console access.",
+        "outcomeSamePlain": "The plain console already has console access.",
+        "outcomeTakeoverChosenFrom": "{name} takes over the console from {previous}. It's the same {name} who lives in the world. Your console chat with {previous} stays with {previous}, read-only.",
+        "outcomeTakeoverChosenFromPlain": "{name} takes over the console. It's the same {name} who lives in the world. Your chat with the plain console stays with it, read-only.",
+        "outcomeTakeoverPlainFrom": "A plain console takes over from {previous}. Nobody in the world knows what you say to it. Your console chat with {previous} stays with {previous}, read-only.",
+        "outcomeTakeoverPlainFromPlain": "A plain console takes over. Nobody in the world knows what you say to it. Your chat with the plain console stays with it, read-only."
+      },
+      "newGames": {
+        "title": "New games",
+        "description": "How the world starts in a new game. The game you're in stays as it is.",
+        "playAsLabel": "Play as",
+        "playAsDescription": "Who you are when a new game starts.",
+        "playAsChangeAriaLabel": "Change play as",
+        "observer": {
+          "group": "Watch",
+          "label": "Observer",
+          "sub": "Watch without playing anyone",
+          "summary": "See everything, everywhere, and talk to nobody but the console."
+        },
+        "playAsDetailChosen": "You start as {name}.",
+        "playAsDetailObserver": "You start watching.",
+        "playAsOutcomeBlocked": "{name} is the console operator. Pick someone else for that above first.",
+        "playAsOutcomeChosen": "New games start with you as {name}.",
+        "playAsOutcomeObserver": "New games start with you watching.",
+        "startsActiveLabel": "Starts active",
+        "startsActiveChangeAriaLabel": "Change starts active",
+        "startsActiveCount": "{count, plural, one {# character} other {# characters}}",
+        "startsActiveDetail": "The rest stay inactive until you make them active.",
+        "startsActiveDescription": "Who lives and talks on their own when a new game starts."
+      }
+    },
+    "models": {
+      "title": "Models",
+      "unavailableTitle": "Model settings need a live Gateway",
+      "mainSectionTitle": "Main models",
+      "missingKey": "Add a key for {provider} under Providers to use this.",
+      "characters": {
+        "title": "Characters",
+        "description": "Runs what characters say, do and think. A character can have a model of their own.",
+        "chatModelLabel": "Chat model",
+        "reasoningLabel": "Reasoning"
+      },
+      "console": {
+        "title": "Console",
+        "description": "Answers you in the console and builds the world. It needs a model that is good with tools.",
+        "modelLabel": "Console model",
+        "ownDefault": "Console default",
+        "reasoningLabel": "Console reasoning"
+      },
+      "helpers": {
+        "title": "Helpers",
+        "description": "Each is optional and does one small job."
+      },
+      "decisions": {
+        "title": "Decisions",
+        "modelLabel": "Decision model",
+        "description": "Judges whether something is worth a character's attention, so they don't react to everything.",
+        "noneLabel": "None",
+        "noneHint": "Characters react to everything, which costs more"
+      },
+      "memorySearch": {
+        "title": "Memory search",
+        "modelLabel": "Memory search model",
+        "description": "Finds memories by what they mean, not only by their words.",
+        "noneLabel": "None",
+        "noneHint": "Memories are found by keywords",
+        "indexing": "Indexing {embedded, number} of {total, number} passages.",
+        "switchTitle": "Switch to {name}?",
+        "switchTitleFallback": "Switch model?",
+        "switchDescription": "Memories are indexed again in the background. Until that finishes, characters recall by keywords. Switching back is instant.",
+        "switchConfirm": "Switches memory search to {name} and re-indexes passages",
+        "switchConfirmFallback": "Switches memory search model"
+      },
+      "pictures": {
+        "title": "Pictures",
+        "modelLabel": "Picture model",
+        "description": "Describes each picture you send. Characters read the description.",
+        "noneLabel": "None",
+        "noneHint": "Nobody can send pictures",
+        "nonePicked": "None picked, so nobody can send a picture.",
+        "noneCapable": "No model here can look at pictures, so none can be sent. Add a key for a provider whose models do."
+      },
+      "configFile": {
+        "title": "OpenClaw settings file",
+        "description": "Edit advanced Gateway and model options by hand.",
+        "showFile": "Show file",
+        "openFailed": "Couldn't open that file",
+        "openedFolder": "Opened the folder"
+      },
+      "picker": {
+        "defaultChatModelLabel": "Chat model",
+        "defaultReasoningLabel": "Reasoning",
+        "worldDefault": "World default",
+        "openClawDefault": "OpenClaw default",
+        "modelDefault": "Model default",
+        "defaultOption": "Default",
+        "defaultGroup": "Default",
+        "noneOption": "None",
+        "noneGroup": "None",
+        "unavailable": "Models unavailable",
+        "unreachable": "{name} (unreachable)",
+        "loading": "Loading models…",
+        "noModel": "No model",
+        "dialogTitleCharacter": "Chat model for this character",
+        "dialogTitleWorld": "Default chat model",
+        "searchChatModels": "Search chat models",
+        "searchRoleModels": "Search {title}",
+        "searchPlaceholder": "Search models…",
+        "empty": "No models match.",
+        "refreshCatalog": "Refresh catalog",
+        "providerHeadingWithStatus": "{provider} · {status}",
+        "inheritWithHint": "{label} ({hint})"
+      },
+      "thinking": {
+        "off": "Off",
+        "on": "On",
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Xhigh",
+        "adaptive": "Adaptive",
+        "max": "Max"
+      },
+      "status": {
+        "unavailable": {
+          "missing-auth": "No key",
+          "auth-failed": "Key rejected",
+          "cooldown": "Cooling down"
+        },
+        "provider": {
+          "ready": "Ready",
+          "auth-rejected": "Key rejected",
+          "unavailable": "Unavailable"
+        },
+        "providerLower": {
+          "ready": "ready",
+          "auth-rejected": "key rejected",
+          "unavailable": "unavailable"
+        }
+      }
+    },
+    "providers": {
+      "title": "Providers",
+      "description": "Where your models run, in the cloud or on your own computer.",
+      "addButton": "Add provider",
+      "refreshModels": "Refresh models",
+      "loadErrorTitle": "Couldn't load providers",
+      "loading": "Loading providers…",
+      "emptyNone": "Characters need a model to think with. Add a provider to pick one.",
+      "emptyByHand": "Your models come from openclaw.json. Add a provider here for more.",
+      "removeFailed": "Couldn't remove {label}",
+      "pauseOnProblem": {
+        "label": "Pause when a provider stops",
+        "hint": "If one runs out of credit or rejects its key, time stops until you resume, so nobody's turns fail.",
+        "error": "Couldn't change this"
+      },
+      "row": {
+        "modelsCount": "{count, plural, one {# model} other {# models}}",
+        "optionsAriaLabel": "{label} options",
+        "edit": "Edit",
+        "remove": "Remove",
+        "originEnv": "key from the environment",
+        "originConfig": "set in the OpenClaw settings file",
+        "originNone": "signed in through OpenClaw"
+      },
+      "problem": {
+        "authRejectedLabel": "Key rejected",
+        "authRejectedDetail": "Replace its key to use its models again.",
+        "unavailableLabel": "Can't reach it",
+        "unavailableDetail": "It didn't answer.",
+        "unavailableDetailAt": "It didn't answer at {address}.",
+        "noModelsLabel": "No models",
+        "noModelsLocal": "Is {label} running?",
+        "noModelsLocalAt": "Is {label} running at {address}?",
+        "noModelsRemote": "It lists no models for this key."
+      },
+      "uses": {
+        "characters": "characters",
+        "console": "console",
+        "decisions": "decisions",
+        "memorySearch": "memory search",
+        "pictures": "pictures",
+        "voices": "voices",
+        "translation": "translation",
+        "runs": "Runs {uses}",
+        "notUsedYet": "Not used yet",
+        "removalRuns": "It runs {uses}, which will need another model. So will any character set to one of its models.",
+        "removalRunsOwn": "It runs {uses}, which will need another model. So will any character set to one of its models. Its address and model list are forgotten.",
+        "removalUnused": "Any character set to one of its models will need another.",
+        "removalUnusedOwn": "Any character set to one of its models will need another. Its address and model list are forgotten."
+      },
+      "addDialog": {
+        "title": "Add a provider",
+        "searchLabel": "Search providers",
+        "searchPlaceholder": "Search providers…",
+        "empty": "No provider by that name.",
+        "addByAddress": "Add it by its address",
+        "groupOwn": "Your own",
+        "customLabel": "OpenAI-compatible provider",
+        "customHint": "Any address, with the models you choose",
+        "groupLocal": "On your computer",
+        "groupOnline": "Online",
+        "voicesHint": "Voices"
+      },
+      "removeDialog": {
+        "title": "Remove {label}?",
+        "titleFallback": "Remove provider?",
+        "agentConfirm": "Forgets {label} and its key",
+        "agentConfirmFallback": "Forgets the provider and its key"
+      },
+      "keyDialog": {
+        "connectTitle": "Connect {label}",
+        "editTitle": "Edit {label}",
+        "localDescription": "{label} has to be running.",
+        "remoteDescription": "The key stays with this world's Gateway.",
+        "addressLabel": "{label} address",
+        "apiKeyLabel": "{label} API key",
+        "keepKeyPlaceholder": "Keep the key it has",
+        "optionalPlaceholder": "Optional",
+        "pasteKeyPlaceholder": "Paste your API key",
+        "getLocalLink": "Get {label}",
+        "getKeyLink": "Get a {label} key"
+      },
+      "customDialog": {
+        "addTitle": "Add your own provider",
+        "editTitle": "Edit {label}",
+        "addDescription": "Any server with an OpenAI-compatible API, on this computer or online.",
+        "addressLabel": "Server address",
+        "addressDescription": "The base URL of its OpenAI-compatible API.",
+        "apiKeyLabel": "Server API key",
+        "keepKeyPlaceholder": "Keep the key it has",
+        "optionalPlaceholder": "Optional",
+        "nameLabel": "Provider name",
+        "namePlaceholder": "My server",
+        "modelsHeading": "Models",
+        "findModels": "Find models",
+        "detailsAriaLabel": "Details of {id}",
+        "removeAriaLabel": "Remove {id}",
+        "modelNameLabel": "Model name",
+        "usedForLabel": "Used for",
+        "use": {
+          "chat": "Chat",
+          "memory": "Memory search",
+          "decision": "Decisions"
+        },
+        "contextLengthLabel": "Context length",
+        "contextLengthDescription": "How much it reads at once. Counted as 128K when empty, so set it if your server allows less.",
+        "tokensUnit": "tokens",
+        "seesPictures": "Sees pictures",
+        "reasonsLabel": "Reasons before it answers",
+        "reasonsHint": "Adds a reasoning setting. The server must accept reasoning_effort.",
+        "factsSeesPictures": "sees pictures",
+        "factsReasons": "reasons",
+        "addModelLabel": "Add a model",
+        "addModelPlaceholder": "Add a model by its id",
+        "createModelLabel": "Add “{query}”",
+        "modelIdNoSpaces": "A model id has no spaces.",
+        "addAll": "Add all {count}",
+        "maxModelsNote": "A provider holds up to {max} models. Add the ones you'll use.",
+        "noModelsListedNote": "The server answered but doesn't list its models. Add them by id."
+      }
+    },
+    "voice": {
+      "title": "Voice",
+      "description": "Each character's voice is set on their Voice tab.",
+      "unavailableTitle": "Voice settings need a live Gateway",
+      "modelsSection": {
+        "title": "Models",
+        "change": "Change",
+        "voiceRowTitle": "Voice",
+        "translationRowTitle": "Translation",
+        "none": "None",
+        "loading": "Loading…",
+        "worldChatModel": "World chat model",
+        "worldChatModelWithName": "World chat model · {name}",
+        "nobodyHeardTitle": "Nobody is heard right now"
+      },
+      "generationSection": {
+        "title": "Generation",
+        "description": "Each line is voiced once and kept; replays are free.",
+        "makeVoicesLabel": "Make voices",
+        "when": {
+          "asked": "When a player presses play",
+          "players": "As players watch",
+          "anyone": "As anyone watches, visitors too",
+          "always": "For every line, watched or not"
+        },
+        "whenAlwaysNote": "Costs the most: lines are voiced even when nobody watches."
+      },
+      "translationSection": {
+        "title": "Translation",
+        "description": "Uses an additional LLM call to translate written text into the target language before generating voice.",
+        "targetLanguageLabel": "Target language",
+        "notTranslated": "Not translated"
+      },
+      "modelRows": {
+        "voiceTitle": "Voice",
+        "voiceModelLabel": "Voice model",
+        "voiceDescription": "Speaks lines aloud. Voices are kept per provider, so a switch can leave characters silent.",
+        "voiceNoneLabel": "None",
+        "voiceNoneHint": "Scenes are silent",
+        "translationTitle": "Translation",
+        "translationModelLabel": "Translation model",
+        "translationDescription": "Translates speech when Voice has a target language. Can add breaths and laughs to voice messages.",
+        "translationNoneLabel": "World chat model",
+        "switchTitle": "Use {name} for voices?",
+        "switchTitleFallback": "Switch?",
+        "switchConfirm": "Switches the voice model to {name}",
+        "switchConfirmFallback": "Switches the voice model"
+      },
+      "capabilities": {
+        "presets": "Voices",
+        "clone": "Clones",
+        "describe": "Designs"
+      },
+      "spokenLanguages": {
+        "one": "Speaks {language} only.",
+        "few": "Speaks {languages}.",
+        "many": "Speaks {count} languages."
+      },
+      "switchWarning": "{silent} of {total} characters with a voice have none on {name} and go silent. Their voices are kept for switching back.",
+      "heardOn": {
+        "none": "No character has a voice yet.",
+        "count": "{covered} of {total} characters with a voice are heard."
+      }
+    },
+    "context": {
+      "title": "Context",
+      "description": "How much characters remember and send each turn.",
+      "howContextWorks": "How context works",
+      "unavailableTitle": "Context settings need a live Gateway",
+      "loadErrorTitle": "Couldn't load context settings",
+      "loading": "Loading context settings…",
+      "reset": "Reset",
+      "followWorld": "Use world default ({value})",
+      "savedCharacterToast": "Saved {name}'s settings",
+      "savedWorldToast": "Context settings saved",
+      "sections": {
+        "promptSize": {
+          "title": "Prompt size",
+          "description": "Total tokens a character can send each turn. Recent activities, chats and every memory budget below fit inside this limit."
+        },
+        "longTermMemory": {
+          "title": "Long-term memory",
+          "description": "Wiki facts brought to mind from who they're with, where they are, and what they're doing."
+        },
+        "modelRequests": {
+          "title": "Model requests",
+          "description": "Each thinking character waits on one chat model request at a time, so this limits requests in flight. When every place is taken, characters wait in line, and what reaches them while they wait joins the turn they then take. Quick checks on whether to respond aren't counted."
+        },
+        "replyTiming": {
+          "title": "Reply timing",
+          "description": "How long an idle character takes to react to what they heard: a random time between the shortest and longest, then made longer by the size of the group and by how much they've already said there. Characters already busy, and wakes that need no judgment, aren't delayed. A change applies from the next reaction; replies already waiting keep their time."
+        }
+      },
+      "fields": {
+        "contextUnlimited": {
+          "label": "Use the model's whole window",
+          "hint": "Fill as much context as the selected model allows."
+        },
+        "maxContextTokens": {
+          "label": "Maximum context",
+          "description": "Hard ceiling on tokens sent per prompt."
+        },
+        "onYourMindTokens": {
+          "label": "Wiki memories",
+          "description": "Room reserved for relevant wiki notes about people, places, and things."
+        },
+        "peopleLimit": {
+          "label": "Characters",
+          "description": "Maximum familiar people listed each turn."
+        },
+        "placesLimit": {
+          "label": "Places",
+          "description": "Maximum familiar and nearby places listed each turn."
+        },
+        "maxConcurrentBrains": {
+          "label": "Thinking at once",
+          "description": "Raising it lets waiting characters start now. Lowering it lets turns already running finish first."
+        },
+        "answerPlayersFirst": {
+          "label": "Answer players first",
+          "hint": "Characters replying to you or another player get a head start in line, a longer one when it's one-to-one. Off, everyone goes in the order they asked. Those already in line keep their place."
+        },
+        "withPlayerMinSeconds": {
+          "label": "With a player: shortest"
+        },
+        "withPlayerMaxSeconds": {
+          "label": "With a player: longest"
+        },
+        "charactersOnlyMinSeconds": {
+          "label": "No player: shortest"
+        },
+        "charactersOnlyMaxSeconds": {
+          "label": "No player: longest"
+        },
+        "textingMinSeconds": {
+          "label": "Texting: shortest"
+        },
+        "textingMaxSeconds": {
+          "label": "Texting: longest"
+        },
+        "groupDelayPerCharacter": {
+          "label": "Per extra character"
+        },
+        "groupDelayMax": {
+          "label": "Group slowdown at most"
+        },
+        "fatigueWithPlayerPerReply": {
+          "label": "Per recent reply"
+        },
+        "fatigueWithPlayerMax": {
+          "label": "Tiring at most"
+        }
+      },
+      "units": {
+        "tokens": "{count, plural, one {token} other {tokens}}",
+        "characters": "{count, plural, one {character} other {characters}}",
+        "places": "{count, plural, one {place} other {places}}"
+      },
+      "validation": {
+        "enterNumber": "Enter a number.",
+        "wholeNumber": "Use a whole number.",
+        "atLeast": "At least {min, number} {unit}.",
+        "atMost": "At most {max, number} {unit}."
+      },
+      "describe": {
+        "people": "{count} people",
+        "places": "{count} places",
+        "atOnce": "{count} at once",
+        "on": "On",
+        "off": "Off",
+        "unlimited": "The model's whole window",
+        "tokens": "{count, number} tokens"
+      },
+      "replyTiming": {
+        "shortest": "shortest",
+        "longest": "longest",
+        "ranges": {
+          "withPlayer": {
+            "label": "With a player",
+            "description": "In person, with you or another player in the conversation."
+          },
+          "charactersOnly": {
+            "label": "No player",
+            "description": "In person, characters among themselves. Slower keeps their talk from racing ahead."
+          },
+          "texting": {
+            "label": "Texting",
+            "description": "The least they wait before answering a text; they may decide to take longer."
+          }
+        },
+        "factors": {
+          "groupDelayPerCharacter": {
+            "description": "Each character beyond two adds this much of the delay (0.5 = half). Players don't count."
+          },
+          "groupDelayMax": {
+            "description": "The most a big group multiplies the delay by."
+          },
+          "fatigueWithPlayerPerReply": {
+            "description": "With a player there, each recent reply of a character in that conversation multiplies their next delay by this."
+          },
+          "fatigueWithPlayerMax": {
+            "description": "The most that tiring slows them down."
+          }
+        }
+      }
+    },
+    "simulation": {
+      "title": "Simulation",
+      "description": "How often characters think and act. All times are world time.",
+      "unavailableTitle": "Simulation settings need a live Gateway",
+      "loadErrorTitle": "Couldn't load simulation settings",
+      "loading": "Loading simulation settings…",
+      "reset": "Reset",
+      "savedToast": "Simulation settings saved",
+      "sections": {
+        "minor": {
+          "title": "Minor characters",
+          "description": "Characters no player has written to in a while."
+        },
+        "activities": {
+          "title": "Activities"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "Slow them down",
+          "hint": "They think less often, which saves tokens. A player's message speeds them up again."
+        },
+        "slowAfterHours": {
+          "label": "Slow down after",
+          "description": "Time without a message from a player."
+        },
+        "slowTurnMinutes": {
+          "label": "Think at most once every",
+          "description": "In between, messages from other minor characters wait."
+        },
+        "minActivityMinutes": {
+          "label": "Shortest activity",
+          "description": "No character can plan one shorter than this."
+        }
+      },
+      "units": {
+        "hours": "{count, plural, one {hour} other {hours}}",
+        "minutes": "{count, plural, one {minute} other {minutes}}"
+      },
+      "validation": {
+        "enterNumber": "Enter a number.",
+        "wholeNumber": "Use a whole number.",
+        "atLeast": "At least {min, number} {unit}.",
+        "atMost": "At most {max, number} {unit}."
+      }
+    },
+    "states": {
+      "title": "States",
+      "description": "Values tracked on characters, relationships, and the world.",
+      "unavailableTitle": "States need a live Gateway",
+      "loadErrorTitle": "Couldn't load states",
+      "loading": "Loading states…",
+      "sectionTitle": "Tracked states",
+      "newStateButton": "New state",
+      "emptyNote": "No states yet. New state starts one, from an example if you like.",
+      "editAriaLabel": "Edit {name}",
+      "bandScale": {
+        "segment": "{name} from {from}",
+        "ariaLabel": "{segments}; starts at {initial}"
+      },
+      "stale": {
+        "title": "States may be out of date",
+        "readAgain": "Read again",
+        "body": "The latest states could not be refreshed automatically.",
+        "refreshFailedTitle": "Couldn't read the states",
+        "refreshFailedDescription": "The server did not answer. Try again soon."
+      },
+      "summary": {
+        "range": "{min} to {max}",
+        "line": "{subject} · {values} · {changedBy}"
+      },
+      "trackedCount": {
+        "advised": "Characters track {seen} of these each turn. Keeping {advised} or fewer works best.",
+        "over": "Characters track {seen} of these each turn—more than the {advised} or so that work best, so each gets less attention."
+      },
+      "toasts": {
+        "undo": "Undo",
+        "saveFailed": "Couldn't save the states",
+        "added": "State added",
+        "saved": "State saved",
+        "deleted": "State deleted",
+        "restored": "State restored",
+        "restoreFailed": "Couldn't restore {name}",
+        "restoreNameTaken": "Another state has that name now.",
+        "conflictSave": "Couldn't save {name}",
+        "conflictDelete": "Couldn't delete {name}",
+        "conflictDeletedDescription": "{name} was deleted elsewhere while this was open.",
+        "conflictChangedDescription": "{name} changed elsewhere while this was open. Reopen it to see the latest version."
+      },
+      "on": {
+        "character": {
+          "label": "Each character",
+          "hint": "Every character has their own value."
+        },
+        "pair": {
+          "label": "One character toward another",
+          "hint": "Each character has a private value toward each other person."
+        },
+        "world": {
+          "label": "The world",
+          "hint": "One value everyone shares."
+        }
+      },
+      "changedBy": {
+        "manual": {
+          "label": "Only you",
+          "summary": "set by hand",
+          "hint": "It changes when you or the system agent set it."
+        },
+        "character": {
+          "label": "The character",
+          "summary": "chosen by the character",
+          "hint": "They change it themselves as they act, going by what you wrote above."
+        },
+        "reviewed": {
+          "label": "Their night's sleep",
+          "summary": "reviewed each night",
+          "hint": "Each night they look back on the day and move it a step if something that mattered happened. For values that build slowly."
+        }
+      },
+      "shown": {
+        "self": {
+          "label": "The character",
+          "hint": "They read it each turn."
+        },
+        "everyone": {
+          "label": "The character and people with them",
+          "hint": "People in the same place can see it too, like clothes."
+        },
+        "nobody": {
+          "label": "Nobody",
+          "hint": "Kept for you to see; characters never read it."
+        }
+      },
+      "kind": {
+        "choice": {
+          "label": "One of a list",
+          "hint": "A named value, like an outfit or chapter."
+        },
+        "number": {
+          "label": "A number",
+          "hint": "A value in a range, like health, money, or trust."
+        }
+      },
+      "examples": {
+        "mood": "Mood",
+        "warmth": "Warmth toward someone",
+        "money": "Money",
+        "hp": "Health (HP)",
+        "chapter": "Chapter of the story"
+      },
+      "dialog": {
+        "editTitle": "Edit state",
+        "newTitle": "New state",
+        "description": "Characters read the name and rules you write here, so phrase them plainly.",
+        "delete": "Delete",
+        "startFrom": "Start from",
+        "nameLabel": "Name",
+        "namePlaceholder": "mood",
+        "nameDescriptionRename": "A new name starts from the initial value; values set under the old name stay with it.",
+        "nameDescriptionDefault": "Lowercase with _ between words.",
+        "ruleLabel": "What it is, and when it changes",
+        "rulePlaceholder": "Your mood right now. It changes only when something clearly shifts it.",
+        "ruleDescription": "The rule characters follow if they or their sleep update it.",
+        "whoHasItLabel": "Who has it",
+        "kindLabel": "Kind of value",
+        "lowestLabel": "Lowest",
+        "highestLabel": "Highest",
+        "startsAtLabel": "Starts at",
+        "bandsLabel": "Words for ranges (optional)",
+        "bandsPlaceholder": "cold: 0: You would rather avoid them\nfriendly: 4\nclose: 7",
+        "bandsDescription": "One per line as name: from, then optional meaning.",
+        "stepLabel": "One step (optional)",
+        "stepDescription": "How far one move up or down takes it.",
+        "valuesLabel": "Values",
+        "valuesPlaceholder": "calm: Settled, nothing weighing on them\ncheerful: Light and pleased",
+        "valuesDescription": "One per line as name: meaning (meaning is optional).",
+        "startsAtPlaceholder": "calm",
+        "startsAtDescription": "The value everyone starts with.",
+        "whatChangesItLabel": "What changes it",
+        "whoReadsItLabel": "Who reads it"
+      },
+      "deleteDialog": {
+        "title": "Delete {name}?",
+        "titleFallback": "Delete state?",
+        "description": "Removes this state definition from the world. Values already recorded are kept if you add it again later.",
+        "agentConfirm": "Deletes the {name} state from the world",
+        "agentConfirmFallback": "Deletes this state"
+      },
+      "errors": {
+        "name": "Lowercase letters, digits and _, starting with a letter.",
+        "description": "Say what this state is.",
+        "values": "Give at least two different values, one per line.",
+        "initial": "Start at one of the values, or a number in range.",
+        "min": "A number.",
+        "max": "A number above the minimum.",
+        "bands": "One per line as `name: from`, lowest first, the first from the minimum and none above the maximum.",
+        "step": "A number above 0.",
+        "nameTaken": "Another state has this name.",
+        "nameOutfit": "Outfit is built in: every character with outfits already has it."
+      },
+      "advice": {
+        "choiceReviewedText": "A value that builds over days works better as a number with words for ranges. In a list each word is a whole step, and characters rarely take one.",
+        "choiceReviewedBrief": "Rarely moves as a list: make it a number with words for ranges.",
+        "missingBandsText": "Add words for ranges. Without them a night has to pick a number; with them it only says up or down, which characters judge far better.",
+        "missingBandsBrief": "Needs words for ranges, so a night can say up or down.",
+        "narrowBandsText": "{stride, plural, one {These words are 1 step apart, so one thing that mattered changes the word, and ordinary days add up to one within weeks. About {advised} apart holds steady.} other {These words are # steps apart, so about # things that mattered change the word, and ordinary days add up to one within weeks. About {advised} apart holds steady.}}",
+        "narrowBandsBrief": "{stride, plural, one {Its words are 1 step apart: about {advised} holds steady.} other {Its words are # steps apart: about {advised} holds steady.}}",
+        "steadyBandsText": "About {stride} things that mattered move it from one word to the next.",
+        "meterNoteText": "They act from what they remember, not from reading this. It is a meter for you and the system agent to watch.",
+        "reviewedTogether": "{count, plural, =2 {{names} are both reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.} other {{names} are all reviewed toward someone, so the same events move them together. Keep more than one only if you can say what moves one and not the other.}}"
+      }
+    },
+    "access": {
+      "title": "Access",
+      "description": "Everyone you let in can read every chat, yours included.",
+      "loadErrorTitle": "Couldn't load who has access",
+      "tryAgain": "Try again",
+      "failedToast": "Couldn't save that",
+      "local": {
+        "title": "Only this computer can open this world",
+        "description": "To let friends in, run <code>{command}</code> and follow what it prints."
+      },
+      "loopback": {
+        "title": "Links copied here only work on this computer",
+        "description": "Open Kazusa at your tunnel's address, then copy them there."
+      },
+      "public": {
+        "label": "Public",
+        "off": "Only you and the people below can open it.",
+        "on": "Anyone with the address can view this world."
+      },
+      "people": {
+        "title": "People",
+        "empty": "No one yet.",
+        "addPerson": "Add person",
+        "addDescription": "You pay for the AI when they play.",
+        "nameLabel": "Name",
+        "roleLabel": "Role",
+        "roles": {
+          "play": "Can play",
+          "view": "Can view"
+        },
+        "roleAria": "{name}'s role",
+        "copyLink": "Copy link",
+        "copyLinkAria": "Copy {name}'s link",
+        "copiedToast": "{name}'s link copied",
+        "copyFailedToast": "Couldn't copy the link",
+        "removeAria": "Remove {name}",
+        "removeTitle": "Remove {name}?",
+        "removePlayer": "Their link stops working right away, and the character they play goes back to the AI.",
+        "removeViewer": "Their link stops working right away.",
+        "removeAgentConfirm": "Ends {name}'s access to this world"
+      }
+    },
+    "chatApps": {
+      "title": "Chat apps",
+      "discord": {
+        "title": "Discord",
+        "description": "Send and receive messages directly in Discord.",
+        "loadErrorTitle": "Couldn't load Discord connection"
+      },
+      "botState": {
+        "connected": "Connected",
+        "connecting": "Connecting",
+        "failed": "Couldn't connect",
+        "off": "Not connected"
+      },
+      "account": {
+        "titleFallback": "Your Discord account",
+        "detailLinked": "In linked channels, you speak as your character.",
+        "detailReady": "Link it to speak there as your character.",
+        "detailNeedsBot": "Linking needs a connected bot.",
+        "detailOwnersBotOff": "The owner's Discord bot isn't connected.",
+        "loading": "Loading…",
+        "unlink": "Unlink",
+        "link": "Link",
+        "linkedToast": "Linked to {name}",
+        "codeExpiredToast": "The code ran out. Make a new one to link.",
+        "codeFailedToast": "Couldn't make a code",
+        "unlinkedToast": "Unlinked",
+        "unlinkFailedToast": "Couldn't unlink",
+        "codeAriaLabel": "Link code",
+        "codeInstructions": "Send it to {bot} in a direct message, or type <cmd>/link {code}</cmd> in its server. Works once for ten minutes.",
+        "waitingForDiscord": "Waiting for Discord…"
+      },
+      "bot": {
+        "titleFallback": "Bot",
+        "detailConnected": "The bot that delivers messages between Kazusa and Discord.",
+        "detailTokenSaved": "A token is saved.",
+        "detailNoBot": "No bot yet. Set one up below, then add its token.",
+        "changeToken": "Change token",
+        "addToken": "Add token",
+        "tokenLabel": "Bot token",
+        "tokenPlaceholder": "Paste the bot's token",
+        "tokenDescription": "Kept on this computer with your provider keys, and never shown again.",
+        "connect": "Connect",
+        "removeToken": "Remove token",
+        "saveFailedToast": "Couldn't save the token"
+      },
+      "channels": {
+        "heading": "Linked channels",
+        "inServer": "{channel} <muted>in {server}</muted>",
+        "linkedTo": "Linked to {title}",
+        "emptyNote": "No channel yet. Link one from a chat's details, or make a group for one below."
+      },
+      "newGroup": {
+        "description": "Make a new open group linked to a Discord channel so characters and guests can join.",
+        "nameLabel": "Group name",
+        "namePlaceholder": "Lounge",
+        "channelIdLabel": "Channel ID",
+        "submit": "Make group",
+        "invalidChannelId": "Enter a numeric Discord channel ID.",
+        "createdToast": "Made {name} for that channel",
+        "createFailedToast": "Couldn't make the group"
+      },
+      "setupGuide": {
+        "title": "Setting up a Discord bot",
+        "step1": "In the <portal>Discord Developer Portal</portal>, create an application. Its Bot page holds the token.",
+        "step2": "On the Bot page, switch on Message Content intent.",
+        "step3": "Under OAuth2 → URL Generator, tick <bot>bot</bot> and <commands>applications.commands</commands>, plus View Channels, Send Messages, Read Message History, Manage Webhooks, Manage Messages, and Add Reactions. Open the generated URL to add the bot to your server.",
+        "step4": "Paste the bot token above and click Connect.",
+        "step5": "Copy a channel ID in Discord (with Developer Mode enabled) and link it to a chat or create a new group above."
+      }
+    },
+    "usage": {
+      "title": "Usage",
+      "unavailableTitle": "Usage needs a live Gateway",
+      "resources": {
+        "title": "System resources",
+        "description": "Memory and processing power are averages over the last half hour.",
+        "memory": "Memory",
+        "storage": "Storage",
+        "processor": "Processing power",
+        "gigabytes": "{used, number, ::.#} of {limit, number, ::.#} GB",
+        "share": "{share, number, ::percent}"
+      },
+      "cost": {
+        "title": "LLM cost",
+        "description": "All model calls by real day. Costs are estimates."
+      },
+      "dateRangeAriaLabel": "Date range",
+      "ranges": {
+        "today": "Today",
+        "7d": "7d",
+        "30d": "30d",
+        "90d": "90d",
+        "all": "All"
+      },
+      "loadErrorTitle": "Couldn't read usage",
+      "loading": "Loading usage…",
+      "partial": {
+        "settlingTitle": "Still reading usage history…",
+        "incompleteTitle": "History is incomplete",
+        "refresh": "Refresh",
+        "settlingBody": "Totals may grow as remaining logs load.",
+        "incompleteBody": "OpenClaw couldn't read all of its history yet, so these totals may be low."
+      },
+      "tiles": {
+        "totalTokens": "Total tokens",
+        "totalTokensNote": "{input} in · {output} out",
+        "cachedTokens": "Cached tokens",
+        "cachedTokensNote": "{written} written",
+        "estimatedCost": "Estimated cost",
+        "missingPriceNote": "{count, plural, one {# call without a price} other {# calls without a price}}",
+        "sessions": "Sessions",
+        "toolCallsNote": "{count, plural, one {# tool call} other {# tool calls}}"
+      },
+      "daily": {
+        "tooltip": "{date}: {tokens} tokens · {cost}",
+        "tableCaption": "Tokens per day"
+      },
+      "byCharacter": {
+        "title": "By character",
+        "description": "Sorted by most tokens used. Pick someone to open them in the details panel.",
+        "empty": "No character has used any tokens in this range."
+      },
+      "byModel": {
+        "title": "By model",
+        "empty": "No model calls in this range.",
+        "unknownModel": "Unknown model",
+        "callsCount": "{count, plural, one {# call} other {# calls}}"
+      }
+    },
+    "updates": {
+      "title": "Updates",
+      "description": "Keep Kazusa and your world up to date.",
+      "releaseNotes": "Release notes",
+      "noneYet": "None yet",
+      "target": {
+        "installed": "Installed",
+        "yoursIsNewer": "Yours is newer",
+        "building": "Building…",
+        "getInstaller": "Get the installer",
+        "update": "Update"
+      },
+      "releaseNote": {
+        "building": "Its downloads are still being built, which takes about half an hour. Kazusa lets you know when it’s ready.",
+        "failed": "Its downloads failed to build, so it can’t be installed yet."
+      },
+      "download": {
+        "lessThanMinute": "less than a minute left",
+        "minutesLeft": "{minutes, plural, one {about a minute left} other {about # minutes left}}",
+        "starting": "Starting…",
+        "preparing": "Getting ready…",
+        "unpacking": "Unpacking…",
+        "barLabel": "Downloading {title}"
+      },
+      "progress": {
+        "downloadingVersion": "Downloading {version}…",
+        "downloadingUpdate": "Downloading the update…",
+        "restarting": "Restarting into {version}…",
+        "restartingBody": "Characters finish what they’re doing first, so this can take a few minutes. Kazusa’s terminal window shows how it’s going.",
+        "downloadingBody": "Your world stays open while the update downloads."
+      },
+      "world": {
+        "title": "World",
+        "description": "Kazusa checks for new versions of {name} every hour and asks before downloading. {admin} brings updates into your world while keeping everything that happened.",
+        "checkWorld": "Check world",
+        "checkFailedToast": "Couldn't check for a new version",
+        "downloadFailedToast": "Couldn't download it",
+        "yourWorld": "Your world",
+        "upToDate": "Up to date",
+        "newVersion": "New version",
+        "downloadFailedNote": "The download failed: {error}",
+        "downloadingPlaysNote": "Your world plays as usual while it downloads.",
+        "newerKazusaNote": "Made with Kazusa {version}. Update Kazusa first, or it may not work right.",
+        "downloadButton": "Download",
+        "downloadedReady": "Downloaded. {admin} will ask a few questions first.",
+        "downloadedReadyWithReason": "Downloaded: {reason} {admin} will ask a few questions first.",
+        "askOwnerNote": "Ask the world's owner to have {admin} update it.",
+        "askAdminButton": "Ask {admin}",
+        "downloadingAdminNote": "{admin} can update your world once it’s done. Your world plays as usual meanwhile."
+      },
+      "kazusa": {
+        "title": "Kazusa",
+        "description": "Updating restarts Kazusa. Your world stays as it is.",
+        "checkAgain": "Check again",
+        "updateFailedToast": "Couldn't update",
+        "updateFailedTitle": "Couldn’t update to {version}",
+        "updateFailedBody": "{error} This copy and your world are as they were.",
+        "thisCopy": "This copy",
+        "unknownVersion": "Unknown",
+        "onBranch": "on {branch}",
+        "latestRelease": "Latest release",
+        "skippedNote": "You skipped this update. You can still install it here.",
+        "skipButton": "Skip this update",
+        "development": "Development",
+        "newChanges": "{count, plural, one {# new change} other {# new changes}}",
+        "devNotInstallableNote": "Unreleased. Installing it needs a copy set up with git and Node.js.",
+        "devInstallableNote": "Unreleased. The newest changes, and the least tested.",
+        "checking": "Checking for updates…",
+        "blocked": {
+          "container": "This Kazusa runs in a container, so whoever runs it updates it, by starting a newer image. The world still updates here.",
+          "dirty": "This copy has changes of its own. Commit or stash them, then update.",
+          "unsupervised": "Kazusa wasn't started with npm run dev or its app, so it can't restart itself to update."
+        }
+      },
+      "saveDialog": {
+        "title": "Save before updating?",
+        "description": "If the update goes wrong, load this save to go back. It replaces your last one from before an update.",
+        "code": "Runs new code on your computer",
+        "skills": "Has new AI skills",
+        "trust": "Only update if you trust its creator.",
+        "updateWithoutSaving": "Update without saving",
+        "saveThenUpdate": "Save, then update",
+        "supervisedNote": "Saving needs Kazusa's app or <code>npm run dev</code>.",
+        "saveFailedTitle": "Couldn't save",
+        "messageAdminFailed": "Couldn't message {admin}",
+        "saveBeforeUpdateFailed": "Couldn't save before the update",
+        "askAnyway": "Ask {admin} anyway"
+      }
+    },
+    "publishing": {
+      "title": "Publishing",
+      "loading": "Loading…",
+      "unavailable": "Publishing isn't available right now.",
+      "addCover": "Add a cover",
+      "changeCover": "Change cover",
+      "counts": {
+        "characters": "{count, plural, one {Character} other {Characters}}",
+        "pages": "{count, plural, one {Wiki page} other {Wiki pages}}",
+        "pictures": "{count, plural, one {Picture} other {Pictures}}",
+        "voices": "{count, plural, one {Voice} other {Voices}}"
+      },
+      "publish": "Publish",
+      "update": "Publish update",
+      "version": "Version",
+      "latest": "Latest: {version}",
+      "published": "Version {version}",
+      "versionForm": "Use three numbers, like 1.2.0.",
+      "too-low": "The version must be higher than {version}.",
+      "behind": "Version {version} is out, and yours doesn't have its changes.",
+      "getUpdate": "Update",
+      "anyway": "Publish anyway",
+      "anywayTitle": "Publish without version {version}?",
+      "anywayChanged": "This undoes its changes to {count, plural, one {# file} other {# files}}.",
+      "anywayLost": "This undoes its changes.",
+      "confirm": "Press Publish on the page that opens, then enter the code.",
+      "open": "Open page",
+      "code": "Code",
+      "codeWrong": "Wrong code.",
+      "stages": {
+        "starting": "Getting ready",
+        "sending": "Uploading",
+        "checking": "Checking"
+      },
+      "checkingNote": "You can leave this page.",
+      "done": "Published",
+      "waiting": "Waiting for review",
+      "reviewing": "Others can see it once it's approved.",
+      "seePage": "See page",
+      "failed": "Couldn't publish",
+      "public": "Goes public",
+      "publicDetail": "The World Wiki as it is now, looks, voices, and what characters know at the start.",
+      "publicCurrent": "The World Wiki as it is now, looks, voices, and what characters know now.",
+      "openWiki": "Open Wiki",
+      "private": "Stays private",
+      "privateDetail": "Chats, diaries, saves, keys, and memories from playing.",
+      "codeAndSkills": "Includes code and AI skills",
+      "includesCode": "Includes code",
+      "includesSkills": "Includes AI skills",
+      "warned": "Players are warned before they start your world.",
+      "yoursFrom": "This world came from {repository}",
+      "yoursElsewhere": "This world wasn't started here",
+      "yours": "Only publish it if it's yours.",
+      "move": "Move your players from {place}",
+      "moveDetail": "In <repository></repository>, add this line under <code>kazusa</code> in <code>package.json</code>. Then release it there once more.",
+      "moved": "Done",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy",
+      "privateCurrent": "Chats, diaries, saves, and keys.",
+      "current": "Publish current memories",
+      "currentOff": "What characters learned in your game stays private.",
+      "currentOn": "What characters learned in your game goes public for good.",
+      "blank": "{count, plural, one {# character} other {# characters}} will start knowing nobody",
+      "skipped": "{count, plural, one {# file left out} other {# files left out}}",
+      "skippedWhy": "Wrong type, too big, or made while playing: {files}",
+      "tooBig": {
+        "all": "This world is over the limit of {limit}.",
+        "page": "The wiki is over the limit of {limit}.",
+        "memory": "Characters' memories are over their limit of {limit}.",
+        "settings": "The settings files are over their limit of {limit}.",
+        "picture": "The pictures are over their limit of {limit}.",
+        "voice": "The voices are over their limit of {limit}."
+      },
+      "fileCount": "{count, plural, one {# file} other {# files}}",
+      "pageCount": "{count, plural, one {# page} other {# pages}}",
+      "problems": {
+        "not-yours": "You can only publish worlds you started.",
+        "updating": "Finish the update first.",
+        "unnamed": "Rename this world to publish it.",
+        "changed": "This world changed while it was being published."
+      },
+      "nameIt": "Rename",
+      "openUpdates": "Open Updates"
+    }
+  },
+  "setup": {
+    "asciiCat": {
+      "meow": "Nya~"
+    },
+    "intro": {
+      "welcome": "Welcome to Kazusa.",
+      "tagline": "create living worlds where AI characters make their own moves.",
+      "skip": "Skip intro"
+    },
+    "worldPicker": {
+      "listLabel": "World",
+      "headingDefault": "Start exploring from a world",
+      "headingWorld": "Start exploring from {title}",
+      "headingRepo": "Start exploring from a link",
+      "headingFailed": "Couldn't download {title}",
+      "headingFailedUnnamed": "Couldn't download your world",
+      "unnamed": "Your link",
+      "newGlyph": "[new]",
+      "ready": "Ready",
+      "repoLabel": "From a link",
+      "repoGlyph": "[link]",
+      "repoDescription": "Paste the address of a world's page, or its git URL. Kazusa downloads its newest version.",
+      "repoUrlLabel": "Address",
+      "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
+      "download": "Download"
+    },
+    "downloadProgress": {
+      "downloading": "Downloading",
+      "starting": "Starting…",
+      "preparing": "Getting ready…",
+      "unpacking": "Unpacking…",
+      "percent": "{percent}%",
+      "percentWithRemaining": "{percent}% · {remaining}",
+      "lessThanMinuteLeft": "less than a minute left",
+      "minutesLeft": "{minutes, plural, one {about a minute left} other {about # minutes left}}"
+    },
+    "characterCard": {
+      "observerName": "Observer",
+      "observerSummary": "See everything, everywhere, and talk only to the world's console.",
+      "defaultSummary": "Ready to join the world."
+    },
+    "castPicker": {
+      "searchLabel": "Search characters and groups",
+      "searchPlaceholder": "{count, plural, one {Search # character & groups} other {Search # characters & groups}}",
+      "recommended": "Recommended",
+      "all": "All",
+      "clear": "Clear",
+      "groupsLabel": "Groups",
+      "noMatch": "Nothing matches “{query}”.",
+      "removeGroup": "Remove {name}",
+      "selectGroup": "Select {name}",
+      "alwaysActiveCharacter": "{name} is always active",
+      "removeCharacter": "Remove {name}",
+      "addCharacter": "Add {name}",
+      "alwaysActive": "Always active",
+      "remove": "Remove",
+      "add": "Add"
+    },
+    "playAsPicker": {
+      "listLabel": "Who to play",
+      "searchPlaceholder": "{count, plural, one {Search # character} other {Search # characters}}",
+      "watchGroup": "Watch",
+      "observerLabel": "Observer",
+      "observerSub": "Watch without playing anyone",
+      "observerKeywords": "observer, watch, nobody",
+      "recommendedGroup": "Recommended",
+      "worldDefault": "World default",
+      "charactersGroup": "Characters"
+    },
+    "accessGate": {
+      "title": "This world is private",
+      "hint": "Ask the owner for a link. If you own this world, use the Gateway token.",
+      "askHint": "Ask the owner for a link.",
+      "ownerSignIn": "Is this your world? <link>Sign in at {host}</link>",
+      "setupTitle": "Sign in to set up Kazusa",
+      "setupHint": "The terminal running Kazusa says where to find the Gateway token.",
+      "setupLabel": "Gateway token",
+      "setupSignIn": "<link>Sign in at {host}</link>"
+    },
+    "accessCode": {
+      "label": "Access code",
+      "enter": "Enter",
+      "refused": "This code doesn't work.",
+      "unreachable": "Couldn't reach Kazusa. Try again."
+    },
+    "startOver": {
+      "title": "Start a new world",
+      "outdated": "Your world was made by an older version of Kazusa, and this version can't run it. Worlds are now downloaded straight from their creators, so they can be updated as new versions come out.",
+      "keepsOldWorld": "Starting a new world keeps your old one in <code>{path}</code>. Nothing in it is deleted.",
+      "apiKeyNote": "Your API key stays with the old world, so have it ready: setup asks for it again.",
+      "errorTitle": "Couldn't move the old world",
+      "moveFailed": "Couldn't set the world aside. Check the terminal.",
+      "action": "Start a new world"
+    },
+    "guide": {
+      "worldWarning": {
+        "code": "Runs code on your computer",
+        "skills": "Uses its creator's AI skills",
+        "trust": "Only start it if you trust its creator."
+      },
+      "stepsNavLabel": "Setup steps",
+      "steps": {
+        "world": "World",
+        "cast": "Characters",
+        "play": "Your role",
+        "keys": "Model"
+      },
+      "world": {
+        "downloadFailedTitle": "Download failed",
+        "tryAgain": "Try again",
+        "pickAnother": "Pick another world",
+        "switchTitle": "Switch world?",
+        "switchDescription": "Downloading {current} will stop, and we'll switch to {next}.",
+        "switchFallbackDescription": "Current download will stop."
+      },
+      "cast": {
+        "title": "Who starts active?",
+        "subtitle": "You can customize the cast later in Settings.",
+        "selectedCount": "{count, plural, one {# character selected} other {# characters selected}}"
+      },
+      "play": {
+        "title": "Choose your role"
+      },
+      "keys": {
+        "title": "Connect a model provider",
+        "providerLabel": "Model provider",
+        "apiKeyLabel": "{provider} API key",
+        "apiKeyPlaceholder": "Paste your key",
+        "getKey": "Get your {provider} key",
+        "addKeyInstead": "Add a key instead",
+        "skipForNow": "Skip for now"
+      },
+      "noKey": {
+        "title": "Characters can't think yet",
+        "body": "Until a provider has a key, nobody can reply or act, the admin included. You'll land in Settings, under Models: paste a key for any provider there, and its models are ready at once.",
+        "decisionsNote": "Decisions and memory search use whichever of your providers offers them, such as OpenRP or OpenRouter. Without one, characters react to everything (slower, and it costs more) and remember by keywords only."
+      },
+      "starting": {
+        "title": "Start building your world",
+        "slow": "This is taking longer than it should. Check Kazusa's terminal window.",
+        "normal": "This usually takes about 2 minutes.",
+        "normalPaused": "This usually takes about 2 minutes. Time starts paused, so nothing is spent until you press play."
+      },
+      "errors": {
+        "downloadFailed": "Couldn't download {title}. Check the terminal.",
+        "downloadFailedUnnamed": "Couldn't download it. Check the terminal.",
+        "keyRequired": "Paste a key, or skip this for now.",
+        "setupFailed": "Setup failed. Check the terminal."
+      },
+      "actions": {
+        "back": "Back",
+        "continue": "Continue",
+        "start": "Start"
+      }
+    }
+  },
+  "general": {
+    "language": {
+      "title": "Characters' language",
+      "description": "What characters speak and write from now on. They may still slip into another language.",
+      "none": "Not set"
+    }
+  }
+}

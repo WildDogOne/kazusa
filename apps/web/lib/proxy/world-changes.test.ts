@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   noteEvent,
   resetWorldChanges,
@@ -32,9 +32,11 @@ describe("world changes", () => {
       "event: connected\ndata: {}\n\nev",
       'ent: journal\ndata: {"a":1}\n\n: keepalive\n\n',
     ];
-    expect(await new Response(watchEvents(stream(chunks))).text()).toBe(
+    const ended = vi.fn();
+    expect(await new Response(watchEvents(stream(chunks), ended)).text()).toBe(
       chunks.join(""),
     );
+    await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce());
     // The name split across chunks was still read; the greeting wasn't counted.
     expect(worldChanges()).toBe(1);
   });
@@ -43,9 +45,9 @@ describe("world changes", () => {
     const text = "event: a\r\ndata: 1\r\n\r\nevent: b\rdata: 2\r\revent: c\r";
     // Split so a CRLF straddles two chunks.
     const chunks = [text.slice(0, 9), text.slice(9), "\n"];
-    expect(await new Response(watchEvents(stream(chunks))).text()).toBe(
-      chunks.join(""),
-    );
+    expect(
+      await new Response(watchEvents(stream(chunks), () => {})).text(),
+    ).toBe(chunks.join(""));
     expect(worldChanges()).toBe(3);
   });
 });

@@ -11,6 +11,7 @@ import {
 import path from "node:path";
 import type { MergePolicy, PartConflict } from "./merge.ts";
 import type { Plan } from "./plan.ts";
+import { dropStart } from "../world/starts.ts";
 import { blobId, type Tree } from "./tree.ts";
 
 /**
@@ -98,8 +99,14 @@ export function openReport(
 /**
  * Writes the plan into the world's files: every new file first, then what goes,
  * so a run cut short has lost nothing, and running the plan again finishes it.
+ * `base` is the version the world stood on.
  */
-export function applyUpdate(live: string, template: Tree, plan: Plan): void {
+export function applyUpdate(
+  live: string,
+  template: Tree,
+  plan: Plan,
+  base: Tree,
+): void {
   const kept = new Set(
     plan.changes
       .filter(({ outcome }) => outcome !== "removed" && outcome !== "forgotten")
@@ -146,6 +153,7 @@ export function applyUpdate(live: string, template: Tree, plan: Plan): void {
       if (!existsSync(full) || readdirSync(full).length) break;
       rmdirSync(full);
     }
+  dropOldStarts(live, base, template);
 }
 
 /** The update being resolved, if one is. */
@@ -161,4 +169,23 @@ export function finishUpdate(live: string): Report {
   if (!report) throw new Error("No update to finish.");
   rmSync(path.join(live, REPORT), { force: true });
   return report;
+}
+
+/**
+ * Drops the copy of how someone started where the new version gives them other
+ * memories, for a world its creator publishes from more than one machine.
+ */
+function dropOldStarts(live: string, base: Tree, template: Tree): void {
+  const memoriesIn = ({ ids }: Tree) => {
+    const memories = new Map<string, string>();
+    for (const [file, blob] of ids) {
+      const id = /^workspaces\/([^/]+)\/(?:wiki\/|MEMORY\.md$)/.exec(file)?.[1];
+      if (id) memories.set(id, `${memories.get(id) ?? ""}${file} ${blob}\n`);
+    }
+    return memories;
+  };
+  const before = memoriesIn(base);
+  for (const [id, memories] of memoriesIn(template))
+    if (memories !== before.get(id))
+      dropStart(path.join(live, "workspaces", id));
 }

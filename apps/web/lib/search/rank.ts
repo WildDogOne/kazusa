@@ -146,6 +146,10 @@ function nameTier(query: string, tokens: readonly string[], name: string) {
   return 0;
 }
 
+export function matchesName(needle: string, name: string) {
+  return nameTier(needle, words(needle), normalize(name)) > 0;
+}
+
 interface Prepared {
   readonly name: string;
   readonly aliases: readonly string[];

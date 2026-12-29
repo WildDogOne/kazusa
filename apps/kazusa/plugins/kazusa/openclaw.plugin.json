@@ -112,7 +112,7 @@
             "maximum": 256000
           },
           "decisionTimeoutMs": {
-            "default": 10000,
+            "default": 30000,
             "type": "integer",
             "minimum": 1,
             "maximum": 60000
@@ -355,6 +355,25 @@
           }
         },
         "additionalProperties": false
+      },
+      "simulation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slowAfterHours": {
+            "description": "Hours of world time without hearing from a player before a character slows down, or \"never\" (default: 6).",
+            "anyOf": [
+              { "type": "number", "minimum": 1, "maximum": 720 },
+              { "const": "never" }
+            ]
+          },
+          "slowTurnMinutes": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 720,
+            "description": "World minutes between a slowed character's turns, at the least (default: 90)."
+          }
+        }
       },
       "taskman": {
         "type": "object",
@@ -647,6 +666,17 @@
           }
         }
       },
+      "voices": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "description": "Ids of the characters who send voice messages. Left out: every character with a voice."
+          }
+        }
+      },
       "clock": {
         "type": "object",
         "additionalProperties": false,
@@ -707,6 +737,7 @@
       "speak",
       "list_chats",
       "manage_chat",
+      "manage_friend",
       "recall",
       "remember",
       "reflect",

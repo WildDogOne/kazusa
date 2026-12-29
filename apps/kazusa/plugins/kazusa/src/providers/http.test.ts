@@ -77,6 +77,7 @@ function setup(
       }),
     },
     checkOwn: vi.fn(async () => undefined as string | undefined),
+    decidesOnly: vi.fn(async () => false),
     custom: {
       list: () => [...own.values()].filter(({ id }) => profiles.has(id)),
       save: vi.fn(async (provider: CustomProvider, key: string) => {
@@ -506,6 +507,30 @@ describe("registerProvidersHttp", () => {
       speech: true,
       address: "http://127.0.0.1:8090",
     });
+  });
+
+  it("connects Ollama for its decision models alone", async () => {
+    const { routes, deps, profiles } = setup({
+      plugins: { allow: ["kazusa", "ollama"] },
+    });
+    deps.catalog.mockResolvedValue({
+      models: [],
+      providerOutcomes: [{ provider: "ollama", status: "ready" }],
+    });
+    const connect = () =>
+      call(routes["/kazusa/providers/key"], "POST", {
+        provider: "ollama",
+      });
+    expect((await connect()).status).toBe(422);
+    deps.decidesOnly.mockResolvedValueOnce(true);
+    expect((await connect()).status).toBe(200);
+    expect(profiles.has("ollama")).toBe(true);
+    // Not while the Gateway still works with the old key.
+    profiles.delete("ollama");
+    deps.decidesOnly.mockResolvedValue(true);
+    deps.call.mockRejectedValue(new Error("busy"));
+    expect((await connect()).status).toBe(422);
+    expect(profiles.has("ollama")).toBe(false);
   });
 
   it("leaves a key set by hand in openclaw.json alone", async () => {

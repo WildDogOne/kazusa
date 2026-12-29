@@ -13,13 +13,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Git } from "./git.ts";
-import { commitOf, PLAY, worldGit } from "./repo.ts";
+import { findGit, type Git } from "./git.ts";
+import { commitOf, PLAY, standOn, worldGit } from "./repo.ts";
 import {
   AUTOSAVE,
   autosaveStart,
   BEFORE_UPDATE,
   deleteSave,
+  freeReplacedSaves,
   isRunning,
   listSaves,
   saveBeforeUpdate,
@@ -430,5 +431,144 @@ describe("saves", () => {
     ).toThrow(/already/);
     // Nor is a save deleted while one is made or loaded.
     expect(() => deleteSave(git, live, AUTOSAVE)).toThrow(/saving or loading/);
+  });
+});
+
+describe("freeing replaced saves", () => {
+  const free = (signal?: AbortSignal) =>
+    freeReplacedSaves(findGit(root)!, live, signal);
+  const kept = (id: string) => {
+    try {
+      run("cat-file", "-e", id);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** Everything in the repository so far was written hours ago. */
+  const age = (dir = path.join(live, ".git/objects")) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) age(full);
+      else utimesSync(full, new Date(2026, 0), new Date(2026, 0));
+    }
+  };
+  /** A save of a world at `time`, its database and a page unlike any other. */
+  const saveAt = (time: number, ref: string) => {
+    sharedDb(time, `keys ${time}`);
+    put("workspaces/amy/MEMORY.md", `# Amy at ${time}\n`);
+    const commit = saveGame(git, live, ref, {
+      kind: ref === "refs/saves/a" ? "save" : "autosave",
+    });
+    return [
+      commit,
+      run("rev-parse", `${commit}^{tree}`),
+      run("rev-parse", `${commit}:.state/state/openclaw.sqlite`),
+      run("rev-parse", `${commit}:workspaces/amy/MEMORY.md`),
+    ];
+  };
+  const autosaveTwice = () => {
+    const old = saveAt(1, AUTOSAVE);
+    saveAt(2, AUTOSAVE);
+    age();
+    return old;
+  };
+
+  it("frees what a later save replaced, and every listed save still loads", async () => {
+    const replaced = [...saveAt(1, AUTOSAVE), ...saveAt(2, BEFORE_UPDATE)];
+    const listed = {
+      "refs/saves/a": saveAt(3, "refs/saves/a"),
+      [BEFORE_UPDATE]: saveAt(4, BEFORE_UPDATE),
+      [AUTOSAVE]: saveAt(5, AUTOSAVE),
+    };
+    age();
+    const { freed, cutShort } = await free();
+    expect(cutShort).toBe(false);
+    expect(freed).toBeGreaterThan(0);
+    expect(replaced.filter(kept)).toEqual([]);
+    run("fsck", "--full", "--strict");
+    for (const [ref, [commit, , db, page]] of Object.entries(listed)) {
+      expect(commitOf(git, ref)).toBe(commit);
+      loadGame(git, live, ref);
+      expect(run("hash-object", "workspaces/amy/MEMORY.md")).toBe(page);
+      const time = Object.keys(listed).indexOf(ref) + 3;
+      expect(
+        readDb(
+          "SELECT value_json FROM plugin_state_entries WHERE namespace = '@retained.clock'",
+        )?.value_json,
+      ).toContain(`"simTime":${time}`);
+      expect(kept(db)).toBe(true);
+    }
+    expect((await free()).freed).toBe(0);
+  });
+
+  it("keeps the last hour's", async () => {
+    const old = saveAt(1, AUTOSAVE);
+    saveAt(2, AUTOSAVE);
+    expect((await free()).freed).toBe(0);
+    expect(old.every(kept)).toBe(true);
+  });
+
+  it("keeps the commit the world stood on before an update nobody tagged", async () => {
+    run("commit", "--quiet", "--allow-empty", "-m", "An untagged start");
+    const from = commitOf(git, PLAY)!;
+    standOn(git, run("rev-parse", "v1.0.0^{commit}"));
+    age();
+    await free();
+    expect(kept(from)).toBe(true);
+  });
+
+  it.each([
+    ["a world update is open", ".state/kazusa/world-update/report.json"],
+    ["a merge by hand is unfinished", ".git/MERGE_HEAD"],
+    ["a rebase by hand is unfinished", ".git/rebase-merge/autostash"],
+    ["one is in a work tree", ".git/worktrees/side/rebase-merge/autostash"],
+  ])("keeps everything while %s", async (_, file) => {
+    const old = autosaveTwice();
+    put(file, "{}");
+    expect(await free()).toEqual({ freed: 0, cutShort: false });
+    expect(old.every(kept)).toBe(true);
+    rmSync(path.join(live, file.replace("/autostash", "")), {
+      recursive: true,
+    });
+    expect((await free()).freed).toBeGreaterThan(0);
+  });
+
+  it.each(["never", "10.years.ago"])(
+    "keeps what git is told to keep (%s)",
+    async (expire) => {
+      const old = autosaveTwice();
+      run("config", "gc.pruneExpire", expire);
+      expect(await free()).toEqual({ freed: 0, cutShort: false });
+      expect(old.every(kept)).toBe(true);
+    },
+  );
+
+  it("keeps everything when a listed save isn't whole", async () => {
+    for (const lost of [1, 2]) {
+      const old = saveAt(1, AUTOSAVE);
+      const id = saveAt(2, AUTOSAVE)[lost];
+      age();
+      const file = path.join(live, ".git/objects", id.slice(0, 2), id.slice(2));
+      const bytes = readFileSync(file);
+      rmSync(file);
+      await expect(free()).rejects.toThrow();
+      expect(old.every(kept)).toBe(true);
+      writeFileSync(file, bytes);
+    }
+    // A ref a power cut emptied.
+    const old = autosaveTwice();
+    writeFileSync(path.join(live, ".git/refs/saves/autosave"), "");
+    await expect(free()).rejects.toThrow();
+    expect(old.every(kept)).toBe(true);
+  });
+
+  it("stops when told to, leaving the rest", async () => {
+    const old = autosaveTwice();
+    expect(await free(AbortSignal.abort())).toEqual({
+      freed: 0,
+      cutShort: true,
+    });
+    expect(old.every(kept)).toBe(true);
   });
 });

@@ -243,6 +243,26 @@ describe("setup", () => {
     expect(status.worlds[1]?.characters).toEqual([]);
   });
 
+  it("says which of a world's own files act on their own", async () => {
+    const setup = createSetupHere(app);
+    const write = (file: string) => {
+      const full = path.join(app, "world", file);
+      mkdirSync(path.dirname(full), { recursive: true });
+      writeFileSync(full, "");
+    };
+    await setup.prepare("cast-world");
+    write("shared/wiki/places/pier.md");
+    write("shared/.DS_Store");
+    expect((await setup.prepare("cast-world")).includes).toEqual([]);
+    write("shared/skills/bake/SKILL.md");
+    expect((await setup.prepare("cast-world")).includes).toEqual(["skills"]);
+    write("shared/tides/index.mjs");
+    expect((await setup.prepare("cast-world")).includes).toEqual([
+      "code",
+      "skills",
+    ]);
+  });
+
   it("lists a world not yet downloaded by its package.json, and downloads it when picked", async () => {
     const elsewhere = mkdtempSync(path.join(tmpdir(), "kazusa-remote-"));
     renameSync(
@@ -274,55 +294,26 @@ describe("setup", () => {
     expect(catalog.cloned).toEqual(["cast-world"]);
   });
 
-  it("fetches the first listed world ahead, once, and picking it waits on that fetch", async () => {
+  it("says when the world it downloaded was made with a newer Kazusa", async () => {
     const catalog = folderCatalog(app);
-    const fetched: string[] = [];
-    let finish = () => {};
+    let newerKazusa: string | null = "0.13.0";
     const setup = createSetupHere(app, {
       ...catalog,
-      prefetch: async (id, onProgress) => {
-        fetched.push(id);
-        onProgress?.({ stage: "receiving", percent: 30 });
-        await new Promise<void>((resolve) => {
-          finish = resolve;
-        });
+      download: async (...picked) => {
+        await catalog.download(...picked);
+        return { id: "cast-world", newerKazusa };
       },
     });
-    await setup.status();
-    await setup.status();
-    const [first] = (await catalog.list()).filter(
-      (world) => !("error" in world) && !world.downloaded,
-    );
-    expect(fetched).toEqual([first.id]);
-
-    const picking = setup.prepare(first.id);
-    await vi.waitFor(() =>
-      expect(setup.downloads().progress).toMatchObject({ percent: 30 }),
-    );
-    expect(catalog.cloned).toEqual([]);
-    finish();
-    await picking;
-    expect(catalog.cloned).toEqual([first.id]);
-    expect(setup.downloads().progress).toBe(null);
-  });
-
-  it("stops a pick that waits on the fetch ahead when the download is cancelled", async () => {
-    const catalog = folderCatalog(app);
-    const setup = createSetupHere(app, {
-      ...catalog,
-      prefetch: () => new Promise<void>(() => {}),
+    await expect(setup.prepare("cast-world")).resolves.toMatchObject({
+      newerKazusa: "0.13.0",
     });
-    await setup.status();
-    const [first] = (await catalog.list()).filter(
-      (world) => !("error" in world) && !world.downloaded,
-    );
-    const picking = setup.prepare(first.id);
-    await setup.cancelDownload();
-    await expect(picking).rejects.toThrow();
-    expect(catalog.cloned).toEqual([]);
+    newerKazusa = null;
+    await expect(setup.prepare("cast-world")).resolves.toMatchObject({
+      newerKazusa: null,
+    });
   });
 
-  it("goes on downloading when the request that asked is cut off, and a new one waits on it", async () => {
+  it("shares one download between requests for the same world", async () => {
     let finish = () => {};
     let downloads = 0;
     const catalog = folderCatalog(app);
@@ -334,30 +325,12 @@ describe("setup", () => {
         return catalog.download(id, onProgress, signal);
       },
     });
-    const cut = new AbortController();
-    const first = setup.prepare("cast-world", cut.signal);
-    cut.abort();
+    const first = setup.prepare("cast-world");
     const again = setup.prepare("cast-world");
     finish();
     await expect(again).resolves.toMatchObject({ downloaded: true });
     await first;
     expect(downloads).toBe(1);
-  });
-
-  it("fetches nothing ahead when the installer was told not to", async () => {
-    writeFileSync(
-      path.join(app, "install.json"),
-      JSON.stringify({ fetchAhead: false }),
-    );
-    const fetched: string[] = [];
-    const setup = createSetupHere(app, {
-      ...folderCatalog(app),
-      prefetch: async (id) => {
-        fetched.push(id);
-      },
-    });
-    await setup.status();
-    expect(fetched).toEqual([]);
   });
 
   it("downloads a world chosen without picking it first", async () => {
@@ -411,7 +384,8 @@ describe("setup", () => {
       ),
       [
         "---",
-        "name: Ann Lee",
+        "name: Ann Lee # full name",
+        'short_name: " Annie " # preferred name',
         "aliases: [Annie, A.L.]",
         "summary: First mate of [[crew]] at [[Port]].",
         "in:",
@@ -435,6 +409,7 @@ describe("setup", () => {
     expect(ann).toMatchObject({
       id: "ann",
       name: "Ann Lee",
+      shortName: "Annie",
       summary: "First mate of The Crew at Port.",
       aliases: ["Annie", "A.L."],
       groups: ["crew", "Port"],
@@ -444,6 +419,21 @@ describe("setup", () => {
     expect(avatar?.contentType).toBe("image/png");
     expect(await setup.avatar("../escape")).toBeUndefined();
   });
+
+  it.each(['""', "", "{ a: knows, b: invalid }", "42", "[broken"])(
+    "preserves the full name and summary when short_name is invalid (%s)",
+    async (value) => {
+      const card = "worlds/cast-world/shared/wiki/entities/characters/ann.md";
+      write(
+        path.join(app, card),
+        `---\nname: Ann Lee\nshort_name: ${value}\nsummary: First mate.\n---\n`,
+      );
+      const world = await createSetupHere(app).prepare("cast-world");
+      const ann = world.characters.find(({ id }) => id === "ann");
+      expect(ann).toMatchObject({ name: "Ann Lee", summary: "First mate." });
+      expect(ann).not.toHaveProperty("shortName");
+    },
+  );
 
   it("makes a world from the choices, keeping the template untouched", async () => {
     const catalog = folderCatalog(app);
@@ -663,6 +653,44 @@ describe("setup", () => {
         '[remote "origin"]\n\turl = https://example.com/other.git\n',
       );
       expect((await setup.status()).preset).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("downloads the world it was given by the address it was given", async () => {
+    const page = "https://example.com/me/harbor";
+    const permanent = "https://example.com/start/1";
+    vi.stubEnv("KAZUSA_WORLD", permanent);
+    try {
+      let world = { given: true, downloaded: false };
+      const list = vi.fn(async (_given: string | null) => [
+        { id: page, ...world, package: { name: "harbor", kazusa: {} } },
+      ]);
+      const setup = createSetupHere(app, { ...folderCatalog(app), list });
+      expect(await setup.status()).toMatchObject({
+        preset: permanent,
+        worlds: [{ id: permanent, title: "harbor" }],
+      });
+      expect(list).toHaveBeenCalledWith(permanent);
+
+      // Its registry can't be reached: the address, for the download to try.
+      list.mockResolvedValueOnce([]);
+      expect((await setup.status()).preset).toBe(permanent);
+
+      // Once it's the one downloaded, a reload opens on it still.
+      mkdirSync(path.join(app, "world/workspaces"), { recursive: true });
+      write(
+        path.join(app, "world/.git/config"),
+        '[remote "origin"]\n\turl = https://example.com/harbor.git\n',
+      );
+      write(
+        path.join(app, "world/package.json"),
+        JSON.stringify({ name: "harbor", kazusa: {} }),
+      );
+      expect((await setup.status()).preset).toBeNull();
+      world = { given: true, downloaded: true };
+      expect((await setup.status()).preset).toBe(page);
     } finally {
       vi.unstubAllEnvs();
     }

@@ -110,24 +110,24 @@ export async function executeStartTask(
   const lease = extensions.task;
   await ctx.store.register(ctx.agentId, lease);
   const priorSummary = params.summary?.trim();
-  const started = ctx.text("task-started", {
+  const started = `${ctx.text("task-started", {
     type: lease.type,
     description: lease.description,
-    notes: extensions.notes,
-    until: formatClock(Date.parse(lease.endAt), timestamp),
     minutes: Math.round(lease.duration),
-    // Say it's an end time: models read "Until about 05:09" as the current time.
     now: formatClock(timestamp, timestamp),
-  });
-  const message = !priorTask
-    ? started
+  })}${extensions.notes} ${ctx.text("task-until", {
+    // Say it's an end time: models read "Until about 05:09" as the current time.
+    until: formatClock(Date.parse(lease.endAt), timestamp),
+  })}`;
+  const finished = !priorTask
+    ? undefined
     : priorSummary
       ? ctx.text("task-finished-summary", {
           type: priorTask.type,
           summary: priorSummary,
-          started,
         })
-      : ctx.text("task-finished", { type: priorTask.type, started });
+      : ctx.text("task-finished", { type: priorTask.type });
+  const message = finished ? `${finished} ${started}` : started;
   const payload = {
     taskId: lease.id,
     type: lease.type,
@@ -146,18 +146,19 @@ export async function executeStartTask(
   // The log keeps what they did, not the result's travel notes, end time or
   // monologue: read back every turn, those were most of it, and characters
   // said them again.
-  const entry = !priorTask
-    ? ctx.text("ledger-started", {
-        type: lease.type,
-        description: lease.description,
-      })
-    : ctx.text(priorSummary ? "ledger-finished-summary" : "ledger-finished", {
-        type: priorTask.type,
-        ...(priorSummary ? { summary: priorSummary } : {}),
-        with: company ? ` ${ctx.text("ledger-with", { people: company })}` : "",
-        next: lease.type,
-        description: lease.description,
-      });
+  const entry = [
+    [
+      ...(priorTask
+        ? [ctx.text("ledger-finished", { type: priorTask.type })]
+        : []),
+      ...(company ? [ctx.text("ledger-with", { people: company })] : []),
+      ctx.text("ledger-started", { type: lease.type }),
+    ].join(" "),
+    ...(priorTask && priorSummary
+      ? [ctx.text("ledger-went", { summary: priorSummary })]
+      : []),
+    ctx.text("ledger-now", { description: lease.description }),
+  ].join("\n");
   await ctx.appendTaskLedgerEntry(entry, timestamp, {
     kind: "task.started",
     payload,
@@ -219,14 +220,15 @@ export async function executeDelayTask(
     minutes: Math.round((Date.parse(lease.endAt) - timestamp) / 60_000),
     until: formatClock(Date.parse(lease.endAt), timestamp),
     now: formatClock(timestamp, timestamp),
-    notes: extensions.notes,
   };
-  const message = reason
-    ? ctx.text("task-delayed-reason", {
-        ...delayed,
-        reason: /[.!?]$/.test(reason) ? reason : `${reason}.`,
-      })
-    : ctx.text("task-delayed", delayed);
+  const message = `${
+    reason
+      ? ctx.text("task-delayed-reason", {
+          ...delayed,
+          reason: /[.!?]$/.test(reason) ? reason : `${reason}.`,
+        })
+      : ctx.text("task-delayed", delayed)
+  }${extensions.notes}`;
   const payload = {
     taskId: lease.id,
     endAt: Date.parse(lease.endAt),

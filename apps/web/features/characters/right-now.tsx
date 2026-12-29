@@ -3,18 +3,20 @@
 import type { CharacterSummary, TaskSummary } from "@kazusa/client";
 import { FootprintsIcon, MapPinIcon, UsersIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { useCharacterStatus } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import { useLocationRecord, usePlaces } from "@/hooks/use-location";
 import { useSelection } from "@/hooks/use-selection";
-import { firstName } from "@/lib/format";
-import { placeName, positionAt } from "@/lib/location/places";
-import { taskIcon, taskLabel } from "@/lib/state/task-icon";
-import { formatSimDuration, formatSimTime, progress } from "@/lib/time/sim";
+import { useFormatters } from "@/lib/i18n/format";
+import { placeName } from "@kazusa/pages/map";
+import { positionAt } from "@/lib/location/positions";
+import { useActivityLabel } from "@/hooks/use-activity-label";
+import { taskIcon } from "@/lib/state/task-icon";
+import { formatSimTime, progress } from "@/lib/time/sim";
 import { cx } from "@/ui/cx";
 import { DetailSection } from "@/ui/detail";
-import { Tooltip } from "@/ui/tooltip";
-import { CharacterAvatar } from "./character-avatar";
+import { PersonChip } from "./person-chip";
 
 /**
  * What they're doing, where, and with whom: a line each, under one heading.
@@ -27,6 +29,8 @@ export function RightNow({
   character: CharacterSummary;
   company: readonly CharacterSummary[];
 }) {
+  const t = useTranslations("characters.rightNow");
+  const fmt = useFormatters();
   const status = useCharacterStatus(
     character.kind === "agent" ? character.id : undefined,
   );
@@ -40,18 +44,18 @@ export function RightNow({
   const empty =
     status?.onstage === false
       ? status.queued > 0
-        ? `Inactive. ${status.queued} waiting for when they're back.`
-        : "Inactive: not simulated until they're back."
+        ? t("inactiveWaiting", { count: status.queued })
+        : t("inactive")
       : !task && !position
         ? character.kind === "npc"
-          ? "Not simulated: no activity or position."
+          ? t("notSimulated")
           : character.kind === "agent" && !status
-            ? "No status reported yet."
-            : "Not placed anywhere yet."
+            ? t("noStatus")
+            : t("notPlaced")
         : null;
 
   return (
-    <DetailSection title="Right now">
+    <DetailSection title={t("title")}>
       {empty ? (
         <p className="text-[0.8125rem] text-ui-soft">{empty}</p>
       ) : (
@@ -61,22 +65,37 @@ export function RightNow({
             position.kind === "traveling" ? (
               <Line
                 icon={<FootprintsIcon />}
-                trailing={`arrives ${formatSimTime(position.trip.arriveAt)}`}
+                trailing={t("arrivesAt", {
+                  time: formatSimTime(position.trip.arriveAt),
+                })}
               >
-                <span className="me-1 text-ui-soft">To</span>
-                <PlaceLink
-                  name={placeName(places, position.trip.to)}
-                  onOpen={() =>
-                    void select({ kind: "place", id: position.trip.to })
-                  }
-                />
+                <span className="flex min-w-0 items-center gap-1">
+                  {t.rich("toPlace", {
+                    name: placeName(places, position.trip.to),
+                    to: (chunks) => (
+                      <span className="shrink-0 text-ui-soft">{chunks}</span>
+                    ),
+                    place: (chunks) => (
+                      <PlaceLink
+                        name={chunks}
+                        onOpen={() =>
+                          void select({ kind: "place", id: position.trip.to })
+                        }
+                      />
+                    ),
+                  })}
+                </span>
               </Line>
             ) : (
               <Line
                 icon={<MapPinIcon />}
                 trailing={
                   position.since > 0
-                    ? `${formatSimDuration(Math.max(0, now - position.since))} here`
+                    ? t("durationHere", {
+                        duration: fmt.duration(
+                          Math.max(0, now - position.since),
+                        ),
+                      })
                     : undefined
                 }
               >
@@ -90,29 +109,11 @@ export function RightNow({
             )
           ) : null}
           {company.length ? (
-            <Line icon={<UsersIcon />} label="With">
+            <Line icon={<UsersIcon />} label={t("with")}>
               <ul className="flex flex-wrap gap-1">
                 {company.map((m) => (
                   <li key={m.id}>
-                    <Tooltip label={m.name} names>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-ui-tint py-0.5 ps-0.5 pe-2.5 text-[0.8125rem] font-bold hover:inset-ring-2 hover:inset-ring-ui-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
-                        onClick={() =>
-                          void select({ kind: "character", id: m.id })
-                        }
-                      >
-                        <CharacterAvatar
-                          id={m.id}
-                          name={m.name}
-                          avatarUrl={m.avatarUrl}
-                          kind={m.kind}
-                          size="sm"
-                          decorative
-                        />
-                        <span>{firstName(m.name)}</span>
-                      </button>
-                    </Tooltip>
+                    <PersonChip person={m} />
                   </li>
                 ))}
               </ul>
@@ -157,7 +158,7 @@ function Line({
   );
 }
 
-function PlaceLink({ name, onOpen }: { name: string; onOpen: () => void }) {
+function PlaceLink({ name, onOpen }: { name: ReactNode; onOpen: () => void }) {
   return (
     <button
       type="button"
@@ -171,6 +172,9 @@ function PlaceLink({ name, onOpen }: { name: string; onOpen: () => void }) {
 
 /** The task in their words, its time left, and how far along it is. */
 function Task({ task, now }: { task: TaskSummary; now: number }) {
+  const t = useTranslations("characters.rightNow");
+  const fmt = useFormatters();
+  const activityLabel = useActivityLabel();
   const [expanded, setExpanded] = useState(false);
   const Icon = taskIcon(task.type);
   const fraction = now > 0 ? progress(task.startedAt, task.endAt, now) : 0;
@@ -179,11 +183,11 @@ function Task({ task, now }: { task: TaskSummary; now: number }) {
     <div className="flex flex-col gap-1.5">
       <Line
         icon={<Icon />}
-        label={taskLabel(task.type)}
+        label={activityLabel(task.type, true)}
         trailing={
           now > 0 && task.endAt > now
-            ? `${formatSimDuration(task.endAt - now)} left`
-            : "Due"
+            ? t("timeLeft", { duration: fmt.duration(task.endAt - now) })
+            : t("due")
         }
       >
         <button
@@ -201,7 +205,7 @@ function Task({ task, now }: { task: TaskSummary; now: number }) {
       <div
         className="ms-6.5 h-1 overflow-hidden rounded-full bg-ui-tint"
         role="progressbar"
-        aria-label={`Task progress, ${span}`}
+        aria-label={t("taskProgress", { span })}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(fraction * 100)}

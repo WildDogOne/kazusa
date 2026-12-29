@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryState } from "nuqs";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import type { SectionSidebarProps } from "../shell/sections";
 import {
@@ -12,7 +13,6 @@ import {
 } from "@/ui/list";
 import {
   DEFAULT_SETTINGS_TAB,
-  SETTINGS_GROUP_LABELS,
   SETTINGS_GROUP_ORDER,
   filterAllowedCategories,
   type SettingsCategoryItem,
@@ -20,8 +20,8 @@ import {
 import { settingsParsers, useOpenSettings } from "./search-params";
 
 export function useAllowedSettingsCategories(): SettingsCategoryItem[] {
-  const { hasPermission, canMaintain } = useAccess();
-  return filterAllowedCategories(hasPermission, canMaintain);
+  const { hasPermission } = useAccess();
+  return filterAllowedCategories(hasPermission);
 }
 
 export function useActiveSettingsCategory(): SettingsCategoryItem {
@@ -35,8 +35,10 @@ export function useActiveSettingsCategory(): SettingsCategoryItem {
 }
 
 export function SettingsSidebar({ onNavigated }: SectionSidebarProps) {
+  const t = useTranslations("settings");
   const openSettings = useOpenSettings();
   const allowed = useAllowedSettingsCategories();
+  const { canManage } = useAccess();
   const active = useActiveSettingsCategory();
 
   return (
@@ -46,7 +48,7 @@ export function SettingsSidebar({ onNavigated }: SectionSidebarProps) {
           const items = allowed.filter((item) => item.group === group);
           if (items.length === 0) return null;
           return (
-            <ListSection key={group} title={SETTINGS_GROUP_LABELS[group]}>
+            <ListSection key={group} title={t(`groups.${group}`)}>
               <ListRows>
                 {items.map((item) => {
                   const Icon = item.icon;
@@ -62,8 +64,11 @@ export function SettingsSidebar({ onNavigated }: SectionSidebarProps) {
                             <Icon />
                           </span>
                         }
-                        title={item.label}
-                        sub={item.description}
+                        title={t(`tabs.${item.id}.label`)}
+                        sub={t(
+                          (!canManage && item.invitedDescription) ||
+                            `tabs.${item.id}.description`,
+                        )}
                         onClick={() => {
                           openSettings(item.id);
                           onNavigated?.();

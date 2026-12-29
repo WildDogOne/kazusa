@@ -16,7 +16,7 @@ type Route = Parameters<OpenClawPluginApi["registerHttpRoute"]>[0];
 function setup() {
   let registered: Route | undefined;
   const session = vi.fn(async () => ({ sessionId: "brain-session" }));
-  const failure = vi.fn(async () => undefined);
+  const state = vi.fn(async () => ({ run: "thinking" as const }));
   const config = {
     agents: {
       defaults: { systemAgent: { agentId: "admin" } },
@@ -28,12 +28,14 @@ function setup() {
     runtime: {
       config: { current: () => config },
       agent: { session: { getSessionEntryAsync: session } },
+      state: { openKeyedStore: () => ({ lookup: async () => undefined }) },
     },
+    on: vi.fn(),
     registerHttpRoute: (route: Route) => {
       registered = route;
     },
   } as unknown as OpenClawPluginApi;
-  registerBrainTraceHttp(api, failure);
+  registerBrainTraceHttp(api, state);
   if (!registered) throw new Error("Trace route wasn't registered");
   const route = registered;
 
@@ -66,7 +68,7 @@ function setup() {
     );
     return { status, body };
   };
-  return { call, config, session, failure };
+  return { call, config, session, state };
 }
 
 beforeEach(() => {
@@ -89,7 +91,7 @@ describe("system agent trace access", () => {
       expect((await h.call("admin", role)).status).toBe(403);
       expect(h.session).not.toHaveBeenCalled();
       expect(readBrainTurns).not.toHaveBeenCalled();
-      expect(h.failure).not.toHaveBeenCalled();
+      expect(h.state).not.toHaveBeenCalled();
     },
   );
 
@@ -100,6 +102,9 @@ describe("system agent trace access", () => {
       const response = await h.call("admin", role);
       expect(response.status).toBe(200);
       expect(response.body).toContain("private diagnostic");
+      expect(JSON.parse(response.body)).toMatchObject({
+        turns: [{ id: "turn", run: { phase: "working" } }],
+      });
       expect(readBrainTurns).toHaveBeenCalledWith({
         agentId: "admin",
         sessionId: "brain-session",

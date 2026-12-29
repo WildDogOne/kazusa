@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "use-intl";
 import { TextButton } from "@/ui/button";
 import { useAccess } from "@/hooks/use-access";
 import {
@@ -9,11 +10,10 @@ import {
 import { useOpenSettings } from "../../settings/search-params";
 import { STATUS_DANGER } from "./look";
 
-export const CONNECTION: Record<ConnectionStatus, { label: string }> = {
-  open: { label: "Live" },
-  connecting: { label: "Reconnecting…" },
-  error: { label: "Offline" },
-};
+export function useConnectionLabel(status: ConnectionStatus): string {
+  const t = useTranslations("shell.status.connection");
+  return t(status);
+}
 
 export function ConnectionDot({ status }: { status: ConnectionStatus }) {
   return (
@@ -31,12 +31,13 @@ export function ConnectionDot({ status }: { status: ConnectionStatus }) {
  */
 export function ConnectionItem() {
   const status = useRealtimeStore((state) => state.status);
+  const label = useConnectionLabel(status);
   const { canManage } = useAccess();
   const openSettings = useOpenSettings();
   const text = (
     <>
       <ConnectionDot status={status} />
-      <span role="status">{CONNECTION[status].label}</span>
+      <span role="status">{label}</span>
     </>
   );
   if (status === "open" || !canManage)

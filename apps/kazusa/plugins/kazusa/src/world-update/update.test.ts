@@ -96,7 +96,7 @@ describe("a world update over git", () => {
       layout: "keep",
     });
 
-    applyUpdate(live, template, plan);
+    applyUpdate(live, template, plan, commitTree(git, first));
     standOn(git, release.commit);
     expect(get("shared/wiki/entities/places/hub.md")).toContain("The centre.");
     expect(get("workspaces/amy/MEMORY.md")).toContain("Busy.");
@@ -121,6 +121,35 @@ describe("a world update over git", () => {
     expect(downloadedRelease(git)).toBeUndefined();
   });
 
+  it("drops how someone started only where the release remembers otherwise", () => {
+    const base = world();
+    const git = worldGit(live)!;
+    run("reset", "--quiet", "--hard", "v2.0.0");
+    put("workspaces/amy/MEMORY.md", "# Amy\n\nI know the hub.\n");
+    put("workspaces/bo/MEMORY.md", "# Bo\n");
+    run("add", "-A");
+    run("commit", "--quiet", "-m", "Release 3.0.0");
+    const starts = ["amy", "bo", "cy"].map((id) => `workspaces/${id}/.start`);
+    const kept = () =>
+      starts.filter((start) => existsSync(path.join(live, start)));
+    const update = (from: string, to: string) => {
+      const [base, template] = [commitTree(git, from), commitTree(git, to)];
+      const plan = planUpdate(live, template, base, { layout: "keep" });
+      applyUpdate(live, template, plan, base);
+    };
+    for (const start of starts) put(`${start}/MEMORY.md`, "# Before\n");
+    update(base, "v2.0.0");
+    expect(kept()).toEqual(starts);
+    update(base, "HEAD");
+    // Nobody's in no version yet but this one.
+    expect(kept()).toEqual(["workspaces/cy/.start"]);
+    // Nothing else may say they slept, if that night never ended.
+    expect(
+      existsSync(path.join(live, "workspaces/amy/wiki/days/.gitkeep")),
+    ).toBe(true);
+    expect(existsSync(path.join(live, "workspaces/cy/wiki/days"))).toBe(false);
+  });
+
   it("finishes an update cut short before `play` moved by applying it again", () => {
     const first = world();
     const git = worldGit(live)!;
@@ -133,7 +162,7 @@ describe("a world update over git", () => {
     const plan = planUpdate(live, template, commitTree(git, first), {
       layout: "keep",
     });
-    applyUpdate(live, template, plan);
+    applyUpdate(live, template, plan, commitTree(git, first));
     standOn(git, release.commit);
     expect(get("shared/wiki/entities/places/hub.md")).toContain("The centre.");
     expect(get("workspaces/amy/MEMORY.md")).toContain("Busy.");

@@ -9,24 +9,20 @@ export type TimelineFacetId = "task" | "social" | "chat" | "mind" | "world";
 
 export interface TimelineFacetSpec {
   readonly id: TimelineFacetId;
-  readonly label: string;
   readonly kinds: readonly JournalKind[];
 }
 
 export const TIMELINE_FACETS: readonly TimelineFacetSpec[] = [
   {
     id: "social",
-    label: "Encounters",
     kinds: ["location.noticed"],
   },
   {
     id: "mind",
-    label: "Sleep & dreams",
     kinds: ["memory.consolidated"],
   },
   {
     id: "chat",
-    label: "Chats",
     kinds: [
       "chat.created",
       "chat.members_changed",
@@ -37,28 +33,39 @@ export const TIMELINE_FACETS: readonly TimelineFacetSpec[] = [
   },
   {
     id: "task",
-    label: "Activities",
     kinds: ["task.started", "task.delayed", "task.stopped"],
   },
   {
     id: "world",
-    label: "Clock",
     kinds: ["clock.changed"],
   },
 ];
 
-export const KIND_LABEL: Record<JournalKind, string> = {
-  "task.started": "Started",
-  "task.delayed": "Stayed longer",
-  "task.stopped": "Interrupted",
-  "message.sent": "Messages",
-  "chat.created": "New talk",
-  "chat.renamed": "Renamed",
-  "chat.members_changed": "Members changed",
-  "clock.changed": "Clock",
-  "attention.decided": "Ignored / deferred",
-  "location.noticed": "Noticed",
-  "memory.consolidated": "Sleep & dreams",
+export type TimelineKindKey =
+  | "task_started"
+  | "task_delayed"
+  | "task_stopped"
+  | "message_sent"
+  | "chat_created"
+  | "chat_renamed"
+  | "chat_members_changed"
+  | "clock_changed"
+  | "attention_decided"
+  | "location_noticed"
+  | "memory_consolidated";
+
+export const KIND_KEY: Record<JournalKind, TimelineKindKey> = {
+  "task.started": "task_started",
+  "task.delayed": "task_delayed",
+  "task.stopped": "task_stopped",
+  "message.sent": "message_sent",
+  "chat.created": "chat_created",
+  "chat.renamed": "chat_renamed",
+  "chat.members_changed": "chat_members_changed",
+  "clock.changed": "clock_changed",
+  "attention.decided": "attention_decided",
+  "location.noticed": "location_noticed",
+  "memory.consolidated": "memory_consolidated",
 };
 
 export const KIND_FACET: Record<JournalKind, TimelineFacetId> = {
@@ -317,6 +324,8 @@ export interface EventNameLookup {
   readonly characterName: (id: string) => string;
   readonly placeName: (id: string) => string;
   readonly chatTitle: (id: string) => string;
+  readonly kindLabel: (kind: JournalKind) => string;
+  readonly clockTerms: readonly string[];
 }
 
 /** Matches a journal event against a free-text filter using resolved names. */
@@ -331,7 +340,7 @@ export function matchesEventQuery(
   const has = (text: string | undefined) =>
     Boolean(text && text.toLowerCase().includes(q));
 
-  if (has(KIND_LABEL[event.kind])) return true;
+  if (has(names.kindLabel(event.kind))) return true;
   if (event.actors.some((id) => has(names.characterName(id)) || has(id)))
     return true;
   if (
@@ -376,7 +385,7 @@ export function matchesEventQuery(
         event.payload.removed.some((id) => has(names.characterName(id)))
       );
     case "clock.changed":
-      return has("clock") || has("speed");
+      return names.clockTerms.some((term) => has(term));
     case "attention.decided":
       return (
         event.payload.lines.some(

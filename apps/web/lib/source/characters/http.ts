@@ -5,7 +5,11 @@ import {
   type CharacterCreatePayload,
   type CharacterCreateResponse,
   CharactersResponseSchema,
+  type CharacterPastResponse,
+  CharacterPastResponseSchema,
   type CharacterSummary,
+  type WikiEditResult,
+  WikiEditResultSchema,
 } from "@kazusa/client";
 import { buildUrl, request, postJson } from "../http";
 
@@ -34,7 +38,20 @@ export async function createCharacter(
   return CharacterCreateResponseSchema.parse(data);
 }
 
-/** Takes a character out of the cast, deleting their page and workspace. */
-export async function deleteCharacter(id: string): Promise<void> {
-  await postJson<unknown>(buildUrl("/kazusa/character/delete"), { id });
+/** Deletes a character for good; what others remember of them stays. */
+export async function deleteCharacter(id: string): Promise<WikiEditResult> {
+  return WikiEditResultSchema.parse(
+    await postJson<unknown>(buildUrl("/kazusa/character/delete"), { id }),
+  );
+}
+
+/** Who knows a character, and whether anyone had this id before. */
+export async function fetchCharacterPast(
+  id: string,
+): Promise<CharacterPastResponse> {
+  return CharacterPastResponseSchema.parse(
+    await request<unknown>(
+      buildUrl(`/kazusa/character/past?id=${encodeURIComponent(id)}`),
+    ),
+  );
 }

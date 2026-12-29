@@ -21,11 +21,10 @@ World-character brain turns with a wiki card return a complete
 `AssembleResult.systemPrompt`. NakedClaw advertises `owned-system-prompt` and
 preserves it at the native model boundary: no host system boilerplate, late
 model identity, generic inbound metadata or automatic timezone stamps. The old
-`host-prompt.ts` regex handler is removed. The per-run prompt policy keeps
-native composition and fallback for cardless brain turns, with the host clock
-suppressed. Card-backed characters, and the console, require owned assembly. The
-host leaves space for the replacement system text, and Kazusa charges it once
-when packing the prompt.
+`host-prompt.ts` regex handler is removed. A brain turn without a card, which
+only an agent with no wiki page has, keeps the host's prompt. The host budgets
+for its own prompt before assembly, and Kazusa charges the replacement text once
+when packing.
 
 The system text contains the stable `roleplay-conventions` skill and the full
 authored character wiki page. For the console it is the page of who it wears (or
@@ -283,6 +282,11 @@ In order, from what never changes to what changes every turn:
    room says and toward the model's own habits. It comes after any summary the
    host left of an earlier part of the turn, and is left out when the turn
    leaves it no room.
+
+   A world can pick the language its characters speak (`kazusa.language`). Then
+   `language-header` follows the roleplay conventions, and `language-footer`
+   ends this message and the nightly text. A model may still slip.
+
 9. **What just happened**, the reason they're thinking now, with the guidance
    for it (choosing an activity, or being interrupted in one; being with someone
    in person).
@@ -573,8 +577,9 @@ salience:
 ## Compaction and lifecycle
 
 Windowing selects context without modifying stored history. Kazusa owns the
-entire context lifecycle (`ownsCompaction: true`) and never delegates to an LLM
-summary pass. World config also keeps
+context lifecycle (`ownsCompaction: true`) and no character's turn is ever
+summarized; only the console's can be
+([below](#a-console-run-that-outgrows-its-window)). World config also keeps
 `agents.defaults.compaction.enabled: false` to disable optional host
 maintenance. Assembly uses the native token budget and supplies the
 authoritative prompt; a long day of activities or a long stimulus may
@@ -585,11 +590,41 @@ provider overflow recovery. Return
 `{ ok: true, compacted: false, reason: "Nothing to compact: Kazusa selects context during assembly." }`.
 The host recognizes "nothing to compact" as a benign skip, allowing preflight to
 continue without a summary, transcript rewrite or fabricated token reduction. An
-unexplained no-op reason can instead make required preflight fail. Provider
+unexplained no-op reason can instead make required preflight fail. A character's
 overflow is not repaired by summarizing the brain: fix the assembly or active
 turn that exceeded its budget. Raw transcripts and separate task/chat ledgers
 remain intact and keep growing on disk. Memory consolidation into `MEMORY.md` is
 a separate future workflow, not a compaction side effect we rely on.
+
+### A console run that outgrows its window
+
+The system agent's console works through long jobs, and all of a job is one
+turn's own tool calls, which windowing cannot cut. So:
+
+1. **No 64k cap.** Its turns take the whole model window
+   (`maxContextTokens: "unlimited"`), whatever the setting says.
+2. **Save and continue.** At 80% of the first build's token budget, or 200,000
+   tokens if that is less, every tool but speech, `write`, `edit`, `apply_patch`
+   and memory is refused with `kazusa-results#context-full`: save the project
+   file, call `continue_work`, end the turn (`noteContextUse` in
+   `perception/run-limits.ts`). Three builds in a row are told so; then the run
+   goes on, so a model that never listens reaches step 3.
+3. **Compaction.** On overflow, found by the provider, OpenClaw or our own
+   budget check (its error starts with "Context overflow", which OpenClaw looks
+   for), the host calls `compact()` with trigger `overflow` or
+   `timeout_recovery`. For the console only, that is
+   `delegateCompactionToRuntime` with `kazusa-deliveries#console-compaction` as
+   extra instructions. OpenClaw then retries in the same run with a prompt that
+   only says to go on, so the turn shows what is newer than the run's start: the
+   summary and the calls kept after it (`runSince` in `brainHistory`). The next
+   run shows none of it.
+
+If too little fits beside the summary (several big reads in one step), OpenClaw
+shortens the tool results in the transcript instead, and retries with those.
+
+OpenClaw's own calls for a summary come under `<run>:compaction:<id>`. They
+count towards the run they compact (`runCalling`); taken for a new run, that one
+would own the brain and the retry would lose its work.
 
 OpenClaw persists native agent transcripts, including each character's private
 copies of canonical messages; the canonical messages themselves are in Kazusa's

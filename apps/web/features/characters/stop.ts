@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacterStatus } from "@/hooks/use-characters";
@@ -12,6 +13,7 @@ import { useSources } from "@/lib/source/provider";
  * while stopping it), `stop` only for the owner.
  */
 export function useStopBrain(id: string, name: string) {
+  const t = useTranslations("characters.stop");
   const status = useCharacterStatus(id);
   const { resolved } = useSources();
   const { canManage } = useAccess();
@@ -23,10 +25,10 @@ export function useStopBrain(id: string, name: string) {
     setStopping(true);
     try {
       const result = await abortCharacterBrain(id);
-      if (!result.aborted) toast.info(`No brain run was stopped for ${name}.`);
-      else if (!result.drained) toast.info(`Stop requested for ${name}.`);
+      if (!result.aborted) toast.info(t("notStopped", { name }));
+      else if (!result.drained) toast.info(t("requested", { name }));
     } catch (error) {
-      toast.error(`Couldn't stop ${name}`, {
+      toast.error(t("error", { name }), {
         description: error instanceof Error ? error.message : undefined,
       });
     } finally {

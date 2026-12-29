@@ -5,9 +5,19 @@ import type {
   WikiListItem,
   WikiSourceResponse,
 } from "@kazusa/client";
+import {
+  isOwnSection,
+  PageColumns,
+  PageSummary,
+  Tabs,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+} from "@kazusa/pages";
 import { PencilIcon, StarIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { type ReactNode, useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { toggleWatch, useWatchlist } from "@/lib/state/preferences-store";
@@ -15,18 +25,16 @@ import { isCast, useCharacters } from "@/hooks/use-characters";
 import { useSelection } from "@/hooks/use-selection";
 import { useWikiReach } from "@/hooks/use-wiki-editor";
 import { usePageLookup, useWikiList, useWikiPage } from "@/hooks/use-wiki";
+import { readersOf } from "@/lib/wiki/layers";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { markQuietSelection, requestInspector } from "@/lib/state/ui-store";
-import { isOwnSection } from "@/lib/wiki/layers";
 import { Button, IconButton } from "@/ui/button";
-import { cx } from "@/ui/cx";
 import { Note } from "@/ui/note";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@/ui/tabs";
 import { LooksTab } from "../characters/looks-tab";
 import { MemoryTab } from "../characters/memory-tab";
 import { PeopleTab } from "../characters/people-tab";
 import { VoiceTab } from "../characters/voice-tab";
-import { PageArticle } from "./article";
+import { PageArticle, useReaderWords } from "./article";
 import { BackdropPanel } from "./backdrop";
 import { NewPageDialog } from "./new-page-dialog";
 import { PageEditor } from "./page-editor";
@@ -39,15 +47,6 @@ import { ReachLine } from "./reach";
 import { useRefreshWiki } from "./refresh";
 import { wikiParsers, type PagePart } from "./search-params";
 import { CastNotes, WhoKnows } from "./who-knows";
-
-const PART_LABEL: Readonly<Record<PagePart, string>> = {
-  page: "Page",
-  people: "Characters",
-  looks: "Looks",
-  memory: "Memory",
-  voice: "Voice",
-  backdrop: "Backdrop",
-};
 
 /**
  * A World Wiki page, read or written in place. Reading, it is an article with
@@ -68,6 +67,9 @@ export function WorldPage({
    */
   castNav?: ReactNode;
 }) {
+  const t = useTranslations("wiki");
+  const tPages = useTranslations("pages");
+  const formatReaders = useReaderWords();
   const read = useWikiPage(id);
   const { data: reach } = useWikiReach(id);
   const [params, setParams] = useQueryStates({
@@ -156,7 +158,7 @@ export function WorldPage({
 
   if (editing && part === "page")
     return (
-      <Sheet label={`Editing ${name}`}>
+      <Sheet label={t("worldPage.editingSheetLabel", { name })}>
         <PageEditor
           key={`${id}:world:${raw ? "raw" : "form"}`}
           id={id}
@@ -186,7 +188,7 @@ export function WorldPage({
       icon={<PencilIcon aria-hidden />}
       onClick={() => edit(true)}
     >
-      Edit
+      {t("actions.edit")}
     </Button>
   );
 
@@ -209,7 +211,7 @@ export function WorldPage({
     <>
       {favorite && !editInMenu ? (
         <IconButton
-          label={starred ? "Unfavorite" : "Favorite"}
+          label={starred ? t("menu.unfavorite") : t("menu.favorite")}
           size="md"
           aria-pressed={starred}
           className="aria-pressed:text-ui-primary [&[aria-pressed=true]_svg]:fill-current"
@@ -256,12 +258,13 @@ export function WorldPage({
   );
 
   const body = read.isLoading ? null : read.error ? (
-    <Note>{"Couldn't read this page."}</Note>
+    <Note>{t("page.loadError")}</Note>
   ) : page ? (
     <PageArticle
       page={page}
       subject={page.kind === "person" ? id : undefined}
       reach={reach}
+      withSummary={false}
     />
   ) : (
     <Note
@@ -273,12 +276,12 @@ export function WorldPage({
             icon={<PencilIcon aria-hidden />}
             onClick={() => edit(true)}
           >
-            Write it
+            {t("worldPage.writeIt")}
           </Button>
         ) : undefined
       }
     >
-      Nothing written yet.
+      {t("worldPage.empty")}
     </Note>
   );
 
@@ -314,89 +317,95 @@ export function WorldPage({
         }
       >
         <TabsList
-          label={`Parts of ${name}`}
+          label={tPages("partsLabel", { name })}
           end={actions}
           className="sticky top-0 z-10 -mx-8 bg-ui-surface px-8 pt-2 max-lg:-mx-6 max-lg:px-6 max-md:-mx-4 max-md:px-4"
         >
           {parts.map((one) => (
             <TabsTab key={one} value={one}>
-              {one === "people" && cast ? "Relationships" : PART_LABEL[one]}
+              {one === "people" && cast
+                ? tPages("parts.relationships")
+                : tPages(`parts.${one}`)}
             </TabsTab>
           ))}
         </TabsList>
-        <div
+        <PageColumns
           style={BODY_TRANSITION}
-          className={cx(
-            "grid items-start gap-6 pt-6 lg:motion-safe:animate-ui-enter @min-[34rem]:grid-cols-[minmax(0,1fr)_14rem] @min-[48rem]:grid-cols-[minmax(0,40rem)_16rem] @min-[48rem]:gap-10",
-            part === "backdrop" && "hidden",
-          )}
+          className={part === "backdrop" ? "hidden" : undefined}
+          reading={part === "page"}
+          summary={
+            page?.summary.trim() ? (
+              <PageSummary
+                summary={page.summary}
+                readers={
+                  reach
+                    ? (layer) =>
+                        formatReaders(
+                          layer,
+                          readersOf(layer, reach).length,
+                          name,
+                        )
+                    : undefined
+                }
+              />
+            ) : null
+          }
+          facts={
+            showFacts
+              ? (className) => (
+                  <PageFacts
+                    page={page}
+                    fallback={{ id, name, kind }}
+                    reach={reach}
+                    className={className}
+                  />
+                )
+              : undefined
+          }
         >
-          <div
-            className={cx(
-              "min-w-0",
-              part === "page" && showFacts
-                ? "order-2 @min-[34rem]:order-1"
-                : "order-1",
-            )}
-          >
-            <TabsPanel value="page">
-              <div className="flex flex-col gap-6">
-                <PageProblems pages={[`world/${id}`]} />
-                {body}
-                {page ? <PageDetails page={page} reach={reach} /> : null}
-              </div>
-            </TabsPanel>
-            {cast ? (
-              <>
-                <TabsPanel value="people">
-                  <PeopleTab character={cast} />
-                </TabsPanel>
-                <TabsPanel value="looks">
-                  <LooksTab
+          <TabsPanel value="page">
+            <div className="flex flex-col gap-6">
+              <PageProblems pages={[`world/${id}`]} />
+              {body}
+              {page ? <PageDetails page={page} reach={reach} /> : null}
+            </div>
+          </TabsPanel>
+          {cast ? (
+            <>
+              <TabsPanel value="people">
+                <PeopleTab character={cast} />
+              </TabsPanel>
+              <TabsPanel value="looks">
+                <LooksTab
+                  character={cast}
+                  editing={editing}
+                  onClose={() => edit(false)}
+                />
+              </TabsPanel>
+              {cast.kind === "agent" ? (
+                <TabsPanel value="memory">
+                  <MemoryTab
                     character={cast}
                     editing={editing}
                     onClose={() => edit(false)}
                   />
                 </TabsPanel>
-                {cast.kind === "agent" ? (
-                  <TabsPanel value="memory">
-                    <MemoryTab
-                      character={cast}
-                      editing={editing}
-                      onClose={() => edit(false)}
-                    />
-                  </TabsPanel>
-                ) : null}
-              </>
-            ) : (
-              <TabsPanel value="people">
-                <div className="flex flex-col gap-8">
-                  <CastNotes id={id} />
-                  <WhoKnows id={id} />
-                </div>
-              </TabsPanel>
-            )}
-            {speaker ? (
-              <TabsPanel value="voice">
-                <VoiceTab character={speaker} />
-              </TabsPanel>
-            ) : null}
-          </div>
-          {showFacts ? (
-            <PageFacts
-              page={page}
-              fallback={{ id, name, kind }}
-              reach={reach}
-              className={cx(
-                "@max-[34rem]:max-w-sm @min-[34rem]:sticky @min-[34rem]:top-4",
-                // In one column the box heads the page and no other tab.
-                part === "page"
-                  ? "order-1 @min-[34rem]:order-2"
-                  : "order-2 @max-[34rem]:hidden",
-              )}
-            />
+              ) : null}
+            </>
+          ) : (
+            <TabsPanel value="people">
+              <div className="flex flex-col gap-8">
+                <CastNotes id={id} />
+                <WhoKnows id={id} />
+              </div>
+            </TabsPanel>
+          )}
+          {speaker ? (
+            <TabsPanel value="voice">
+              <VoiceTab character={speaker} />
+            </TabsPanel>
           ) : null}
-        </div>
+        </PageColumns>
         {parts.includes("backdrop") ? (
           <TabsPanel value="backdrop" className="pt-6">
             <BackdropPanel

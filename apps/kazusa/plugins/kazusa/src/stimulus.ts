@@ -31,10 +31,26 @@ export const STIMULUS = z.object({
    * happens.
    */
   foreseen: z.boolean().optional(),
+  /**
+   * Their own last text here, which got no answer: a moment to look at the
+   * phone again. `foreseen` when they send it, and it happens only if nothing
+   * was written there since.
+   */
+  silence: z
+    .object({
+      messageId: z.string().min(1),
+      /** Looks at the phone since that text, before this one. */
+      looks: z.number().int().min(0),
+      /** Sim time they last wrote there, or last looked. */
+      since: z.number().int().min(0),
+    })
+    .optional(),
   /** Said by a person playing the sender, not by the sender's own model. */
   byPlayer: z.boolean().optional(),
   /** With `byPlayer`: said to this character alone, with nobody else there. */
   oneToOne: z.boolean().optional(),
+  /** Among the first lines of a conversation in person. */
+  opening: z.boolean().optional(),
 });
 
 /** Producer-owned identity and original simulation occurrence time. */

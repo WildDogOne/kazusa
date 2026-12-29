@@ -4,6 +4,7 @@ import type { CharacterSummary } from "@kazusa/client";
 import { useMemo, type ReactNode } from "react";
 import type { CastPick } from "@/hooks/use-cast-picks";
 import { useCharacters } from "@/hooks/use-characters";
+import { searchAliases } from "@/lib/state/grouping";
 import { Avatar } from "@/ui/avatar";
 import type { PickOption } from "@/ui/combobox";
 import type { PickItem } from "@/ui/pick-list";
@@ -38,7 +39,7 @@ export function personPickOption(character: CharacterSummary): PickOption {
   return {
     value: character.id,
     label: character.name,
-    keywords: [character.id, ...character.aliases],
+    keywords: [character.id, ...searchAliases(character)],
     media: (
       <CharacterAvatar
         id={character.id}

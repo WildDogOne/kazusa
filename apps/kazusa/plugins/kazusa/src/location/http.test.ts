@@ -37,7 +37,7 @@ function setup() {
   registerLocationHttp(api, {
     location: { place } as unknown as LocationService,
     times,
-    player: playing("natsu"),
+    players: playing("natsu"),
   });
   const post = async (body: unknown) => {
     const req = Object.assign(
@@ -88,7 +88,7 @@ describe("POST /kazusa/move", () => {
     registerLocationHttp(api, {
       location: { place } as unknown as LocationService,
       times,
-      player: playing(),
+      players: playing(),
     });
     const req = Object.assign(
       Readable.from([Buffer.from(JSON.stringify({ placeId: "library" }))]),
@@ -133,7 +133,7 @@ describe("POST /kazusa/places/edit", () => {
     registerLocationHttp(api, {
       location: { pages: { edit } } as unknown as LocationService,
       times,
-      player: playing(),
+      players: playing(),
     });
     return async (body: unknown) => {
       const req = Object.assign(
@@ -239,7 +239,7 @@ describe("GET /kazusa/places", () => {
     registerLocationHttp(api, {
       location: { world } as unknown as LocationService,
       times,
-      player: playing(),
+      players: playing(),
     });
     let json = "";
     await handler?.(

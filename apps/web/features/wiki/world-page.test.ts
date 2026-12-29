@@ -2,8 +2,8 @@
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import type {
@@ -14,7 +14,8 @@ import type {
   WikiPage,
   WikiReachResponse,
 } from "@kazusa/client";
-import { createElement, useState } from "react";
+import { createElement, useState, type ReactElement } from "react";
+import { createTranslator } from "use-intl";
 import {
   afterEach,
   beforeAll,
@@ -24,19 +25,29 @@ import {
   it,
   vi,
 } from "vitest";
+import { render as renderBare } from "@/lib/i18n/testing";
+import en from "@/messages/en.json";
 import { clearInspectorRequest, useUiStore } from "@/lib/state/ui-store";
-import { buildPlaceIndex } from "@/lib/location/places";
+import { buildPlaceIndex } from "@kazusa/pages/map";
 import { createAgent } from "@/ui/agent";
+import { WorldPageLinks } from "./links";
 import { PageDetails, PageFacts } from "./page-facts";
 import { ReachLine } from "./reach";
-import { filterReachEntries } from "./who-knows";
+import { filterReachEntries, formatWhy } from "./who-knows";
 import { WorldPage } from "./world-page";
+
+/** With this world's links, as the shell gives every page. */
+const render = (ui: ReactElement) =>
+  renderBare(ui, { wrapper: WorldPageLinks });
 
 declare global {
   var __UI_SDK_STRICT__: boolean | undefined;
 }
 
 const mocks = vi.hoisted(() => ({
+  canManage: true,
+  uploadPicture: vi.fn(async () => "avatar.png"),
+  removePicture: vi.fn(async () => {}),
   phone: false,
   select: vi.fn(),
   setParams: vi.fn(),
@@ -77,13 +88,20 @@ vi.mock("nuqs", () => ({
 }));
 
 vi.mock("@/hooks/use-access", () => ({
-  useAccess: () => ({ canManage: true, canPlay: false }),
+  useAccess: () => ({ canManage: mocks.canManage, canPlay: false }),
+}));
+
+vi.mock("@/lib/source/wiki/editor", async (original) => ({
+  ...(await original<typeof import("@/lib/source/wiki/editor")>()),
+  uploadPicture: mocks.uploadPicture,
+  removePicture: mocks.removePicture,
 }));
 
 vi.mock("@/hooks/use-characters", () => ({
   isCast: (c: CharacterSummary | undefined) => c?.kind === "agent",
   useCharacter: (id: string) => mocks.characters.find((c) => c.id === id),
   useCharacterStatus: () => undefined,
+  useCastChange: () => (change: () => Promise<unknown>) => change(),
   useCharacters: () => ({
     characters: mocks.characters,
     byId: new Map(mocks.characters.map((c) => [c.id, c])),
@@ -95,6 +113,7 @@ vi.mock("@/hooks/use-selection", () => ({
 }));
 
 vi.mock("@/hooks/use-wiki", () => ({
+  useDeleteCharacter: () => vi.fn(),
   useWikiPage: () => ({
     data: mocks.pageData ? { world: mocks.pageData } : undefined,
     isLoading: false,
@@ -327,6 +346,7 @@ vi.mock("@/hooks/use-stats", () => ({
 }));
 
 vi.mock("@/lib/source/provider", () => ({
+  useSources: () => ({ player: { id: "sensei" }, resolved: {} }),
   usePlacesResource: () => ({
     data: {
       places: samplePlaces,
@@ -462,12 +482,12 @@ describe("PageFacts", () => {
     expect(screen.queryByText(/prefect office/i)).toBeNull();
     expect(screen.getByText("Inside")).toBeTruthy();
     expect(screen.getByText("3 min on foot")).toBeTruthy();
-    expect(screen.getByText("Ways to")).toBeTruthy();
+    expect(screen.getByText("Getting around")).toBeTruthy();
     expect(screen.getByRole("link", { name: "1 route" })).toBeTruthy();
     expect(screen.queryByText(/only by day/)).toBeNull();
     expect(screen.getByText("Known by")).toBeTruthy();
     expect(screen.getByText("Everyone")).toBeTruthy();
-    expect(screen.getByText("Heard of")).toBeTruthy();
+    expect(screen.getByText("By name only")).toBeTruthy();
     expect(screen.getByText("Knows well")).toBeTruthy();
 
     const controls = agent.snapshot().filter((entry) => !entry.offPage);
@@ -554,6 +574,112 @@ describe("PageFacts", () => {
   });
 });
 
+describe("the picture in a character's box", () => {
+  const hina = {
+    id: "hina",
+    name: "Hina",
+    kind: "agent",
+    aliases: [],
+    groups: [],
+    avatarUrl: "/kazusa/avatar?id=hina&v=1",
+    portraitUrl: "/kazusa/portrait?id=hina&name=neutral",
+  } as unknown as CharacterSummary;
+  const facts = () =>
+    render(
+      createElement(PageFacts, {
+        fallback: { id: "hina", name: "Hina", kind: "person" },
+      }),
+    );
+  const picture = (container: HTMLElement) =>
+    container.querySelector("aside img")?.getAttribute("src");
+
+  afterEach(() => {
+    mocks.canManage = true;
+    mocks.params["wiki.part"] = null;
+    mocks.uploadPicture.mockClear();
+    mocks.removePicture.mockClear();
+  });
+
+  it("is their profile picture, not their portrait", () => {
+    mocks.characters = [hina];
+    expect(picture(facts().container)).toBe(hina.avatarUrl);
+  });
+
+  it("is replaced by a picture dropped or chosen, and removed once confirmed", async () => {
+    mocks.characters = [hina];
+    const agent = createAgent();
+    const { container } = facts();
+    expect(agent.snapshot().map((entry) => entry.label)).toContain(
+      "Replace Hina's profile picture",
+    );
+
+    const file = new File(["face"], "face.png", { type: "image/png" });
+    fireEvent.change(container.querySelector("input[type=file]")!, {
+      target: { files: [file] },
+    });
+    await waitFor(() =>
+      expect(mocks.uploadPicture).toHaveBeenCalledWith(
+        { kind: "avatar", owner: "hina" },
+        file,
+      ),
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove Hina's profile picture",
+      }),
+    );
+    expect(mocks.removePicture).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+    await waitFor(() =>
+      expect(mocks.removePicture).toHaveBeenCalledWith({
+        kind: "avatar",
+        owner: "hina",
+      }),
+    );
+  });
+
+  it("can't be removed while a new one is on its way", async () => {
+    mocks.characters = [hina];
+    let arrive = (_url: string) => {};
+    mocks.uploadPicture.mockImplementationOnce(
+      () => new Promise((resolve) => (arrive = resolve)),
+    );
+    const { container } = facts();
+    const remove = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Remove Hina's profile picture",
+    });
+    fireEvent.change(container.querySelector("input[type=file]")!, {
+      target: { files: [new File(["face"], "f.png", { type: "image/png" })] },
+    });
+    await waitFor(() => expect(remove.disabled).toBe(true));
+    fireEvent.click(remove);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    arrive("");
+    await waitFor(() => expect(remove.disabled).toBe(false));
+  });
+
+  it("offers to add a missing one, and nothing to remove", () => {
+    mocks.characters = [{ ...hina, avatarUrl: undefined }];
+    expect(picture(facts().container)).toBeUndefined();
+    expect(screen.getByRole("button", { name: "Add a picture" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+  });
+
+  it("changes only on the Page tab, and only for whoever runs the world", () => {
+    mocks.characters = [hina];
+    mocks.params["wiki.part"] = "looks";
+    const looks = facts();
+    expect(screen.queryByRole("button", { name: /Replace/ })).toBeNull();
+    looks.unmount();
+
+    mocks.params["wiki.part"] = null;
+    mocks.canManage = false;
+    facts();
+    expect(screen.queryByRole("button", { name: /Replace/ })).toBeNull();
+  });
+});
+
 describe("WhoKnows lookup filter", () => {
   it("excludes haven't heard while browsing levels, but finds everyone and matches why when searching", () => {
     const entries = [
@@ -582,23 +708,43 @@ describe("WhoKnows lookup filter", () => {
       },
     ];
 
+    const tWiki = createTranslator({
+      locale: "en",
+      messages: en,
+      namespace: "wiki",
+    });
+    const formatReason = (why: string | undefined) =>
+      formatWhy(why, (key) => tWiki(`whoKnows.reasons.${key}`));
+
     expect(
-      filterReachEntries(entries, { depth: null }).map((e) => e.id),
+      filterReachEntries(entries, { depth: null, formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["natsu", "ako"]);
     expect(
-      filterReachEntries(entries, { depth: "well" }).map((e) => e.id),
+      filterReachEntries(entries, { depth: "well", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["natsu"]);
     expect(
-      filterReachEntries(entries, { query: "mika" }).map((e) => e.id),
+      filterReachEntries(entries, { query: "mika", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["mika"]);
     expect(
-      filterReachEntries(entries, { query: "princess" }).map((e) => e.id),
+      filterReachEntries(entries, { query: "princess", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["mika"]);
     expect(
-      filterReachEntries(entries, { query: "sweets" }).map((e) => e.id),
+      filterReachEntries(entries, { query: "sweets", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["natsu"]);
     expect(
-      filterReachEntries(entries, { query: "direct" }).map((e) => e.id),
+      filterReachEntries(entries, { query: "direct", formatReason }).map(
+        (e) => e.id,
+      ),
     ).toEqual(["ako"]);
     expect(
       filterReachEntries(
@@ -612,7 +758,7 @@ describe("WhoKnows lookup filter", () => {
             other: undefined,
           },
         ],
-        { query: "member" },
+        { query: "member", formatReason },
       ).map((e) => e.id),
     ).toEqual(["s1"]);
   });

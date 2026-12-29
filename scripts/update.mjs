@@ -166,15 +166,31 @@ function current(root, kind) {
 }
 
 /** Why this copy can't update itself, if it can't. */
-function blockedReason(here, kind) {
+function blockedInfo(here, kind) {
   if (kind === "container")
-    return "This Kazusa runs in a container, so whoever runs it updates it, by starting a newer image. The world still updates here.";
+    return {
+      code: "container",
+      message:
+        "This Kazusa runs in a container, so whoever runs it updates it, by starting a newer image. The world still updates here.",
+    };
   if (here.dirty)
-    return "This copy has changes of its own. Commit or stash them, then update.";
+    return {
+      code: "dirty",
+      message:
+        "This copy has changes of its own. Commit or stash them, then update.",
+    };
   // Only `scripts/dev.mjs` can stop everything, apply the update and restart.
   if (!process.env.KAZUSA_SUPERVISED)
-    return "Kazusa wasn't started with npm run dev or its app, so it can't restart itself to update.";
+    return {
+      code: "unsupervised",
+      message:
+        "Kazusa wasn't started with npm run dev or its app, so it can't restart itself to update.",
+    };
   return null;
+}
+
+function blockedReason(here, kind) {
+  return blockedInfo(here, kind)?.message ?? null;
 }
 
 async function github(pathname) {
@@ -303,15 +319,30 @@ async function describeTarget(here, target) {
   };
 }
 
+/**
+ * The page where a container's host updates it, if they gave one. Only a web
+ * address is ever linked.
+ */
+function hostUpdateUrl(kind) {
+  const url = process.env.KAZUSA_UPDATE_URL?.trim() ?? "";
+  return kind === "container" && /^https?:\/\//i.test(url) && URL.canParse(url)
+    ? url
+    : null;
+}
+
 export async function check(root) {
   const kind = installKind(root);
   const here = current(root, kind);
   const failed = readOptional(updatePaths(root).failed);
+  const updateUrl = hostUpdateUrl(kind);
+  const blocked = updateUrl ? null : blockedInfo(here, kind);
   const status = {
     current: { version: here.version, branch: here.branch },
     release: null,
     development: null,
-    blocked: blockedReason(here, kind),
+    blocked: blocked?.message ?? null,
+    blockedCode: blocked?.code ?? null,
+    updateUrl,
     failed: failed ? JSON.parse(failed) : null,
     error: null,
   };

@@ -15,17 +15,16 @@ import {
   UsersRoundIcon,
 } from "lucide-react";
 import { Fragment, memo, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
+import { useActivityLabel } from "@/hooks/use-activity-label";
 import { useCharacters } from "@/hooks/use-characters";
+import { useFormatters } from "@/lib/i18n/format";
+import { formatTalkTitle } from "@/lib/source/chats/talk-title";
 import { useSources } from "@/lib/source/provider";
-import { taskIcon, taskLabel } from "@/lib/state/task-icon";
+import { taskIcon } from "@/lib/state/task-icon";
 import type { MessageSentEvent } from "@/lib/timeline/chronicle";
+import { MINUTE } from "@/lib/time/sim";
 import { TaskChip } from "../entities/task-chip";
-import {
-  formatSimDuration,
-  formatSimTime,
-  formatSpeed,
-  MINUTE,
-} from "@/lib/time/sim";
 import { AvatarStack } from "@/ui/avatar";
 import { ClampText } from "@/ui/clamp-text";
 import { cx } from "@/ui/cx";
@@ -43,20 +42,6 @@ import { CharacterChip, ChatChip, PlaceChip } from "../entities/chips";
 import { OpenConversationButton, WikiPageChip } from "./chips";
 
 const MAX_ACTORS = 3;
-
-const NOTICED_LEAD = {
-  arrive: "walked in on",
-  comes: "saw",
-  cross: "crossed paths with",
-  meet: "passed",
-} as const;
-
-const NOTICED_WHERE = {
-  arrive: "at",
-  comes: "at",
-  cross: "at",
-  meet: "between",
-} as const;
 
 function ActorList({
   actors,
@@ -88,13 +73,13 @@ const NOTE_CLASS = "text-[0.8125rem] leading-normal text-pretty text-ui-soft";
 /**
  * Formats a `message.sent` preview cleanly: detects `*action*` lines for
  * italics without literal asterisks, and trims backend 100-char mid-word cuts
- * at a word boundary with an ellipsis.
+ * at a word boundary with an ellipsis. A voice message is its words.
  */
 function formatMessagePreview(raw: string): {
   readonly text: string;
   readonly isAction: boolean;
 } {
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/^\[voice(?:=[^\]]*)?\]\s*/, "");
   const isAction = trimmed.startsWith("*");
   let text = isAction
     ? trimmed.replace(/^\*+/, "").replace(/\*+$/, "").trim()
@@ -115,20 +100,6 @@ function PreviewLine({ preview }: { preview: string }) {
   );
 }
 
-function WhoseList({ senders }: { senders: readonly string[] }) {
-  return (
-    <>
-      {senders.map((id, index) => (
-        <Fragment key={id}>
-          {index > 0 ? (index === senders.length - 1 ? " and " : ", ") : null}
-          <CharacterChip id={id} showAvatar={false} />
-          {"'s"}
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
 function AttentionSummary({
   payload,
   actor,
@@ -137,6 +108,8 @@ function AttentionSummary({
   /** Whose attention: their activity's chip opens their Timeline. */
   actor: string | undefined;
 }) {
+  const t = useTranslations("timeline");
+  const fmt = useFormatters();
   const { outcome, lines, tunedOut } = payload;
   const activity =
     outcome === "deferred" && lines.length ? undefined : payload.activity;
@@ -145,49 +118,73 @@ function AttentionSummary({
   const chats = new Set(lines.map((line) => line.chatId));
   const group = chats.size === 1 && lines[0]?.chatId.startsWith("group:");
   const count = lines.reduce((sum, line) => sum + (line.count ?? 1), 0);
-  const what = count === 1 ? "message" : `${count} messages`;
+
+  const what =
+    senders.length === 1
+      ? t.rich("events.attention.messagesFromOne", {
+          count,
+          sender: () => <CharacterChip id={senders[0]} showAvatar={false} />,
+        })
+      : senders.length === 2
+        ? t.rich("events.attention.messagesFromTwo", {
+            count,
+            first: () => <CharacterChip id={senders[0]} showAvatar={false} />,
+            second: () => <CharacterChip id={senders[1]} showAvatar={false} />,
+          })
+        : t("events.attention.messagesMany", { count });
 
   const passed =
-    outcome && lines.length > 0 ? (
-      <>
-        {outcome === "ignored" ? "ignored " : "set "}
-        {senders.length <= 2 ? (
-          <>
-            <WhoseList senders={senders} />{" "}
-          </>
-        ) : null}
-        {what}
-        {group ? (
-          <>
-            {" in "}
-            <ChatChip id={lines[0].chatId} />
-          </>
-        ) : null}
-        {outcome === "ignored" ? null : activity ? (
-          <>
-            {" aside until "}
-            <TaskChip type={activity.type} actor={actor} />
-            {` ends (${formatSimTime(activity.endAt)})`}
-          </>
-        ) : (
-          " aside for later"
-        )}
-      </>
-    ) : null;
+    outcome && lines.length > 0
+      ? outcome === "ignored"
+        ? group
+          ? t.rich("events.attention.ignoredInGroup", {
+              what: () => <Fragment>{what}</Fragment>,
+              chat: () => <ChatChip id={lines[0].chatId} />,
+            })
+          : t.rich("events.attention.ignored", {
+              what: () => <Fragment>{what}</Fragment>,
+            })
+        : activity
+          ? group
+            ? t.rich("events.attention.deferredInGroupUntil", {
+                time: fmt.time(activity.endAt),
+                what: () => <Fragment>{what}</Fragment>,
+                chat: () => <ChatChip id={lines[0].chatId} />,
+                task: () => <TaskChip type={activity.type} actor={actor} />,
+              })
+            : t.rich("events.attention.deferredUntil", {
+                time: fmt.time(activity.endAt),
+                what: () => <Fragment>{what}</Fragment>,
+                task: () => <TaskChip type={activity.type} actor={actor} />,
+              })
+          : group
+            ? t.rich("events.attention.deferredInGroup", {
+                what: () => <Fragment>{what}</Fragment>,
+                chat: () => <ChatChip id={lines[0].chatId} />,
+              })
+            : t.rich("events.attention.deferred", {
+                what: () => <Fragment>{what}</Fragment>,
+              })
+      : null;
 
   return (
     <>
       {passed}
-      {tunedOut ? (
-        <>
-          {lines.length ? "; stopped following " : "stopped following "}
-          <ChatChip id={tunedOut} />
-        </>
-      ) : null}
+      {tunedOut
+        ? t.rich(
+            lines.length
+              ? "events.attention.andStoppedFollowing"
+              : "events.attention.stoppedFollowing",
+            {
+              chat: () => <ChatChip id={tunedOut} />,
+            },
+          )
+        : null}
       {activity ? (
         <span className="text-ui-soft">
-          {" · while "}
-          <TaskChip type={activity.type} actor={actor} />
+          {t.rich("events.attention.whileActivity", {
+            task: () => <TaskChip type={activity.type} actor={actor} />,
+          })}
         </span>
       ) : null}
     </>
@@ -203,8 +200,16 @@ export const EventRow = memo(function EventRow({
   enter?: boolean;
   live?: boolean;
 }) {
+  const t = useTranslations("timeline");
+  const tChat = useTranslations("chats.display");
+  const fmt = useFormatters();
   const { player } = useSources();
-  const time = formatSimTime(event.simTime);
+  const talkTitle = (raw: string) =>
+    formatTalkTitle(raw, {
+      talkingAt: (place) => tChat("talkingAt", { place }),
+      onTheWayTo: (place) => tChat("onTheWayTo", { place }),
+    });
+  const time = fmt.time(event.simTime);
   const dateTime = new Date(event.simTime).toISOString();
   const key = String(event.seq);
   const playerInvolved =
@@ -213,13 +218,21 @@ export const EventRow = memo(function EventRow({
       (event.kind === "location.noticed" &&
         event.payload.subjects.includes(player.id)));
 
+  const soft = (chunks: ReactNode) => (
+    <span className="text-ui-soft">{chunks}</span>
+  );
+
   if (event.kind === "clock.changed") {
     const label =
       event.payload.advancedMinutes !== undefined
-        ? `Clock advanced ${formatSimDuration(event.payload.advancedMinutes * MINUTE)}`
+        ? t("events.clock.advanced", {
+            duration: fmt.duration(event.payload.advancedMinutes * MINUTE),
+          })
         : event.payload.speed === 0
-          ? "Simulation paused"
-          : `Speed set to ${formatSpeed(event.payload.speed ?? 0)}`;
+          ? t("events.clock.paused")
+          : t("events.clock.speedSet", {
+              speed: fmt.speed(event.payload.speed ?? 0),
+            });
     return (
       <ChronicleMilestone
         value={key}
@@ -255,13 +268,16 @@ export const EventRow = memo(function EventRow({
         unknown,
         monologue,
       } = event.payload;
+      const formattedDuration = fmt.duration(duration * MINUTE);
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <ActorList actors={actors} />
           <TaskChip type={type} actor={actors[0]} capital />
           {spot ? <span className="text-ui-soft">{`(${spot})`}</span> : null}
           {unknown ? (
-            <span className="text-ui-soft">{`toward ${unknown}`}</span>
+            <span className="text-ui-soft">
+              {t("events.taskStarted.toward", { destination: unknown })}
+            </span>
           ) : null}
         </span>
       );
@@ -276,13 +292,13 @@ export const EventRow = memo(function EventRow({
           ) : where ? (
             <PlaceChip id={where} quiet />
           ) : null}
-          <Tooltip label="Estimated time left">
+          <Tooltip label={t("events.taskStarted.estimatedTimeLeft")}>
             <span
               tabIndex={0}
-              aria-label={formatSimDuration(duration * MINUTE)}
+              aria-label={formattedDuration}
               className="cursor-help rounded-md px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
             >
-              {formatSimDuration(duration * MINUTE)}
+              {formattedDuration}
             </span>
           </Tooltip>
         </span>
@@ -311,11 +327,13 @@ export const EventRow = memo(function EventRow({
         .join(" ");
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
-          <ActorList actors={actors} />
-          <span className="text-ui-soft">stayed longer</span>
+          {t.rich("events.taskDelayed.title", {
+            actors: () => <ActorList actors={actors} />,
+            soft,
+          })}
         </span>
       );
-      meta = `+${formatSimDuration(Math.max(0, event.payload.endAt - event.simTime))}`;
+      meta = `+${fmt.duration(Math.max(0, event.payload.endAt - event.simTime))}`;
       if (text) {
         description = <ChronicleThought>{text}</ChronicleThought>;
       }
@@ -326,9 +344,13 @@ export const EventRow = memo(function EventRow({
       icon = <BanIcon aria-hidden />;
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
-          <ActorList actors={actors} />
-          <span className="text-ui-soft">stopped</span>
-          <TaskChip type={event.payload.type} actor={actors[0]} />
+          {t.rich("events.taskStopped.title", {
+            actors: () => <ActorList actors={actors} />,
+            soft,
+            task: () => (
+              <TaskChip type={event.payload.type} actor={actors[0]} />
+            ),
+          })}
         </span>
       );
       if (event.payload.description) {
@@ -344,12 +366,20 @@ export const EventRow = memo(function EventRow({
     case "message.sent": {
       icon = <MessageSquareTextIcon aria-hidden />;
       actors = [event.payload.senderId];
+      const chatId = event.chatId;
       const { text, isAction } = formatMessagePreview(event.payload.preview);
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
-          <ActorList actors={actors} />
-          <span className="text-ui-soft">in</span>
-          {event.chatId ? <ChatChip id={event.chatId} /> : "a chat"}
+          {chatId
+            ? t.rich("events.messageSent.inChat", {
+                actors: () => <ActorList actors={actors} />,
+                soft,
+                chat: () => <ChatChip id={chatId} />,
+              })
+            : t.rich("events.messageSent.inUnknownChat", {
+                actors: () => <ActorList actors={actors} />,
+                soft,
+              })}
         </span>
       );
       description = isAction ? (
@@ -361,10 +391,10 @@ export const EventRow = memo(function EventRow({
           {text}
         </ClampText>
       );
-      if (event.chatId) {
+      if (chatId) {
         trailing = (
           <OpenConversationButton
-            chatId={event.chatId}
+            chatId={chatId}
             messageId={event.payload.messageId}
           />
         );
@@ -377,32 +407,33 @@ export const EventRow = memo(function EventRow({
       variant = "card";
       if (!playerInvolved) tone = "primary";
       actors = event.actors.slice(0, 1);
+      const others = event.payload.members.filter(
+        (id) => id !== event.actors[0],
+      );
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
-          <ActorList actors={actors} />
-          {event.payload.type === "huddle" ? (
-            event.payload.members.some((id) => id !== event.actors[0]) ? (
-              <>
-                <span>started talking with</span>
-                <ActorList
-                  actors={event.payload.members.filter(
-                    (id) => id !== event.actors[0],
-                  )}
-                  showAvatar={false}
-                />
-              </>
-            ) : (
-              // Nobody else there yet: a scene starting with one person.
-              <span>started thinking aloud</span>
-            )
-          ) : (
-            <>
-              <span>
-                {`started ${event.payload.type === "group" ? "group" : "chat"}`}
-              </span>
-              <span className="font-bold">{event.payload.title}</span>
-            </>
-          )}
+          {event.payload.type === "huddle"
+            ? others.length > 0
+              ? t.rich("events.chatCreated.huddleWith", {
+                  actors: () => <ActorList actors={actors} />,
+                  others: () => (
+                    <ActorList actors={others} showAvatar={false} />
+                  ),
+                })
+              : // Nobody else there yet: a scene starting with one person.
+                t.rich("events.chatCreated.huddleAlone", {
+                  actors: () => <ActorList actors={actors} />,
+                })
+            : t.rich(
+                event.payload.type === "group"
+                  ? "events.chatCreated.group"
+                  : "events.chatCreated.chat",
+                {
+                  title: talkTitle(event.payload.title),
+                  actors: () => <ActorList actors={actors} />,
+                  name: (chunks) => <span className="font-bold">{chunks}</span>,
+                },
+              )}
         </span>
       );
       if (event.chatId) {
@@ -414,17 +445,31 @@ export const EventRow = memo(function EventRow({
     case "chat.renamed": {
       icon = <PencilLineIcon aria-hidden />;
       actors = event.actors.slice(0, 1);
+      const chatId = event.chatId;
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
-          <ActorList actors={actors} />
-          <span className="text-ui-soft">renamed</span>
-          {event.chatId ? <ChatChip id={event.chatId} /> : "a chat"}
-          <span className="text-ui-soft">to</span>
-          <span className="font-semibold">{event.payload.title}</span>
+          {chatId
+            ? t.rich("events.chatRenamed.withChat", {
+                title: talkTitle(event.payload.title),
+                actors: () => <ActorList actors={actors} />,
+                soft,
+                chat: () => <ChatChip id={chatId} />,
+                name: (chunks) => (
+                  <span className="font-semibold">{chunks}</span>
+                ),
+              })
+            : t.rich("events.chatRenamed.withoutChat", {
+                title: talkTitle(event.payload.title),
+                actors: () => <ActorList actors={actors} />,
+                soft,
+                name: (chunks) => (
+                  <span className="font-semibold">{chunks}</span>
+                ),
+              })}
         </span>
       );
-      if (event.chatId) {
-        trailing = <OpenConversationButton chatId={event.chatId} />;
+      if (chatId) {
+        trailing = <OpenConversationButton chatId={chatId} />;
       }
       break;
     }
@@ -432,31 +477,78 @@ export const EventRow = memo(function EventRow({
     case "chat.members_changed": {
       icon = <UserCogIcon aria-hidden />;
       actors = event.actors.slice(0, 1);
+      const { added, removed } = event.payload;
+      const chatId = event.chatId;
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
-          <ActorList actors={actors} />
-          {event.payload.added.length ? (
-            <>
-              <span className="text-ui-soft">added</span>
-              <ActorList actors={event.payload.added} showAvatar={false} />
-            </>
-          ) : null}
-          {event.payload.removed.length ? (
-            <>
-              <span className="text-ui-soft">removed</span>
-              <ActorList actors={event.payload.removed} showAvatar={false} />
-            </>
-          ) : null}
-          {event.chatId ? (
-            <>
-              <span className="text-ui-soft">in</span>
-              <ChatChip id={event.chatId} />
-            </>
-          ) : null}
+          {added.length > 0 && removed.length > 0 ? (
+            chatId ? (
+              t.rich("events.chatMembersChanged.addedAndRemovedInChat", {
+                actors: () => <ActorList actors={actors} />,
+                added: () => <ActorList actors={added} showAvatar={false} />,
+                removed: () => (
+                  <ActorList actors={removed} showAvatar={false} />
+                ),
+                chat: () => <ChatChip id={chatId} />,
+                soft,
+              })
+            ) : (
+              t.rich("events.chatMembersChanged.addedAndRemoved", {
+                actors: () => <ActorList actors={actors} />,
+                added: () => <ActorList actors={added} showAvatar={false} />,
+                removed: () => (
+                  <ActorList actors={removed} showAvatar={false} />
+                ),
+                soft,
+              })
+            )
+          ) : added.length > 0 ? (
+            chatId ? (
+              t.rich("events.chatMembersChanged.addedInChat", {
+                actors: () => <ActorList actors={actors} />,
+                added: () => <ActorList actors={added} showAvatar={false} />,
+                chat: () => <ChatChip id={chatId} />,
+                soft,
+              })
+            ) : (
+              t.rich("events.chatMembersChanged.added", {
+                actors: () => <ActorList actors={actors} />,
+                added: () => <ActorList actors={added} showAvatar={false} />,
+                soft,
+              })
+            )
+          ) : removed.length > 0 ? (
+            chatId ? (
+              t.rich("events.chatMembersChanged.removedInChat", {
+                actors: () => <ActorList actors={actors} />,
+                removed: () => (
+                  <ActorList actors={removed} showAvatar={false} />
+                ),
+                chat: () => <ChatChip id={chatId} />,
+                soft,
+              })
+            ) : (
+              t.rich("events.chatMembersChanged.removed", {
+                actors: () => <ActorList actors={actors} />,
+                removed: () => (
+                  <ActorList actors={removed} showAvatar={false} />
+                ),
+                soft,
+              })
+            )
+          ) : chatId ? (
+            t.rich("events.chatMembersChanged.updatedInChat", {
+              actors: () => <ActorList actors={actors} />,
+              chat: () => <ChatChip id={chatId} />,
+              soft,
+            })
+          ) : (
+            <ActorList actors={actors} />
+          )}
         </span>
       );
-      if (event.chatId) {
-        trailing = <OpenConversationButton chatId={event.chatId} />;
+      if (chatId) {
+        trailing = <OpenConversationButton chatId={chatId} />;
       }
       break;
     }
@@ -473,12 +565,18 @@ export const EventRow = memo(function EventRow({
       if (event.payload.lines.length === 1) {
         description = (
           <ClampText lines={1} className={NOTE_CLASS}>
-            {`“${event.payload.lines[0].excerpt}”`}
+            {t("events.attention.excerpt", {
+              excerpt: event.payload.lines[0].excerpt,
+            })}
           </ClampText>
         );
       } else if (event.payload.lines.length > 1) {
         description = (
-          <ChronicleMore summary={`${event.payload.lines.length} excerpts`}>
+          <ChronicleMore
+            summary={t("events.attention.excerptsSummary", {
+              count: event.payload.lines.length,
+            })}
+          >
             {event.payload.lines.map((line) => (
               <p key={line.messageId} className="min-w-0 text-pretty">
                 <CharacterChip
@@ -521,23 +619,32 @@ export const EventRow = memo(function EventRow({
       } = event.payload;
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
-          <ActorList actors={actors} />
-          <span>{NOTICED_LEAD[moment]}</span>
-          <ActorList actors={subjects} showAvatar={false} />
-          <span>{NOTICED_WHERE[moment]}</span>
-          <PlaceChip id={placeId} />
-          {between ? (
-            <>
-              <span>and</span>
-              <PlaceChip id={between} />
-            </>
-          ) : null}
+          {between
+            ? t.rich(`events.noticed.${moment}Between`, {
+                actors: () => <ActorList actors={actors} />,
+                subjects: () => (
+                  <ActorList actors={subjects} showAvatar={false} />
+                ),
+                place: () => <PlaceChip id={placeId} />,
+                other: () => <PlaceChip id={between} />,
+              })
+            : t.rich(`events.noticed.${moment}`, {
+                actors: () => <ActorList actors={actors} />,
+                subjects: () => (
+                  <ActorList actors={subjects} showAvatar={false} />
+                ),
+                place: () => <PlaceChip id={placeId} />,
+              })}
         </span>
       );
       description = (
-        <ChronicleMore summary="Encounter roll">
+        <ChronicleMore summary={t("events.noticed.encounterRollSummary")}>
           <span>
-            {`${word} · ${Math.round(probability * 100)}% chance (roll ${roll.toFixed(2)})`}
+            {t("events.noticed.encounterRollDetail", {
+              word,
+              percent: Math.round(probability * 100),
+              roll: roll.toFixed(2),
+            })}
           </span>
         </ChronicleMore>
       );
@@ -555,8 +662,14 @@ export const EventRow = memo(function EventRow({
       const newSet = new Set(newPages);
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
-          <ActorList actors={actors} />
-          <span>{dream ? "dreamed overnight" : "slept on the day"}</span>
+          {t.rich(
+            dream
+              ? "events.memory.dreamedOvernight"
+              : "events.memory.sleptOnTheDay",
+            {
+              actors: () => <ActorList actors={actors} />,
+            },
+          )}
         </span>
       );
       if (dream || pages.length > 0) {
@@ -564,7 +677,7 @@ export const EventRow = memo(function EventRow({
           <>
             {dream ? <ChronicleThought>{dream}</ChronicleThought> : null}
             {pages.length > 0 ? (
-              <ChronicleMore summary="Memories updated">
+              <ChronicleMore summary={t("events.memory.memoriesUpdated")}>
                 <div className="flex flex-wrap gap-1 pt-0.5">
                   {pages.map((pageId) => (
                     <WikiPageChip
@@ -619,11 +732,12 @@ function SaidLine({
   /** Said by someone followed: the text itself, not context. */
   own?: boolean;
 }) {
+  const fmt = useFormatters();
   const { text, isAction } = formatMessagePreview(event.payload.preview);
   return (
     <div className="flex items-baseline gap-2">
       <span className="shrink-0 text-xs font-semibold text-ui-soft tabular-nums">
-        {formatSimTime(event.simTime)}
+        {fmt.time(event.simTime)}
       </span>
       <p className="min-w-0 flex-1 text-pretty">
         {named ? (
@@ -654,15 +768,16 @@ export const HeardRow = memo(function HeardRow({
   events: readonly MessageSentEvent[];
   enter?: boolean;
 }) {
+  const t = useTranslations("timeline");
+  const fmt = useFormatters();
   const newest = events[0];
   const chatIds = [
     ...new Set(events.flatMap((event) => (event.chatId ? [event.chatId] : []))),
   ];
-  const count = events.length === 1 ? "1 message" : `${events.length} messages`;
   return (
     <ChronicleEntry
       value={`heard-${events[events.length - 1].seq}`}
-      time={formatSimTime(newest.simTime)}
+      time={fmt.time(newest.simTime)}
       dateTime={new Date(newest.simTime).toISOString()}
       icon={<EarIcon aria-hidden />}
       variant="quiet"
@@ -670,8 +785,8 @@ export const HeardRow = memo(function HeardRow({
       title={
         <span className="text-ui-soft">
           {chatIds.length > 1
-            ? `Others talked in ${chatIds.length} chats`
-            : "Others talked"}
+            ? t("heard.othersTalkedInChats", { count: chatIds.length })
+            : t("heard.othersTalked")}
         </span>
       }
       trailing={
@@ -680,7 +795,9 @@ export const HeardRow = memo(function HeardRow({
         ) : null
       }
       description={
-        <ChronicleMore summary={`Show ${count}`}>
+        <ChronicleMore
+          summary={t("heard.showMessages", { count: events.length })}
+        >
           {events.map((event, index) => (
             <Fragment key={event.seq}>
               {event.chatId && event.chatId !== events[index - 1]?.chatId ? (
@@ -713,9 +830,12 @@ export const BurstRow = memo(function BurstRow({
   following?: ReadonlySet<string>;
   enter?: boolean;
 }) {
+  const t = useTranslations("timeline");
+  const fmt = useFormatters();
+  const activityLabel = useActivityLabel();
   const { byId } = useCharacters();
   const newest = events[0];
-  const time = formatSimTime(newest.simTime);
+  const time = fmt.time(newest.simTime);
   const dateTime = new Date(newest.simTime).toISOString();
 
   const uniqueActorIds = [
@@ -761,15 +881,21 @@ export const BurstRow = memo(function BurstRow({
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {avatars}
             {speakers.size === 1 ? (
-              <>
-                <CharacterChip
-                  id={own[0].payload.senderId}
-                  showAvatar={false}
-                />
-                <span className="text-ui-soft">in</span>
-              </>
-            ) : null}
-            <ChatChip id={chatId} />
+              t.rich("burst.speakerInChat", {
+                speaker: () => (
+                  <CharacterChip
+                    id={own[0].payload.senderId}
+                    showAvatar={false}
+                  />
+                ),
+                soft: (chunks) => (
+                  <span className="text-ui-soft">{chunks}</span>
+                ),
+                chat: () => <ChatChip id={chatId} />,
+              })
+            ) : (
+              <ChatChip id={chatId} />
+            )}
           </span>
         }
         trailing={
@@ -793,7 +919,7 @@ export const BurstRow = memo(function BurstRow({
               </div>
             ) : null}
             {own.length < said.length ? (
-              <ChronicleMore summary="Show conversation">
+              <ChronicleMore summary={t("burst.showConversation")}>
                 {said.map((event) => (
                   <SaidLine key={event.seq} event={event} />
                 ))}
@@ -806,7 +932,7 @@ export const BurstRow = memo(function BurstRow({
   }
 
   const Icon = taskIcon(label);
-  const activity = taskLabel(label).toLowerCase();
+  const activity = activityLabel(label);
 
   return (
     <ChronicleEntry
@@ -819,23 +945,23 @@ export const BurstRow = memo(function BurstRow({
       title={
         <span className="inline-flex flex-wrap items-center gap-1.5 text-ui-soft">
           {avatars}
-          {uniqueActorIds.length === 1 ? (
-            <>
-              <CharacterChip id={uniqueActorIds[0]} showAvatar={false} />
-              <span>{`spent time ${activity}`}</span>
-            </>
-          ) : (
-            <span>{`Several people ${activity}`}</span>
-          )}
+          {uniqueActorIds.length === 1
+            ? t.rich("burst.oneSpentTime", {
+                activity,
+                actor: () => (
+                  <CharacterChip id={uniqueActorIds[0]} showAvatar={false} />
+                ),
+              })
+            : t("burst.severalPeople", { activity })}
         </span>
       }
       description={
-        <ChronicleMore summary={`Show ${activity} notes`}>
+        <ChronicleMore summary={t("burst.showActivityNotes", { activity })}>
           {events.map((event) =>
             event.kind === "task.started" ? (
               <div key={event.seq} className="flex items-baseline gap-2">
                 <span className="shrink-0 text-xs font-semibold tabular-nums">
-                  {formatSimTime(event.simTime)}
+                  {fmt.time(event.simTime)}
                 </span>
                 <p className="min-w-0 flex-1 text-pretty">
                   <CharacterChip

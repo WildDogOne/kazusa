@@ -26,26 +26,28 @@ export function worldChanges(): number {
 
 /**
  * Passes an event stream through untouched while counting its events. A name
- * split across chunks is still read, and lines may end as SSE allows.
+ * split across chunks is still read, and lines may end as SSE allows. `ended`
+ * is called once it is over, however that came.
  */
 export function watchEvents(
   stream: ReadableStream<Uint8Array>,
+  ended: () => void,
 ): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder();
   let tail = "";
-  return stream.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        controller.enqueue(chunk);
-        const lines = (tail + decoder.decode(chunk, { stream: true })).split(
-          /\r\n|\r|\n/,
-        );
-        tail = lines.pop() ?? "";
-        for (const line of lines)
-          if (line.startsWith("event:")) noteEvent(line.slice(6).trim());
-      },
-    }),
-  );
+  const counted = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      controller.enqueue(chunk);
+      const lines = (tail + decoder.decode(chunk, { stream: true })).split(
+        /\r\n|\r|\n/,
+      );
+      tail = lines.pop() ?? "";
+      for (const line of lines)
+        if (line.startsWith("event:")) noteEvent(line.slice(6).trim());
+    },
+  });
+  void stream.pipeTo(counted.writable).then(ended, ended);
+  return counted.readable;
 }
 
 /** For tests: no changes seen. */

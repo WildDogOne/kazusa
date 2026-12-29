@@ -4,7 +4,7 @@ import { MapPinIcon } from "lucide-react";
 import { useCharacter } from "@/hooks/use-characters";
 import { usePlace } from "@/hooks/use-location";
 import { useSelection } from "@/hooks/use-selection";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { TextButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { CharacterAvatar } from "../characters/character-avatar";
@@ -35,7 +35,7 @@ export function CharacterChip({
   const character = useCharacter(id);
   const [, select] = useSelection();
   const fullName = character?.name ?? id;
-  const label = short ? firstName(fullName) : fullName;
+  const label = short ? shortName(character ?? id) : fullName;
 
   return (
     <TextButton

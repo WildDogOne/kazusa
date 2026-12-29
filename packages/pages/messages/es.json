@@ -1,0 +1,148 @@
+{
+  "layers": {
+    "summary": "Resumen",
+    "opening": "Inicio",
+    "close": "A fondo",
+    "self": "Voz interior",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "Solo {subject}"
+  },
+  "history": "Historia",
+  "facts": {
+    "label": "Sobre {name}",
+    "aliases": "Otros nombres",
+    "home": "Hogar",
+    "inside": "Dentro de",
+    "plane": "Plano",
+    "placesInside": "Lugares dentro",
+    "placeCount": "{count, plural, one {# lugar} other {# lugares}}",
+    "routeCount": "{count, plural, one {# ruta} other {# rutas}}",
+    "groups": "Grupos",
+    "members": "Miembros",
+    "memberCount": "{count, plural, one {# miembro} other {# miembros}}",
+    "knownBy": "Quién lo conoce",
+    "gettingAround": "Cómo llegar",
+    "everyone": "Todos"
+  },
+  "kind": {
+    "places": "Lugar",
+    "people": "Personaje",
+    "groups": "Grupo",
+    "concepts": "Concepto",
+    "days": "Día de diario"
+  },
+  "missingPage": "Todavía no existe la página {id}",
+  "onFoot": "{minutes} min a pie",
+  "byMode": "{minutes} min en {mode}",
+  "shelves": {
+    "places": "Lugares",
+    "people": "Personajes",
+    "groups": "Grupos",
+    "concepts": "Conceptos",
+    "days": "Diario"
+  },
+  "alsoA": "También es: {kinds}",
+  "alsoShelf": {
+    "places": "lugar",
+    "people": "personaje",
+    "groups": "grupo",
+    "concepts": "concepto",
+    "days": "día de diario"
+  },
+  "pagesLabel": "Páginas",
+  "partsLabel": "Partes de {name}",
+  "parts": {
+    "page": "Página",
+    "people": "Personajes",
+    "relationships": "Relaciones",
+    "looks": "Aspecto",
+    "memory": "Memoria",
+    "voice": "Voz",
+    "backdrop": "Fondo"
+  },
+  "knowing": {
+    "heardOf": "Solo de nombre",
+    "knows": "Conoce lo básico",
+    "close": "Conoce bien"
+  },
+  "membership": {
+    "heardOf": "Asociado",
+    "knows": "Miembro",
+    "close": "Miembro cercano"
+  },
+  "looks": {
+    "usualClothes": "Ropa habitual",
+    "resetLook": "Volver a su aspecto habitual",
+    "tryItOn": "Probar",
+    "stickers": "Stickers",
+    "wearingNow": "Puesto ahora"
+  },
+  "pictures": {
+    "profilePicture": "la foto de perfil de {name}",
+    "add": "Añadir imagen",
+    "rejectTitle": "Esa imagen no se puede usar",
+    "rejectDescription": "Usa {formats} de hasta {maxMb} MB.",
+    "dropToReplace": "Suelta para reemplazar",
+    "dropHere": "Suéltala aquí",
+    "replace": "Reemplazar {what}",
+    "remove": "Quitar {what}",
+    "change": "Cambiar {what}"
+  },
+  "whoKnows": "A quién conoce {name}",
+  "people": {
+    "byOnAbout": "{by} sobre {about}",
+    "guessesThinks": "{by} cree que {about} piensa",
+    "openThreads": "Pendiente con esta persona",
+    "profileOf": "Perfil de {name}",
+    "noPageOn": "{by} no tiene página sobre {about}.",
+    "reading": "Leyendo…",
+    "readNotesError": "No se pudieron leer las notas de {name}."
+  },
+  "quote": "«{text}»",
+  "cast": {
+    "label": "Elenco",
+    "back": "Atrás",
+    "backTitle": "Volver a todos",
+    "position": "{index} de {total}",
+    "previous": "Anterior",
+    "previousName": "Anterior: {name} (←)",
+    "next": "Siguiente",
+    "nextName": "Siguiente: {name} (→)"
+  },
+  "map": {
+    "canvasLabel": "Mapa del mundo",
+    "roleDescription": "mapa",
+    "zoomMessage": "Mapa al {percent}%",
+    "controls": {
+      "toolbarLabel": "Mapa",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "fitAll": "Ver todo el mapa",
+      "findMe": "Dónde estás"
+    },
+    "planes": {
+      "label": "Plano del mapa",
+      "elsewhere": "Otro plano"
+    },
+    "marker": {
+      "edit": "Editar {name}",
+      "youAreHere": "estás aquí",
+      "countHere": "{count} aquí",
+      "peopleTalking": "hablando",
+      "join": "{first}, {second}"
+    },
+    "youLabel": "Tú ({name})",
+    "liveHere": "{count, plural, one {# vive aquí} other {# viven aquí}}",
+    "livesAt": "Vive en {place}",
+    "openPlace": "Abrir {place}",
+    "placePeek": {
+      "nobodyHere": "Nadie aquí",
+      "nobodyLivesHere": "Nadie vive aquí",
+      "placesInside": "{count, plural, one {# lugar dentro} other {# lugares dentro}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "{count, plural, one {# camino más} other {# caminos más}}",
+      "youAreHere": "Estás aquí",
+      "clickToLookInside": "Haz clic para ver dentro"
+    }
+  }
+}

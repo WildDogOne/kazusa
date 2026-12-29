@@ -9,7 +9,8 @@ disable-model-invocation: true
 ---
 
 `{placeholders}` are filled by code. `{data}` is what code supplies for that
-field, such as the list of desires.
+field, such as the list of desires. `voice` follows `send_message.text` on a
+turn offered a voice message.
 
 ## start_task
 
@@ -110,11 +111,11 @@ longer, written as `current→afterwards`.
 
 ## send_message
 
-Send someone who isn't with you a message: a text on your phone, or whatever
-you send word with (a terminal, a transmission, a report). It is the only way
-word reaches anyone away; describing a message you sent sends nothing. Typing
-takes a moment: you have to still be in the chat while it sends, so leave a chat
-only after your last text to it.
+Send someone who isn't with you a message: a text on your phone, or whatever you
+send word with (a terminal, a transmission, a report). It is the only way word
+reaches anyone away; describing a message you sent sends nothing. Typing takes a
+moment: you have to still be in the chat while it sends, so leave a chat only
+after your last text to it.
 
 ## send_message.sessionKey
 
@@ -128,6 +129,12 @@ then a short sentence, like `wait really??` or `running late, save me a seat`.
 They only get your words, so put how you feel into them. A sticker of yours goes
 on a line of its own as `[sticker=<name>]`, when something moves you; most texts
 go without one. Yours: {stickers}. In a group, `@Name` gets someone's attention.
+
+## voice
+
+To {who}, a line that opens with how you sound, like
+`[voice=trying not to laugh]`, goes out as a voice message: all of it on that
+one line.
 
 ## speak
 
@@ -195,6 +202,20 @@ chat or a conversation in person. Leave after your goodbye has gone out.
 ## manage_chat.sessionKey
 
 The address of the group chat or conversation
+
+## manage_friend
+
+Your friends list. You can only message friends, or add them to a group chat.
+`add` sends a friend request, or accepts theirs. `delete` removes a friend,
+declines their request or cancels yours. They aren't notified.
+
+## manage_friend.who
+
+Their character ID
+
+## manage_friend.message
+
+Optional. A short message to send with `add`.
 
 ## recall
 

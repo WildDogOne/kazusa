@@ -24,6 +24,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLUGIN } from "./build-plugin.mjs";
@@ -75,8 +76,11 @@ const INCLUDED = [
   "package-lock.json",
   "scripts/build-plugin.mjs",
   "scripts/dev.mjs",
+  "scripts/drive-letter.mjs",
+  "scripts/old-traces.mjs",
   "scripts/picture.mjs",
   "scripts/plugin-startup.mjs",
+  "scripts/registry.mjs",
   "scripts/system-agent.mjs",
   "scripts/update.mjs",
   "scripts/world.mjs",
@@ -90,7 +94,6 @@ const EXCLUDED = [
   // The recall bench and its 7 MB of vectors: a measuring tool, not the app.
   /^apps\/kazusa\/plugins\/kazusa\/src\/messaging\/recall-bench\//,
 ];
-const WORKSPACE_LINKS = ["@kazusa/plugin", "@kazusa/web", "@openrp-ai/kazusa"];
 // Windows refuses paths over 260 characters, and the install folder takes up to 70.
 const LONGEST_PATH = 190;
 
@@ -132,6 +135,14 @@ function buildFrontend(stage) {
   run("npm", ["ci", "--no-audit", "--no-fund"], stage);
   // OpenClaw runs `dist/index.js` when there is one, not the TypeScript.
   run("node", [path.join(ROOT, "scripts/build-plugin.mjs"), stage], ROOT);
+  // The stage's own esbuild: a release runs from a checkout without packages.
+  createRequire(path.join(stage, "package.json"))("esbuild").buildSync({
+    entryPoints: [path.join(stage, "packages/client/src/index.ts")],
+    outfile: path.join(stage, "packages/client/index.js"),
+    bundle: true,
+    format: "esm",
+    packages: "external",
+  });
   run(
     "node",
     [path.join(stage, "node_modules/next/dist/bin/next"), "build"],
@@ -160,17 +171,28 @@ function installForTarget(stage, target) {
     ],
     stage,
   );
-  // Workspace symlinks don't survive an installer. Only the client is imported.
+  // npm links every workspace into `node_modules`, and symlinks don't survive an
+  // installer. Only the client is imported by name, so it goes in as a file:
+  // plain JavaScript, since Node runs no TypeScript from `node_modules`.
   const modules = path.join(stage, "node_modules");
-  for (const link of WORKSPACE_LINKS)
-    rmSync(path.join(modules, link), { force: true });
-  rmSync(path.join(modules, "@kazusa/client"), { force: true });
-  cpSync(
-    path.join(stage, "packages/client"),
-    path.join(modules, "@kazusa/client"),
-    {
-      recursive: true,
-    },
+  for (const entry of readdirSync(modules, {
+    recursive: true,
+    withFileTypes: true,
+  }))
+    if (entry.isSymbolicLink()) rmSync(path.join(entry.parentPath, entry.name));
+  const client = path.join(modules, "@kazusa/client");
+  mkdirSync(client, { recursive: true });
+  renameSync(
+    path.join(stage, "packages/client/index.js"),
+    path.join(client, "index.js"),
+  );
+  writeFileSync(
+    path.join(client, "package.json"),
+    JSON.stringify({
+      name: "@kazusa/client",
+      type: "module",
+      exports: "./index.js",
+    }),
   );
 }
 
@@ -323,6 +345,18 @@ function verify(stage, target) {
   );
   if (missing.length)
     throw new Error(`Missing native packages: ${missing.join(", ")}`);
+  // What no test sees: scripts running on what an install has.
+  if (target.os === process.platform && target.cpu === process.arch)
+    run(
+      "node",
+      [
+        "scripts/picture.mjs",
+        "avatar",
+        path.join(ROOT, ".github/assets/logo.webp"),
+        path.join(DIST, "verify-avatar.webp"),
+      ],
+      stage,
+    );
   const longest = files.reduce((a, b) => (b.length > a.length ? b : a), "");
   console.log(
     `\n${files.length} files. Longest path is ${longest.length} characters.`,
@@ -457,7 +491,6 @@ SetCompressor /SOLID lzma
 ShowInstDetails nevershow
 
 !include "MUI2.nsh"
-!include "Sections.nsh"
 
 !define MUI_ICON "${path.join(stage, "Kazusa.ico")}"
 !define MUI_UNICON "${path.join(stage, "Kazusa.ico")}"
@@ -465,9 +498,6 @@ ShowInstDetails nevershow
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Kazusa and your world will be kept in this folder. To update, keep the folder you installed to: your world stays as it is."
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolder
 !insertmacro MUI_PAGE_DIRECTORY
-
-!define MUI_COMPONENTSPAGE_NODESC
-!insertmacro MUI_PAGE_COMPONENTS
 
 !insertmacro MUI_PAGE_INSTFILES
 
@@ -544,8 +574,7 @@ Function LaunchKazusa
   Exec '"$SYSDIR\\cmd.exe" ${launch}'
 FunctionEnd
 
-Section "Kazusa" SecKazusa
-  SectionIn RO
+Section "Kazusa"
   !insertmacro WaitUntilStopped
   !insertmacro RemoveAppFiles
   SetOutPath "$INSTDIR"
@@ -572,24 +601,6 @@ Section "Kazusa" SecKazusa
   WriteRegStr HKCU "${uninstallKey}" "DisplayVersion" "${version}"
   WriteRegStr HKCU "${uninstallKey}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${uninstallKey}" "UninstallString" '"$INSTDIR\\Uninstall.exe"'
-SectionEnd
-
-; Every install writes the choice afresh; off leaves the world for the pick.
-Section "Download Kivotos, the example world, while you set up (over 1 GB)" SecFetch
-SectionEnd
-
-Section "-Remember the download choice"
-  SectionGetFlags \${SecFetch} $0
-  IntOp $0 $0 & \${SF_SELECTED}
-  CreateDirectory "$INSTDIR\\apps\\kazusa"
-  FileOpen $1 "$INSTDIR\\apps\\kazusa\\install.json" w
-  IntCmp $0 \${SF_SELECTED} fetchOn
-  FileWrite $1 '{"fetchAhead":false}'
-  Goto fetchWritten
-  fetchOn:
-  FileWrite $1 '{"fetchAhead":true}'
-  fetchWritten:
-  FileClose $1
 SectionEnd
 
 Section Uninstall

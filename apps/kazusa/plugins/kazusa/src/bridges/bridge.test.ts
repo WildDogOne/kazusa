@@ -1,6 +1,9 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { PARTICIPANT_ID } from "../messaging/conversations.ts";
 import type { MessageDelivery } from "../messaging/messaging.ts";
+import { sentPictureFile } from "../sent-pictures/store.ts";
 import {
   Bridge,
   guestId,
@@ -80,7 +83,7 @@ function setup() {
       return id;
     },
   );
-  const linkAccount = vi.fn<BridgeDeps["linkAccount"]>(async () => {});
+  const linkAccount = vi.fn<BridgeDeps["linkAccount"]>(async () => true);
   const people = new Map<string, LinkedPerson>();
   const chats = new Set(["group:office"]);
   const warn = vi.fn();
@@ -90,8 +93,11 @@ function setup() {
     linkAccount,
     personOf: async (accountId) => people.get(accountId),
     chatExists: async (chatId) => chats.has(chatId),
-    avatarOf: (agentId, face) => `https://pics/${agentId}/${face ?? "rest"}`,
-    stickerOf: (agentId, name) => `https://pics/${agentId}/stickers/${name}`,
+    avatarOf: (agentId) => `https://pics/${agentId}/avatar`,
+    stickerOf: async (agentId, name) => ({
+      name: `${name}.webp`,
+      data: Buffer.from(`${agentId} ${name}`),
+    }),
     warn,
   };
   const bridge = new Bridge(deps);
@@ -218,7 +224,7 @@ describe("Bridge", () => {
         "111",
         {
           name: "Hina",
-          avatarUrl: "https://pics/hina-sorasaki/rest",
+          avatarUrl: "https://pics/hina-sorasaki/avatar",
           text: "SCHALE office, Hina speaking.",
         },
       ],
@@ -226,7 +232,7 @@ describe("Bridge", () => {
         "111",
         {
           name: "Hina",
-          avatarUrl: "https://pics/hina-sorasaki/annoyed",
+          avatarUrl: "https://pics/hina-sorasaki/avatar",
           text: "*signs in*",
         },
       ],
@@ -234,8 +240,12 @@ describe("Bridge", () => {
         "111",
         {
           name: "Hina",
-          avatarUrl: "https://pics/hina-sorasaki/rest",
-          text: "https://pics/hina-sorasaki/stickers/happy",
+          avatarUrl: "https://pics/hina-sorasaki/avatar",
+          text: "",
+          file: {
+            name: "happy.webp",
+            data: Buffer.from("hina-sorasaki happy"),
+          },
         },
       ],
     ]);
@@ -306,6 +316,7 @@ describe("Bridge", () => {
     );
     expect(h.postAsCharacter).toHaveBeenCalledWith({
       chatId: "group:office",
+      person: "user:sensei",
       actor: { id: "sensei", name: "Sensei" },
       text: "I'm here.",
       requestId: "discord:900",
@@ -651,7 +662,9 @@ describe("Bridge", () => {
     );
     h.bridge.outgoing({ type: "message", delivery: delivery({ id: "a" }) });
     h.bridge.outgoing({ type: "message", delivery: delivery({ id: "b" }) });
-    await vi.waitFor(() => expect(discord.transport.post).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(discord.transport.post).toHaveBeenCalledTimes(2),
+    );
     h.bridge.setLinks(new Map());
     release();
     await h.bridge.settled();
@@ -708,6 +721,29 @@ describe("Bridge", () => {
     expect(discord.transport.stop).toHaveBeenCalled();
   });
 
+  it("keeps what one side of a direct chat did alone out of its channel", async () => {
+    const h = setup();
+    const discord = fakeTransport();
+    await h.bridge.connect(discord.transport);
+    h.bridge.setLinks(
+      new Map([["direct:dm", { platform: "discord", channelId: "111" }]]),
+    );
+    const dm = (id: string, text: string, audience: string[]) =>
+      h.bridge.outgoing({
+        type: "message",
+        delivery: delivery({
+          id,
+          chatId: "direct:dm",
+          audience,
+          params: { text },
+        }),
+      });
+    dm("m1", "deletes Ako as a friend", ["hina-sorasaki"]);
+    dm("m2", "Good night.", ["hina-sorasaki", "ako-amau"]);
+    await h.bridge.settled();
+    expect(discord.posts.map(([, line]) => line.text)).toEqual(["Good night."]);
+  });
+
   it("keeps a failed post from stopping the ones after it", async () => {
     const h = setup();
     const discord = fakeTransport();
@@ -746,6 +782,12 @@ describe("Bridge pictures", () => {
     id: String(n).repeat(64),
     ext: "png" as const,
   });
+  /** Puts picture `n` where sent pictures are kept. */
+  async function keep(n: number): Promise<void> {
+    const file = sentPictureFile(ref(n));
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, `picture ${n}`);
+  }
   const withPictures = (h: ReturnType<typeof setup>) => {
     const takePicture = vi.fn<NonNullable<BridgeDeps["takePicture"]>>(
       async (picture) => {
@@ -841,6 +883,7 @@ describe("Bridge pictures", () => {
       person: "user:sensei",
       actor: { id: "sensei", name: "Sensei" },
     });
+    await keep(1);
     discord.write(line(["https://x/1"], "look"));
     await vi.waitFor(() =>
       expect(discord.transport.remove).toHaveBeenCalledWith("111", "900"),
@@ -918,9 +961,10 @@ describe("Bridge pictures", () => {
     expect(discord.transport.remove).not.toHaveBeenCalled();
   });
 
-  it("shows a sent picture on the platform as its file", () => {
+  it("shows a sent picture on the platform as its file", async () => {
+    await keep(4);
     expect(
-      lineOf(
+      await lineOf(
         delivery({
           params: {
             type: "picture",
@@ -928,15 +972,26 @@ describe("Bridge pictures", () => {
             text: "A cat.",
           },
         }),
-        { avatarOf: () => undefined, stickerOf: () => undefined },
+        { avatarOf: () => undefined, stickerOf: async () => undefined },
       ),
     ).toMatchObject({
       name: "Hina",
       text: "",
       file: {
         name: `${"4".repeat(64)}.png`,
-        path: expect.stringContaining(`sent-pictures/${"4".repeat(64)}.png`),
+        data: Buffer.from("picture 4"),
       },
     });
+  });
+
+  it("shows a voice message on the platform as its words, marked as said", async () => {
+    expect(
+      await lineOf(
+        delivery({
+          params: { type: "voice", voice: { sound: "sleepy" }, text: "Night." },
+        }),
+        { avatarOf: () => undefined, stickerOf: async () => undefined },
+      ),
+    ).toMatchObject({ text: "🎤 Night." });
   });
 });

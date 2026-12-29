@@ -1,4 +1,4 @@
-import { isGuest, isOutsider, isUser } from "../identity.ts";
+import { isGuest, isOutsider } from "../identity.ts";
 import { personLabel } from "../person-label.ts";
 import { formatClock } from "../context-engine/format.ts";
 import { castOf, createConsole } from "../console.ts";
@@ -13,15 +13,18 @@ import {
   type OpenClawPluginToolContext,
 } from "openclaw/plugin-sdk/core";
 import { publishSessionTranscriptUpdateByIdentity } from "openclaw/plugin-sdk/session-transcript-runtime";
+import type { VoiceMoments } from "../voices/moment.ts";
 import type { Agent } from "@kazusa/client";
 import { registerMessagingHttp } from "./http.ts";
 import type { SentPictures } from "../sent-pictures/register.ts";
-import type { Player } from "../player.ts";
+import type { Players } from "../player.ts";
+import type { Absence } from "../stage/absence.ts";
 import { characterName, personName } from "../identity.ts";
 import { localAvatarUrl } from "../characters/avatar.ts";
 import { z } from "zod";
 import { untilRunning, type Clock } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
+import { meansToLeave } from "../turn.ts";
 import { resolveStateDir } from "../state-dir.ts";
 import { startChunkIndex, type ChunkIndexDeps } from "./chunk-index.ts";
 import {
@@ -46,13 +49,13 @@ import { faceMoods, knownMoods, sayFaces } from "./faces.ts";
 import type { Perception } from "../perception/perception.ts";
 import {
   Messaging,
-  clientMessage,
   createMessagingState,
   messageJournal,
   type MessagingState,
   type MessagingDeps,
   type OpenedChat,
   type OutboxPlan,
+  type Roster,
   type SpeechResult,
 } from "./messaging.ts";
 import {
@@ -62,11 +65,13 @@ import {
   chatAddress,
   conversationId,
   MANAGE_CHAT,
+  MANAGE_FRIEND,
   heardAs,
   lines,
   sendMessageSchema,
   speakSchema,
   written,
+  spokenWords,
   tidyBubbles,
   bareTags,
   type ChatConversation,
@@ -81,6 +86,7 @@ import {
   REPEAT_WINDOW,
   replayed,
 } from "./repeats.ts";
+import { Friends, type Friendship } from "./friends.ts";
 import { appendLedgerEntry } from "../ledger.ts";
 import { appendToLedger } from "../ledger-reads.ts";
 
@@ -286,6 +292,7 @@ export function registerMessaging(
   deps: {
     readonly clock: Pick<Clock, "init" | "time" | "now">;
     readonly perception: Pick<Perception, "receive"> &
+      Partial<Pick<Perception, "holdBack">> &
       Partial<
         Pick<
           Perception,
@@ -300,16 +307,20 @@ export function registerMessaging(
       >;
     readonly broadcaster?: KazusaRealtimeBroadcaster;
     readonly getStatuses?: () => Promise<Record<string, CharacterStatus>>;
-    /** The person at the keyboard and the character they play. */
-    readonly player: Player;
-    /** Let the player read chats they aren't in (`observer.enabled`). */
+    /** Everyone who plays, and the character each does. */
+    readonly players: Players;
+    /** Told when someone invited opens a page, and when it closes. */
+    readonly absence?: Pick<Absence, "here">;
+    /** Let people read chats they aren't in (`observer.enabled`). */
     readonly observer?: boolean;
     /** Lets people send pictures, described by the world's picture model. */
     readonly pictures?: SentPictures;
-    /** The person at the keyboard sent something. */
+    /** The operator sent something. */
     readonly onSent?: () => Promise<void>;
     /** The outfit word a character wears, or nothing in the usual clothes. */
     readonly wearing?: (agentId: string) => string | undefined;
+    /** The voice messages turns are offered (`voices/moment.ts`). */
+    readonly voice?: Pick<VoiceMoments, "offered" | "use">;
     /** Where a participant stands, for speaking aloud. */
     readonly placeOf?: MessagingDeps["placeOf"];
     /** The trip someone is on, for what they say to themselves on the way. */
@@ -319,6 +330,8 @@ export function registerMessaging(
     readonly namesFor?: MessagingDeps["namesFor"];
     /** Checks what characters said, after the fact (`speech-check.ts`). */
     readonly speechCheck?: SpeechCheck;
+    /** Whether someone has always known someone (`Friends`); absent, no lists. */
+    readonly knownFromStart?: (a: string, b: string) => boolean;
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
     readonly release?: AbortSignal;
     /**
@@ -471,13 +484,14 @@ export function registerMessaging(
     if (!opened.lines.length)
       return text("kazusa-results#chat-read-empty", { chat }, { agentId });
     const now = deps.clock.time();
+    const you = text("kazusa-results#chat-read-you", {}, { agentId });
     const rows = opened.lines.map((line) =>
       text(
         "kazusa-results#chat-read-row",
         {
           who:
             line.sender === agentId
-              ? text("kazusa-results#chat-read-you", {}, { agentId })
+              ? you
               : isGuest(line.sender)
                 ? personLabel(line.senderName, line.sender)
                 : line.sender,
@@ -487,7 +501,7 @@ export function registerMessaging(
         { agentId },
       ),
     );
-    return text(
+    const heading = text(
       !opened.unread
         ? "kazusa-results#chat-read-nothing-new"
         : opened.unread > opened.lines.length
@@ -497,10 +511,10 @@ export function registerMessaging(
         chat,
         count: String(opened.unread),
         shown: String(opened.lines.length),
-        rows: rows.join("\n"),
       },
       { agentId },
     );
+    return `${heading}\n\n${rows.join("\n")}`;
   };
   const appendLedger =
     deps.appendLedger ?? ((entry) => appendLedgerEntry(api, entry));
@@ -551,6 +565,19 @@ export function registerMessaging(
       namespace: "outbox",
       retention: "retained",
     }),
+    ...(deps.knownFromStart
+      ? {
+          friends: new Friends(
+            api.runtime.state.openKeyedStore<Friendship>({
+              namespace: "friends",
+              retention: "retained",
+            }),
+            deps.knownFromStart,
+          ),
+          friendsChanged: (pair: readonly string[]) =>
+            deps.broadcaster?.broadcast({ type: "friends", pair: [...pair] }),
+        }
+      : {}),
     clock: deps.clock,
     release,
     nameOf: (id) => personName(api, id, getConfig()),
@@ -645,6 +672,7 @@ export function registerMessaging(
         systemConsole.brainFor(agentId, stimulus.sessionKey),
         stimulus,
       ),
+    awaiting: (agentId, silence) => deps.perception.receive(agentId, silence),
     ...(deps.perception.judgeSpeech
       ? {
           judgeSpeech: deps.perception.judgeSpeech.bind(deps.perception),
@@ -718,40 +746,6 @@ export function registerMessaging(
           event: withJournalSeq(messageJournal(event.delivery)),
         });
       }
-      if (!deps.observer) return;
-      // The person's own chats, and those of the character they play, already
-      // reach them by the audience-filtered stream. A chat-list change goes
-      // both ways: joining one leaves this list.
-      const theirs = (audience: readonly string[]) =>
-        deps.player.owns(audience);
-      // A chat a person is in is never named to someone watching, unless
-      // they could see it until now: it leaves their lists. The person hears
-      // of their own by their own stream.
-      if (event.type === "chats") {
-        const seen =
-          !event.members.some(isUser) ||
-          (event.previous !== undefined && !event.previous.some(isUser));
-        if (seen)
-          deps.broadcaster?.broadcast({
-            type: "observed",
-            event: { type: "chats", chatId: event.chatId },
-          });
-      } else if (event.type === "typing") {
-        if (!theirs(event.audience))
-          deps.broadcaster?.broadcast({
-            type: "observed",
-            event: event.typing,
-          });
-      } else if (event.type === "message" && !theirs(event.delivery.audience)) {
-        deps.broadcaster?.broadcast({
-          type: "observed",
-          event: {
-            type: "message",
-            chatId: event.delivery.chatId,
-            message: clientMessage(event.delivery),
-          },
-        });
-      }
     });
     api.lifecycle.onDispose?.(unsubscribeJournal);
   }
@@ -772,7 +766,7 @@ export function registerMessaging(
     /** The console's turn: in its chat only, outside the world's time. */
     console: boolean;
     config: OpenClawConfig;
-    agents: ReadonlySet<string>;
+    agents: Roster;
   } => {
     context.assertInvocationCurrent();
     const brain = AGENT_ID.parse(context.agentId);
@@ -780,13 +774,14 @@ export function registerMessaging(
       throw new Error(
         "Messaging tools require the caller's brain execution context.",
       );
-    const config =
+    const current = () =>
       context.getRuntimeConfig?.() ??
       context.runtimeConfig ??
       context.config ??
       getConfig();
-    const agents = new Set(listAgentIds(config));
-    if (!agents.has(brain))
+    const config = current();
+    const agents = () => new Set(listAgentIds(current()));
+    if (!agents().has(brain))
       throw new Error(`Unknown character agent: ${brain}.`);
     const agentId = systemConsole.speaksAs(brain);
     return {
@@ -846,7 +841,9 @@ export function registerMessaging(
           name: string,
           parameters: P,
           values: Readonly<Record<string, string | number>> = {},
-        ) => describeTool(text, { name, parameters }, values, skillContext);
+          after: Readonly<Record<string, string>> = {},
+        ) =>
+          describeTool(text, { name, parameters }, values, skillContext, after);
         // Bubbles are plain text. What this character can write into one, a
         // face or a sticker of theirs, is the `{data}` of its wording.
         // Only in what they are wearing: a change of outfit changes both. The
@@ -861,6 +858,7 @@ export function registerMessaging(
             )
           : [];
         const offered = moodsOf(self);
+        const offer = self ? deps.voice?.offered(self) : undefined;
         /**
          * The lines of what was said or texted, at most `maxBubbles`: more is a
          * speech, refused so it is said in parts (with one string, 3% of calls
@@ -923,6 +921,18 @@ export function registerMessaging(
           // Texting only: what is said in person is `speak`'s.
           if (/(?:^|:)chat:huddle:/.test(params.sessionKey))
             throw new Error(text("kazusa-results#text-only", {}, { agentId }));
+          const [there] = console
+            ? []
+            : await messaging.chatFacts(agentId, [params.sessionKey]);
+          if (
+            there &&
+            (await deps.perception.holdBack?.(
+              agentId,
+              params.sessionKey,
+              there.lastSpokeAt,
+            ))
+          )
+            throw new Error(text("kazusa-results#left-chat", {}, { agentId }));
           if (!console) await recallSaid(agentId);
           const senderName = await characterName(api, config, agentId);
           // A sticker is sent as its description, frozen now. Any of theirs
@@ -939,18 +949,30 @@ export function registerMessaging(
               bareTags(line, { moods, stickers, aloud: false }),
             ),
             false,
-          ).map((line) => {
-            const bubble = written(line, [], false);
-            if (!("sticker" in bubble)) return bubble.text;
-            const sticker = own?.stickers.get(bubble.sticker);
-            if (!sticker)
-              throw new Error(`You have no sticker "${bubble.sticker}".`);
-            return {
-              text: stickerText(senderName, sticker),
-              type: "sticker" as const,
-              sticker: { name: sticker.name, v: sticker.version },
-            };
-          });
+          )
+            .map((line) => {
+              const bubble = written(line, [], false);
+              if (!("sticker" in bubble)) return bubble;
+              const sticker = own?.stickers.get(bubble.sticker);
+              if (!sticker)
+                throw new Error(`You have no sticker "${bubble.sticker}".`);
+              return {
+                text: stickerText(senderName, sticker),
+                type: "sticker" as const,
+                sticker: { name: sticker.name, v: sticker.version },
+              };
+            })
+            // After every sticker is known: a refused call keeps the offer.
+            .map((bubble) => {
+              if ("sticker" in bubble) return bubble;
+              if (!("voice" in bubble)) return bubble.text;
+              // Nothing said, not offered this turn, or to someone else:
+              // a text.
+              const said = spokenWords(bubble.text);
+              return said && deps.voice?.use(agentId, params.sessionKey)
+                ? { ...bubble, text: said }
+                : bubble.text;
+            });
           // Lines just sent, sent again word for word, are held back as
           // `speak`'s are, and a send mostly of them is a replay (live:
           // Momoi sent her last three texts again). Stickers are never a
@@ -1172,10 +1194,17 @@ export function registerMessaging(
         };
         return [
           {
-            ...worded("send_message", z.toJSONSchema(sendMessageSchema), {
-              maxBubbles: messagingConfig.maxBubbles,
-              stickers: names.join(", ") || "none",
-            }),
+            ...worded(
+              "send_message",
+              z.toJSONSchema(sendMessageSchema),
+              {
+                maxBubbles: messagingConfig.maxBubbles,
+                stickers: names.join(", ") || "none",
+              },
+              offer
+                ? { text: text("kazusa-tools#voice", { who: offer.to }) }
+                : {},
+            ),
             label: "Send Message",
             // Speech is how characters act on most turns; keep its schema
             // visible instead of behind Tool Search.
@@ -1341,9 +1370,29 @@ export function registerMessaging(
                   text("kazusa-results#console-elsewhere", {}, { agentId }),
                 );
               await untilRunning(deps.clock, release);
+              const params = MANAGE_CHAT.parse(input);
+              if (params.action === "leave") {
+                const chat = await messaging.chatOf(agentId, params.sessionKey);
+                if (chat.kind === "group" && !meansToLeave(agentId, chat.id))
+                  return {
+                    content: [
+                      {
+                        type: "text",
+                        text: text(
+                          chat.joinable
+                            ? "kazusa-results#chat-leave-open"
+                            : "kazusa-results#chat-leave",
+                          {},
+                          { agentId },
+                        ),
+                      },
+                    ],
+                    details: { left: false },
+                  };
+              }
               const result = await messaging.manageChat(
                 agentId,
-                MANAGE_CHAT.parse(input),
+                params,
                 context.assertInvocationCurrent,
                 agents,
               );
@@ -1357,6 +1406,44 @@ export function registerMessaging(
               };
             },
           },
+          {
+            ...worded("manage_friend", z.toJSONSchema(MANAGE_FRIEND)),
+            label: "Manage Friends",
+            // Before a text in the same turn: adding someone who asked lets
+            // the text go.
+            executionMode: "sequential",
+            async execute(_id, input: unknown) {
+              const { agentId, console } = caller(context);
+              if (console)
+                throw new Error(
+                  text("kazusa-results#console-elsewhere", {}, { agentId }),
+                );
+              await untilRunning(deps.clock, release);
+              const params = parseArguments(MANAGE_FRIEND, input);
+              const change = await messaging.manageFriend(
+                agentId,
+                params,
+                context.assertInvocationCurrent,
+                () => new Set(castOf(getConfig())),
+              );
+              return {
+                content: [
+                  {
+                    type: "text",
+                    text: text(
+                      `kazusa-results#friend-${change}`,
+                      {
+                        who: await personName(api, params.who, getConfig()),
+                        id: params.who,
+                      },
+                      { agentId },
+                    ),
+                  },
+                ],
+                details: { change },
+              };
+            },
+          },
         ];
       },
     },
@@ -1367,6 +1454,7 @@ export function registerMessaging(
         "create_group",
         "list_chats",
         "manage_chat",
+        "manage_friend",
       ],
     },
   );
@@ -1375,13 +1463,14 @@ export function registerMessaging(
     api,
     messaging,
     (id) => rosterAgent(api, id, getConfig()),
-    deps.player,
+    deps.players,
     {
       broadcaster: deps.broadcaster,
       getStatuses: deps.getStatuses,
       ...(deps.observer ? { observer: true } : {}),
       ...(deps.pictures ? { pictures: deps.pictures } : {}),
       ...(deps.onSent ? { onSent: deps.onSent } : {}),
+      ...(deps.absence ? { absence: deps.absence } : {}),
     },
   );
   return messaging;

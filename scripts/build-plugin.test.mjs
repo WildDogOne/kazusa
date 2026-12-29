@@ -1,4 +1,6 @@
+import { spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -15,6 +17,23 @@ import { buildPlugin, PLUGIN, refreshBundle } from "./build-plugin.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Inside the plugin, so `openclaw` resolves from it as it would.
 const OUT = path.join(ROOT, PLUGIN, "dist", `test-${process.pid}`);
+
+// The release job runs it from a checkout where nothing is installed yet.
+it("starts packaging without any installed package", () => {
+  const checkout = mkdtempSync(path.join(tmpdir(), "kazusa-package-"));
+  mkdirSync(path.join(checkout, "scripts"));
+  for (const script of ["package.mjs", "build-plugin.mjs"])
+    copyFileSync(
+      path.join(ROOT, "scripts", script),
+      path.join(checkout, "scripts", script),
+    );
+  const { stderr } = spawnSync(
+    process.execPath,
+    ["scripts/package.mjs", "nowhere"],
+    { cwd: checkout, encoding: "utf8" },
+  );
+  expect(stderr).toContain("Unknown target nowhere");
+});
 
 describe("the plugin bundle", () => {
   afterAll(() => {

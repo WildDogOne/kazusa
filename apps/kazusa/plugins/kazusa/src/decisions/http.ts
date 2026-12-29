@@ -1,4 +1,7 @@
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type {
+  OpenClawConfig,
+  OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import {
   DecisionModelSelectPayloadSchema,
   MODEL_OFF,
@@ -12,19 +15,33 @@ import {
 } from "../http/helpers.ts";
 import type { ModelsConfig } from "../models/config.ts";
 import type { ModelSelectionStore } from "../models/selection.ts";
-import { decisionRoutes, jevRoute, routeRef } from "./jev.ts";
+import { resetDecisionHealth } from "./direct.ts";
+import { decisionFailures } from "./failures.ts";
+import {
+  decisionRoutes,
+  jevRoute,
+  listedRoute,
+  routeRef,
+  routesWithPick,
+  type JevRoute,
+} from "./jev.ts";
+import {
+  DECISION_SOURCES,
+  isElsewhere,
+  type DecisionModel,
+} from "./catalog.ts";
 import { isLlmDecision, llmDecisionModel, llmDecisionRef } from "./llm.ts";
 
 /**
- * The decision model, picked like the chat model: the same Jev under each
- * provider whose key can run it, or one on a player's own provider, kept in
- * Kazusa's selection; unpicked, or once its key is gone, the first of
- * `models.decision` with a key (`jevRoute`). `MODEL_OFF` picks none: nobody is
- * asked, and characters react to all. A pick takes effect on the next decision,
- * with nothing written to `openclaw.json`.
+ * The decision model, picked like the chat model: Jev under each provider that
+ * has it, one that a connected provider lists (`catalog.ts`), or one on a
+ * player's own provider, in Kazusa's selection; unpicked, or once its key is
+ * gone, the first of `models.decision` with a key (`jevRoute`). `MODEL_OFF`
+ * picks none: nobody is asked, and characters react to all. A pick takes effect
+ * on the next decision, with nothing written to `openclaw.json`.
  *
- * Besides Jev, any chat model the catalog lists can judge (`llm:` refs, see
- * `llm.ts`), offered after the Jev routes when `chatModels` is given.
+ * Besides those, any chat model the catalog lists can judge (`llm:` refs, see
+ * `llm.ts`), offered last when `chatModels` is given.
  */
 export function registerDecisionModelsHttp(
   api: OpenClawPluginApi,
@@ -32,6 +49,10 @@ export function registerDecisionModelsHttp(
     readonly selection: ModelSelectionStore;
     readonly keyConfigured: (provider: string) => boolean;
     readonly config: ModelsConfig;
+    /** OpenClaw's, for where the player's own servers are. */
+    readonly openclaw: () => OpenClawConfig;
+    /** The decision models a connected provider lists. */
+    readonly listed: (provider: string) => Promise<readonly DecisionModel[]>;
     /** The catalog's chat models; without it only Jev is offered. */
     readonly chatModels?: () => Promise<readonly ModelOption[]>;
   },
@@ -49,17 +70,60 @@ export function registerDecisionModelsHttp(
         : {}),
     }));
 
+  /**
+   * What connected providers list. OpenRouter also lists its Jev under its full
+   * name, `~typesafe/jev-latest`, which is offered already.
+   */
+  const listedRoutes = async (): Promise<JevRoute[]> => {
+    const config = deps.openclaw();
+    const lists = await Promise.all(
+      DECISION_SOURCES.filter(
+        (provider) =>
+          deps.keyConfigured(provider) && !isElsewhere(config, provider),
+      ).map(async (provider) =>
+        // One whose key can't be read leaves the others to pick from.
+        (await deps.listed(provider).catch(() => []))
+          .filter(({ id }) => id !== "~typesafe/jev-latest")
+          .flatMap((model) => listedRoute(provider, model, config) ?? []),
+      ),
+    );
+    return lists.flat();
+  };
+
+  /** Picks a model or none; what the last one did doesn't count against it. */
+  const pick = async (decision: string): Promise<DecisionModelsResponse> => {
+    await deps.selection.update({ decision });
+    resetDecisionHealth();
+    decisionFailures().clear();
+    return state();
+  };
+
   const state = async (): Promise<DecisionModelsResponse> => {
-    const { decision } = await deps.selection.read();
+    const [{ decision }, listed] = await Promise.all([
+      deps.selection.read(),
+      listedRoutes(),
+    ]);
+    const routes = routesWithPick(
+      isLlmDecision(decision) ? undefined : decision,
+      deps.openclaw(),
+    );
     const current = isLlmDecision(decision)
-      ? decision
+      ? undefined
       : decision === MODEL_OFF
         ? undefined
-        : routeRef(jevRoute(decision, deps.keyConfigured, deps.config));
+        : jevRoute(decision, deps.keyConfigured, deps.config, routes);
+    // A picked model comes last, by its id alone, for when its list is missing.
+    const options = new Map<string, JevRoute>();
+    for (const option of [...decisionRoutes(), ...listed, ...routes])
+      if (!options.has(routeRef(option))) options.set(routeRef(option), option);
     return {
-      ...(current ? { current } : {}),
+      ...(isLlmDecision(decision)
+        ? { current: decision }
+        : current
+          ? { current: routeRef(current) }
+          : {}),
       options: [
-        ...decisionRoutes().map((option) => {
+        ...[...options.values()].map((option) => {
           const available = deps.keyConfigured(option.provider);
           return {
             ref: routeRef(option),
@@ -85,8 +149,11 @@ export function registerDecisionModelsHttp(
       await readJsonBody(req),
     );
     if (ref === MODEL_OFF) {
-      await deps.selection.update({ decision: MODEL_OFF });
-      sendJson(res, 200, (await state()) satisfies DecisionModelsResponse);
+      sendJson(
+        res,
+        200,
+        (await pick(MODEL_OFF)) satisfies DecisionModelsResponse,
+      );
       return;
     }
     if (isLlmDecision(ref)) {
@@ -103,11 +170,10 @@ export function registerDecisionModelsHttp(
         });
         return;
       }
-      await deps.selection.update({ decision: ref });
-      sendJson(res, 200, (await state()) satisfies DecisionModelsResponse);
+      sendJson(res, 200, (await pick(ref)) satisfies DecisionModelsResponse);
       return;
     }
-    const option = decisionRoutes().find(
+    const option = [...decisionRoutes(), ...(await listedRoutes())].find(
       (candidate) => routeRef(candidate) === ref,
     );
     if (!option) {
@@ -120,7 +186,6 @@ export function registerDecisionModelsHttp(
       });
       return;
     }
-    await deps.selection.update({ decision: ref });
-    sendJson(res, 200, (await state()) satisfies DecisionModelsResponse);
+    sendJson(res, 200, (await pick(ref)) satisfies DecisionModelsResponse);
   });
 }

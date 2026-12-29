@@ -3,6 +3,7 @@
 import type { ProviderSummary } from "@kazusa/client";
 import { ArrowUpRightIcon } from "lucide-react";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import { Button } from "@/ui/button";
 import { Dialog, DialogFoot, DialogPanel } from "@/ui/dialog";
 import { PasswordField, TextField } from "@/ui/field";
@@ -29,6 +30,8 @@ function KeyForm({
   onSave: (connection: Connection) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const t = useTranslations("settingsPages.providers.keyDialog");
+  const ui = useTranslations("ui");
   const connected = provider.key !== "none";
   const addressable = provider.defaultAddress !== undefined;
   const optional = provider.local === true || (connected && addressable);
@@ -63,7 +66,7 @@ function KeyForm({
     >
       {addressable ? (
         <TextField
-          label={`${provider.label} address`}
+          label={t("addressLabel", { label: provider.label })}
           autoFocus
           mono
           placeholder={shortAddress(provider.defaultAddress ?? "")}
@@ -76,14 +79,14 @@ function KeyForm({
         />
       ) : null}
       <PasswordField
-        label={`${provider.label} API key`}
+        label={t("apiKeyLabel", { label: provider.label })}
         autoFocus={!addressable}
         placeholder={
           connected && addressable
-            ? "Keep the key it has"
+            ? t("keepKeyPlaceholder")
             : optional
-              ? "Optional"
-              : "Paste your API key"
+              ? t("optionalPlaceholder")
+              : t("pasteKeyPlaceholder")
         }
         value={key}
         disabled={saving}
@@ -101,17 +104,17 @@ function KeyForm({
           className="inline-flex items-center gap-0.5 self-start text-xs font-semibold text-ui-primary underline-offset-4 hover:underline"
         >
           {provider.local
-            ? `Get ${provider.label}`
-            : `Get a ${provider.label} key`}
+            ? t("getLocalLink", { label: provider.label })
+            : t("getKeyLink", { label: provider.label })}
           <ArrowUpRightIcon aria-hidden className="size-3" />
         </a>
       ) : null}
       <DialogFoot>
         <Button type="button" tone="soft" disabled={saving} onClick={onClose}>
-          Cancel
+          {ui("cancel")}
         </Button>
         <Button type="submit" tone="primary" pending={saving} disabled={!ready}>
-          Confirm
+          {ui("confirm")}
         </Button>
       </DialogFoot>
     </form>
@@ -130,16 +133,21 @@ export function ProviderKeyDialog({
   onOpenChange: (open: boolean) => void;
   onSave: (connection: Connection) => Promise<unknown>;
 }) {
+  const t = useTranslations("settingsPages.providers.keyDialog");
   const [saving, setSaving] = useState(false);
   return (
     <Dialog open={open} dismissible={!saving} onOpenChange={onOpenChange}>
       {provider ? (
         <DialogPanel
-          title={`${provider.key === "none" ? "Connect" : "Edit"} ${provider.label}`}
+          title={
+            provider.key === "none"
+              ? t("connectTitle", { label: provider.label })
+              : t("editTitle", { label: provider.label })
+          }
           description={
             provider.local
-              ? `${provider.label} has to be running.`
-              : "The key stays with this world's Gateway."
+              ? t("localDescription", { label: provider.label })
+              : t("remoteDescription")
           }
         >
           <KeyForm

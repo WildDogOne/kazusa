@@ -5,37 +5,21 @@ import type {
   ContextSettings as ContextConfig,
   ContextSettingsResponse,
 } from "@kazusa/client";
-import { useMemo, useState } from "react";
-import { toast } from "@/ui/toast";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { z } from "zod";
+import { clearThinkingLimitRequest, useUiStore } from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
 import { NumberField } from "@/ui/field";
 import { SliderField } from "@/ui/slider";
 import { SettingsSection } from "@/ui/settings";
 import { SwitchRow } from "@/ui/switch";
+import { toast } from "@/ui/toast";
 
 export const CONTEXT_DOCS_URL =
   "https://github.com/f1yingbanana/kazusa/blob/main/.agents/skills/kazusa/references/context_engine.md#settings";
 
 const numbers = new Intl.NumberFormat("en-US");
-
-type SettingKey = keyof ContextConfig;
-
-const whole = (min: number, max: number, unit: string) =>
-  z
-    .number({ error: "Enter a number." })
-    .int({ error: "Use a whole number." })
-    .min(min, { error: `At least ${numbers.format(min)} ${unit}.` })
-    .max(max, { error: `At most ${numbers.format(max)} ${unit}.` });
-
-const maxContextSchema = whole(16_000, 10_000_000, "tokens");
-
-const amount = (min: number, max: number, unit: string) =>
-  z
-    .number({ error: "Enter a number." })
-    .min(min, { error: `At least ${numbers.format(min)}${unit}.` })
-    .max(max, { error: `At most ${numbers.format(max)}${unit}.` });
-const delaySeconds = amount(0, 3600, " seconds");
 
 /** Reply-timing ranges whose min may not pass their max. */
 const DELAY_RANGES = [
@@ -44,49 +28,86 @@ const DELAY_RANGES = [
   ["textingMinSeconds", "textingMaxSeconds"],
 ] as const;
 
-const FormSchema = z
-  .object({
-    contextUnlimited: z.boolean(),
-    maxContextTokens: z.number().nullable(),
-    onYourMindTokens: whole(0, 32_000, "tokens"),
-    peopleLimit: whole(0, 200, "characters"),
-    placesLimit: whole(0, 50, "places"),
-    maxConcurrentBrains: whole(1, 200, "characters"),
-    answerPlayersFirst: z.boolean(),
-    withPlayerMinSeconds: delaySeconds,
-    withPlayerMaxSeconds: delaySeconds,
-    charactersOnlyMinSeconds: delaySeconds,
-    charactersOnlyMaxSeconds: delaySeconds,
-    textingMinSeconds: delaySeconds,
-    textingMaxSeconds: delaySeconds,
-    groupDelayPerCharacter: amount(0, 10, "×"),
-    groupDelayMax: amount(1, 20, "×"),
-    fatigueWithPlayerPerReply: amount(1, 10, "×"),
-    fatigueWithPlayerMax: amount(1, 100, "×"),
-  })
-  .superRefine((values, ctx) => {
-    for (const [min, max] of DELAY_RANGES) {
-      if (values[min] > values[max]) {
-        ctx.addIssue({
-          code: "custom",
-          path: [max],
-          message: "At least the minimum.",
-        });
-      }
-    }
-    if (!values.contextUnlimited) {
-      const check = maxContextSchema.safeParse(values.maxContextTokens);
-      if (!check.success) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["maxContextTokens"],
-          message: check.error.issues[0]?.message ?? "Enter a number.",
-        });
-      }
-    }
-  });
+type SettingKey = keyof ContextConfig;
+type UnitKey = "tokens" | "characters" | "places";
 
-type FormValues = z.infer<typeof FormSchema>;
+type ContextTranslations = ReturnType<
+  typeof useTranslations<"settingsPages.context">
+>;
+
+function buildFormSchema(t: ContextTranslations) {
+  const whole = (min: number, max: number, unitKey: UnitKey) => {
+    return z
+      .number({ error: t("validation.enterNumber") })
+      .int({ error: t("validation.wholeNumber") })
+      .min(min, {
+        error: t("validation.atLeast", {
+          min,
+          unit: t(`units.${unitKey}`, { count: min }),
+        }),
+      })
+      .max(max, {
+        error: t("validation.atMost", {
+          max,
+          unit: t(`units.${unitKey}`, { count: max }),
+        }),
+      });
+  };
+
+  const maxContextSchema = whole(16_000, 10_000_000, "tokens");
+  // Reply timing (this fork's own settings): English only, like their labels.
+  const amount = (min: number, max: number, unit: string) =>
+    z
+      .number({ error: t("validation.enterNumber") })
+      .min(min, { error: `At least ${numbers.format(min)}${unit}.` })
+      .max(max, { error: `At most ${numbers.format(max)}${unit}.` });
+  const delaySeconds = amount(0, 3600, " seconds");
+
+  return z
+    .object({
+      contextUnlimited: z.boolean(),
+      maxContextTokens: z.number().nullable(),
+      onYourMindTokens: whole(0, 32_000, "tokens"),
+      peopleLimit: whole(0, 200, "characters"),
+      placesLimit: whole(0, 50, "places"),
+      maxConcurrentBrains: whole(1, 200, "characters"),
+      answerPlayersFirst: z.boolean(),
+      withPlayerMinSeconds: delaySeconds,
+      withPlayerMaxSeconds: delaySeconds,
+      charactersOnlyMinSeconds: delaySeconds,
+      charactersOnlyMaxSeconds: delaySeconds,
+      textingMinSeconds: delaySeconds,
+      textingMaxSeconds: delaySeconds,
+      groupDelayPerCharacter: amount(0, 10, "×"),
+      groupDelayMax: amount(1, 20, "×"),
+      fatigueWithPlayerPerReply: amount(1, 10, "×"),
+      fatigueWithPlayerMax: amount(1, 100, "×"),
+    })
+    .superRefine((values, ctx) => {
+      for (const [min, max] of DELAY_RANGES) {
+        if (values[min] > values[max]) {
+          ctx.addIssue({
+            code: "custom",
+            path: [max],
+            message: "At least the minimum.",
+          });
+        }
+      }
+      if (!values.contextUnlimited) {
+        const check = maxContextSchema.safeParse(values.maxContextTokens);
+        if (!check.success) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["maxContextTokens"],
+            message:
+              check.error.issues[0]?.message ?? t("validation.enterNumber"),
+          });
+        }
+      }
+    });
+}
+
+type FormValues = z.infer<ReturnType<typeof buildFormSchema>>;
 type FieldName = keyof FormValues;
 type SwitchName = "contextUnlimited" | "answerPlayersFirst";
 type NumberName = Exclude<FieldName, SwitchName>;
@@ -103,6 +124,12 @@ type TimingName =
   | "fatigueWithPlayerPerReply"
   | "fatigueWithPlayerMax";
 type PlainNumberName = Exclude<NumberName, TimingName>;
+/** Reply-timing factors: one slider each, labelled from messages. */
+type FactorName =
+  | "groupDelayPerCharacter"
+  | "groupDelayMax"
+  | "fatigueWithPlayerPerReply"
+  | "fatigueWithPlayerMax";
 type DraftValues = {
   [K in FieldName]: K extends NumberName ? number | null : boolean;
 };
@@ -127,84 +154,67 @@ const SETTING_OF: Record<FieldName, SettingKey> = {
   fatigueWithPlayerMax: "fatigueWithPlayerMax",
 };
 
-export const SETTING_LABELS: Record<SettingKey, string> = {
-  maxContextTokens: "Maximum context",
-  onYourMindTokens: "Wiki memories",
-  peopleLimit: "Characters",
-  placesLimit: "Places",
-  maxConcurrentBrains: "Thinking at once",
-  answerPlayersFirst: "Answer players first",
-  withPlayerMinSeconds: "With a player: shortest",
-  withPlayerMaxSeconds: "With a player: longest",
-  charactersOnlyMinSeconds: "No player: shortest",
-  charactersOnlyMaxSeconds: "No player: longest",
-  textingMinSeconds: "Texting: shortest",
-  textingMaxSeconds: "Texting: longest",
-  groupDelayPerCharacter: "Per extra character",
-  groupDelayMax: "Group slowdown at most",
-  fatigueWithPlayerPerReply: "Per recent reply",
-  fatigueWithPlayerMax: "Tiring at most",
-};
-
 const NUMBERS: Record<
   PlainNumberName,
   {
-    unit: string;
+    unitKey: UnitKey;
     min: number;
     max: number;
     step?: number;
-    description: string;
   }
 > = {
   maxContextTokens: {
-    unit: "tokens",
+    unitKey: "tokens",
     min: 16_000,
     max: 10_000_000,
     step: 1000,
-    description: "Hard ceiling on tokens sent per prompt.",
   },
   onYourMindTokens: {
-    unit: "tokens",
+    unitKey: "tokens",
     min: 0,
     max: 32_000,
     step: 250,
-    description:
-      "Room reserved for relevant wiki notes about people, places, and things.",
   },
   peopleLimit: {
-    unit: "characters",
+    unitKey: "characters",
     min: 0,
     max: 200,
-    description: "Maximum familiar people listed each turn.",
   },
   placesLimit: {
-    unit: "places",
+    unitKey: "places",
     min: 0,
     max: 50,
-    description: "Maximum familiar and nearby places listed each turn.",
   },
   maxConcurrentBrains: {
-    unit: "characters",
+    unitKey: "characters",
     min: 1,
     max: 200,
-    description:
-      "Raising it lets waiting characters start now. Lowering it lets turns already running finish first.",
   },
 };
 
-export function describeSetting(
+export function useContextSettingDisplay() {
+  const t = useTranslations("settingsPages.context");
+  return {
+    labelOf: (key: SettingKey) => t(`fields.${key}.label`),
+    describeOf: (key: SettingKey, value: ContextConfig[SettingKey]) =>
+      describeSettingTranslated(t, key, value),
+  };
+}
+
+function describeSettingTranslated(
+  t: ContextTranslations,
   key: SettingKey,
   value: ContextConfig[SettingKey],
 ): string {
   switch (key) {
     case "peopleLimit":
-      return `${value} people`;
+      return t("describe.people", { count: Number(value) });
     case "placesLimit":
-      return `${value} places`;
+      return t("describe.places", { count: Number(value) });
     case "maxConcurrentBrains":
-      return `${value} at once`;
+      return t("describe.atOnce", { count: Number(value) });
     case "answerPlayersFirst":
-      return value ? "On" : "Off";
+      return value ? t("describe.on") : t("describe.off");
     case "withPlayerMinSeconds":
     case "withPlayerMaxSeconds":
     case "charactersOnlyMinSeconds":
@@ -218,10 +228,10 @@ export function describeSetting(
     case "fatigueWithPlayerMax":
       return `${numbers.format(Number(value))}×`;
     case "maxContextTokens":
-      if (value === "unlimited") return "The model's whole window";
-      return `${numbers.format(Number(value))} tokens`;
+      if (value === "unlimited") return t("describe.unlimited");
+      return t("describe.tokens", { count: Number(value) });
     default:
-      return `${numbers.format(Number(value))} tokens`;
+      return t("describe.tokens", { count: Number(value) });
   }
 }
 
@@ -330,6 +340,8 @@ export function useContextDraft({
   characterName?: string;
   onSave: (overrides: ContextOverrides) => Promise<boolean>;
 }): ContextDraft {
+  const t = useTranslations("settingsPages.context");
+  const formSchema = useMemo(() => buildFormSchema(t), [t]);
   const character = characterName !== undefined;
   const saved = useMemo<Draft>(
     () => ({
@@ -343,7 +355,7 @@ export function useContextDraft({
   const [saving, setSaving] = useState(false);
 
   const draft = edited ?? saved;
-  const parsed = FormSchema.safeParse(draft.values);
+  const parsed = formSchema.safeParse(draft.values);
   const errors: Partial<Record<FieldName, string>> = {};
   if (tried && !parsed.success) {
     for (const issue of parsed.error.issues) {
@@ -410,8 +422,8 @@ export function useContextDraft({
         setTried(false);
         toast.success(
           character
-            ? `Saved ${characterName}'s settings`
-            : "Context settings saved",
+            ? t("savedCharacterToast", { name: characterName })
+            : t("savedWorldToast"),
         );
         return true;
       } finally {
@@ -428,6 +440,7 @@ function FollowWorld({
   draft: ContextDraft;
   setting: SettingKey;
 }) {
+  const t = useTranslations("settingsPages.context");
   if (!draft.character || !draft.isOwn(setting)) return null;
   return (
     <Button
@@ -437,7 +450,9 @@ function FollowWorld({
       className="text-xs text-ui-soft hover:text-ui-ink"
       onClick={() => draft.followWorld(setting)}
     >
-      Use world default ({describeSetting(setting, draft.inherited[setting])})
+      {t("followWorld", {
+        value: describeSettingTranslated(t, setting, draft.inherited[setting]),
+      })}
     </Button>
   );
 }
@@ -449,13 +464,14 @@ function NumberSetting({
   draft: ContextDraft;
   name: PlainNumberName;
 }) {
+  const t = useTranslations("settingsPages.context");
   const setting = SETTING_OF[name];
   const spec = NUMBERS[name];
   return (
     <NumberField
       horizontal
-      label={SETTING_LABELS[setting]}
-      unit={spec.unit}
+      label={t(`fields.${name}.label`)}
+      unit={t(`units.${spec.unitKey}`, { count: draft.values[name] ?? 0 })}
       min={spec.min}
       max={spec.max}
       step={spec.step}
@@ -466,7 +482,7 @@ function NumberSetting({
       onValueChange={(next) => {
         if (next !== draft.values[name]) draft.update(name, next);
       }}
-      description={spec.description}
+      description={t(`fields.${name}.description`)}
     />
   );
 }
@@ -490,12 +506,13 @@ function DelayRange({
   scale: number;
   description: string;
 }) {
+  const t = useTranslations("settingsPages.context.replyTiming");
   const low = draft.values[min] ?? 0;
   const high = draft.values[max] ?? 0;
   return (
     <SliderField
       label={label}
-      thumbLabels={["shortest", "longest"]}
+      thumbLabels={[t("shortest"), t("longest")]}
       value={[low, high] as [number, number]}
       min={0}
       max={Math.max(scale, high)}
@@ -520,17 +537,18 @@ function FactorSetting({
   description,
 }: {
   draft: ContextDraft;
-  name: TimingName;
+  name: FactorName;
   min: number;
   /** The slider's end; a saved value past it widens it. */
   scale: number;
   step: number;
   description: string;
 }) {
+  const t = useTranslations("settingsPages.context");
   const value = draft.values[name] ?? min;
   return (
     <SliderField
-      label={SETTING_LABELS[SETTING_OF[name]]}
+      label={t(`fields.${name}.label`)}
       value={value}
       min={min}
       max={Math.max(scale, value)}
@@ -573,18 +591,26 @@ function UnlimitedSetting({
 }
 
 export function ContextFields({ draft }: { draft: ContextDraft }) {
+  const t = useTranslations("settingsPages.context");
+  const requested = useUiStore((state) => state.thinkingLimitRequested);
+  const thinkingLimit = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!requested || !thinkingLimit.current) return;
+    thinkingLimit.current.scrollIntoView({ block: "center" });
+    clearThinkingLimitRequest();
+  }, [requested]);
   return (
     <>
       <SettingsSection
-        title="Prompt size"
-        description="Total tokens a character can send each turn. Recent activities, chats and every memory budget below fit inside this limit."
+        title={t("sections.promptSize.title")}
+        description={t("sections.promptSize.description")}
       >
         <div className="flex flex-col gap-4">
           <UnlimitedSetting
             draft={draft}
             name="contextUnlimited"
-            label="Use the model's whole window"
-            hint="Fill as much context as the selected model allows."
+            label={t("fields.contextUnlimited.label")}
+            hint={t("fields.contextUnlimited.hint")}
           />
           {draft.values.contextUnlimited ? null : (
             <NumberSetting draft={draft} name="maxContextTokens" />
@@ -593,8 +619,8 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
       </SettingsSection>
 
       <SettingsSection
-        title="Long-term memory"
-        description="Wiki facts brought to mind from who they're with, where they are, and what they're doing."
+        title={t("sections.longTermMemory.title")}
+        description={t("sections.longTermMemory.description")}
       >
         <div className="flex flex-col gap-4">
           <NumberSetting draft={draft} name="onYourMindTokens" />
@@ -605,14 +631,16 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
 
       {draft.character ? null : (
         <SettingsSection
-          title="Model requests"
-          description="Each thinking character waits on one chat model request at a time, so this limits requests in flight. When every place is taken, characters wait in line, and what reaches them while they wait joins the turn they then take. Quick checks on whether to respond aren't counted."
+          title={t("sections.modelRequests.title")}
+          description={t("sections.modelRequests.description")}
         >
           <div className="flex flex-col gap-4">
-            <NumberSetting draft={draft} name="maxConcurrentBrains" />
+            <div ref={thinkingLimit}>
+              <NumberSetting draft={draft} name="maxConcurrentBrains" />
+            </div>
             <SwitchRow
-              label={SETTING_LABELS.answerPlayersFirst}
-              hint="Characters replying to you or another player get a head start in line, a longer one when it's one-to-one. Off, everyone goes in the order they asked. Those already in line keep their place."
+              label={t("fields.answerPlayersFirst.label")}
+              hint={t("fields.answerPlayersFirst.hint")}
               checked={draft.values.answerPlayersFirst}
               onCheckedChange={(on) => draft.update("answerPlayersFirst", on)}
             />
@@ -622,33 +650,33 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
 
       {draft.character ? null : (
         <SettingsSection
-          title="Reply timing"
-          description="How long an idle character takes to react to what they heard: a random time between the shortest and longest, then made longer by the size of the group and by how much they've already said there. Characters already busy, and wakes that need no judgment, aren't delayed. A change applies from the next reaction; replies already waiting keep their time."
+          title={t("sections.replyTiming.title")}
+          description={t("sections.replyTiming.description")}
         >
           <div className="flex flex-col gap-4">
             <DelayRange
               draft={draft}
               min="withPlayerMinSeconds"
               max="withPlayerMaxSeconds"
-              label="With a player"
+              label={t("replyTiming.ranges.withPlayer.label")}
               scale={60}
-              description="In person, with you or another player in the conversation."
+              description={t("replyTiming.ranges.withPlayer.description")}
             />
             <DelayRange
               draft={draft}
               min="charactersOnlyMinSeconds"
               max="charactersOnlyMaxSeconds"
-              label="No player"
+              label={t("replyTiming.ranges.charactersOnly.label")}
               scale={120}
-              description="In person, characters among themselves. Slower keeps their talk from racing ahead."
+              description={t("replyTiming.ranges.charactersOnly.description")}
             />
             <DelayRange
               draft={draft}
               min="textingMinSeconds"
               max="textingMaxSeconds"
-              label="Texting"
+              label={t("replyTiming.ranges.texting.label")}
               scale={300}
-              description="The least they wait before answering a text; they may decide to take longer."
+              description={t("replyTiming.ranges.texting.description")}
             />
             <FactorSetting
               draft={draft}
@@ -656,7 +684,9 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
               min={0}
               scale={2}
               step={0.1}
-              description="Each character beyond two adds this much of the delay (0.5 = half). Players don't count."
+              description={t(
+                "replyTiming.factors.groupDelayPerCharacter.description",
+              )}
             />
             <FactorSetting
               draft={draft}
@@ -664,7 +694,7 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
               min={1}
               scale={5}
               step={0.5}
-              description="The most a big group multiplies the delay by."
+              description={t("replyTiming.factors.groupDelayMax.description")}
             />
             <FactorSetting
               draft={draft}
@@ -672,7 +702,9 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
               min={1}
               scale={2}
               step={0.05}
-              description="With a player there, each recent reply of a character in that conversation multiplies their next delay by this."
+              description={t(
+                "replyTiming.factors.fatigueWithPlayerPerReply.description",
+              )}
             />
             <FactorSetting
               draft={draft}
@@ -680,7 +712,9 @@ export function ContextFields({ draft }: { draft: ContextDraft }) {
               min={1}
               scale={5}
               step={0.5}
-              description="The most that tiring slows them down."
+              description={t(
+                "replyTiming.factors.fatigueWithPlayerMax.description",
+              )}
             />
           </div>
         </SettingsSection>

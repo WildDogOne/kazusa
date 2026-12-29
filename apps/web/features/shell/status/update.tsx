@@ -3,6 +3,7 @@
 import { TextButton } from "@/ui/button";
 import { CircleArrowUpIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { useTranslations } from "use-intl";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useSkippedUpdateVersion } from "@/lib/update/skipped";
 import { useAnnouncedRelease } from "@/hooks/use-update";
@@ -20,6 +21,7 @@ import { STATUS_LINK } from "./look";
  * Updates, which installs it.
  */
 export function useKazusaUpdate() {
+  const t = useTranslations("shell.status.update");
   const release = useAnnouncedRelease();
   const dismissed = useDismissedUpdateVersion();
   const skipped = useSkippedUpdateVersion();
@@ -44,12 +46,12 @@ export function useKazusaUpdate() {
       return;
     }
     shown.current = id;
-    toast.info(`Kazusa ${version} is available`, {
+    toast.info(t("availableTitle", { version }), {
       id,
-      description: "Updating restarts Kazusa. Your world stays as it is.",
+      description: t("availableDescription"),
       duration: Infinity,
       action: {
-        label: "View update",
+        label: t("viewUpdate"),
         onAction: () => {
           dismissUpdate(version);
           openRef.current();
@@ -57,18 +59,19 @@ export function useKazusaUpdate() {
       },
       onDismiss: () => dismissUpdate(version),
     });
-  }, [version, dismissed, desktop]);
+  }, [version, dismissed, desktop, t]);
 
   return { version, open };
 }
 
 export function UpdateItem() {
+  const t = useTranslations("shell.status.update");
   const { version, open } = useKazusaUpdate();
   if (!version) return null;
   return (
     <TextButton className={STATUS_LINK} onClick={open}>
       <CircleArrowUpIcon aria-hidden />
-      {`Update to ${version}`}
+      {t("button", { version })}
     </TextButton>
   );
 }

@@ -62,6 +62,7 @@ export interface Page {
   /** The group component: people can be in it (`group: true`). */
   readonly group: boolean;
   readonly name: string;
+  readonly shortName?: string;
   readonly aliases: readonly string[];
   /** L0: `summary`, else the lead's first sentence. */
   readonly summary: string;
@@ -89,6 +90,8 @@ export interface Page {
   readonly parent?: string;
   readonly home?: string;
   readonly relation?: string;
+  /** How they came to know it: `always known`, or `seen it`, `told by …`. */
+  readonly learned?: string;
   /**
    * How a person is addressed, when it differs from the id (an operator's
    * `user:<id>`).
@@ -197,10 +200,14 @@ const FRONTMATTER = z.looseObject({
   parent: text,
   home: text,
   relation: text,
+  learned: text,
   peer_id: text,
   seen: text,
   touched: texts,
   connections: z.array(z.looseObject({ to: z.string() })).optional(),
+});
+const PERSON_FRONTMATTER = FRONTMATTER.extend({
+  short_name: z.string().trim().optional(),
 });
 
 /** `- 2026-10-24 (seen it, sure): text`: a dated line in a journal. */
@@ -229,9 +236,14 @@ function withoutIssues(
     const field = where[0];
     if (field === undefined) continue;
     const value = kept[String(field)];
-    const entries = isRecord(value)
-      ? Object.entries(value).filter(([, how]) => level.safeParse(how).success)
-      : [];
+    const groupField =
+      field === "known" || field === "in" || field === "groups";
+    const entries =
+      groupField && isRecord(value)
+        ? Object.entries(value).filter(
+            ([, how]) => level.safeParse(how).success,
+          )
+        : [];
     if (entries.length && entries.length < Object.keys(value ?? {}).length)
       kept[String(field)] = Object.fromEntries(entries);
     else delete kept[String(field)];
@@ -322,11 +334,17 @@ export function parsePage(raw: string, relative: string): Page {
   const problems: string[] = [];
   const id = path.basename(relative, ".md");
   const opening = raw.match(OPENING);
-  let data: z.infer<typeof FRONTMATTER> = { groups: [], known: [], in: [] };
+  const kind = pageKind(relative);
+  const schema = kind === "person" ? PERSON_FRONTMATTER : FRONTMATTER;
+  let data: z.infer<typeof PERSON_FRONTMATTER> = {
+    groups: [],
+    known: [],
+    in: [],
+  };
   if (opening) {
     try {
       const raw: unknown = YAML.parse(opening[1]) ?? {};
-      const parsed = FRONTMATTER.safeParse(raw);
+      const parsed = schema.safeParse(raw);
       if (parsed.success) data = parsed.data;
       else {
         problems.push(
@@ -336,7 +354,7 @@ export function parsePage(raw: string, relative: string): Page {
         );
         // One bad entry goes alone: the rest of the front matter still holds.
         const kept = withoutIssues(raw, parsed.error.issues);
-        const again = kept && FRONTMATTER.safeParse(kept);
+        const again = kept && schema.safeParse(kept);
         if (again?.success) data = again.data;
       }
     } catch (error: unknown) {
@@ -453,12 +471,15 @@ export function parsePage(raw: string, relative: string): Page {
   const name = data.name ?? title ?? id;
   return {
     id,
-    kind: pageKind(relative),
+    kind,
     path: relative.split(/[\\/]/).join("/"),
     place: data.place_id !== undefined || olderPlace(relative),
     group: data.group === true,
     length: raw.length,
     name,
+    ...(kind === "person" && data.short_name
+      ? { shortName: data.short_name }
+      : {}),
     aliases: [
       ...new Set(
         (data.aliases ?? []).filter(
@@ -482,6 +503,7 @@ export function parsePage(raw: string, relative: string): Page {
     ...(data.parent ? { parent: data.parent } : {}),
     ...(data.home ? { home: data.home } : {}),
     ...(data.relation ? { relation: data.relation } : {}),
+    ...(data.learned ? { learned: data.learned } : {}),
     ...(data.peer_id && data.peer_id !== id ? { personId: data.peer_id } : {}),
     ...(data.seen ? { seen: data.seen } : {}),
     touched: data.touched ?? [],

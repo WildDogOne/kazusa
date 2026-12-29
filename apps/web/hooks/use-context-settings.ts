@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import type { ContextOverrides, ContextSettingsResponse } from "@kazusa/client";
 import {
@@ -27,6 +28,7 @@ function isAgentContextKey(key: unknown): boolean {
  * value out of range.
  */
 export function useContextSettings(agentId?: string) {
+  const t = useTranslations("hooks.context");
   const { resolved } = useSources();
   const { canManage } = useAccess();
   const { mutate: mutateMatching } = useSWRConfig();
@@ -49,13 +51,13 @@ export function useContextSettings(agentId?: string) {
         if (agentId === undefined) void mutateMatching(isAgentContextKey);
         return true;
       } catch (error) {
-        toast.error("Couldn't save that setting", {
+        toast.error(t("saveError"), {
           description: describe(error),
         });
         return false;
       }
     },
-    [agentId, canManage, mutate, mutateMatching],
+    [agentId, canManage, mutate, mutateMatching, t],
   );
 
   return {

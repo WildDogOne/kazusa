@@ -81,6 +81,9 @@ export function startIdleSupervisor(
           // Queued items don't skip a check-in: they come along with it. A
           // failed run leaves its queue waiting, and nothing else would come.
           if (brainState.brain === "thinking") continue;
+          // Slowed, they wait for their next turn, and would take the place of
+          // someone who doesn't.
+          if (brainState.waits) continue;
           // Skip if task is still in progress
           if (
             task &&

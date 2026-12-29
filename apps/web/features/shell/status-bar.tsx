@@ -8,6 +8,7 @@ import { ActivityItem } from "./status/activity";
 import { ConnectionItem } from "./status/connection";
 import { FailuresItem } from "./status/failures";
 import { HoldItem } from "./status/hold";
+import { MachineItem } from "./status/machine";
 import { ProblemsItem } from "./status/problems";
 import { UpdateItem } from "./status/update";
 import { YouAreItem } from "./status/you-are";
@@ -15,7 +16,7 @@ import { YouAreItem } from "./status/you-are";
 /** Which signals this viewer gets; shared with the phone's More sheet. */
 export function useStatusAccess() {
   const { resolved } = useSources();
-  const { hasPermission, canMaintain } = useAccess();
+  const { hasPermission } = useAccess();
   const statuses = satisfies(resolved, ["status"]);
   return {
     activity: statuses,
@@ -23,7 +24,7 @@ export function useStatusAccess() {
     // Why it paused itself is the owner's to fix.
     hold: hasPermission("manage"),
     problems: satisfies(resolved, ["wiki"]) && hasPermission("manage"),
-    update: hasPermission("manage") && canMaintain,
+    update: hasPermission("manage"),
   };
 }
 
@@ -54,6 +55,9 @@ export function StatusBar({ className }: { className?: string }) {
       </div>
       <div className={GROUP}>
         <div>{show.hold ? <HoldItem /> : null}</div>
+        <div>
+          <MachineItem />
+        </div>
         <div>{show.update ? <UpdateItem /> : null}</div>
         <div>{show.problems ? <ProblemsItem /> : null}</div>
         <div>{show.failures ? <FailuresItem /> : null}</div>

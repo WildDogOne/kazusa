@@ -19,7 +19,7 @@ import {
   watchesOnly,
 } from "../http/helpers.ts";
 import { operatorOf } from "../identity.ts";
-import type { Player } from "../player.ts";
+import type { Players } from "../player.ts";
 import { z } from "zod";
 
 const WorldConfigSchema = z.object({
@@ -52,6 +52,7 @@ export const DEFAULT_CAPABILITIES: Readonly<
   stage: "live",
   models: "live",
   context: "live",
+  simulation: "live",
   general: "live",
   wiki: "live",
   brain: "live",
@@ -77,30 +78,31 @@ export function registerClockHttp(
     readonly getWorldMeta?: () => Promise<WorldMeta> | WorldMeta;
     /** Where the world's `package.json` is: the Gateway's working directory. */
     readonly worldDir?: string;
-    /** The person at the keyboard and who they play; else nobody's played. */
-    readonly player?: Player;
+    /** Everyone who plays, and whom; else nobody's played. */
+    readonly players?: Players;
     /** The system agent: who it is in its chat, and its own agent. */
     readonly console?: () => WorldMeta["console"];
     /** Someone set the clock running from the client: pressed play. */
     readonly onPlay?: () => Promise<void>;
   },
 ): void {
-  const operator = options?.player?.operator ?? operatorOf(api);
+  const operator = options?.players?.operator ?? operatorOf(api);
   const route = createRouteRegistrar(api);
 
-  route("world", "GET", async (_req, res, role) => {
+  route("world", "GET", async (_req, res, viewer) => {
     await clock.init();
     const clockState = toClockState(clock);
     const named = worldConfigOf(api.pluginConfig?.world);
+    // Read on each request, so editing the file needs no restart.
+    const credit = worldCredit(options?.worldDir ?? process.cwd());
     const worldMeta: WorldMeta = options?.getWorldMeta
       ? await options.getWorldMeta()
       : {
-          title: named.title ?? "Kivotos",
+          title: named.title ?? credit?.name ?? "Kazusa",
           summary: named.summary ?? "Kazusa multi-agent roleplay society",
           accent: named.accent,
           visitorNote: named.visitorNote,
-          // Read on each request, so editing the file needs no restart.
-          package: worldCredit(options?.worldDir ?? process.cwd()),
+          package: credit,
           update: availableUpdate(options?.worldDir ?? process.cwd()),
         };
 
@@ -109,19 +111,28 @@ export function registerClockHttp(
         ? options.getCapabilities()
         : DEFAULT_CAPABILITIES;
 
-    const console = watchesOnly(role) ? undefined : options?.console?.();
+    const console = options?.console?.();
+    const player = watchesOnly(viewer)
+      ? undefined
+      : options?.players?.of(viewer);
     // Why the world paused itself is for whoever manages its providers.
-    if (!hasPermission(role, "manage")) delete clockState.hold;
+    if (!hasPermission(viewer.role, "manage")) delete clockState.hold;
     sendJson(res, 200, {
-      operator,
-      // Who the operator plays is theirs: someone watching plays nobody.
-      player: watchesOnly(role)
-        ? null
-        : ((await options?.player?.playing()) ?? null),
+      operator: player?.person ?? operator,
+      player: (await player?.playing()) ?? null,
+      // Who plays whom is for those who play.
+      ...(player ? { players: (await options?.players?.all()) ?? [] } : {}),
       serverNow: Date.now(),
       clock: clockState,
       capabilities,
-      world: console ? { ...worldMeta, console } : worldMeta,
+      world: {
+        ...worldMeta,
+        ...(console && viewer.role === "owner" ? { console } : {}),
+        // Nobody plays who the console wears.
+        ...(player && console && console.member !== console.agent
+          ? { consoleFace: console.member }
+          : {}),
+      },
     } satisfies WorldResponse);
   });
 

@@ -305,6 +305,21 @@ export function registerModelsHttp(
     };
     const selected = await deps.selection.read(targetId);
     const models = catalogModels(result, shortlist);
+    if (targetId !== undefined) {
+      // What a refresh of the world's has found since can be picked too: the
+      // character's next turn adds it to their own (`own-catalog.ts`). Not
+      // what theirs lists as something they can't use.
+      const world = await deps.list({ refresh: false }).catch(() => undefined);
+      const own = new Set(
+        ModelsListResultSchema.parse(result).models.map(
+          ({ provider, id }) => `${provider}/${id}`,
+        ),
+      );
+      if (world)
+        models.push(
+          ...catalogModels(world, shortlist).filter(({ ref }) => !own.has(ref)),
+        );
+    }
     // Only the world's view decides the world's starting model.
     const starting =
       targetId === undefined

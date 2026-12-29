@@ -2,12 +2,16 @@
 
 import type { ChatMessage, WorldMeta } from "@kazusa/client";
 import type { ReactNode, Ref } from "react";
+import { useTranslations } from "use-intl";
 import { usePlace } from "@/hooks/use-location";
-import { formatDateTime, initials } from "@/lib/format";
+import { initials } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
 import { actionLine, isOneOnOne } from "@/lib/source/chats/display";
 import { buildRuns } from "@/lib/source/chats/runs";
 import type { ChatInfo } from "@/lib/source/chats/types";
 import { useSources } from "@/lib/source/provider";
+import { useOpenedVoices } from "@/lib/state/opened-voices";
+import { expectedLook } from "@/lib/voice/marks";
 import {
   Bubble,
   DayMark,
@@ -17,6 +21,7 @@ import {
   Photo,
   Sticker,
 } from "@/ui/message";
+import { VoiceMessage } from "@/ui/voice-message";
 import { ChatSubtitle } from "../conversation-header";
 
 /** A phone's width: what a shared chat screenshot is expected to look like. */
@@ -82,10 +87,12 @@ export function ScreenshotCard({
   resolve: Resolve;
 }) {
   const { world } = useSources();
+  const looks = useOpenedVoices((state) => state.looks);
+  const format = useFormatters();
   const place = usePlace(chat.placeId);
   const group = !isOneOnOne(chat, userId);
   const others = chat.members.filter((id) => id !== userId);
-  const runs = buildRuns([...messages], formatDateTime, NO_ACTIVITY);
+  const runs = buildRuns([...messages], format.dateTime, NO_ACTIVITY);
   const title = chat.type === "huddle" && place ? place.name : chat.name;
   const partner =
     !group && others[0] ? resolve(others[0], chat.name) : undefined;
@@ -161,6 +168,18 @@ export function ScreenshotCard({
                         eager
                       />
                     );
+                  if (message.type === "voice")
+                    return (
+                      <VoiceMessage
+                        key={message.id}
+                        side={side}
+                        tone={mine ? "mine" : "theirs"}
+                        position={positionOf(index, run.messages.length)}
+                        text={message.text}
+                        said={message.text}
+                        {...(looks[message.id] ?? expectedLook(message.text))}
+                      />
+                    );
                   return (
                     <Bubble
                       key={message.id}
@@ -217,6 +236,7 @@ function Face({
  * without even that.
  */
 function Credit({ world }: { world?: WorldMeta }) {
+  const t = useTranslations("chats.screenshot");
   const name = world?.package?.name ?? world?.title;
   if (!name) return null;
   const author = world?.package?.author;
@@ -227,7 +247,7 @@ function Credit({ world }: { world?: WorldMeta }) {
         <span className="text-xs leading-snug font-bold">{name}</span>
         {author ? (
           <span className="text-[0.6875rem] leading-snug text-ui-soft">
-            {`by ${author}`}
+            {t("byAuthor", { author })}
           </span>
         ) : null}
       </div>

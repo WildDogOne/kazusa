@@ -1,3 +1,4 @@
+import type { BrainRun as BrainRunView } from "@kazusa/client";
 import { playedNow } from "../stage/stage.ts";
 import {
   abortAgentHarnessRun,
@@ -44,10 +45,33 @@ const ACTIVITY_TOOLS: ReadonlySet<string> = new Set([
  */
 const MEMORY_TOOLS: ReadonlySet<string> = new Set(["reflect", "remember"]);
 
+/**
+ * What still runs once a run's context is nearly full, besides speaking: saving
+ * the job's files, so the fresh run `continue_work` starts can take it up.
+ */
+const SAVE_TOOLS: ReadonlySet<string> = new Set([
+  "write",
+  "edit",
+  "apply_patch",
+]);
+
 /** Model calls kept back so a run can still say where things stand. */
 const WRAP_UP_MODEL_CALLS = 2;
 /** Share of a run's thinking time after which it is told to wrap up. */
 const WRAP_UP_TIME_SHARE = 0.8;
+/**
+ * How full the console's run gets before it hands over its job: this share of
+ * the model's room, or this many tokens in a model with far more. Every call
+ * sends all of it again, and a fresh run with the job's files does as well.
+ */
+const HAND_OVER_CONTEXT_SHARE = 0.8;
+const HAND_OVER_CONTEXT_TOKENS = 200_000;
+/**
+ * Builds in a row told to hand over before the run may go on anyway, until
+ * OpenClaw compacts it (`compact` in the context engine): a model that never
+ * listens would spend every call it has left on refusals.
+ */
+const HAND_OVER_ASKS = 3;
 
 interface RunLimits {
   readonly maxModelCalls: number;
@@ -77,9 +101,15 @@ interface BrainRun {
   thoughtMs: number;
   /** Model calls under way, by call id: when each started. */
   readonly thinking: Map<string, number>;
+  /** The model its latest call went to. */
+  model?: string;
+  /** When it last moved on: handed over, begun, a call ended, a tool called. */
+  movedAt: number;
   timer?: ReturnType<typeof setTimeout>;
   readonly models: Set<string>;
   readonly tools: Set<string>;
+  /** Builds in a row that left its context nearly full (`noteContextUse`). */
+  fullBuilds: number;
   readonly expire: (reason: string) => void;
   /**
    * Cancels OpenClaw's run of this session, while this run still owns it. Once
@@ -125,6 +155,13 @@ function armExpiry(run: BrainRun): void {
   run.timer.unref();
 }
 
+/**
+ * The run a model call is for. OpenClaw's own calls that compact a run come
+ * under an id of theirs, `<run>:compaction:<id>`: taken for a new run, that one
+ * would own the brain and never end.
+ */
+const runCalling = (runId: string): string => runId.split(":compaction:")[0];
+
 /** The native dispatcher owns this signal through the complete run lifetime. */
 export function beginBrainRun(
   api: OpenClawPluginApi,
@@ -158,8 +195,10 @@ export function beginBrainRun(
     limits,
     thoughtMs: 0,
     thinking: new Map(),
+    movedAt: Date.now(),
     models: new Set(),
     tools: new Set(),
+    fullBuilds: 0,
     expire,
     cancelHost,
     dispose: () => {
@@ -246,6 +285,40 @@ export function currentBrainRun(agentId: string): string | undefined {
   return [...activeRuns()].findLast(([, run]) => run.agentId === agentId)?.[0];
 }
 
+/** The host began a run it was handed. */
+export function brainRunBegan(runId: string): void {
+  const run = activeRuns().get(runId);
+  if (run) run.movedAt = Date.now();
+}
+
+/** What a character's run is doing, and since when (real time). */
+export function brainRunNow(
+  agentId: string,
+  state: "waiting" | "thinking",
+): BrainRunView {
+  const run = activeRuns().get(currentBrainRun(agentId) ?? "");
+  if (state === "waiting") return { phase: "waiting", since: run?.movedAt };
+  const [calledAt] = run?.thinking.values() ?? [];
+  return calledAt === undefined
+    ? { phase: "working", since: run?.movedAt }
+    : { phase: "thinking", since: calledAt, model: run?.model };
+}
+
+/** What the console's run filled of its room, at the engine's last build. */
+export function noteContextUse(
+  runId: string,
+  tokens: number,
+  room: number,
+): void {
+  const run = activeRuns().get(runId);
+  if (!run) return;
+  const full = Math.min(
+    room * HAND_OVER_CONTEXT_SHARE,
+    HAND_OVER_CONTEXT_TOKENS,
+  );
+  run.fullBuilds = tokens >= full ? run.fullBuilds + 1 : 0;
+}
+
 function brainRun(
   api: OpenClawPluginApi,
   runId: string | undefined,
@@ -291,26 +364,43 @@ export function registerBrainRunLimits(
   api.on("model_call_started", (event, ctx) => {
     const state = brainRun(
       api,
-      event.runId,
+      runCalling(event.runId),
       ctx.sessionKey ?? event.sessionKey,
       ctx.sessionId ?? event.sessionId,
     );
     if (!state || state.models.has(event.callId)) return;
     state.models.add(event.callId);
     state.thinking.set(event.callId, Date.now());
+    state.model = event.model;
     armExpiry(state);
     if (state.models.size >= state.limits.maxModelCalls)
       state.expire(`${state.limits.maxModelCalls} model calls`);
   });
   api.on("model_call_ended", (event) => {
-    const state = activeRuns().get(event.runId);
+    const state = activeRuns().get(runCalling(event.runId));
     if (!state?.thinking.delete(event.callId)) return;
     state.thoughtMs += event.durationMs;
+    state.movedAt = Date.now();
     armExpiry(state);
     if (state.thoughtMs >= state.limits.maxThinkingSeconds * 1000)
       state.expire(`${state.limits.maxThinkingSeconds}s of thinking`);
   });
   api.on("before_tool_call", (event, ctx) => {
+    const runId = ctx.runId ?? event.runId;
+    const state = runId ? activeRuns().get(runId) : undefined;
+    if (state) state.movedAt = Date.now();
+    // Before anything is counted: the run may go on after this, compacted, and
+    // a call that never ran must not use up its lookups or its one activity.
+    if (
+      state &&
+      !state.controller.signal.aborted &&
+      state.fullBuilds > 0 &&
+      state.fullBuilds <= HAND_OVER_ASKS &&
+      !SPEECH_TOOLS.has(event.toolName) &&
+      !SAVE_TOOLS.has(event.toolName) &&
+      !MEMORY_TOOLS.has(event.toolName)
+    )
+      return refuse("context-full", ctx.agentId);
     if (ctx.agentId) {
       const turn = turnOf(ctx.agentId);
       if (LOOKUP_NAMES.has(event.toolName)) {
@@ -330,8 +420,6 @@ export function registerBrainRunLimits(
         });
       }
     }
-    const runId = ctx.runId ?? event.runId;
-    const state = runId ? activeRuns().get(runId) : undefined;
     if (!state) return;
     if (state.controller.signal.aborted)
       return refuse("hard-limit", ctx.agentId);

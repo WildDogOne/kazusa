@@ -1,0 +1,148 @@
+{
+  "layers": {
+    "summary": "Summary",
+    "opening": "Opening",
+    "close": "In depth",
+    "self": "Inner voice",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "Only {subject}"
+  },
+  "history": "History",
+  "facts": {
+    "label": "About {name}",
+    "aliases": "Also known as",
+    "home": "Home",
+    "inside": "Inside",
+    "plane": "Plane",
+    "placesInside": "Places inside",
+    "placeCount": "{count, plural, one {# place} other {# places}}",
+    "routeCount": "{count, plural, one {# route} other {# routes}}",
+    "groups": "Groups",
+    "members": "Members",
+    "memberCount": "{count, plural, one {# member} other {# members}}",
+    "knownBy": "Known by",
+    "gettingAround": "Getting around",
+    "everyone": "Everyone"
+  },
+  "kind": {
+    "places": "Place",
+    "people": "Character",
+    "groups": "Group",
+    "concepts": "Concept",
+    "days": "Diary day"
+  },
+  "missingPage": "No page called {id} yet",
+  "onFoot": "{minutes} min on foot",
+  "byMode": "{minutes} min by {mode}",
+  "shelves": {
+    "places": "Places",
+    "people": "Characters",
+    "groups": "Groups",
+    "concepts": "Concepts",
+    "days": "Diary"
+  },
+  "alsoA": "Also a {kinds}",
+  "alsoShelf": {
+    "places": "place",
+    "people": "character",
+    "groups": "group",
+    "concepts": "concept",
+    "days": "diary day"
+  },
+  "pagesLabel": "Pages",
+  "partsLabel": "Parts of {name}",
+  "parts": {
+    "page": "Page",
+    "people": "Characters",
+    "relationships": "Relationships",
+    "looks": "Looks",
+    "memory": "Memory",
+    "voice": "Voice",
+    "backdrop": "Backdrop"
+  },
+  "knowing": {
+    "heardOf": "By name only",
+    "knows": "Knows the basics",
+    "close": "Knows well"
+  },
+  "membership": {
+    "heardOf": "Associate",
+    "knows": "Member",
+    "close": "Close member"
+  },
+  "looks": {
+    "usualClothes": "Usual clothes",
+    "resetLook": "Back to how they usually look",
+    "tryItOn": "Try it on",
+    "stickers": "Stickers",
+    "wearingNow": "Wearing now"
+  },
+  "pictures": {
+    "profilePicture": "{name}'s profile picture",
+    "add": "Add a picture",
+    "rejectTitle": "That picture can't go in",
+    "rejectDescription": "Use {formats} of at most {maxMb} MB.",
+    "dropToReplace": "Drop to replace",
+    "dropHere": "Drop it here",
+    "replace": "Replace {what}",
+    "remove": "Remove {what}",
+    "change": "Change {what}"
+  },
+  "whoKnows": "Who {name} knows",
+  "people": {
+    "byOnAbout": "{by} on {about}",
+    "guessesThinks": "{by} guesses {about} thinks",
+    "openThreads": "Still to do with them",
+    "profileOf": "{name}'s profile",
+    "noPageOn": "{by} keeps no page on {about}.",
+    "reading": "Reading…",
+    "readNotesError": "Couldn't read {name}'s notes."
+  },
+  "quote": "“{text}”",
+  "cast": {
+    "label": "Cast",
+    "back": "Back",
+    "backTitle": "Back to everyone",
+    "position": "{index} of {total}",
+    "previous": "Previous",
+    "previousName": "Previous: {name} (←)",
+    "next": "Next",
+    "nextName": "Next: {name} (→)"
+  },
+  "map": {
+    "canvasLabel": "World map",
+    "roleDescription": "map",
+    "zoomMessage": "Map at {percent}%",
+    "controls": {
+      "toolbarLabel": "Map",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitAll": "Show the whole map",
+      "findMe": "Where you are"
+    },
+    "planes": {
+      "label": "Map plane",
+      "elsewhere": "Elsewhere"
+    },
+    "marker": {
+      "edit": "Edit {name}",
+      "youAreHere": "you're here",
+      "countHere": "{count} here",
+      "peopleTalking": "people talking",
+      "join": "{first}, {second}"
+    },
+    "youLabel": "You ({name})",
+    "liveHere": "{count, plural, one {# lives here} other {# live here}}",
+    "livesAt": "Lives at {place}",
+    "openPlace": "Open {place}",
+    "placePeek": {
+      "nobodyHere": "Nobody here",
+      "nobodyLivesHere": "Nobody lives here",
+      "placesInside": "{count, plural, one {# place inside} other {# places inside}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "{count, plural, one {# more road} other {# more roads}}",
+      "youAreHere": "You're here",
+      "clickToLookInside": "Click to look inside"
+    }
+  }
+}

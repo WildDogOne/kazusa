@@ -2,13 +2,15 @@
 
 import { isRunning } from "@kazusa/client";
 import { useEffect, useState } from "react";
-import { toast } from "@/ui/toast";
+import { useTranslations } from "use-intl";
 import { useSaves } from "@/hooks/use-saves";
-import { useWorldUpdate } from "@/hooks/use-world-update";
+import { WorldWarning } from "@/features/world/world-warning";
+import { useNewerKazusa, useWorldUpdate } from "@/hooks/use-world-update";
 import { closeUpdateSaveDialog, useUiStore } from "@/lib/state/ui-store";
 import { Button } from "@/ui/button";
 import { Dialog, DialogPanel } from "@/ui/dialog";
 import { Callout } from "@/ui/settings";
+import { toast } from "@/ui/toast";
 
 const PENDING_KEY = "kazusa.saves.ask-after";
 
@@ -35,9 +37,12 @@ function setPendingAsk(id: string | null): void {
  * save is done, the system agent is asked, even after a reload.
  */
 export function UpdateSaveDialog() {
+  const t = useTranslations("settingsPages.updates.saveDialog");
+  const ui = useTranslations("ui");
   const open = useUiStore((state) => state.updateSaveDialog.open);
   const { update, admin, ask } = useWorldUpdate();
   const { enabled, supervised, request, saveBeforeUpdate } = useSaves();
+  const newer = useNewerKazusa();
   const [busy, setBusy] = useState<"save" | "ask" | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -45,7 +50,7 @@ export function UpdateSaveDialog() {
     try {
       await ask();
     } catch (caught) {
-      toast.error(`Couldn't message ${admin}`, {
+      toast.error(t("messageAdminFailed", { admin }), {
         description: caught instanceof Error ? caught.message : undefined,
       });
     }
@@ -59,10 +64,13 @@ export function UpdateSaveDialog() {
     setPendingAsk(null);
     if (request.phase === "done") void askNow();
     else
-      toast.error("Couldn't save before the update", {
+      toast.error(t("saveBeforeUpdateFailed"), {
         description: request.error,
         duration: 30_000,
-        action: { label: `Ask ${admin} anyway`, onAction: () => void askNow() },
+        action: {
+          label: t("askAnyway", { admin }),
+          onAction: () => void askNow(),
+        },
       });
     // Once per save: `askNow` and the name change identity, not meaning.
   }, [request, update]);
@@ -107,12 +115,12 @@ export function UpdateSaveDialog() {
       }}
     >
       <DialogPanel
-        title="Save before updating?"
-        description="If the update goes wrong, load this save to go back. It replaces your last one from before an update."
+        title={t("title")}
+        description={t("description")}
         footer={
           <>
             <Button tone="ghost" disabled={busy !== null} onClick={close}>
-              Cancel
+              {ui("cancel")}
             </Button>
             <Button
               tone="soft"
@@ -120,7 +128,7 @@ export function UpdateSaveDialog() {
               disabled={busy === "save"}
               onClick={() => void askWithoutSaving()}
             >
-              Update without saving
+              {t("updateWithoutSaving")}
             </Button>
             <Button
               tone="primary"
@@ -128,22 +136,35 @@ export function UpdateSaveDialog() {
               disabled={busy === "ask" || !supervised || isRunning(request)}
               onClick={() => void saveFirst()}
             >
-              Save, then update
+              {t("saveThenUpdate")}
             </Button>
           </>
         }
       >
         {supervised ? null : (
           <Callout>
-            Saving needs Kazusa's app or{" "}
-            <code className="font-[ui-monospace,monospace] text-xs text-ui-ink">
-              npm run dev
-            </code>
-            .
+            {t.rich("supervisedNote", {
+              code: (chunks) => (
+                <code className="font-[ui-monospace,monospace] text-xs text-ui-ink">
+                  {chunks}
+                </code>
+              ),
+            })}
           </Callout>
         )}
+        <WorldWarning
+          newerKazusa={newer}
+          own={
+            update?.changes?.length
+              ? {
+                  title: t(update.changes.includes("code") ? "code" : "skills"),
+                  body: t("trust"),
+                }
+              : null
+          }
+        />
         {failure ? (
-          <Callout tone="danger" title="Couldn't save">
+          <Callout tone="danger" title={t("saveFailedTitle")}>
             {failure}
           </Callout>
         ) : null}

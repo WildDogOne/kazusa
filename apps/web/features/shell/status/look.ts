@@ -8,4 +8,6 @@ const PRESSABLE =
 
 export const STATUS_LINK = `${PRESSABLE} text-ui-primary`;
 
+export const STATUS_WARNING = `${PRESSABLE} text-ui-accent-ink`;
+
 export const STATUS_DANGER = `${PRESSABLE} text-ui-danger`;

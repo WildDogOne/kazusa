@@ -1,3 +1,5 @@
+import type { WikiListItem } from "@kazusa/client";
+
 /**
  * Lines a source wrapped by hand, joined back into paragraphs for editing: a
  * list item, a quote, a heading or a table row still starts its own line, and a
@@ -72,20 +74,21 @@ export function splitAliases(text: string): string[] {
  */
 export function duplicateSource(
   text: string,
-  copy: { readonly name: string; readonly id: string },
+  copy: Pick<WikiListItem, "name" | "id" | "kind">,
 ): string {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
   const front = match?.[1] ?? "";
   let body = match ? text.slice(match[0].length) : text;
   const lines: string[] = [];
-  let inAliases = false;
+  const omit =
+    copy.kind === "person"
+      ? /^(?:aliases:|["']?short_name["']?\s*:)/
+      : /^aliases:/;
+  let skipping = false;
   for (const line of front ? front.split(/\r?\n/) : []) {
-    if (inAliases && (/^\s*-/.test(line) || /^\s+\S/.test(line))) continue;
-    inAliases = false;
-    if (/^aliases:/.test(line)) {
-      inAliases = /^aliases:\s*$/.test(line);
-      continue;
-    }
+    if (skipping && /^(?:$|\s|-(?:\s|$))/.test(line)) continue;
+    skipping = omit.test(line);
+    if (skipping) continue;
     if (/^name:/.test(line)) lines.push(`name: ${JSON.stringify(copy.name)}`);
     else if (/^place_id:/.test(line)) lines.push(`place_id: ${copy.id}`);
     else lines.push(line);

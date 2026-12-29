@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   DecisionBatch,
-  DecisionProviderV1,
   ProviderDecisionOutcome,
 } from "openclaw/plugin-sdk/decisions";
 import { directDecisions, resetDecisionHealth } from "./direct.ts";
+import { decisionFailures } from "./failures.ts";
+import type { JevProvider } from "./jev.ts";
 
 const batch: DecisionBatch = {
   state: "Airi sent a message.",
@@ -38,9 +39,9 @@ const options = () => ({
 });
 
 function provider(
-  evaluate: DecisionProviderV1["evaluate"],
+  evaluate: JevProvider["evaluate"],
   ready = true,
-): DecisionProviderV1 & { evaluate: ReturnType<typeof vi.fn> } {
+): JevProvider & { evaluate: ReturnType<typeof vi.fn> } {
   return {
     id: "kazusa",
     contractVersion: 1,
@@ -49,7 +50,10 @@ function provider(
   };
 }
 
-beforeEach(() => resetDecisionHealth());
+beforeEach(() => {
+  resetDecisionHealth();
+  decisionFailures().clear();
+});
 afterEach(() => vi.useRealTimers());
 
 describe("direct decisions", () => {
@@ -145,6 +149,28 @@ describe("direct decisions", () => {
     expect(jev.evaluate).not.toHaveBeenCalled();
   });
 
+  it("lets an optional caller's failures stop nobody, and heeds the breaker itself", async () => {
+    const sick = provider(async () => ({
+      status: "unavailable",
+      reason: "rate-limited",
+      retryAfterMs: 20_000,
+    }));
+    const extra = directDecisions(sick, undefined, { optional: true });
+    for (let i = 0; i < 4; i += 1) await extra(batch, options());
+    expect(sick.evaluate).toHaveBeenCalledTimes(4);
+    expect(decisionFailures().of("airi")).toBeUndefined();
+    expect(
+      (await directDecisions(provider(async () => answered))(batch, options()))
+        .status,
+    ).toBe("ok");
+    await directDecisions(sick)(batch, options());
+    expect(await extra(batch, options())).toEqual({
+      status: "unavailable",
+      reason: "circuit-open",
+    });
+    expect(decisionFailures().of("airi")).toBeDefined();
+  });
+
   it("rejects when the caller cancels", async () => {
     const controller = new AbortController();
     const jev = provider(async () => {
@@ -154,5 +180,90 @@ describe("direct decisions", () => {
     await expect(
       directDecisions(jev)(batch, { ...options(), signal: controller.signal }),
     ).rejects.toThrow("Cancelled");
+  });
+
+  describe("tells whose decision failed, until one gets through", () => {
+    const of = () => decisionFailures().of("airi");
+
+    it("with why and whose model it was", async () => {
+      const jev = provider(async () => answered);
+      const evaluate = directDecisions(jev, async () => "ollama");
+      const changed = vi.fn();
+      const stop = decisionFailures().onChange(changed);
+      jev.evaluate.mockResolvedValueOnce({
+        status: "unavailable",
+        reason: "unsupported-input",
+        why: "context_overflow",
+      });
+      await evaluate(batch, options());
+      expect(of()).toMatchObject({
+        reason: "context_overflow",
+        provider: "ollama",
+      });
+      await evaluate(batch, options());
+      expect(of()).toBeUndefined();
+      // Nothing to say while they keep getting through.
+      await evaluate(batch, options());
+      expect(changed.mock.calls).toEqual([["airi"], ["airi"]]);
+      stop();
+    });
+
+    it("when it takes too long, by the caller's clock too", async () => {
+      const slow = provider(
+        (_batch, { signal }) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () =>
+              reject(signal.reason as Error),
+            );
+          }),
+      );
+      await directDecisions(slow)(batch, { ...options(), timeoutMs: 1 });
+      expect(of()?.reason).toBe("timeout");
+      decisionFailures().clear();
+      await expect(
+        directDecisions(slow)(batch, {
+          ...options(),
+          signal: AbortSignal.timeout(1),
+        }),
+      ).rejects.toThrow();
+      expect(of()?.reason).toBe("timeout");
+    });
+
+    it("but not once another model is picked, whose breaker it leaves alone", async () => {
+      const release = Promise.withResolvers<void>();
+      const old = provider(async () => {
+        await release.promise;
+        return {
+          status: "unavailable",
+          reason: "rate-limited",
+          retryAfterMs: 20_000,
+        };
+      });
+      const late = directDecisions(old)(batch, options());
+      resetDecisionHealth();
+      decisionFailures().clear();
+      release.resolve();
+      await late;
+      expect(of()).toBeUndefined();
+      const picked = directDecisions(provider(async () => answered));
+      expect((await picked(batch, options())).status).toBe("ok");
+    });
+
+    it("but not when it's cancelled, or there's no model to ask", async () => {
+      const controller = new AbortController();
+      const jev = provider(async () => {
+        controller.abort(new Error("Cancelled"));
+        throw new Error("aborted");
+      });
+      await directDecisions(jev)(batch, {
+        ...options(),
+        signal: controller.signal,
+      }).catch(() => undefined);
+      await directDecisions(provider(async () => answered, false))(
+        batch,
+        options(),
+      );
+      expect(of()).toBeUndefined();
+    });
   });
 });

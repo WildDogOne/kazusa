@@ -8,11 +8,11 @@ import type {
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import { render } from "@/lib/i18n/testing";
 import {
   withNuqsTestingAdapter,
   type UrlUpdateEvent,

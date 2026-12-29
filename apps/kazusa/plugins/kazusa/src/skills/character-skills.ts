@@ -23,12 +23,14 @@ export function engineSkills(
     "task-lifecycle",
     "perception",
     "location-judgment",
+    "voice-judgment",
     "sleep-consolidation",
     "kazusa-tools",
     "kazusa-results",
     "kazusa-deliveries",
     "picture-description",
     "voice-translation",
+    "voice-acting",
   ]);
 }
 

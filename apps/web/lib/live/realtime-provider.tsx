@@ -3,7 +3,9 @@
 import { useEffect } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { CHARACTERS_KEY, useSources, WORLD_KEY } from "../source/provider";
+import { ACCESS_KEY } from "@/hooks/use-access";
 import { recheckWorld } from "@/hooks/use-world-update";
+import { PUBLISH_CHECK_KEY } from "@/lib/publish/publish";
 import {
   applyTyping,
   clearTyping,
@@ -19,6 +21,7 @@ import {
 } from "./realtime-state";
 import { eventsUrl } from "@/lib/source/chats/http";
 import { isDesiresKey } from "@/lib/source/desires/http";
+import { isFriendsKey } from "@/lib/source/friends/http";
 import { STATS_KEY, fetchStats } from "@/lib/source/stats/http";
 import { liveStats, statsSync } from "@/lib/source/stats/sync";
 import { isLocationsKey, isPlacesKey } from "@/lib/source/location/http";
@@ -61,6 +64,8 @@ const OBSERVER_EVENTS = [
   "location",
   "places",
   "observed",
+  "friends",
+  "world",
 ] as const;
 const PLAYER_EVENTS = [
   "message",
@@ -193,6 +198,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // One record replaced in place; new definitions are read whole.
           stats.event(data);
           break;
+        case "friends":
+          void mutate(isFriendsKey(data.pair));
+          break;
         case "places":
           // A new home moves whoever hasn't gone anywhere yet.
           void mutate(isPlacesKey);
@@ -208,6 +216,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // An update applied or finished: the version and what's
           // offered changed.
           void mutate(WORLD_KEY);
+          void mutate(PUBLISH_CHECK_KEY);
           recheckWorld({ cache, mutate });
           break;
         case "observed":
@@ -228,6 +237,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // Desire records and the map changed while disconnected are only in the
           // snapshot.
           void mutate(isDesiresKey);
+          void mutate(isFriendsKey());
           // Only where something reads them: an older Gateway has none.
           if (cache.get(STATS_KEY)) stats.refresh();
           void mutate(isPlacesKey);
@@ -308,6 +318,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       next.onerror = () => {
         clearTyping();
         silenceScenes();
+        // The server also ends a stream whose viewer may no longer watch.
+        void mutate(ACCESS_KEY);
         if (next.readyState !== EventSource.CLOSED && navigator.onLine) {
           setStatus("connecting");
           return;

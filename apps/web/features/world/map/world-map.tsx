@@ -1,6 +1,6 @@
 "use client";
 
-import type { CharacterSummary } from "@kazusa/client";
+import type { CharacterSummary, Place } from "@kazusa/client";
 import { useQueryState } from "nuqs";
 import {
   useCallback,
@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useSWRConfig } from "swr";
 import { useAccess } from "@/hooks/use-access";
@@ -26,15 +27,38 @@ import { useUiStore } from "@/lib/state/ui-store";
 import { useShowOnMapAsks } from "./show-on-map";
 import { useLiveStore } from "@/lib/live/state";
 import {
+  FACE_REACH,
+  LookingAt,
   MAP_SCALE,
-  boundsOf,
+  MapCanvas,
+  MapControls,
+  PlanePicker,
+  buildPlaceIndex,
   computeMapGeometry,
   coordinatesOf,
+  countPerPlane,
   freeSpot,
+  isClosed,
+  peekAnchor,
+  placeName,
+  placesOnPlane,
+  planesBySize,
+  planesOf,
+  roadPath,
   shiftPlace,
+  useHoveredPerson,
+  useMapView,
+  ancestors,
+  type Highlight,
   type MapGeometry,
+  type PlaceIndex,
   type Point,
-} from "@/lib/location/map-layout";
+} from "@kazusa/pages/map";
+import {
+  positionAt,
+  routeStops,
+  travelerPoint,
+} from "@/lib/location/positions";
 import {
   applyDraft,
   createPlace,
@@ -67,50 +91,15 @@ import { usePageLookup } from "@/hooks/use-wiki";
 import { AlertDialog, AlertPanel } from "@/ui/dialog";
 import { usePageTarget } from "../../wiki/links";
 import {
-  computeRegions,
-  computeReveal,
-  edgeMiddle,
-  edgesAt,
-  isClosed,
-  markerFor,
-  opensAt,
-  planLabels,
-  revealAt,
-  revealBand,
-  roadPath,
-  routeStops,
-  travelerPoint,
-} from "@/lib/location/map-view";
-import {
-  ancestors,
-  areaPath,
-  buildPlaceIndex,
-  placeName,
-  connectionsOf,
-  describeWay,
-  placesOnPlane,
-  planesOf,
-  positionAt,
-  type PlaceIndex,
-} from "@/lib/location/places";
-import {
   PLACES_KEY,
   isLocationsKey,
   savePlaceEdit,
 } from "@/lib/source/location/http";
+import { useFormatters } from "@/lib/i18n/format";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { useWatchlist } from "@/lib/state/preferences-store";
 import { markQuietSelection } from "@/lib/state/ui-store";
-import { formatSimDuration } from "@/lib/time/sim";
-import {
-  Canvas,
-  useCanvasCamera,
-  type CanvasMoveReason,
-  type CanvasViewport as Viewport,
-} from "@/ui/canvas";
-import { cx } from "@/ui/cx";
 import { worldParsers } from "../world-state";
-import { LookingAt, MapControls, PlanePicker } from "./map-hud";
 import {
   DropHint,
   EditBar,
@@ -118,66 +107,15 @@ import {
   RoadDraft,
   RoadHandle,
   RoadHits,
-  editLabel,
+  useEditLabels,
 } from "./map-editor";
 import { MapEditCard, type MapEditActions } from "./map-edit-card";
-import {
-  MapHighlight,
-  MapRegions,
-  MapRoads,
-  type Highlight,
-} from "./map-ground";
-import {
-  AreaLabel,
-  CountBubble,
-  PersonFace,
-  PlaceMarker,
-  PEEK_WIDTH,
-  PersonPeek,
-  PlacePeek,
-  RoadTime,
-  Traveler,
-} from "./map-marker";
-import { useNameWidth } from "./measure";
+import { LiveFace, LivePersonPeek, Traveler } from "./live-person";
 import { trackPointer } from "./track-pointer";
-import { useLingering } from "./use-lingering";
 import { together, useTalks } from "../talks";
 
-const zoomMessage = (zoom: number) => `Map at ${Math.round(zoom * 100)}%`;
-
-/** Faces drawn at a place before the rest become "+N". */
-const SHOWN_PEOPLE = 4;
 /** Beyond this many on the road at once, only those you'd look for are drawn. */
 const MAX_TRAVELERS = 40;
-/**
- * The camera reports zoom in steps: everything that depends on it changes only
- * then.
- */
-const ZOOM_STEP = 1.25;
-/** At most this often, in ms, does a moving camera re-plan the map. */
-const PLAN_EVERY = 100;
-/** Roads a peek lists, nearest first. */
-const PEEK_ROADS = 3;
-const MAX_ZOOM = 2.6;
-/** Map units are large: a phone needs to stand far back to see a whole plane. */
-const MIN_ZOOM = 0.002;
-
-/**
- * What's drawn: the zoom step, and the canvas box (a screen past each edge)
- * worth rendering.
- */
-interface View {
-  readonly zoom: number;
-  readonly minX: number;
-  readonly minY: number;
-  readonly maxX: number;
-  readonly maxY: number;
-  readonly cx: number;
-  readonly cy: number;
-}
-
-const stepOf = (zoom: number) =>
-  ZOOM_STEP ** Math.round(Math.log(zoom) / Math.log(ZOOM_STEP));
 
 /**
  * The world as a living atlas: areas as islands inside islands, roads between
@@ -189,14 +127,15 @@ export function WorldMap({
   members,
   focusPlaceId,
 }: {
-  places: PlaceIndex;
+  places: PlaceIndex<Place>;
   /** Whose faces show. The player always does. */
   members: readonly CharacterSummary[];
   /** Fly here when it changes, and start here. */
   focusPlaceId: string | undefined;
 }) {
-  const camera = useCanvasCamera();
-
+  const t = useTranslations("world.map");
+  const fmt = useFormatters();
+  const editLabel = useEditLabels();
   const { byId } = useCharacters();
   const { mutate } = useSWRConfig();
   const talks = useTalks();
@@ -222,12 +161,8 @@ export function WorldMap({
   const locations = useLiveStore((state) => state.locations);
   const now = useSimNow();
 
-  const [view, setView] = useState<View | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [hoveredPerson, setHoveredPerson] = useState<string | null>(null);
-  const hoverPerson = useCallback((id: string, on: boolean) => {
-    setHoveredPerson((current) => (on ? id : current === id ? null : current));
-  }, []);
+  const [hoveredPerson, hoverPerson] = useHoveredPerson();
   const [dragging, setDragging] = useState<string | null>(null);
   // Editing, the map drawn is the draft over the map as served.
   const editing = useMapEditStore((state) => state.editing) && canManage;
@@ -251,14 +186,7 @@ export function WorldMap({
 
   // Each plane is its own map; a place being looked at picks the plane.
   const planes = useMemo(() => planesOf(world), [world]);
-  const planeList = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const plane of planes.values())
-      counts.set(plane, (counts.get(plane) ?? 0) + 1);
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([plane]) => plane);
-  }, [planes]);
+  const planeList = useMemo(() => planesBySize(planes), [planes]);
   const focusPlane = focusPlaceId ? planes.get(focusPlaceId) : undefined;
   const playerPlane = player.placeId ? planes.get(player.placeId) : undefined;
   const plane =
@@ -308,10 +236,6 @@ export function WorldMap({
       },
     );
   }, [lift, settled, places]);
-  const regions = useMemo(() => computeRegions(geometry), [geometry]);
-  // Where each area would open with nothing competing: how far a flight zooms.
-  const thresholds = useMemo(() => computeReveal(geometry), [geometry]);
-  const zoom = view?.zoom ?? 0;
 
   // Editing, what's picked in the editor is the place called out.
   const selectedPlace = editing
@@ -341,46 +265,13 @@ export function WorldMap({
     return [...ids];
   }, [members, player.id]);
   const occupied = useOccupancy(shownIds);
-  const peoplePerPlane = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const [placeId, ids] of occupied.at) {
-      const on = planes.get(placeId);
-      if (on !== undefined) counts.set(on, (counts.get(on) ?? 0) + ids.length);
-    }
-    return counts;
-  }, [occupied, planes]);
+  const perPlane = useMemo(
+    () => countPerPlane(occupied.at, planes),
+    [occupied, planes],
+  );
 
   // From the whole world: a road can lead to a place on another plane.
   const nameOf = useCallback((id: string) => placeName(world, id), [world]);
-  const measure = useNameWidth();
-  const nameWidth = useCallback(
-    (id: string) => measure(nameOf(id), "place"),
-    [measure, nameOf],
-  );
-  const areaNameWidth = useCallback(
-    (id: string) =>
-      measure(
-        nameOf(id),
-        geometry.nodes.get(id)?.depth === 0 ? "region" : "area",
-      ),
-    [measure, nameOf, geometry],
-  );
-
-  // Everyone inside each place, its inside included: busy places show first.
-  const peopleWithin = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const [placeId, ids] of occupied.at) {
-      for (
-        let at: string | undefined = placeId;
-        at;
-        at = geometry.nodes.get(at)?.parent
-      ) {
-        counts.set(at, (counts.get(at) ?? 0) + ids.length);
-      }
-    }
-    return counts;
-  }, [occupied, geometry]);
-
   // Whoever is picked stands at their own place, whatever the room.
   const pickedRecord = useLocationRecord(pickedCharacter ?? undefined);
   const pickedPlace =
@@ -388,12 +279,10 @@ export function WorldMap({
       ? (positionAt(pickedRecord, now) as { placeId: string }).placeId
       : undefined;
 
-  // What shows at this zoom, by room on screen, settled a whole band at once.
-  const band = revealBand(zoom);
   // What the editor has picked always shows, however far out.
   // So do places made in this edit: hidden by the zoom, they'd seem lost.
   const editPinned = !editing
-    ? ""
+    ? []
     : [
         ...Object.keys(committed.created),
         // What's dragged stays drawn, whatever a zoom mid-drag would hide.
@@ -403,244 +292,52 @@ export function WorldMap({
           : editPick?.kind === "road"
             ? [editPick.a, editPick.b]
             : []),
-      ].join("\n");
-  // Mid-drag, what shows stays what showed when it was picked up: the dragged
-  // place would otherwise claim the room of whatever it passes over.
-  const revealFrom = lift?.start ?? geometry;
-  const reveal = useMemo(
-    () =>
-      revealAt(revealFrom, {
-        zoom: band,
-        weight: (id) => peopleWithin.get(id) ?? 0,
-        nameWidth,
-        pinned: [
-          pinnedPlace,
-          pickedPlace,
-          ...(editPinned ? editPinned.split("\n") : []),
-        ].filter((id): id is string => !!id && revealFrom.nodes.has(id)),
-      }),
-    [
-      revealFrom,
-      band,
-      peopleWithin,
-      nameWidth,
-      pinnedPlace,
-      pickedPlace,
-      editPinned,
-    ],
-  );
-  const edges = useMemo(
-    () => edgesAt(geometry, reveal, zoom),
-    [geometry, reveal, zoom],
-  );
-  const shown = useCallback((id: string) => reveal.get(id) === 0, [reveal]);
+      ];
 
   const watched = useMemo(() => new Set(watchlist), [watchlist]);
+  const personOf = useCallback((id: string) => byId.get(id), [byId]);
   // A stack's order doesn't follow the selection, so picking a face never shuffles it.
   const rank = useCallback(
     (person: CharacterSummary) =>
       person.id === player.id ? 0 : watched.has(person.id) ? 1 : 2,
     [player.id, watched],
   );
-
-  // People count toward the nearest place still shown.
-  const clusters = useMemo(() => {
-    const here = new Map<string, CharacterSummary[]>();
-    for (const [placeId, ids] of occupied.at) {
-      if (!geometry.nodes.has(placeId)) continue;
-      const shownAt = markerFor(geometry, reveal, placeId, zoom);
-      for (const id of ids) {
-        const person = byId.get(id);
-        if (person) here.set(shownAt, [...(here.get(shownAt) ?? []), person]);
-      }
-    }
-    for (const people of here.values()) {
-      people.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-    }
-    return here;
-  }, [occupied, geometry, reveal, zoom, byId, rank]);
-
-  const plan = useMemo(
-    () =>
-      planLabels({
-        geometry,
-        regions,
-        reveal,
-        edges,
-        zoom,
-        nameOf,
-        peopleAt: (id) => clusters.get(id)?.length ?? 0,
-        maxAvatars: SHOWN_PEOPLE,
-        nameWidth,
-        areaNameWidth,
-      }),
-    [
-      geometry,
-      regions,
-      reveal,
-      edges,
-      zoom,
-      nameOf,
-      clusters,
-      nameWidth,
-      areaNameWidth,
-    ],
+  const compare = useCallback(
+    (a: CharacterSummary, b: CharacterSummary) =>
+      rank(a) - rank(b) || a.name.localeCompare(b.name),
+    [rank],
   );
 
-  const inView = useCallback(
-    ({ x, y }: Point) =>
-      !view ||
-      (x >= view.minX && x <= view.maxX && y >= view.minY && y <= view.maxY),
-    [view],
-  );
-
-  /*
-   * The camera moves every frame without React; React hears about it when the
-   * zoom crosses a step or the view drifts a third of a screen from what was
-   * rendered, at most every PLAN_EVERY ms while it keeps moving (and once more
-   * when it stops), and then renders half a screen past every edge.
-   */
-  const lastView = useRef<View | null>(null);
-  const planned = useRef(0);
-  const trailing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // While the whole plane is what's shown, a resize frames it again.
-  const showingAll = useRef(false);
-  const replan = useCallback(() => {
-    {
-      const api = camera.current;
-      if (!api) return;
-      const viewport = api.viewport.get();
-      const seen = api.viewport.visible();
-      const width = seen.right - seen.left;
-      const height = seen.bottom - seen.top;
-      const step = stepOf(viewport.zoom);
-      const cx = (seen.left + seen.right) / 2;
-      const cy = (seen.top + seen.bottom) / 2;
-      const last = lastView.current;
-      if (
-        last &&
-        last.zoom === step &&
-        Math.abs(last.cx - cx) < width / 3 &&
-        Math.abs(last.cy - cy) < height / 3 &&
-        seen.left >= last.minX &&
-        seen.right <= last.maxX &&
-        seen.top >= last.minY &&
-        seen.bottom <= last.maxY
-      ) {
-        return;
-      }
-      // Half a screen past each edge: the plan is redone well before a pan
-      // reaches what wasn't drawn, and fewer markers restyle every frame.
-      const next = {
-        zoom: step,
-        minX: seen.left - width / 2,
-        minY: seen.top - height / 2,
-        maxX: seen.right + width / 2,
-        maxY: seen.bottom + height / 2,
-        cx,
-        cy,
-      };
-      lastView.current = next;
-      planned.current = performance.now();
-      setView(next);
-    }
-  }, [camera]);
-  const onViewportChange = useCallback(
-    (_viewport: Viewport, reason: CanvasMoveReason) => {
-      if (reason !== "imperative") showingAll.current = false;
-      const wait = planned.current + PLAN_EVERY - performance.now();
-      if (wait <= 0) {
-        clearTimeout(trailing.current);
-        trailing.current = undefined;
-        replan();
-      } else {
-        trailing.current ??= setTimeout(() => {
-          trailing.current = undefined;
-          replan();
-        }, wait);
-      }
-    },
-    [replan],
-  );
-  useEffect(() => () => clearTimeout(trailing.current), []);
-
-  const flyTo = useCallback(
-    (id: string) => {
-      const node = geometry.nodes.get(id);
-      if (!node) return;
-      showingAll.current = false;
-      camera.current?.flyTo(
-        {
-          left: node.x - node.radius,
-          top: node.y - node.radius,
-          right: node.x + node.radius,
-          bottom: node.y + node.radius,
-        },
-        // A step past where an area opens, so its inside shows on landing.
-        {
-          maxZoom: 1.6,
-          minZoom: node.isArea ? opensAt(thresholds, id) * 1.2 : 0,
-        },
-      );
-    },
-    [camera, geometry, thresholds],
-  );
-
-  const wholeMap = useCallback(() => {
-    const top = [...geometry.nodes.values()].filter((n) => n.depth === 0);
-    if (top.length === 0) return undefined;
-    const box = boundsOf(top);
-    return { left: box.minX, top: box.minY, right: box.maxX, bottom: box.maxY };
-  }, [geometry]);
-  const fitAll = useCallback(
-    (animate = true) => {
-      const rect = wholeMap();
-      if (!rect) return;
-      showingAll.current = true;
-      // Room past the islands for the names set on their edges.
-      const options = { maxZoom: MAX_ZOOM, padding: 88 };
-      if (animate) camera.current?.flyTo(rect, options);
-      else camera.current?.jumpTo(rect, options);
-    },
-    [camera, wholeMap],
-  );
-
-  // First view: the whole plane, once the canvas is attached, has a size and
-  // the map has places. One loop, so renders while loading can't restart it.
-  const [ready, setReady] = useState(false);
-  const startup = useRef({ fitAll, empty: geometry.order.length === 0 });
-  startup.current = { fitAll, empty: geometry.order.length === 0 };
-  useEffect(() => {
-    if (ready) return;
-    let id = 0;
-    const attempt = () => {
-      const seen = camera.current?.viewport.visible();
-      if (!seen || seen.right - seen.left <= 0 || startup.current.empty) {
-        id = requestAnimationFrame(attempt);
-        return;
-      }
-      startup.current.fitAll(false);
-      setReady(true);
-    };
-    id = requestAnimationFrame(attempt);
-    return () => cancelAnimationFrame(id);
-  }, [ready, camera]);
-
-  // A pane switch, a turned phone or a drawer changes the canvas's size.
-  useEffect(() => {
-    const el = camera.current?.surface();
-    if (!el) return;
-    let width = el.clientWidth;
-    let height = el.clientHeight;
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth === width && el.clientHeight === height) return;
-      width = el.clientWidth;
-      height = el.clientHeight;
-      if (showingAll.current) fitAll(false);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [camera, fitAll]);
+  const map = useMapView({
+    places,
+    plane,
+    geometry,
+    // Mid-drag, what shows stays what showed when it was picked up: the dragged
+    // place would otherwise claim the room of whatever it passes over.
+    held: lift?.start,
+    nameOf,
+    peopleAt: occupied.at,
+    personOf,
+    compare,
+    pinned: [pinnedPlace, pickedPlace, ...editPinned],
+    selected: selectedPlace,
+    pickedPerson: pickedCharacter,
+  });
+  const {
+    camera,
+    edges,
+    fitAll,
+    flyTo,
+    leaveWhole,
+    ready,
+    reveal,
+    shown,
+    stacks,
+    thresholds,
+    trail,
+    view,
+    zoom,
+  } = map;
 
   // Auto-arrange moves everything: frame it once it's drawn.
   const refit = useRef(false);
@@ -649,14 +346,6 @@ export function WorldMap({
     refit.current = false;
     fitAll();
   }, [geometry, fitAll]);
-
-  // A different plane is a different map: look at all of it.
-  const lastPlane = useRef(plane);
-  useEffect(() => {
-    if (lastPlane.current === plane) return;
-    lastPlane.current = plane;
-    fitAll(false);
-  }, [plane, fitAll]);
 
   // Each place asked for gets one flight, once its plane is showing and it's
   // on the map, and another each time "On the map" is pressed for it; asking
@@ -742,7 +431,7 @@ export function WorldMap({
       point.x < seen.right &&
       point.y > seen.top &&
       point.y < seen.bottom;
-    showingAll.current = false;
+    leaveWhole();
     if (onScreen && current >= needed) {
       api.reveal(spot, 96);
     } else {
@@ -759,14 +448,12 @@ export function WorldMap({
     setPlane,
     camera,
     geometry,
+    leaveWhole,
     thresholds,
   ]);
 
   // A closed area opens first, quietly; its details come with the click after.
-  // One function for the life of the map, reading the newest state, so the
-  // hundreds of memoized markers don't all re-render on every zoom step.
-  const latestSelect = useRef<(id: string) => void>(() => {});
-  latestSelect.current = (id: string) => {
+  const onSelect = (id: string) => {
     if (editing) {
       pickInEditor({ kind: "place", id });
       return;
@@ -778,7 +465,6 @@ export function WorldMap({
     }
     void select(ref);
   };
-  const onSelect = useCallback((id: string) => latestSelect.current(id), []);
   const onSelectCharacter = useCallback(
     (id: string) => void select({ kind: "character", id }),
     [select],
@@ -797,10 +483,21 @@ export function WorldMap({
     places,
     served,
     roadIndex,
+    editLabel,
+    t,
   });
   // After commit, so a gesture starts from the markers on screen.
   useLayoutEffect(() => {
-    latest.current = { geometry, committed, world, places, served, roadIndex };
+    latest.current = {
+      geometry,
+      committed,
+      world,
+      places,
+      served,
+      roadIndex,
+      editLabel,
+      t,
+    };
   });
   // The gesture under way, so a second finger can't start another and Escape
   // or Cancel can end it.
@@ -880,7 +577,9 @@ export function WorldMap({
                 ? {
                     left: at.left,
                     top: at.top,
-                    text: `Into ${placeName(latest.current.world, into)}`,
+                    text: latest.current.t("editor.dropInto", {
+                      area: placeName(latest.current.world, into),
+                    }),
                   }
                 : null,
             );
@@ -892,7 +591,11 @@ export function WorldMap({
             setTarget(null);
             setDropHint(null);
             if (!keep || !moved) return;
-            const { served: base, world: now } = latest.current;
+            const {
+              served: base,
+              world: now,
+              editLabel: labels,
+            } = latest.current;
             const name = placeName(now, id);
             // Onto the draft as it is now, an undo made mid-drag included.
             const draft = useMapEditStore.getState().committed;
@@ -909,7 +612,7 @@ export function WorldMap({
             };
             if (into === parentNow) {
               // Within its area, which grows to hold it; nothing else moves.
-              commitEdit({ ...draft, positions }, editLabel.move(name), {
+              commitEdit({ ...draft, positions }, labels.move(name), {
                 pick: { kind: "place", id },
               });
               return;
@@ -924,7 +627,7 @@ export function WorldMap({
                 into,
                 positions[id],
               ),
-              editLabel.into(name, into ? placeName(now, into) : undefined),
+              labels.into(name, into ? placeName(now, into) : undefined),
               { pick: { kind: "place", id } },
             );
           },
@@ -934,7 +637,12 @@ export function WorldMap({
     [surfaceAt],
   );
   const onNudge = useCallback((id: string, dx: number, dy: number) => {
-    const { geometry: start, committed: from, world: now } = latest.current;
+    const {
+      geometry: start,
+      committed: from,
+      world: now,
+      editLabel: labels,
+    } = latest.current;
     const shifted = shiftPlace(
       start,
       start.coordinates,
@@ -950,7 +658,7 @@ export function WorldMap({
           ...shifted,
         },
       },
-      editLabel.move(placeName(now, id)),
+      labels.move(placeName(now, id)),
       { run: `nudge:${id}` },
     );
   }, []);
@@ -986,7 +694,9 @@ export function WorldMap({
               ? {
                   left: at.left,
                   top: at.top,
-                  text: `Road to ${placeName(latest.current.world, over)}`,
+                  text: latest.current.t("editor.roadTo", {
+                    place: placeName(latest.current.world, over),
+                  }),
                 }
               : null,
           );
@@ -1066,7 +776,7 @@ export function WorldMap({
   };
   const addPlaceAt = (near: Point, parent: string | undefined) => {
     const id = draftId((nextDraftPlace += 1));
-    const name = freshName(world);
+    const name = freshName(world, t("editor.newPlaceName"));
     const at = freeSpot(geometry, parent, near);
     commitEdit(
       createPlace(committed, {
@@ -1197,22 +907,24 @@ export function WorldMap({
       void mutate(isLocationsKey);
       if (mine()) stopEditing();
       const moved = result.relocated.length;
-      toast.success("Map saved", {
+      const relocatedText = moved
+        ? t("editor.saveRelocated", { count: moved })
+        : "";
+      const skippedText = result.skipped.length
+        ? t("editor.saveSkipped", { places: fmt.list(result.skipped) })
+        : "";
+      toast.success(t("editor.saveSuccess"), {
         description:
-          [
-            moved
-              ? `${moved === 1 ? "Someone" : `${moved} people`} moved out of deleted places.`
-              : "",
-            result.skipped.length
-              ? `Skipped edits to ${result.skipped.join(", ")}, gone meanwhile.`
-              : "",
-          ]
-            .filter(Boolean)
-            .join(" ") || undefined,
+          relocatedText && skippedText
+            ? t("editor.saveDescriptionBoth", {
+                relocated: relocatedText,
+                skipped: skippedText,
+              })
+            : relocatedText || skippedText || undefined,
       });
     } catch (error) {
       if (mine()) setSaving(false);
-      toast.error("Couldn't save the map", {
+      toast.error(t("editor.saveError"), {
         description: error instanceof Error ? error.message : undefined,
       });
     }
@@ -1402,57 +1114,10 @@ export function WorldMap({
     return () => window.removeEventListener("beforeunload", warn);
   }, [changes]);
 
-  // A press on an area's island, not a drag across it, picks the area.
-  const press = useRef<{ x: number; y: number } | null>(null);
-  const pressed = (event: React.MouseEvent) => {
-    const down = press.current;
-    return (
-      !down || Math.hypot(event.clientX - down.x, event.clientY - down.y) <= 4
-    );
-  };
-  const regionUnder = (event: React.MouseEvent) => {
-    for (const el of document.elementsFromPoint(event.clientX, event.clientY)) {
-      const id = el.getAttribute("data-region");
-      if (id) return id;
-    }
-    return undefined;
-  };
-  const regionAt = (event: React.MouseEvent) => {
-    if ((event.target as Element).closest("button")) return undefined;
-    return pressed(event) ? regionUnder(event) : undefined;
-  };
-  // Over something of the map's own: a control, a marker, a road.
-  const onControl = (event: React.MouseEvent) => {
-    const el = event.target as Element;
-    return (
-      !!el.closest("button, [data-canvas-overlay]") ||
-      (!!el.closest("[data-canvas-hold]") && !el.hasAttribute("data-region"))
-    );
-  };
-
-  const roadsFrom = useCallback(
-    (id: string | null): Highlight[] => {
-      if (!id) return [];
-      return edges.flatMap((edge) => {
-        if (edge.from !== id && edge.to !== id) return [];
-        const a = geometry.nodes.get(edge.from);
-        const b = geometry.nodes.get(edge.to);
-        if (!a || !b) return [];
-        // Drawn outward from the place, whichever end it is.
-        const [start, end] = edge.from === id ? [a, b] : [b, a];
-        return [
-          {
-            key: `${id}:${edge.key}`,
-            path: roadPath(start, end),
-            ride: edge.by !== "walk",
-          },
-        ];
-      });
-    },
-    [edges, geometry],
-  );
-  const picked = useMemo(() => {
-    const roads = roadsFrom(selectedPlace);
+  // Roads called out besides the picked place's: one being edited, and the
+  // way of whoever is picked.
+  const calledOut = useMemo(() => {
+    const roads: Highlight[] = [];
     if (editPick?.kind === "road") {
       const a = geometry.nodes.get(editPick.a);
       const b = geometry.nodes.get(editPick.b);
@@ -1482,34 +1147,7 @@ export function WorldMap({
       }
     }
     return roads;
-  }, [roadsFrom, selectedPlace, pickedRecord, now, geometry, edges, editPick]);
-  const hoverRoads = useMemo(
-    () =>
-      hovered && hovered !== selectedPlace && !editing
-        ? roadsFrom(hovered)
-        : [],
-    [hovered, selectedPlace, editing, roadsFrom],
-  );
-
-  // Times on the roads of the picked place; the hovered one's are in its peek.
-  const timeLabels = edges.flatMap((edge) => {
-    if (!edge.exact) return [];
-    const isCalled =
-      selectedPlace !== null &&
-      (edge.from === selectedPlace || edge.to === selectedPlace);
-    if (!isCalled && !plan.times.has(edge.key)) return [];
-    const point = edgeMiddle(edge, geometry);
-    if (!point || !inView(point)) return [];
-    return [
-      {
-        key: edge.key,
-        point,
-        called: isCalled,
-        text: describeWay({ by: edge.by, minutes: edge.minutes }),
-      },
-    ];
-  });
-
+  }, [pickedRecord, now, geometry, edges, editPick]);
   const travelers = occupied.traveling
     .flatMap((id) => {
       const person = byId.get(id);
@@ -1526,52 +1164,7 @@ export function WorldMap({
     )
     .slice(0, MAX_TRAVELERS);
 
-  // The area the camera's centre is inside, deepest open one first.
-  const trail = useMemo(() => {
-    if (!view) return [];
-    let best: string | undefined;
-    let depth = -1;
-    for (const node of geometry.nodes.values()) {
-      if (
-        !node.isArea ||
-        isClosed(reveal, node.id, view.zoom) ||
-        node.depth <= depth
-      )
-        continue;
-      if (Math.hypot(node.x - view.cx, node.y - view.cy) > node.radius)
-        continue;
-      best = node.id;
-      depth = node.depth;
-    }
-    return best ? [...ancestors(places, best).reverse(), best].map(nameOf) : [];
-  }, [view, geometry, reveal, places, nameOf]);
-
-  const peek =
-    hovered && !editing && !dragging ? geometry.nodes.get(hovered) : undefined;
-  const peekPeople = peek ? (clusters.get(peek.id) ?? []) : [];
-  const peekPicture = useBackdrop(peek?.id)?.url;
-  const peekRoads = useMemo(() => {
-    if (!peek) return [];
-    return connectionsOf(world, peek.id)
-      .flatMap(({ to, ways }) => {
-        const way = ways[0];
-        return way ? [{ to, way }] : [];
-      })
-      .sort((a, b) => a.way.minutes - b.way.minutes)
-      .map(({ to, way }) => ({
-        to,
-        name: nameOf(to),
-        text: describeWay(way),
-      }));
-  }, [peek, world, nameOf]);
-
-  const positionOf = useCallback(
-    (id: string) => {
-      const node = geometry.nodes.get(id);
-      return node ? { x: node.x, y: node.y } : undefined;
-    },
-    [geometry],
-  );
+  const picture = useBackdrop(hovered ?? undefined)?.url;
 
   // Steady callbacks, so the controls don't re-render on every zoom step.
   const zoomIn = useCallback(() => camera.current?.zoomBy(1.5), [camera]);
@@ -1586,174 +1179,12 @@ export function WorldMap({
     [playerSpot, flyTo],
   );
 
-  // The surface's handlers read the newest state through one ref, so the
-  // canvas's options never change and ui-sdk never re-syncs its parts.
-  const surface = useRef({
-    editing,
-    selection,
-    regionAt,
-    regionUnder,
-    pressed,
-    onControl,
-    surfaceAt,
-    addPlaceAt,
-    flyTo,
-    select,
-  });
-  useLayoutEffect(() => {
-    surface.current = {
-      editing,
-      selection,
-      regionAt,
-      regionUnder,
-      pressed,
-      onControl,
-      surfaceAt,
-      addPlaceAt,
-      flyTo,
-      select,
-    };
-  });
-  const onSurfacePointerDown = useCallback((event: React.PointerEvent) => {
-    press.current = { x: event.clientX, y: event.clientY };
-  }, []);
-  const onSurfaceClick = useCallback(
-    (event: React.MouseEvent) => {
-      const map = surface.current;
-      if (map.editing) {
-        // A press on an island picks its area; on open ground, nothing.
-        if (map.onControl(event) || !map.pressed(event)) return;
-        const id = map.regionUnder(event);
-        pickInEditor(id ? { kind: "place", id } : null);
-        return;
-      }
-      const id = map.regionAt(event);
-      if (id) onSelect(id);
-    },
-    [onSelect],
-  );
-  const onSurfaceDoubleClick = useCallback((event: React.MouseEvent) => {
-    const map = surface.current;
-    if (map.editing) {
-      if (map.onControl(event)) return;
-      const at = map.surfaceAt(event.clientX, event.clientY);
-      if (at) map.addPlaceAt(at, map.regionUnder(event));
-      return;
-    }
-    const id = map.regionAt(event);
-    if (id) map.flyTo(id);
-  }, []);
-  const onSurfaceKeyDown = useCallback((event: React.KeyboardEvent) => {
-    const { selection, editing, select } = surface.current;
+  const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "Escape" && selection && !editing) {
       event.preventDefault();
       void select(null);
     }
-  }, []);
-
-  // What's drawn, plus what just left it, so leaving can animate.
-  const regionsShown = useLingering(
-    useMemo(
-      () => regions.filter((region) => shown(region.id)),
-      [regions, shown],
-    ),
-    (region) => region.id,
-    350,
-  );
-  const markers = useLingering(
-    useMemo(
-      () =>
-        geometry.order.filter(
-          (id) => shown(id) && inView(geometry.nodes.get(id)!),
-        ),
-      [geometry, shown, inView],
-    ),
-    (id) => id,
-    250,
-  );
-  const areaLabels = useLingering(
-    regions.flatMap((region) => {
-      const spot =
-        plan.areaNames.get(region.id) ??
-        (selectedPlace === region.id ? region.top : undefined);
-      return spot && inView(spot) ? [{ region, spot }] : [];
-    }),
-    ({ region }) => region.id,
-    300,
-  );
-
-  // Each seated person drawn on their own in the stack of the place they count
-  // toward; the rest of a crowd is only its count.
-  const [reaching, setReaching] = useState<string | null>(null);
-  const reachTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
-  const reach = useCallback((placeId: string, on: boolean) => {
-    clearTimeout(reachTimer.current);
-    if (on) setReaching(placeId);
-    // A moment's grace, so moving from one face to the next doesn't fold the stack.
-    else reachTimer.current = setTimeout(() => setReaching(null), 140);
-  }, []);
-  const stacks = useMemo(() => {
-    const faces: {
-      person: CharacterSummary;
-      placeId: string;
-      x: number;
-      y: number;
-      dx: number;
-      dy: number;
-      layer: number;
-    }[] = [];
-    const counts: {
-      placeId: string;
-      x: number;
-      y: number;
-      dx: number;
-      dy: number;
-      layer: number;
-      count: number;
-      plus: boolean;
-    }[] = [];
-    for (const [placeId, people] of clusters) {
-      const node = geometry.nodes.get(placeId);
-      if (!node || !shown(placeId) || !inView(node)) continue;
-      // Someone picked always has a face here, room or not.
-      const picked = people.some((person) => person.id === pickedCharacter);
-      const fits = Math.max(plan.avatars.get(placeId) ?? 0, picked ? 1 : 0);
-      // A count of one ("1", "+1") says less than the face it hides.
-      const room = people.length === fits + 1 ? fits + 1 : fits;
-      const seated = facesShown(people, room, pickedCharacter);
-      const extra = people.length - seated.length;
-      const slots = seated.length + (extra > 0 ? 1 : 0);
-      const step = reaching === placeId ? 31 : 15;
-      const seat = (i: number) => (i - (slots - 1) / 2) * step;
-      const dy = plan.names.has(placeId) ? 30 : 14;
-      seated.forEach((person, i) =>
-        faces.push({
-          person,
-          placeId,
-          x: node.x,
-          y: node.y,
-          dx: seat(i),
-          dy,
-          layer: i + 2,
-        }),
-      );
-      if (extra > 0) {
-        counts.push({
-          placeId,
-          x: node.x,
-          y: node.y,
-          dx: seat(slots - 1),
-          dy,
-          layer: slots + 2,
-          count: extra,
-          plus: seated.length > 0,
-        });
-      }
-    }
-    return { faces, counts };
-  }, [clusters, geometry, shown, inView, plan, pickedCharacter, reaching]);
+  };
 
   // Whoever's face is under the pointer, wherever it's drawn.
   const personPeek = (() => {
@@ -1762,9 +1193,12 @@ export function WorldMap({
     const position = record ? positionAt(record, now) : undefined;
     const where =
       position?.kind === "traveling"
-        ? `On the way to ${nameOf(position.trip.to)} · ${formatSimDuration(position.trip.arriveAt - now)}`
+        ? t("personPeek.onTheWayTo", {
+            place: nameOf(position.trip.to),
+            duration: fmt.duration(position.trip.arriveAt - now),
+          })
         : position
-          ? `At ${nameOf(position.placeId)}`
+          ? t("personPeek.atPlace", { place: nameOf(position.placeId) })
           : "";
     const face = stacks.faces.find(({ person }) => person.id === hoveredPerson);
     if (face) {
@@ -1773,7 +1207,8 @@ export function WorldMap({
         x: face.x,
         y: face.y,
         offset: { dx: face.dx, dy: face.dy + 14, gap: FACE_REACH },
-        where: where || `At ${nameOf(face.placeId)}`,
+        where:
+          where || t("personPeek.atPlace", { place: nameOf(face.placeId) }),
       };
     }
     const traveler = travelers.find(
@@ -1808,7 +1243,7 @@ export function WorldMap({
     const up = ancestors(kept ?? served, id).find(
       (area) => !pending!.edit.remove.includes(area),
     );
-    return [{ id, people, to: up ? nameOfServed(up) : "the nearest place" }];
+    return [{ id, people, to: up ? nameOfServed(up) : null }];
   });
   const pickRoad = useCallback(
     (a: string, b: string) => pickInEditor({ kind: "road", a, b }),
@@ -1844,7 +1279,7 @@ export function WorldMap({
         <PlanePicker
           planes={planeList}
           plane={plane}
-          people={peoplePerPlane}
+          people={perPlane}
           onPlaneChange={(next) => void setPlane(next, { history: "replace" })}
         />
       ) : null}
@@ -1853,44 +1288,42 @@ export function WorldMap({
   );
 
   return (
-    <Canvas
-      label="World map"
-      zoomOnScroll
-      aria-roledescription="map"
-      camera={camera}
-      maxZoom={MAX_ZOOM}
-      minZoom={MIN_ZOOM}
-      positionOf={positionOf}
-      zoomMessage={zoomMessage}
-      onViewportChange={onViewportChange}
+    <MapCanvas
+      map={map}
+      world={world}
+      you={player.id}
+      talking={talking}
+      Face={LiveFace}
+      picture={picture}
+      hovered={hovered}
       onHoveredChange={setHovered}
-      onHome={fitAllAnimated}
-      onPointerDownCapture={onSurfacePointerDown}
-      onClick={onSurfaceClick}
-      onDoubleClick={onSurfaceDoubleClick}
-      onKeyDown={onSurfaceKeyDown}
-      className={cx(
-        editing ? "cursor-default" : "cursor-grab active:cursor-grabbing",
-      )}
+      onHoverPerson={hoverPerson}
+      selectedPlace={selectedPlace}
+      selectedPerson={selectedCharacter}
+      roads={calledOut}
+      editing={
+        editing
+          ? { dragging, target, carried: lift?.inside, onDragStart, onNudge }
+          : undefined
+      }
+      peeks={!personPeek}
+      onSelectPlace={onSelect}
+      onSelectPerson={onSelectCharacter}
+      onPressGround={editing ? () => pickInEditor(null) : undefined}
+      onDoublePress={
+        editing
+          ? (event, area) => {
+              const at = surfaceAt(event.clientX, event.clientY);
+              if (at) addPlaceAt(at, area);
+            }
+          : undefined
+      }
+      onKeyDown={onKeyDown}
       ground={
         <>
-          <MapRegions
-            regions={regionsShown}
-            selectedId={selectedPlace}
-            targetId={target}
-            hoveredId={hovered}
-            arranging={editing}
-            carried={lift?.inside}
-            onDragStart={onDragStart}
-          />
-
-          <MapRoads edges={edges} geometry={geometry} />
           {editing ? (
             <RoadHits edges={edges} geometry={geometry} onPick={pickRoad} />
           ) : null}
-
-          <MapHighlight roads={hoverRoads} tone="hover" />
-          <MapHighlight roads={picked} tone="pick" />
           {roadEnd &&
           editPick?.kind === "place" &&
           geometry.nodes.has(editPick.id) ? (
@@ -1976,7 +1409,7 @@ export function WorldMap({
             {asking === "discard" ? (
               <AlertPanel
                 danger
-                title="Discard changes?"
+                title={t("editor.discardDialog.title")}
                 description={null}
                 onConfirm={() => {
                   setAsking(null);
@@ -1988,15 +1421,27 @@ export function WorldMap({
                 danger
                 title={
                   pending.edit.remove.length === 1
-                    ? `Delete ${nameOfServed(pending.edit.remove[0])}?`
-                    : `Delete ${pending.edit.remove.length} places?`
+                    ? t("editor.deleteDialog.titleOne", {
+                        place: nameOfServed(pending.edit.remove[0]),
+                      })
+                    : t("editor.deleteDialog.titleMany", {
+                        count: pending.edit.remove.length,
+                      })
                 }
                 description={
                   leaving.length
                     ? leaving
-                        .map(
-                          ({ id, people, to }) =>
-                            `${people === 1 ? "1 person" : `${people} people`} in ${nameOfServed(id)} ${people === 1 ? "moves" : "move"} to ${to}.`,
+                        .map(({ id, people, to }) =>
+                          to
+                            ? t("editor.deleteDialog.movingToPlace", {
+                                count: people,
+                                place: nameOfServed(id),
+                                destination: to,
+                              })
+                            : t("editor.deleteDialog.movingToNearest", {
+                                count: people,
+                                place: nameOfServed(id),
+                              }),
                         )
                         .join(" ")
                     : null
@@ -2012,67 +1457,6 @@ export function WorldMap({
         </>
       }
     >
-      {areaLabels.map(({ item: { region, spot }, leaving }) => (
-        <AreaLabel
-          key={`label:${region.id}`}
-          id={region.id}
-          name={nameOf(region.id)}
-          x={spot.x}
-          y={spot.y}
-          depth={region.depth}
-          leaving={leaving}
-          selected={selectedPlace === region.id}
-          onSelect={onSelect}
-        />
-      ))}
-
-      {timeLabels.map(({ key, point, called: isCalled, text }) => (
-        <RoadTime
-          key={`time:${key}`}
-          x={point.x}
-          y={point.y}
-          text={text}
-          called={isCalled}
-        />
-      ))}
-
-      {markers.map(({ item: id, leaving }) => {
-        const node = geometry.nodes.get(id);
-        if (!node) return null;
-        const people = clusters.get(id) ?? [];
-        // An area's name is on its island, unless there was no room for it.
-        const labeled =
-          !leaving &&
-          (plan.names.has(id) ||
-            ((id === hovered || id === selectedPlace) &&
-              !plan.areaNames.has(id)));
-        const playerHere = people.some((person) => person.id === player.id);
-        return (
-          <PlaceMarker
-            key={id}
-            id={id}
-            name={nameOf(id)}
-            x={node.x}
-            y={node.y}
-            leaving={leaving}
-            isArea={node.isArea}
-            labeled={labeled}
-            count={people.length}
-            occupied={people.length > 0}
-            playerHere={playerHere}
-            talking={talking.has(id)}
-            selected={selectedPlace === id}
-            target={target === id}
-            arranging={editing}
-            dragging={dragging === id}
-            onSelect={onSelect}
-            onOpen={flyTo}
-            onDragStart={onDragStart}
-            onNudge={onNudge}
-          />
-        );
-      })}
-
       {editing &&
       !dragging &&
       editPick?.kind === "place" &&
@@ -2089,34 +1473,6 @@ export function WorldMap({
       ) : null}
 
       {!editing
-        ? stacks.faces.map(({ person, placeId, ...seat }) => (
-            <PersonFace
-              key={person.id}
-              person={person}
-              {...seat}
-              isPlayer={person.id === player.id}
-              selected={selectedCharacter === person.id}
-              onSelect={onSelectCharacter}
-              placeId={placeId}
-              onReach={reach}
-              onHover={hoverPerson}
-            />
-          ))
-        : null}
-
-      {!editing
-        ? stacks.counts.map(({ placeId, ...count }) => (
-            <CountBubble
-              key={`more:${placeId}`}
-              {...count}
-              placeId={placeId}
-              onPress={onSelect}
-              onReach={reach}
-            />
-          ))
-        : null}
-
-      {!editing
         ? travelers.map(({ person, point }) => (
             <Traveler
               key={person.id}
@@ -2129,32 +1485,8 @@ export function WorldMap({
             />
           ))
         : null}
-      {peek && !personPeek ? (
-        <PlacePeek
-          key={`peek:${peek.id}`}
-          x={peek.x}
-          y={peek.y}
-          anchor={peekAnchor(peek, view)}
-          name={nameOf(peek.id)}
-          path={areaPath(world, peek.id)}
-          summary={places.byId.get(peek.id)?.summary ?? ""}
-          picture={peekPicture}
-          inside={peek.isArea ? (places.children.get(peek.id)?.length ?? 0) : 0}
-          roads={peekRoads.slice(0, PEEK_ROADS)}
-          moreRoads={Math.max(0, peekRoads.length - PEEK_ROADS)}
-          people={peekPeople.slice(0, 5)}
-          extra={Math.max(0, peekPeople.length - 5)}
-          hint={
-            peekPeople.some((person) => person.id === player.id)
-              ? "You're here"
-              : peek.isArea && isClosed(reveal, peek.id, zoom)
-                ? "Click to look inside"
-                : undefined
-          }
-        />
-      ) : null}
       {personPeek ? (
-        <PersonPeek
+        <LivePersonPeek
           key={`peek:${personPeek.person.id}`}
           x={personPeek.x}
           y={personPeek.y}
@@ -2165,58 +1497,8 @@ export function WorldMap({
           now={now}
         />
       ) : null}
-    </Canvas>
+    </MapCanvas>
   );
-}
-
-/** How far a peek sits from what it's about, and from the screen's edges. */
-const PEEK_GAP = 18;
-const PEEK_MARGIN = 12;
-/** Half a face, plus the gap a peek keeps from it. */
-const FACE_REACH = 14 + 8;
-
-/**
- * Where a peek sits against a point (shifted by `dx`, `dy` screen pixels, as a
- * face is from its place's dot): `gap` to the right, or to the left when that
- * would run off the screen, or over the point when neither fits; level with it,
- * slid up or down to stay on screen.
- */
-function peekAnchor(
-  at: Point,
-  view: View | null,
-  { dx = 0, dy = 0, gap = PEEK_GAP } = {},
-): string {
-  if (!view) return `${dx + gap}px, calc(${dy}px - 50%)`;
-  // The view runs half a screen past each edge.
-  const width = ((view.maxX - view.minX) / 2) * view.zoom;
-  const height = ((view.maxY - view.minY) / 2) * view.zoom;
-  const left = (at.x - view.cx) * view.zoom + width / 2 + dx;
-  const top = (at.y - view.cy) * view.zoom + height / 2;
-  // Right if it fits, else left; on a map too narrow for either, as far over
-  // as it fits.
-  const x =
-    left + gap + PEEK_WIDTH + PEEK_MARGIN <= width
-      ? `${dx + gap}px`
-      : left - gap - PEEK_WIDTH - PEEK_MARGIN >= 0
-        ? `calc(${dx - gap}px - 100%)`
-        : `${Math.max(PEEK_MARGIN, Math.min(left - PEEK_WIDTH / 2, width - PEEK_MARGIN - PEEK_WIDTH)) - (left - dx)}px`;
-  const y = `clamp(${PEEK_MARGIN - top}px, calc(${dy}px - 50%), calc(${height - PEEK_MARGIN - top}px - 100%))`;
-  return `${x}, ${y}`;
-}
-
-/**
- * The faces a stack has room for, in its usual order; someone picked but past
- * the room takes the last seat, so they're always on the map.
- */
-function facesShown(
-  people: readonly CharacterSummary[],
-  room: number,
-  picked: string | null,
-): CharacterSummary[] {
-  const shown = people.slice(0, room);
-  const person = picked ? people.find((p) => p.id === picked) : undefined;
-  if (room > 0 && person && !shown.includes(person)) shown[room - 1] = person;
-  return shown;
 }
 
 /** New places' draft ids, never reused while the page is open. */

@@ -148,8 +148,8 @@ const normalized = (text: string): string =>
 const isLatin = (text: string): boolean =>
   /^[\p{Script=Latin}\p{N} ]+$/u.test(text);
 
-/** A person's name works by first or family name alone, written capitalized. */
-function namesOf(page: Page): Array<{ name: string; capitalized: boolean }> {
+/** A short name can cue recall without identifying the subject of a write. */
+function namesOf(page: Page, includeShortName = true) {
   const names = [page.name, ...page.aliases].map((name) => ({
     name,
     capitalized: false,
@@ -157,6 +157,8 @@ function namesOf(page: Page): Array<{ name: string; capitalized: boolean }> {
   // A one-word id is an ordinary word until someone writes it as a name.
   names.push({ name: page.id, capitalized: !/[-_]/.test(page.id) });
   if (page.kind === "person") {
+    if (includeShortName && page.shortName)
+      names.push({ name: page.shortName, capitalized: true });
     for (const part of page.name.split(/\s+/)) {
       if (part !== page.name) names.push({ name: part, capitalized: true });
     }
@@ -173,18 +175,28 @@ export const pageNames = (page: Page): string[] => [
 ];
 
 /** Who and what this text names, most mentions first. */
-export function mentionsIn(text: string, candidates: Iterable<Page>): string[] {
+export function mentionsIn(
+  text: string,
+  candidates: Iterable<Page>,
+  mode: "recall" | "write" = "recall",
+): string[] {
   const exact = new Map<string, Set<string>>();
   const capitalized = new Map<string, Set<string>>();
-  /** Too short to trust unless written exactly so, like `HQ`. */
+  /** Acronyms like `HQ` must be written exactly so. */
   const verbatim = new Map<string, Set<string>>();
   const nonLatin: Array<[string, string]> = [];
   for (const page of candidates) {
-    for (const { name, capitalized: needsCapital } of namesOf(page)) {
+    const names = namesOf(page, mode === "recall");
+    for (const { name, capitalized: needsCapital } of names) {
       const key = normalized(name);
       if (key.length < 2) continue;
-      if (!isLatin(key)) {
-        if (key.length >= 2) nonLatin.push([key, page.id]);
+      const casedShortName =
+        mode === "recall" &&
+        needsCapital &&
+        name === page.shortName &&
+        /^\p{Cased}/u.test(key);
+      if (!isLatin(key) && !casedShortName) {
+        nonLatin.push([key, page.id]);
         continue;
       }
       if (key.length < 3) {
@@ -192,8 +204,9 @@ export function mentionsIn(text: string, candidates: Iterable<Page>): string[] {
           const owners = verbatim.get(name) ?? new Set<string>();
           owners.add(page.id);
           verbatim.set(name, owners);
+          continue;
         }
-        continue;
+        if (!casedShortName || isOrdinaryWord(key)) continue;
       }
       const map = needsCapital ? capitalized : exact;
       const owners = map.get(key) ?? new Set<string>();
@@ -222,15 +235,22 @@ export function mentionsIn(text: string, candidates: Iterable<Page>): string[] {
         start += size - 1;
         break;
       }
-      if (size !== 1) continue;
-      const [only] = span;
-      for (const id of verbatim.get(only.word) ?? []) hit(id);
+      if (mode === "write" && size !== 1) continue;
+      const [first] = span;
+      if (size === 1) {
+        for (const id of verbatim.get(first.word) ?? []) hit(id);
+      }
       if (
-        !/^\p{Lu}/u.test(only.word) ||
-        (only.startsSentence && isOrdinaryWord(only.lower))
+        !/^\p{Lu}/u.test(first.word) ||
+        (size === 1 && first.startsSentence && isOrdinaryWord(first.lower))
       )
         continue;
-      for (const id of capitalized.get(key) ?? []) hit(id);
+      const named = capitalized.get(key);
+      if (named) {
+        for (const id of named) hit(id);
+        start += size - 1;
+        break;
+      }
     }
   }
   const flat = normalized(text);
@@ -418,6 +438,7 @@ export function sightOf(
       worldPage
         ? {
             ...page,
+            shortName: page.shortName ?? worldPage.shortName,
             aliases: [
               ...new Set([
                 ...page.aliases,

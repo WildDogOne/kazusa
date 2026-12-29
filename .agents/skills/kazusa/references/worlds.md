@@ -38,7 +38,7 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/f1yingbanana/kazusa-cute-and-funny-world-of-kivotos.git"
+    "url": "https://github.com/openrp-worlds/kazusa-cute-and-funny-world-of-kivotos.git"
   }
 }
 ```
@@ -54,11 +54,13 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
 | `private`                     | Always `true`: a world is never published to the npm registry.                                                                                                                    |
 | `kazusa.title`                | The setup guide's label when it shouldn't be `displayName`.                                                                                                                       |
 | `kazusa.cover`                | The setup guide's picture of the world: a PNG, JPEG, WebP or AVIF in the repository, at most 1 MB.                                                                                |
-| `kazusa.avatar`               | The world's square display picture, as OpenRP's world avatar; same rules as `cover`. Both are set in Settings → General.                                                          |
+| `kazusa.avatar`               | The world's square display picture; same rules as `cover`. Both are set in Settings → General.                                                                                    |
 | `kazusa.systemAgent`          | Who the console wears (Settings → General): a cast id; absent, nobody.                                                                                                            |
+| `kazusa.language`             | What characters speak and write (Settings → General), as a code such as `zh-Hans`.                                                                                                |
 | `kazusa.defaultGroup`         | The group the setup guide picks to start with: a value of one of the world's anchors.                                                                                             |
 | `kazusa.defaultUserCharacter` | The character the setup guide picks for the person to play (they can pick another, or nobody).                                                                                    |
 | `kazusa.renames`              | Place and concept ids the creator renamed, `{ "old_id": "new_id" }`, so copies follow on update.                                                                                  |
+| `kazusa.movedTo`              | The page at a registry a repository's world went to; copies follow it ([registry](registry.md#worlds-already-on-github)).                                                         |
 | `kazusa.config`               | Merged into the plugin's config (`openclaw.json`) once, at setup. Later edits here don't reach a world. Must name the operator: `user: { id: "user:<name>", name }` (no default). |
 | `repository`                  | Npm's: where the world lives and its updates come from (`{ type: "git", url }`).                                                                                                  |
 
@@ -136,8 +138,9 @@ Where it lives, by layer:
 | The world's repository  | `src/world/repo.ts`                                                 | `play`, releases (newest on the remote, downloaded here, the world's version), `isClone`, clone and fetch of a release, `standOn`.                                                                     |
 | The manifest            | `src/world/package.ts`                                              | `package.json`, the credit and the Ready signal.                                                                                                                                                       |
 | The update              | `src/world-update/`                                                 | `tree.ts` reads a commit or folder as one side, `plan.ts` decides file by file (`merge.ts`, `parts.ts` per page), `apply.ts` writes it and keeps the report, `register.ts` is the system agent's tool. |
-| The frontend's commands | `scripts/world.mjs`                                                 | `list`, `clone`, `check`, `download`, each its own process through `runScript`, importing `src/world/` as it is (Node runs TypeScript).                                                                |
+| The frontend's commands | `scripts/world.mjs`                                                 | `list`, `clone`, `check`, `download`, `publish`, each its own process through `runScript`, importing `src/world/` as it is (Node runs TypeScript).                                                     |
 | The frontend            | `apps/web/lib/setup/`, `app/update/world/`, `app/setup/start-over/` | Setup, the check and download, Start a new world.                                                                                                                                                      |
+| Publishing              | `src/world/publish.ts`, `app/publish/`                              | What of the world goes out, as a commit, and its upload to a registry. What a world from one may have: `src/world/release-files.ts`.                                                                   |
 | Saves                   | `src/world/saves.ts`, `scripts/dev.mjs`, `app/saves/`               | Saving, loading, listing and deleting a game (§4.6): the save module, the Gateway restart around it, the frontend's route and the top bar's dialog (`components/shell/saves-dialog.tsx`).              |
 
 `git.ts` and `repo.ts` import only Node's own modules, so the plugin,
@@ -148,6 +151,7 @@ them that way: a plain Node script can't import a package's TypeScript.
 - **Setup** (`apps/web/lib/setup/setup.ts`, `world.mjs list` and `clone`): lists
   the worlds in `apps/kazusa/world-sources.json` by peeking at each one's
   `package.json` (a shallow clone with no file contents, about a second each),
+  with the first worlds of the registries it names ([registry](registry.md)),
   and on a pick clones that world's newest release into `world/` (`cloneWorld`:
   cloned beside as `world.cloning`, then its `.git`, `package.json`, `shared/`
   and `workspaces/` moved in, replacing another pick that wasn't set up and
@@ -167,21 +171,23 @@ them that way: a plain Node script can't import a package's TypeScript.
 - **Checking** (`world.mjs check`, `checkLiveWorld`, through
   `GET /update/world`, cached 2 minutes): hourly in the client (`useWorldCheck`,
   mounted with the notice) and from Settings → Updates → World's Check again,
-  only for the local owner. `ls-remote --tags` gives the newest version tag;
-  it's new unless `play` is on it or has it. Downloaded means its tag is here
-  and names its commit (`isDownloaded`, the one test of it): then its notes, the
-  tag's message. Not downloaded: its size from GitHub's file lists of `play` and
-  the release (display only, absent when GitHub can't say) and a link to its
-  release page.
-- **Downloading** (`POST /update/world`, `world.mjs download`, `fetchRelease`),
-  once the player says so: `git fetch` of the release's tag only, with a
+  only for the local owner. `ls-remote --tags` gives the newest version tag, or
+  its registry says which commit is the newest version; it's new unless `play`
+  is on it or has it. Downloaded means its tag is here and names its commit
+  (`isDownloaded`, the one test of it): then its notes, the tag's message. Not
+  downloaded: its size from GitHub's file lists of `play` and the release
+  (display only, absent when GitHub can't say) and a link to its release page.
+- **Downloading** (`POST /update/world`, `world.mjs download`, `fetchInto`),
+  once the player says so: `git fetch` of the release's tag only (from a
+  registry, its commit, checked before it is tagged: `fetchReleased`), with a
   minimum-speed limit, git's progress kept in memory and served with the check.
   Nothing in the world changes.
 - **Ready** (`availableUpdate` in `src/world/package.ts`, `downloadedRelease` in
   `src/world/repo.ts`, on each request): `GET /kazusa/world` carries
   `world.update` (`{ commit, date, version, notes, url }`) while the highest
-  local version tag isn't in `play`'s history. The client announces it once and
-  Settings offers Ask <system agent>.
+  local version tag (of a registry's world, the highest version it gave) isn't
+  in `play`'s history. The client announces it once and Settings offers Ask
+  <system agent>.
 - **Updating** (`src/world-update/`, the system agent's `world_update`: `check`,
   `apply`, `conflicts`, `show`, `finish`). The release and the base (`play`'s
   commit) are read straight from git (`commitTree`, text in one
@@ -230,6 +236,81 @@ them that way: a plain Node script can't import a package's TypeScript.
   `GIT_WORK_TREE`, so a half-made `world/.git` fails rather than finding an
   enclosing repository. Progress is git's own `--progress` output, parsed in
   `streamGit`.
+
+### Publishing
+
+Settings → Publishing (`world.mjs publish`, `POST /publish`, the owner only)
+puts a world on a registry, and publishing again updates it. It is offered where
+a registry this copy names takes worlds. The person needs an account there and
+nothing else: git and the repository their world goes to never come up. The
+steps, and what a world may have, are in [registry](registry.md).
+
+Kazusa puts the files that go in the world's repository as blobs before it asks
+anyone to confirm, so what play writes from then on isn't in them, and commits
+them on top of the last version published. The game and its saves aren't
+touched. Once it's out, `play` moves to it and `origin` to its repository, so
+what the creator publishes from another machine arrives as an update. A save
+from before stands on the older version, as after any update.
+
+**What goes** (`readRelease`): the World Wiki, backdrops, cover and display
+picture; each character's pictures, stickers and voice; their own pages with
+only what was `always known`; skills; its plugins' code and manifests; and any
+other file in `shared/` or a character's folder that its last version given out
+has, or that its creator names in `package.json`: `"files"` lists files and
+folders, as npm's packages do. The rest may be what play wrote, even in a commit
+its creator made by hand, so it stays behind and is named (`skipped`): all of it
+in `shared/`, and in a character's folder what its creator committed. **Never**:
+chats, diaries, saves and keys. `package.json` is written anew
+(`releaseManifest`), and pictures lose what their files say of how they were
+made (where a photo was taken, the words an image model was given).
+
+**What play has written in never goes.** A night rewrites a character's own
+pages, so before their first night changes anything, `MEMORY.md` and `wiki/` are
+copied to `workspaces/<id>/.start/` (`keepStart` in `memory/sleep.ts`), and that
+is what goes, without what they noted by day. Nothing else reads it, and saves
+carry it. It wins over the last published version, since the creator may have
+changed them after that one, or in `.start/` itself. An update with other
+memories for them, published from another machine, deletes the copy
+(`dropOldStarts`), and they go as that version has them. An empty diary stays,
+which says they slept.
+
+For who slept in a Kazusa that made none, `.start/` is put together at the next
+start (`recoverStarts` in `world/starts.ts`), in a world from the starter that
+isn't at a registry yet. The `memory` store has each page as it was before a
+night, so the first night's are how they started. Only where that's certain:
+fewer nights than the 7 it keeps, as many as their transcript has turns that
+went over a day (one more is a night cut short, which isn't kept), no such call
+without a result (Kazusa was killed before it came), and no page under another
+name with what a night wrote, as after a rename. A page deleted since stays
+deleted; other edits to a page a night changed don't go. On a copy of v8, that
+was all 18 characters with fewer than 7 nights, and all 846 of their pages were
+as their creator wrote them.
+
+Anyone else who slept without `.start/` has a night in the `memory` store, or
+`wiki/days`, or, if that night was cut short, a `reflect` that ran in their
+transcript (`wentOverADay`; by day it refuses). Their pages are withheld
+(`withheld`, `withEarlier`): they go out as the last published version had them,
+or the starter, else with nothing, which the page says before it's published
+(`blank`). The character the creator plays is a character like any other: their
+page goes, `defaultUserCharacter` keeps naming them, and the next person starts
+as themselves until they pick them. The page of "Player" that the starter once
+had stays behind until somebody writes on it. Someone left with nothing goes
+with a new `MEMORY.md` holding only their name, since a folder is what puts them
+in the cast. The World Wiki goes as it is now, with what characters added, so
+the page asks its creator to look it over.
+
+Its creator can choose to send what everyone knows now instead (`current`,
+"Publish current memories" on the page, shown once anyone slept, off again for
+the next version). Their pages then go as they are, without dated notes and
+pages made by playing. Once it's out, `.start/` goes (`dropStart`), so the next
+version has them as this one does.
+
+A world started from a page at the registry can only be published by its
+creator. One from a repository can be too, and says where it came from
+([registry](registry.md#worlds-already-on-github)). One that is behind its
+newest version is warned, and can be updated first or published without that
+version's changes ([registry](registry.md)). Checkpoints and the review of §4.4
+aren't part of it.
 
 ## 3. Worlds an older Kazusa made
 
@@ -404,7 +485,10 @@ can't be cleaned.
 - **Progress** (clone, fetch) is git's `--progress`, read by the process that
   runs it (the web server) and served from memory to the page polling it.
   Concurrency is git's own locking: a second writer fails with git's error
-  rather than corrupting anything.
+  rather than corrupting anything. Git holds a lock for moments, so one older
+  than ten minutes was left by a power cut and is deleted before we write
+  (`clearStaleLocks`), but never while a save or load is under way: a big one
+  holds its own as long as it takes.
 - **Disk**: a clone holds each picture twice (an object in `.git` and the file),
   about 2 GB for 1 GB of art. Later: sparse checkout with pictures served from
   git, and a shallow history back to the release the world stands on.
@@ -438,10 +522,13 @@ a player's world:     play = B1 + uncommitted changes
 ```
 
 **Sources**: which worlds a copy offers is a list of providers
-(`apps/kazusa/world-sources.json`): `git` repositories now, OpenRP's catalog
-later. The setup guide lists them by peeking at each one's `package.json`
-(`list`, a shallow clone with no file contents) and clones only the one picked.
-Kazusa's own worlds live in `f1yingbanana/kazusa-<name>` on GitHub.
+(`apps/kazusa/world-sources.json`): `git` repositories, and the registries to
+ask ([registry](registry.md)). The setup guide lists them by peeking at each
+one's `package.json` (`list`, a shallow clone with no file contents) and clones
+only the one picked. No repository is listed now, so setup offers `starter` and
+what the registries have. Kivotos was given to openrp.ai's registry, so it lives
+in `openrp-worlds` on GitHub; copies from before 0.12 follow GitHub's redirect
+from `f1yingbanana`, where nobody may make a repository of that name again.
 
 **Git itself**: the real `git` binary (shipped in the installers; macOS needs
 the developer tools). Without git, a world can't be set up or updated.
@@ -508,12 +595,12 @@ in a chat updates without one. That save is the only undo of an update (§4.7):
   working changes again), and what belongs to the machine, read before, is
   written back over the save's: all of `config_machine_state` (provider keys and
   their health, model catalogs, update checks) and Kazusa's settings stores
-  (`models`, `embedding`, `contextSettings`). What can't be written back is
-  reported as a warning, shown once after the reload. The memory search's
-  vectors (`kazusa/memory-vectors.sqlite`, keyed by each text and model) are
-  neither saved nor touched. No autosave first. Not split yet: `openclaw.json`
-  comes back whole from the save, the cast (`agents.entries`) with this
-  machine's Gateway, provider and tool settings.
+  (`models`, `embedding`, `contextSettings`, `simulationSettings`). What can't
+  be written back is reported as a warning, shown once after the reload. The
+  memory search's vectors (`kazusa/memory-vectors.sqlite`, keyed by each text
+  and model) are neither saved nor touched. No autosave first. Not split yet:
+  `openclaw.json` comes back whole from the save, the cast (`agents.entries`)
+  with this machine's Gateway, provider and tool settings.
 - **Not while an update is open** (its report exists): saving and staging
   refuse, and a load drops a leftover report, since no save holds one.
 - **Saves stay on their version.** A save made before an update sits on the old
@@ -534,6 +621,19 @@ in a chat updates without one. That save is the only undo of an update (§4.7):
   config, and the shared database holding only the keys setup saved), then every
   clean stop writes over it (a Windows Ctrl+C may not exit 0); and "Save now". A
   world that ran before this was built has no start save.
+- **Replaced saves** (each stop's autosave, a before-update save) are freed at
+  every start, before the frontend and the Gateway, so nothing else of Kazusa's
+  is using the repository (`freeReplacedSaves`, from `dev.mjs`): a check that
+  every listed save is whole, then `git prune --expire=1.hour.ago`, two minutes
+  at most, the rest at the next start. `prune` rather than `gc`: it needs no
+  free disk and repacks nothing, so what an earlier `gc` packed stays until a
+  save is deleted. Git keeps what a ref, reflog, index or work tree reaches. It
+  doesn't run while a world update, or a merge or rebase by hand, is open.
+  Anything new that keeps an object by ID in a file, not a ref, for longer than
+  an hour needs its own check there. Git's own automatic clean-up is off
+  (`maintenance.auto`): it repacks, which a full disk has no room for.
+  `git config gc.pruneExpire never` in the world keeps everything (or a time,
+  such as `2.weeks.ago`, that long), until a save is deleted.
 - **The dialog** (top bar, beside the clock, the owner only): one click opens
   it; Save takes an optional name. Autosaves come first, titled Autosave with
   which one beside it (World start, Last stop, Before update to <version>), and
@@ -658,9 +758,12 @@ Saves and loading built 2026-11-23 (§4.6): Save now, load, delete, one autosave
 slot at every clean stop, one before an update when the player asks for it, this
 machine's keys and settings kept over a load.
 
+Publishing `main` to a registry built 2026-12-23 (§2), without checkpoints or
+the review.
+
 **Later**: splitting `openclaw.json` between the save and the machine (§4.6),
-checkpoint branches and a playthrough's followed line, "start it fresh",
-publishing, the disk savings, and worlds off GitHub (no size shown).
+checkpoint branches and a playthrough's followed line, "start it fresh", the
+disk savings, and worlds off GitHub (no size shown).
 
 ## 5. Known edges
 

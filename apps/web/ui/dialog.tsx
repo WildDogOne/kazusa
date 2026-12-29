@@ -14,9 +14,10 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
-import { XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 import { BACKDROP } from "./overlay";
 
 export { Dialog, DialogClose, DialogTrigger } from "@ui-sdk/react/dialog";
@@ -49,6 +50,7 @@ export function DialogPanel({
   size = "md",
   full = false,
   closable = false,
+  finalFocus,
   className,
   children,
 }: {
@@ -59,13 +61,16 @@ export function DialogPanel({
   full?: boolean;
   /** A close button at the top right, for a dialog with no Cancel. */
   closable?: boolean;
+  finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
   className?: string;
   children?: ReactNode;
 }) {
+  const labels = useUiLabels();
   return (
     <>
       <DialogBackdrop className={cx(BACKDROP, FADE)} />
       <DialogContent
+        finalFocus={finalFocus}
         className={cx(
           SURFACE,
           WIDTH[size],
@@ -86,7 +91,7 @@ export function DialogPanel({
           </div>
           {closable ? (
             <DialogClose
-              aria-label="Close"
+              aria-label={labels.close}
               className="-me-2 -mt-1.5 grid size-9 shrink-0 place-items-center rounded-full text-ui-soft hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary [&_svg]:size-4"
             >
               <XIcon aria-hidden />
@@ -116,7 +121,8 @@ const ANSWER =
  * A question that needs an answer before going on, answered Cancel or Confirm:
  * the title and description say what confirming does. `danger` draws Confirm as
  * something that can't be taken back lightly. `children` explains more under
- * the description; `aside` is another way out, before Cancel.
+ * the description; `aside` is another way out, before Cancel, or on a phone
+ * above it, so Cancel stays last.
  */
 export function AlertPanel({
   title,
@@ -136,8 +142,10 @@ export function AlertPanel({
   agentConfirm?: string;
   aside?: ReactNode;
   children?: ReactNode;
-  onConfirm: () => void;
+  /** Returning a Promise keeps the question open, waiting, until it settles. */
+  onConfirm: () => void | Promise<void>;
 }) {
+  const labels = useUiLabels();
   return (
     <>
       <AlertDialogBackdrop className={cx(BACKDROP, FADE)} />
@@ -150,27 +158,34 @@ export function AlertPanel({
         </div>
         {children}
         <DialogFoot>
-          {aside ? <div className="max-sm:contents">{aside}</div> : null}
+          {aside ? (
+            <div className="flex items-center max-sm:contents">{aside}</div>
+          ) : null}
           <AlertDialogClose
             className={cx(
               ANSWER,
-              "bg-ui-tint text-ui-ink hover:bg-[color-mix(in_oklch,var(--ui-tint),var(--ui-ink)_8%)]",
+              "max-sm:-order-1 bg-ui-tint text-ui-ink hover:bg-[color-mix(in_oklch,var(--ui-tint),var(--ui-ink)_8%)]",
             )}
           >
-            Cancel
+            {labels.cancel}
           </AlertDialogClose>
           <AlertDialogClose
             value="confirm"
             data-agent-confirm={agentConfirm}
-            onClick={onConfirm}
+            action={onConfirm}
             className={cx(
               ANSWER,
+              "data-[pending]:cursor-wait",
               danger
                 ? "bg-ui-danger text-ui-ground hover:bg-[color-mix(in_oklch,var(--ui-danger),black_10%)]"
                 : "bg-ui-primary text-ui-on-primary hover:bg-[color-mix(in_oklch,var(--ui-primary),black_10%)]",
             )}
           >
-            Confirm
+            <LoaderCircleIcon
+              aria-hidden
+              className="hidden size-4 in-data-pending:block motion-safe:in-data-pending:animate-ui-spin"
+            />
+            {labels.confirm}
           </AlertDialogClose>
         </DialogFoot>
       </AlertDialogContent>

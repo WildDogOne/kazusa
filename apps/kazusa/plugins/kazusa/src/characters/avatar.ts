@@ -9,7 +9,7 @@ import type {
 import { sendFile, sendJson, type RouteRegistrar } from "../http/helpers.ts";
 
 /** Raster formats only: an SVG opened directly could run script on our origin. */
-const AVATAR_TYPES: ReadonlyArray<readonly [string, string]> = [
+export const AVATAR_TYPES: ReadonlyArray<readonly [string, string]> = [
   ["webp", "image/webp"],
   ["png", "image/png"],
   ["jpg", "image/jpeg"],

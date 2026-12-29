@@ -4,12 +4,12 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
+import { render } from "@/lib/i18n/testing";
 import { toast } from "@/ui/toast";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -288,6 +288,7 @@ const textView = (chat: Chat) =>
   createElement(Conversation, {
     chat,
     onSent: vi.fn(),
+    onAsked: vi.fn(),
     onTalkInPerson: vi.fn(),
   });
 
@@ -1843,7 +1844,7 @@ describe("the backlog", () => {
     fireEvent.click(within(dialog).getByText("Latest."));
     fireEvent.keyDown(within(dialog).getByText("Latest."), { key: " " });
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
-    fireEvent.click(screen.getByRole("button", { name: "Close transcript" }));
+    fireEvent.click(screen.getByRole("button", { name: /Close transcript/i }));
     expect(lines()).toEqual(["Alice: Latest."]);
     fireEvent.click(screen.getByRole("log"));
     expect(lines()).toEqual(["Alice: Waiting."]);

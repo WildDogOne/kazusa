@@ -1,9 +1,7 @@
 import type { QuietPerson } from "./context-engine.ts";
-import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
-  characterPagePath,
   characterVoice,
   readCharacterCard,
   worldWikiDir,
@@ -14,6 +12,7 @@ import { currentConfig } from "../current-config.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import {
   buildMemorySystemPromptAddition,
+  delegateCompactionToRuntime,
   type OpenClawPluginApi,
   type OpenClawConfig,
 } from "openclaw/plugin-sdk/core";
@@ -27,11 +26,12 @@ import {
 import { contextSettings, contextSettingsBase } from "./settings.ts";
 import {
   prepareContext,
+  writtenAt,
   ledgerCutoff,
   readSessionStreams,
   type ContextEngine,
 } from "./context-engine.ts";
-import { currentBrainRun } from "../perception/run-limits.ts";
+import { currentBrainRun, noteContextUse } from "../perception/run-limits.ts";
 import { pluginSkillLoader } from "./skill-loader.ts";
 import type { ChatLine, InboxRow } from "../messaging/messaging.ts";
 import type { EpisodeWithin, MemoryPrefetch } from "../memory/register.ts";
@@ -40,10 +40,12 @@ import { openTaskStore } from "../taskman/store.ts";
 import { notesOf, openNotesStore } from "../taskman/notes.ts";
 import { personLabel } from "../person-label.ts";
 import type { Player } from "../player.ts";
+import type { VoiceMoments } from "../voices/moment.ts";
 import { pluginSkillText } from "../skill-text.ts";
 import { formatCompany, type Company } from "../messaging/company.ts";
 import { openQuestions } from "./questions.ts";
 import { habitsOf } from "./habits.ts";
+import { spokenByCharacters } from "../world/language.ts";
 
 interface ContextEngineDeps {
   readonly pageName?: (id: string) => string | undefined;
@@ -139,8 +141,10 @@ interface ContextEngineDeps {
   >;
   /** The character's brain run under way, if any (`currentBrainRun`). */
   readonly runOf?: (agentId: string) => string | undefined;
+  /** The voice message this turn was offered, if it was (`voices/moment.ts`). */
+  readonly voiceOffer?: VoiceMoments["offered"];
   /** The person at the keyboard and who they play, for the system agent. */
-  readonly player?: Pick<Player, "operator" | "playing">;
+  readonly player?: Pick<Player, "person" | "playing">;
 }
 
 interface TurnSnapshot {
@@ -148,6 +152,8 @@ interface TurnSnapshot {
   recordsFrom?: number;
   /** Its section sizes were logged: once a run, at its first build. */
   logged?: boolean;
+  /** What the host left for the first build: all the run can fill. */
+  room?: number;
   /** How long the memory prefetch took, in real milliseconds. */
   readonly recallMs?: number;
 }
@@ -275,6 +281,7 @@ function createContextEngine(
     feelings,
     states,
     whereabouts,
+    voiceOffer,
     presence,
     memory,
     runOf = currentBrainRun,
@@ -322,7 +329,9 @@ function createContextEngine(
       });
     const turnConfig: ContextEngineConfig = {
       ...config,
-      maxContextTokens: chosen.maxContextTokens,
+      // The console's jobs are long, and all of a job is this one turn's tool
+      // calls: only the model's window limits them.
+      maxContextTokens: consoleTurn ? "unlimited" : chosen.maxContextTokens,
     };
     const cutoff = ledgerCutoff(
       now,
@@ -444,7 +453,7 @@ function createContextEngine(
           lines: fetched,
           self,
           people: new Set([
-            ...(player ? [player.operator.id] : []),
+            ...(player ? [player.person.id] : []),
             ...(played ? [played.id] : []),
           ]),
           chats: about,
@@ -516,7 +525,7 @@ function createContextEngine(
                   ? "kazusa-deliveries#operator-playing"
                   : "kazusa-deliveries#operator-watching",
                 {
-                  operator: player.operator.name,
+                  operator: player.person.name,
                   ...(playing
                     ? { character: personLabel(playing.name, playing.id) }
                     : {}),
@@ -539,8 +548,10 @@ function createContextEngine(
       ? await readOptionalWorkspaceFile(workspaceDir, "MEMORY.md")
       : undefined;
     const voice = card ? characterVoice(card.page) : undefined;
+    const voiceFor = voice ? voiceOffer?.(self)?.to : undefined;
+    const language = card ? spokenByCharacters() : undefined;
     // The console's standing rules, as who it wears or as itself.
-    const operatorName = player?.operator.name ?? "the operator";
+    const operatorName = player?.person.name ?? "the operator";
     const consoleRules = consoleTurn
       ? [
           ...(card
@@ -580,11 +591,18 @@ function createContextEngine(
         ? {
             characterPage: page,
             ...(voice ? { voice } : {}),
+            ...(voiceFor ? { voiceFor } : {}),
+            ...(language ? { language } : {}),
             authoredMemory: authoredMemory ?? "",
             ...(consoleRules ? { authoredGuidance: consoleRules } : {}),
             // Wearing nobody, the console plays no one.
             ...(consoleTurn && !card ? { roleplay: false } : {}),
-            ...(consoleTurn ? { outsideWorld: true } : {}),
+            ...(consoleTurn
+              ? {
+                  outsideWorld: true,
+                  runSince: Math.max(0, ...params.messages.map(writtenAt)),
+                }
+              : {}),
             pageName,
           }
         : {}),
@@ -636,17 +654,6 @@ function createContextEngine(
         turnAdvancementIdempotency: "atomic-idempotent-v1",
       },
     },
-    getSystemPromptPolicy({ sessionKey }) {
-      const owner = parseAgentSessionKey(sessionKey ?? "");
-      if (owner?.rest !== "brain") return undefined;
-      // The console's turns are always Kazusa's, wearing someone or not.
-      const owns =
-        systemAgentOf(getConfig()) === owner.agentId ||
-        existsSync(characterPagePath(worldWikiDir(api), owner.agentId));
-      return owns
-        ? { mode: "owned", suppressWallClock: true }
-        : { suppressWallClock: true };
-    },
     // OpenClaw already persists the canonical transcript. With no secondary
     // store to advance, ingestion/commit are side-effect-free and replay safe.
     async ingest() {
@@ -659,7 +666,26 @@ function createContextEngine(
     // shrink the ledgers it retrieves. The host also calls this for preflight,
     // manual requests and overflow recovery. Report a benign skip, never a
     // fabricated token reduction or a runtime summarization pass.
-    async compact() {
+    //
+    // Except for a console run that outgrew the model's window: its size is its
+    // own tool calls, so OpenClaw summarizes them and the run goes on.
+    // Between runs there is nothing to gain, as no turn shows an earlier one.
+    async compact(params) {
+      const agentId = parseAgentSessionKey(params.sessionKey ?? "")?.agentId;
+      const trigger = params.runtimeContext?.trigger;
+      if (
+        agentId !== undefined &&
+        agentId === systemAgentOf(getConfig()) &&
+        (trigger === "overflow" || trigger === "timeout_recovery")
+      )
+        return delegateCompactionToRuntime({
+          ...params,
+          customInstructions: text(
+            "kazusa-deliveries#console-compaction",
+            {},
+            { agentId },
+          ),
+        });
       return {
         ok: true,
         compacted: false,
@@ -723,6 +749,18 @@ function createContextEngine(
         throw error;
       }
       const assembled = prepared.compose(params, window, prepared.recordsFrom);
+      if (runId !== undefined && systemAgentOf(getConfig()) === brainAgentId) {
+        // The host takes the run's tool calls off what it had for the first
+        // build, so what is missing since is how much they fill.
+        const { tokenBudget } = params;
+        prepared.room ??= tokenBudget;
+        if (tokenBudget !== undefined && prepared.room)
+          noteContextUse(
+            runId,
+            prepared.room - tokenBudget + assembled.estimatedTokens,
+            prepared.room,
+          );
+      }
       if (!prepared.logged) {
         prepared.logged = true;
         api.logger.info(

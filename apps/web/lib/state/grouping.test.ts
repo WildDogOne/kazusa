@@ -1,5 +1,7 @@
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
+import en from "@/messages/en.json";
 import {
   groupByActivity,
   groupByStatus,
@@ -7,8 +9,23 @@ import {
   groupByLetter,
   groupByNearest,
   matchesQuery,
+  type Status,
 } from "./grouping";
 import { nameInitial } from "./name-index";
+
+const tGrouping = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "characters.grouping",
+});
+
+const statusLabels: Record<Status, string> = {
+  thinking: "Thinking",
+  composing: "Composing",
+  waiting: "Waiting",
+  idle: "Idle",
+  offstage: "Offstage",
+};
 
 const people: CharacterSummary[] = [
   {
@@ -40,8 +57,20 @@ describe("roster search and grouping", () => {
     ).toEqual(["a"]);
     expect(people.filter((c) => matchesQuery(c, " ")).length).toBe(3);
   });
+  it("searches a short name alongside the full name, id and aliases", () => {
+    const person = { ...people[0], id: "captain", shortName: "Bob" };
+    for (const query of [" bOB ", "ada", "captain", "adi"]) {
+      expect(matchesQuery(person, query)).toBe(true);
+    }
+    expect(matchesQuery(people[0], "Bob")).toBe(false);
+  });
+
   it("groups by the nearest group, named, with no group last", () => {
-    const groups = groupByNearest(people, (id) => names[id] ?? id);
+    const groups = groupByNearest(
+      people,
+      (id) => names[id] ?? id,
+      tGrouping("noGroup"),
+    );
     expect(groups.map((g) => g.label)).toEqual([
       "After-School Sweets Club",
       "Archive",
@@ -109,7 +138,11 @@ describe("status and activity", () => {
       b: status({ brain: "thinking" }),
       c: status({ onstage: false }),
     };
-    const groups = groupByStatus(people, (id) => statuses[id]);
+    const groups = groupByStatus(
+      people,
+      (id) => statuses[id],
+      (key) => statusLabels[key],
+    );
     expect(groups.map((g) => g.label)).toEqual([
       "Thinking",
       "Waiting",
@@ -143,6 +176,7 @@ describe("status and activity", () => {
       (id) => statuses[id],
       ["sleeping", "eating"],
       (type) => type.toUpperCase(),
+      { offstage: "Offstage", none: "Nothing in particular" },
     );
     expect(groups.map((g) => g.label)).toEqual([
       "SLEEPING",

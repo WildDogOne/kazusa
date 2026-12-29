@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { VoiceRecord } from "../voices/moment.ts";
 import type { PerceptionDecisionRecord } from "./types.ts";
 
 /** One kept attention decision and whose it was. */
@@ -65,11 +66,24 @@ CREATE TABLE IF NOT EXISTS decisions (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS decisions_by_time ON decisions (sim_time);
 CREATE INDEX IF NOT EXISTS decisions_by_agent ON decisions (agent_id, sim_time);
+CREATE TABLE IF NOT EXISTS voice_moments (
+  n INTEGER PRIMARY KEY,
+  agent_id TEXT NOT NULL,
+  sim_time INTEGER NOT NULL,
+  wall_time INTEGER NOT NULL,
+  record TEXT NOT NULL
+) STRICT;
 `;
 
 const VERSION = 1;
 
 const DATABASES = Symbol.for("kazusa.decisionDatabases");
+
+/** The database also keeps what the timeline does not read. */
+export interface DecisionDatabase extends DecisionStore {
+  /** Saves one voice moment's judgment (`voices/moment.ts`). */
+  recordVoice(agentId: string, record: VoiceRecord): void;
+}
 
 export interface DecisionDatabaseOptions {
   /** The database file, or `:memory:`. */
@@ -87,10 +101,10 @@ export interface DecisionDatabaseOptions {
  */
 export function openDecisionDatabase(
   options: DecisionDatabaseOptions,
-): DecisionStore {
+): DecisionDatabase {
   if (options.path === ":memory:") return createStore(options);
-  const holder = globalThis as { [DATABASES]?: Map<string, DecisionStore> };
-  const open = (holder[DATABASES] ??= new Map<string, DecisionStore>());
+  const holder = globalThis as { [DATABASES]?: Map<string, DecisionDatabase> };
+  const open = (holder[DATABASES] ??= new Map<string, DecisionDatabase>());
   let store = open.get(options.path);
   if (!store) {
     mkdirSync(path.dirname(options.path), { recursive: true });
@@ -115,7 +129,9 @@ const decode = (row: DecisionRow): RecordedDecision => ({
  * Opens the file, creates its schema, prepares the insert once, and returns the
  * store over it. Use `openDecisionDatabase`, which keeps one per file.
  */
-function createStore({ path: file }: DecisionDatabaseOptions): DecisionStore {
+function createStore({
+  path: file,
+}: DecisionDatabaseOptions): DecisionDatabase {
   const db = new DatabaseSync(file);
   db.exec(
     "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;",
@@ -136,6 +152,18 @@ function createStore({ path: file }: DecisionDatabaseOptions): DecisionStore {
       Math.floor(decision.simTime),
       Math.floor(decision.wallTime),
       JSON.stringify(decision),
+    );
+  };
+
+  const insertVoice = db.prepare(
+    "INSERT INTO voice_moments (agent_id, sim_time, wall_time, record) VALUES (?, ?, ?, ?)",
+  );
+  const recordVoice = (agentId: string, moment: VoiceRecord): void => {
+    insertVoice.run(
+      agentId,
+      Math.floor(moment.simTime),
+      Math.floor(moment.wallTime),
+      JSON.stringify(moment),
     );
   };
 
@@ -183,5 +211,5 @@ function createStore({ path: file }: DecisionDatabaseOptions): DecisionStore {
     ).map(decode);
   }
 
-  return { record, window };
+  return { record, recordVoice, window };
 }

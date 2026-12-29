@@ -580,7 +580,9 @@ describe("Perception host integration", () => {
         deferredToActiveRun: "followup",
       };
     });
-    await h.dispatch("Fire in the kitchen!");
+    await h.dispatch("Fire in the kitchen!", {
+      sessionKey: "agent:alice:chat:huddle:kitchen",
+    });
     const { ctx, replyOptions } = h.dispatchBrain.mock.calls[0][0];
     expect(ctx.InboundEventKind).toBe("user_request");
     expect(ctx.SessionKey).toBe("agent:alice:brain");

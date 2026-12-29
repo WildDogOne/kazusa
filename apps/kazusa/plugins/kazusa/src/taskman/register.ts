@@ -10,6 +10,7 @@ import type { Clock } from "../clock/clock.ts";
 import { untilRunning } from "../clock/clock.ts";
 import { shutdownSignal } from "../shutdown.ts";
 import { hostShare, standing } from "../background.ts";
+import { simulationNow } from "../simulation/settings.ts";
 import { openTaskStore } from "./store.ts";
 import { categoryOf } from "./category.ts";
 import {
@@ -22,6 +23,7 @@ import {
   claimedSend,
   dropNote,
   unsaidSpeech,
+  endedOnTypedCall,
   keepNote,
   noteOf,
   notesOf,
@@ -50,7 +52,6 @@ import {
 } from "./types.ts";
 
 const TASKMAN_CONFIG_SCHEMA = z.object({
-  minDuration: z.number().positive().default(10),
   categories: z
     .array(z.string().min(1))
     .min(1)
@@ -225,6 +226,8 @@ export function registerTaskman(
     }
   };
   const config = TASKMAN_CONFIG_SCHEMA.parse(api.pluginConfig?.taskman ?? {});
+  /** Read each time: Settings can change it while the world runs. */
+  const minDuration = (): number => simulationNow(api).minActivityMinutes;
   const wakes = sharedTaskWakes();
   const schedule = (wakes.schedule ??= createWakeSchedule({
     clock,
@@ -304,7 +307,14 @@ export function registerTaskman(
           again ? "" : " again; letting it go"
         }: ${JSON.stringify(Array.from(unsaid).length > 300 ? `${Array.from(unsaid).slice(0, 299).join("")}…` : unsaid)}`,
       );
-    } else settledUnsaid(owner.agentId);
+    } else {
+      settledUnsaid(owner.agentId);
+      // Counted in the log: a tool call typed out (a task, say) never happened.
+      if (endedOnTypedCall(event.messages))
+        api.logger.info(
+          `Taskman: ${owner.agentId} typed a tool call instead of making it; not kept as a note`,
+        );
+    }
     // Word they said they sent, with nothing sent: handed back the same way.
     const claimed = claimedSend(event.messages);
     if (claimed) {
@@ -340,7 +350,7 @@ export function registerTaskman(
       agentId,
       store,
       clock,
-      minDuration: config.minDuration,
+      minDuration: minDuration(),
       text: (section, values) =>
         text(`kazusa-results#${section}`, values, { agentId }),
       async prepare(transition) {
@@ -394,7 +404,7 @@ export function registerTaskman(
           additionalProperties: false,
         },
       },
-      { minDuration: config.minDuration },
+      { minDuration: minDuration() },
       { agentId: toolContext?.agentId },
     ),
     // Every check-in uses this tool; deferring it behind Tool Search hides

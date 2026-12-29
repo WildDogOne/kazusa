@@ -2,7 +2,9 @@
 import { createElement, type ReactNode } from "react";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
+import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messagesFor } from "@/lib/i18n/messages";
 import { useModels } from "./use-models";
 import { useDecisionModels, usePictureModels } from "./use-model-roles";
 import { useContextSettings } from "./use-context-settings";
@@ -39,17 +41,22 @@ vi.mock("../lib/source/context/http", async (original) => ({
 }));
 
 function wrapper({ children }: { children: ReactNode }) {
-  return createElement(
-    SWRConfig,
-    {
-      value: {
-        provider: () => new Map(),
-        dedupingInterval: 0,
-        errorRetryCount: 0,
+  return createElement(IntlProvider, {
+    locale: "en",
+    messages: messagesFor("en"),
+    timeZone: "UTC",
+    children: createElement(
+      SWRConfig,
+      {
+        value: {
+          provider: () => new Map(),
+          dedupingInterval: 0,
+          errorRetryCount: 0,
+        },
       },
-    },
-    children,
-  );
+      children,
+    ),
+  });
 }
 
 beforeEach(() => {

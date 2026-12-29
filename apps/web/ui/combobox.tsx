@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 import { POPUP } from "./popup";
 
 export {
@@ -101,7 +102,7 @@ export function AddPicker({
   options,
   onAdd,
   onCreate,
-  createLabel = (query) => `New “${query}”`,
+  createLabel,
   disabled,
   className,
 }: {
@@ -114,6 +115,8 @@ export function AddPicker({
   createLabel?: (query: string) => string;
   className?: string;
 }) {
+  const labels = useUiLabels();
+  const formatCreateLabel = createLabel ?? labels.newItem;
   const [query, setQuery] = useState("");
   const shown = filterTop(30)(options, query);
   return (
@@ -146,10 +149,10 @@ export function AddPicker({
       <ComboboxContent sideOffset={6} className={COMBOBOX_LIST}>
         <ComboboxEmpty className="px-2.5 py-2 text-sm text-ui-soft not-data-empty:hidden">
           {!onCreate
-            ? "Nothing by that name."
+            ? labels.nothingByThatName
             : query.trim()
-              ? "Nothing by that name yet."
-              : "Type to add one."}
+              ? labels.nothingByThatNameYet
+              : labels.typeToAddOne}
         </ComboboxEmpty>
         <ComboboxList className="flex flex-col gap-0.5">
           {shown.map((option) => (
@@ -187,7 +190,7 @@ export function AddPicker({
                   )}
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate">
-                      {createLabel(state.query.trim())}
+                      {formatCreateLabel(state.query.trim())}
                     </span>
                     {state.error instanceof Error ? (
                       <span className="text-xs text-ui-danger">
@@ -221,6 +224,7 @@ export function OnePicker({
   onChange: (value: string | undefined) => void;
   className?: string;
 }) {
+  const labels = useUiLabels();
   const chosen = options.find((option) => option.value === value);
   const labelForValue = chosen?.label ?? value ?? "";
   const [query, setQuery] = useState(labelForValue);
@@ -262,7 +266,7 @@ export function OnePicker({
           className={cx(INPUT, value && "pe-9")}
         />
         <ComboboxClear
-          aria-label={`Clear ${label.toLowerCase()}`}
+          aria-label={labels.clearField(label)}
           className="absolute inset-e-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-ui-soft hover:bg-ui-tint hover:text-ui-ink [&_svg]:size-3.5"
         >
           <XIcon aria-hidden />
@@ -270,7 +274,7 @@ export function OnePicker({
       </div>
       <ComboboxContent sideOffset={6} className={COMBOBOX_LIST}>
         <ComboboxEmpty className="px-2.5 py-2 text-sm text-ui-soft not-data-empty:hidden">
-          Nothing by that name.
+          {labels.nothingByThatName}
         </ComboboxEmpty>
         <ComboboxList className="flex flex-col gap-0.5">
           {shown.map((option) => (

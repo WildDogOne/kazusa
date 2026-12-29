@@ -1,62 +1,22 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { z } from "zod";
-import {
-  fileMtime,
-  pictureEntry,
-  pictureVersion,
-  readPictures,
-  splitPictureName,
-} from "../pictures.ts";
+import type { PortraitsResponse } from "@kazusa/client";
+import { splitPictureName } from "@kazusa/client";
+import { fileMtime, pictureVersion, type PictureSource } from "../pictures.ts";
 import { declaredOutfits } from "../stickers/stickers.ts";
+import {
+  isPacked,
+  portraitsDir,
+  readPortraitFiles,
+  readPortraitsManifest,
+  type PortraitPlacement,
+} from "./portrait-files.ts";
 
 /** The moods a figure rests in when nothing else is asked for, best first. */
-const RESTING_MOODS = ["neutral", "calm", "content", "happy"];
+export const RESTING_MOODS = ["neutral", "calm", "content", "happy"];
 
-/** How a picture is stood in a scene; every field has a default. */
-const PLACEMENT = z.object({
-  /** Where the figure is across the picture: 0 its left edge, 1 its right. */
-  centre: z.number().min(0).max(1).optional().catch(undefined),
-  /** Where it stands down the picture: 0 its top edge, 1 its bottom. */
-  floor: z.number().gt(0).max(1).optional().catch(undefined),
-  /** Where its eyes are down the picture, the same way. */
-  eyes: z.number().min(0).max(1).optional().catch(undefined),
-  /** Drawn this many times its size, about that point on the floor. */
-  scale: z.number().positive().optional().catch(undefined),
-  /** Moved `[right, down]`, in the picture's own pixels. */
-  offset: z.tuple([z.number(), z.number()]).optional().catch(undefined),
-});
-export type PortraitPlacement = z.infer<typeof PLACEMENT>;
-
-/**
- * `portraits/portraits.json`: what the pictures share. Each field is only a
- * layout hint, so a bad one is dropped, never the set.
- */
-const MANIFEST = z.object({
-  /** Width and height the pictures are drawn at, in pixels. */
-  size: z
-    .tuple([z.number().positive(), z.number().positive()])
-    .optional()
-    .catch(undefined),
-  /** The eyes' height as a fraction of the picture's, from the top. */
-  eyeline: z.number().min(0).max(1).optional().catch(undefined),
-  /**
-   * Placement by outfit word (`""` for pictures without one), or by one
-   * picture's name, which wins. The importer writes `centre`, `floor`, `eyes`
-   * and, from the character's height, `scale`; any can be corrected by hand, as
-   * `offset` always is.
-   */
-  placement: z
-    .record(z.string(), PLACEMENT.catch({}))
-    .optional()
-    .catch(undefined),
-});
-
-export interface Portrait {
+export interface Portrait extends PictureSource {
   /** `[<outfit>-]<mood>`, the same name as the sticker of the same look. */
   readonly name: string;
-  readonly file: string;
-  readonly contentType: string;
   /** The file's mtime in base 36: a new file is a new URL. */
   readonly version: string;
   /** The outfit's word, when `stickers.json` declares the name's first word. */
@@ -95,18 +55,6 @@ function restingPortrait<
   return usual[0];
 }
 
-const portraitsDir = (workspace: string): string =>
-  path.join(workspace, "portraits");
-
-function readManifest(file: string): z.infer<typeof MANIFEST> {
-  try {
-    return MANIFEST.parse(JSON.parse(readFileSync(file, "utf8")));
-  } catch {
-    // Missing or not an object: the pictures alone.
-    return {};
-  }
-}
-
 /** A placement's set fields, or nothing when it has none. */
 function definedOf(
   placement: PortraitPlacement | undefined,
@@ -127,24 +75,21 @@ function definedOf(
  * A workspace's portraits (`<workspace>/portraits/`), whole figures named as
  * its stickers are, read from disk on every call: per scene member, never per
  * roster row. Outfits are the ones `stickers/stickers.json` declares. A broken
- * or missing manifest leaves the pictures usable.
+ * or missing manifest leaves the whole pictures usable.
  */
 export function readPortraits(workspace: string): PortraitSet {
-  const dir = portraitsDir(workspace);
-  const pictures = readPictures(dir) ?? [];
+  const manifest = readPortraitsManifest(workspace);
+  const { size, eyeline, placement } = manifest;
+  const pictures = readPortraitFiles(workspace, manifest);
   if (pictures.length === 0) return { portraits: new Map() };
   const outfits = declaredOutfits(workspace);
-  const { size, eyeline, placement } = readManifest(
-    path.join(dir, "portraits.json"),
-  );
   const portraits = new Map<string, Portrait>();
-  for (const { name, file, contentType, modified } of pictures) {
+  for (const picture of pictures) {
+    const { name, modified } = picture;
     const { prefix, rest } = splitPictureName(name, outfits);
     const placed = definedOf(placement?.[name] ?? placement?.[prefix ?? ""]);
     portraits.set(name, {
-      name,
-      file,
-      contentType,
+      ...picture,
       version: pictureVersion(modified),
       ...(prefix === undefined ? {} : { outfit: prefix }),
       mood: rest,
@@ -173,83 +118,79 @@ export function portraitUrl(
   return `/kazusa/portrait?${query}`;
 }
 
-/**
- * The default's file per portraits folder, while the folder and the outfits it
- * was chosen by are unchanged.
- */
+/** A character's set as `GET /kazusa/portraits` sends it. */
+export function portraitsOnWire(
+  agentId: string,
+  set: PortraitSet,
+): PortraitsResponse {
+  return {
+    portraits: [...set.portraits.values()].map((portrait) => ({
+      name: portrait.name,
+      url: portraitUrl(agentId, portrait),
+      ...(portrait.outfit === undefined ? {} : { outfit: portrait.outfit }),
+      mood: portrait.mood,
+      ...(portrait.placement === undefined
+        ? {}
+        : { placement: portrait.placement }),
+    })),
+    ...(set.default === undefined ? {} : { default: set.default }),
+    ...(set.size === undefined ? {} : { size: [set.size[0], set.size[1]] }),
+    ...(set.eyeline === undefined ? {} : { eyeline: set.eyeline }),
+  };
+}
+
+/** The default per portraits folder, while what it was chosen by stands. */
 const defaults = new Map<
   string,
-  {
-    readonly key: string;
-    readonly entry?: string;
-    readonly name?: string;
-  }
+  { readonly key: string; readonly portrait?: Portrait }
 >();
 
 /**
  * The default portrait's URL, for the roster, and absent for a character who
- * isn't drawn: one `stat` of the folder for a character without portraits, and
- * one more of the picture for one with them. The folder is listed again only
- * when it changes (a picture added, removed or renamed); one replaced in place
- * changes only its own mtime, which the second `stat` reads. A third, of
- * `stickers/stickers.json`, notices outfits declared or dropped: they decide
- * which pictures count as the usual clothes.
+ * isn't drawn: one `stat` for a character without portraits, and a few with
+ * them. The folders are listed again only when they change (a picture added,
+ * removed or renamed) or a manifest does; a picture replaced in place changes
+ * only its own mtime, which is read each time.
  */
 export function defaultPortraitUrl(
   agentId: string,
   workspace: string,
 ): string | undefined {
   const dir = portraitsDir(workspace);
-  let key: string;
-  try {
-    const info = statSync(dir);
-    if (!info.isDirectory()) return undefined;
-    const outfitsMtime = fileMtime(
-      path.join(workspace, "stickers", "stickers.json"),
-    );
-    key = `${info.mtimeMs}:${outfitsMtime ?? "none"}`;
-  } catch {
-    return undefined;
-  }
+  const listed = fileMtime(dir);
+  if (listed === undefined) return undefined;
+  const manifest = path.join(dir, "portraits.json");
+  const written = fileMtime(manifest);
+  const key = [
+    listed,
+    fileMtime(path.join(dir, "patches")),
+    fileMtime(path.join(dir, "bodies")),
+    written,
+    fileMtime(path.join(workspace, "stickers", "stickers.json")),
+  ].join(":");
   let cached = defaults.get(dir);
   if (cached?.key !== key) {
-    let entries: string[];
-    try {
-      entries = readdirSync(dir).sort();
-    } catch {
-      return undefined;
-    }
-    const outfits = declaredOutfits(workspace);
-    const pictures = entries.flatMap((entry) => {
-      const picture = pictureEntry(entry);
-      if (!picture) return [];
-      const { prefix, rest } = splitPictureName(picture.name, outfits);
-      return [
-        {
-          entry,
-          name: picture.name,
-          mood: rest,
-          ...(prefix === undefined ? {} : { outfit: prefix }),
-        },
-      ];
-    });
-    const resting = restingPortrait(pictures);
-    cached = {
-      key,
-      ...(resting ? { entry: resting.entry, name: resting.name } : {}),
-    };
+    const set = readPortraits(workspace);
+    const portrait =
+      set.default === undefined ? undefined : set.portraits.get(set.default);
+    cached = { key, ...(portrait ? { portrait } : {}) };
     defaults.set(dir, cached);
   }
-  if (cached.entry === undefined || cached.name === undefined) return undefined;
-  try {
-    const modified = statSync(path.join(dir, cached.entry)).mtimeMs;
-    return portraitUrl(agentId, {
-      name: cached.name,
-      version: pictureVersion(modified),
-    });
-  } catch {
+  const { portrait } = cached;
+  if (!portrait) return undefined;
+  const parts = [
+    fileMtime(portrait.file),
+    ...(portrait.patch ? [fileMtime(portrait.patch.file)] : []),
+    ...(isPacked(workspace, portrait) ? [written] : []),
+  ];
+  const times = parts.filter((time) => time !== undefined);
+  if (times.length < parts.length) {
     // Gone since the listing, within the folder's mtime resolution.
     defaults.delete(dir);
     return undefined;
   }
+  return portraitUrl(agentId, {
+    name: portrait.name,
+    version: pictureVersion(Math.max(...times)),
+  });
 }

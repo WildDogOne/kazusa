@@ -3,11 +3,15 @@
 import type { BrainTurn } from "@kazusa/client";
 import { EyeIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useBrainTrace } from "@/hooks/use-brain";
-import { useCharacterStatus } from "@/hooks/use-characters";
+import { useCharacters, useCharacterStatus } from "@/hooks/use-characters";
+import { useChatActions } from "@/hooks/use-chats";
+import { useFriendship } from "@/hooks/use-friends";
 import { useObservedMessages } from "@/hooks/use-observed-chats";
 import { useParticipantResolver } from "@/hooks/use-participants";
+import { shortName } from "@/lib/format";
 import { useTyping } from "@/lib/live/realtime-state";
 import { brainActivity } from "@/lib/source/brain/activity";
 import type { Chat, ChatInfo } from "@/lib/source/chats/types";
@@ -15,7 +19,10 @@ import { useSources } from "@/lib/source/provider";
 import { openVisitorWelcome } from "@/lib/state/ui-store";
 import { COMPOSER_DOCK } from "@/ui/composer";
 import { cx } from "@/ui/cx";
+import { CharacterAvatar } from "../characters/character-avatar";
 import { ConversationHeader } from "./conversation-header";
+import { AiNotice } from "./ai-notice";
+import { FriendGate, GoneNote, useStrangersCopy } from "./friend-gate";
 import { ChatAlone, ChatFailure, EmptyRoom } from "./notices";
 import { ReplyBox } from "./reply-box";
 import { Transcript } from "./transcript";
@@ -45,13 +52,21 @@ function latestFailure(
 export function Conversation({
   chat,
   onSent,
+  onAsked,
   onTalkInPerson,
 }: {
   chat: Chat;
   onSent: (chat: Chat) => void;
+  /** A friend request made a draft with this person a real chat. */
+  onAsked: (id: string) => void;
   onTalkInPerson: (id: string) => void;
 }) {
-  const { world } = useSources();
+  const t = useTranslations("chats.conversation");
+  const { player, world } = useSources();
+  const { byId } = useCharacters();
+  const { refreshChats } = useChatActions();
+  const friendshipWith = useFriendship();
+  const strangersCopy = useStrangersCopy();
   const typists = useTyping(chat.id);
   const resolve = useParticipantResolver();
   const { history, pending, retry, reply, self, others, canPlay } =
@@ -74,6 +89,31 @@ export function Conversation({
     [trace, history.messages],
   );
   const alone = !chat.draft && chat.type === "group" && others.length === 0;
+  const [other] = others;
+  const gone = chat.type === "direct" && other && chat.gone?.[other];
+  const friendship =
+    chat.type === "direct" && self === player.id && other
+      ? friendshipWith(other)
+      : undefined;
+  const person = byId.get(other ?? "");
+  const called = shortName(person ?? chat.name);
+  const strangers =
+    friendship === "none" && person
+      ? {
+          ...strangersCopy(called),
+          media: (
+            <CharacterAvatar
+              id={person.id}
+              name={person.name}
+              avatarUrl={person.avatarUrl}
+              kind={person.kind}
+              size="lg"
+              decorative
+            />
+          ),
+        }
+      : undefined;
+  const blank = !history.isLoading && history.messages.length === 0;
   // Choosing a screenshot, nothing is sent: its bar takes the reply box's place.
   const [shooting, setShooting] = useState(false);
 
@@ -103,6 +143,7 @@ export function Conversation({
         userId={self}
         activity={activity}
         activityRunning={adminThinking}
+        welcome={strangers}
         after={alone ? <ChatAlone chat={chat} canAdd={canPlay} /> : null}
         onShooting={setShooting}
       />
@@ -121,10 +162,31 @@ export function Conversation({
               : undefined
           }
         />
-        <ReplyBox
-          {...reply}
-          placeholder={`Message ${chat.name}`}
-          className="mx-auto max-w-3xl"
+        {gone ? (
+          <GoneNote name={gone} />
+        ) : other && friendship && friendship !== "friends" ? (
+          <FriendGate
+            key={friendship}
+            id={other}
+            name={person?.name ?? chat.name}
+            called={called}
+            friendship={friendship}
+            bare={Boolean(strangers) && blank}
+            onAsked={() => {
+              // The request is the chat's first line: open the real one.
+              if (chat.draft) void refreshChats().then(() => onAsked(other));
+            }}
+          />
+        ) : (
+          <ReplyBox
+            {...reply}
+            placeholder={t("messagePlaceholder", { name: chat.name })}
+            className="mx-auto max-w-3xl"
+          />
+        )}
+        <AiNotice
+          members={chat.members}
+          className="pt-1.5 pb-2 text-center text-balance"
         />
       </div>
     </section>
@@ -136,6 +198,7 @@ export function Conversation({
  * that passes for taking part, and a note that nobody in it can tell.
  */
 export function ObservedConversation({ chat }: { chat: ChatInfo }) {
+  const t = useTranslations("chats.conversation");
   const { player } = useSources();
   const messages = useObservedMessages(chat.id);
   const resolve = useParticipantResolver();
@@ -146,7 +209,7 @@ export function ObservedConversation({ chat }: { chat: ChatInfo }) {
 
   return (
     <section
-      aria-label={`${chat.name}, observing`}
+      aria-label={t("observingLabel", { name: chat.name })}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
       <ConversationHeader chat={chat} userId={player.id} typists={typists} />
@@ -164,42 +227,40 @@ export function ObservedConversation({ chat }: { chat: ChatInfo }) {
         userId={player.id}
       />
       {empty ? <EmptyRoom slim /> : null}
-      <ObservingNote ended={chat.ended} visitor={isReadOnly && !isLoading} />
+      <ObservingNote chat={chat} visitor={isReadOnly && !isLoading} />
     </section>
   );
 }
 
 export function ObservingNote({
-  ended,
+  chat,
   visitor,
   className,
 }: {
-  ended?: boolean;
+  chat: ChatInfo;
   visitor: boolean;
   className?: string;
 }) {
+  const t = useTranslations("chats.conversation");
   return (
     <footer
       className={
         className ??
-        "flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-ui-line px-4 py-3 text-xs font-semibold text-ui-soft"
+        "flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-ui-line px-4 py-3 text-center text-xs font-semibold text-balance text-ui-soft"
       }
     >
       <EyeIcon aria-hidden className="size-3.5 shrink-0" />
-      <span>
-        {ended
-          ? "Observing a conversation that has ended."
-          : "Observing, read-only. Nobody here can tell."}
-      </span>
+      <span>{chat.ended ? t("observingEnded") : t("observingReadOnly")}</span>
       {visitor ? (
         <button
           type="button"
           className="font-bold text-ui-primary hover:underline"
           onClick={() => openVisitorWelcome()}
         >
-          Talk to them in a world of your own
+          {t("observingCreateWorld")}
         </button>
       ) : null}
+      <AiNotice members={chat.members} className="basis-full font-normal" />
     </footer>
   );
 }

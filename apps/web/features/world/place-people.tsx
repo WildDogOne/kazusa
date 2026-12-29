@@ -1,15 +1,20 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { usePlainText } from "@kazusa/pages";
 import { EyeIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
+import { useTranslations } from "use-intl";
+import { useCharacters } from "@/hooks/use-characters";
 import { usePlayer } from "@/hooks/use-location";
 import { useSelfIn } from "@/hooks/use-self";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
 import { useRealtimeStore } from "@/lib/live/realtime-state";
-import { actionLine, listNames } from "@/lib/source/chats/display";
+import { actionLine } from "@/lib/source/chats/display";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
-import { taskIcon, taskLabel } from "@/lib/state/task-icon";
+import { useActivityLabel } from "@/hooks/use-activity-label";
+import { taskIcon } from "@/lib/state/task-icon";
 import { markQuietSelection } from "@/lib/state/ui-store";
 import { IconButton } from "@/ui/button";
 import { ListRow } from "@/ui/list";
@@ -17,7 +22,6 @@ import { TalkGroup } from "@/ui/talk-group";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { usePresence } from "../characters/presence";
 import { conversationParsers, conversationPatch } from "../chats/open";
-import { usePlainText } from "../wiki/links";
 import { rememberTalkOrigin } from "./talk-origin";
 import type { Talk } from "./talks";
 
@@ -103,6 +107,8 @@ function TalkGroupOf({
   people: readonly CharacterSummary[];
   children: (character: CharacterSummary) => React.ReactNode;
 }) {
+  const t = useTranslations("world.placePeople");
+  const fmt = useFormatters();
   const selfOf = useSelfIn();
   const [params, setParams] = useQueryStates(conversationParsers);
   const speakers = useRealtimeStore(
@@ -110,8 +116,11 @@ function TalkGroupOf({
   );
   const self = talk.mine ? selfOf(talk.chat) : "";
   const last = talk.chat.lastMessage;
+  const { byId } = useCharacters();
   const who = (id: string | undefined, name: string | undefined) =>
-    id && id === self ? "You" : firstName(name ?? "");
+    id && id === self
+      ? t("you")
+      : shortName((id && byId.get(id)) ?? name ?? "");
   // Thinking aloud, the line is plainly theirs: said with no name before it.
   // One left by someone who has since gone keeps its name.
   const theirs =
@@ -122,28 +131,37 @@ function TalkGroupOf({
           const told = actionLine(
             who(last.senderId, last.senderName),
             last.text,
+            last.senderName,
           );
           return `${told.subject}${told.rest}`;
         })()
       : theirs
-        ? `\u201c${last.text}\u201d`
-        : `${who(last.senderId, last.senderName)}: ${last.text}`
+        ? t("quote", { text: last.text })
+        : t("said", {
+            name: who(last.senderId, last.senderName),
+            text: last.text,
+          })
     : undefined;
   const speaking = speakers?.length
-    ? `${listNames(speakers.map((s) => (s.senderId === self ? "You" : firstName(s.senderName))))} ${speakers.length > 1 ? "are" : "is"} speaking`
+    ? fmt.typing(
+        speakers.map((s) => who(s.senderId, s.senderName)),
+        "speaking",
+      )
     : undefined;
-  const names = listNames(people.map((c) => firstName(c.name)));
+  const names = fmt.list(people.map(shortName));
 
   return (
     <TalkGroup
       label={
         names
-          ? `${names}, ${talk.alone ? "thinking aloud" : "talking"}`
+          ? talk.alone
+            ? t("thinkingAloud", { names })
+            : t("talking", { names })
           : talk.chat.name
       }
       line={line}
       speaking={speaking}
-      openLabel={talk.mine ? "Join the talk" : "Listen in"}
+      openLabel={talk.mine ? t("joinTalk") : t("listenIn")}
       current={params["world.talk"] === talk.chat.id}
       open={talk.alone}
       onOpen={(event) => {
@@ -186,6 +204,7 @@ function PersonRow({
   watching?: boolean;
   onWatch?: (from: Element) => void;
 }) {
+  const t = useTranslations("world.placePeople");
   return (
     <div className="group/person relative">
       <ListRow
@@ -206,7 +225,7 @@ function PersonRow({
       {onWatch ? (
         <IconButton
           // One name either way: `aria-pressed` says it's on.
-          label={`Watch ${character.name}`}
+          label={t("watch", { name: character.name })}
           size="sm"
           aria-pressed={watching}
           // Stays once pressed, as Watch does on their profile.
@@ -226,6 +245,7 @@ function PersonRow({
  */
 function Activity({ character }: { character: CharacterSummary }) {
   const { status } = usePresence(character);
+  const activityLabel = useActivityLabel();
   const plain = usePlainText();
   const task = status?.onstage === false ? undefined : status?.task;
   if (!task) return character.summary ? plain(character.summary) : null;
@@ -233,7 +253,7 @@ function Activity({ character }: { character: CharacterSummary }) {
   return (
     <>
       <Icon
-        aria-label={taskLabel(task.type)}
+        aria-label={activityLabel(task.type, true)}
         className="me-1 inline size-3 align-[-0.125em]"
       />
       {task.description}

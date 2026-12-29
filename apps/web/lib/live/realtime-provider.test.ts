@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement, StrictMode, type ReactNode } from "react";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { SWRConfig } from "swr";
+import useSWR, { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   CharacterStatus,
@@ -13,6 +13,7 @@ import type {
 import { SourcesProvider } from "../source/provider";
 import { RealtimeProvider } from "./realtime-provider";
 import { useLiveStore } from "./state";
+import { PUBLISH_CHECK_KEY } from "../publish/publish";
 import { useClockStore } from "./clock-state";
 import { useRealtimeStore, useTyping } from "./realtime-state";
 import { fetchChats, fetchMessages } from "../source/chats/http";
@@ -380,6 +381,21 @@ describe("SWR snapshots and SSE lifecycle", () => {
     unmount();
     expect(source.close).toHaveBeenCalledOnce();
     expect(useRealtimeStore.getState().typingByChat).toEqual({});
+  });
+
+  it("asks again whether the world can be published once an update is done", async () => {
+    const check = vi.fn(async () => "updating");
+    const { result } = renderHook(
+      () => useSWR(PUBLISH_CHECK_KEY, check, { revalidateOnFocus: false }).data,
+      { wrapper },
+    );
+    const open = () =>
+      TestEventSource.instances.find((source) => source.readyState === 1);
+    await waitFor(() => expect(open()).toBeDefined());
+    await waitFor(() => expect(result.current).toBe("updating"));
+    check.mockResolvedValue("done");
+    act(() => open()?.emit({ type: "world" }));
+    await waitFor(() => expect(result.current).toBe("done"));
   });
 
   it("clears stale typing and reconnects after a closed transport", async () => {

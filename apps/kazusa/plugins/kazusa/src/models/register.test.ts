@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { resetStateCaches } from "../state.ts";
+import { ensureInOwnCatalog } from "./own-catalog.ts";
 import { registerModels } from "./register.ts";
 import type { ModelSelection } from "./selection.ts";
+
+vi.mock("./own-catalog.ts", () => ({
+  ensureInOwnCatalog: vi.fn(async () => undefined),
+}));
 
 type Hook = (event: unknown, ctx: { sessionKey?: string }) => Promise<unknown>;
 
@@ -59,6 +64,14 @@ describe("registerModels", () => {
       providerOverride: "openrouter",
       modelOverride: "anthropic/claude-opus",
     });
+  });
+
+  it("starts a turn even when the character's catalog can't be refreshed", async () => {
+    vi.mocked(ensureInOwnCatalog).mockRejectedValueOnce(new Error("busy"));
+    const { models, logger } = setup({ model: "venice/qwen3" });
+    expect(await models.model("airi")).toBe("venice/qwen3");
+    expect(ensureInOwnCatalog).toHaveBeenLastCalledWith("airi", "venice/qwen3");
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("busy"));
   });
 
   it("leaves other sessions, and an unpicked world, to OpenClaw", async () => {

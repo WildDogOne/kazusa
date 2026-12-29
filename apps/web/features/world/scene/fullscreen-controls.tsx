@@ -1,14 +1,11 @@
 "use client";
 
 import { BookOpenIcon, ListIcon, Minimize2Icon } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { EXIT_ATTRIBUTE } from "@/hooks/use-scene-fullscreen";
 import { cx } from "@/ui/cx";
 import { Toolbar, ToolbarIconButton } from "@/ui/toolbar";
 import { Clock } from "../../shell/clock/clock";
-
-/** What reading mode does, in plain words, for its tooltip. */
-export const READING_HINT =
-  "Reading mode: the world waits while a line is unread. Click or press Space for the next.";
 
 export interface ReadingToggleProps {
   readonly on: boolean;
@@ -32,15 +29,19 @@ export function FullscreenControls({
   onBacklog?: () => void;
   reading?: ReadingToggleProps;
 }) {
+  const t = useTranslations("world.scene");
   return (
     <>
       <div className={cx(CHIP, "start-2 p-1 sm:start-3 [&>div]:gap-1")}>
         <Clock />
       </div>
-      <Toolbar label="Scene" className={cx(CHIP, "end-2 shadow-ui sm:end-3")}>
+      <Toolbar
+        label={t("controlsLabel")}
+        className={cx(CHIP, "end-2 shadow-ui sm:end-3")}
+      >
         {onBacklog ? (
           <ToolbarIconButton
-            label="Transcript"
+            label={t("transcript")}
             tooltipSide="bottom"
             onClick={onBacklog}
           >
@@ -49,7 +50,7 @@ export function FullscreenControls({
         ) : null}
         {reading ? (
           <ToolbarIconButton
-            label={READING_HINT}
+            label={t("readingHint")}
             tooltipSide="bottom"
             aria-pressed={reading.on}
             className={cx(reading.on && "bg-ui-tint text-ui-ink")}
@@ -63,7 +64,7 @@ export function FullscreenControls({
           </ToolbarIconButton>
         ) : null}
         <ToolbarIconButton
-          label="Exit full screen"
+          label={t("exitFullscreen")}
           shortcut="Esc"
           tooltipSide="bottom"
           onClick={onExit}

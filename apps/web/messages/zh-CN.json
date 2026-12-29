@@ -1,0 +1,3605 @@
+{
+  "entry": {
+    "openAtLocalhost": "请在 localhost 打开 Kazusa。",
+    "authMisconfigured": "Kazusa 的身份验证配置不正确。"
+  },
+  "ui": {
+    "newerKazusa": {
+      "title": "使用 Kazusa {version} 制作",
+      "body": "请先<link>更新 Kazusa</link>，否则可能无法正常运行。"
+    },
+    "cancel": "取消",
+    "confirm": "确认",
+    "close": "关闭",
+    "closeNamed": "关闭 {name}",
+    "dismiss": "关闭",
+    "notifications": "通知",
+    "actions": "操作",
+    "backTo": "返回{label}",
+    "saveChanges": "保存更改",
+    "discard": "放弃",
+    "unsavedChanges": "有未保存的更改",
+    "jumpToLatest": "跳至最新",
+    "searchByName": "按名称搜索",
+    "picked": "已选",
+    "removeItem": "移除 {name}",
+    "nobodyByThatName": "找不到叫这个名字的角色。",
+    "nothingByThatName": "找不到叫这个名字的项目。",
+    "nothingByThatNameYet": "还没有叫这个名字的项目。",
+    "typeToAddOne": "输入以新建一项。",
+    "newItem": "新建“{query}”",
+    "clearField": "清空{label}",
+    "messageActions": "消息操作",
+    "showAll": "展开全部",
+    "showLess": "收起",
+    "moreCount": "还有 {count} 项",
+    "looking": "正在查看…",
+    "showField": "显示{label}",
+    "decreaseField": "减少{label}",
+    "increaseField": "增加{label}"
+  },
+  "time": {
+    "today": "今天",
+    "yesterday": "昨天",
+    "paused": "已暂停",
+    "phases": {
+      "morning": "上午",
+      "afternoon": "下午",
+      "evening": "傍晚",
+      "night": "夜晚"
+    },
+    "duration": {
+      "minutes": "{minutes} 分钟",
+      "hours": "{hours} 小时",
+      "hoursMinutes": "{hours} 小时 {minutes} 分钟",
+      "days": "{days} 天",
+      "daysHours": "{days} 天 {hours} 小时"
+    },
+    "typing": {
+      "one": "{name} 正在输入",
+      "two": "{first} 和 {second} 正在输入",
+      "many": "{name} 和另外 {others, plural, other {# 人}}正在输入"
+    },
+    "speaking": {
+      "one": "{name} 正在说话",
+      "two": "{first} 和 {second} 正在说话",
+      "many": "{name} 和另外 {others, plural, other {# 人}}正在说话"
+    },
+    "recording": {
+      "one": "{name}正在录语音",
+      "two": "{first}和{second}正在录语音",
+      "many": "{name}和另外{others}人正在录语音"
+    }
+  },
+  "sections": {
+    "nav": "导航",
+    "viewOf": "{section}视图",
+    "listOf": "{section}列表",
+    "world": {
+      "label": "世界",
+      "list": "谁在哪里",
+      "stage": "地图"
+    },
+    "chats": {
+      "label": "聊天",
+      "list": "会话",
+      "stage": "对话"
+    },
+    "timeline": {
+      "label": "时间线",
+      "list": "角色",
+      "stage": "时间线"
+    },
+    "characters": {
+      "label": "角色",
+      "list": "列表",
+      "stage": "角色"
+    },
+    "wiki": {
+      "label": "百科",
+      "list": "目录",
+      "stage": "页面"
+    },
+    "settings": {
+      "label": "设置",
+      "list": "设置",
+      "stage": "设置"
+    }
+  },
+  "settings": {
+    "groups": {
+      "app": "应用",
+      "world": "世界",
+      "system": "系统"
+    },
+    "tabs": {
+      "connection": {
+        "label": "连接",
+        "description": "服务器状态和 Gateway 地址"
+      },
+      "appearance": {
+        "label": "外观",
+        "description": "语言、明暗模式和配色"
+      },
+      "general": {
+        "label": "通用",
+        "description": "名称、控制台和新游戏"
+      },
+      "access": {
+        "label": "访问权限",
+        "description": "谁可以打开这个世界"
+      },
+      "publishing": {
+        "label": "发布",
+        "description": "让其他人创建自己的副本"
+      },
+      "models": {
+        "label": "模型",
+        "description": "聊天、决策和记忆模型"
+      },
+      "voice": {
+        "label": "语音",
+        "description": "语音模型和朗读语言"
+      },
+      "context": {
+        "label": "上下文",
+        "description": "记忆窗口和提示词上限"
+      },
+      "simulation": {
+        "label": "模拟",
+        "description": "角色多久思考一次"
+      },
+      "states": {
+        "label": "状态",
+        "description": "角色和世界的变量"
+      },
+      "chat-apps": {
+        "label": "聊天应用",
+        "description": "Discord 机器人和关联频道"
+      },
+      "usage": {
+        "label": "用量",
+        "description": "系统资源与 LLM 费用"
+      },
+      "updates": {
+        "label": "更新",
+        "description": "Kazusa 和世界的版本"
+      }
+    },
+    "invited": {
+      "chat-apps": "你的 Discord 账号"
+    }
+  },
+  "appearance": {
+    "title": "外观",
+    "description": "设置此浏览器的语言、明暗模式和配色。",
+    "language": {
+      "title": "语言",
+      "description": "只改变应用自身的文字，不影响角色说的话。"
+    },
+    "mode": {
+      "title": "明暗模式",
+      "description": "跟随设备设置，或固定使用浅色或深色模式。",
+      "system": "跟随系统",
+      "light": "浅色",
+      "dark": "深色"
+    },
+    "palette": {
+      "title": "配色方案",
+      "description": "第一种颜色用于界面结构，第二种用于在线状态和高亮。"
+    }
+  },
+  "palettes": {
+    "command": "{palette}配色",
+    "sky": {
+      "label": "晴空与樱花",
+      "hint": "天蓝和粉色"
+    },
+    "crimson": {
+      "label": "绯红与金",
+      "hint": "深红和金色"
+    },
+    "cyan": {
+      "label": "青与青柠",
+      "hint": "青色和青柠绿"
+    },
+    "sand": {
+      "label": "沙与水鸭青",
+      "hint": "暖沙色和水鸭青"
+    }
+  },
+  "hooks": {
+    "stage": {
+      "bringOnstageError": "无法让该角色登场",
+      "sendOffstageError": "无法让该角色退场"
+    },
+    "models": {
+      "switchError": "无法切换模型",
+      "reasoningError": "无法更改推理设置",
+      "refreshError": "无法刷新模型列表",
+      "decisionError": "无法更改决策模型",
+      "embeddingError": "无法更改记忆搜索模型",
+      "pictureError": "无法更改识图模型",
+      "voiceError": "无法更改语音模型",
+      "voiceSettingsError": "无法更改语音朗读设置"
+    },
+    "voice": {
+      "noVoice": "这句台词没有可播放的语音。",
+      "playError": "无法播放这句语音"
+    },
+    "location": {
+      "moveError": "无法前往该地点"
+    },
+    "context": {
+      "saveError": "无法保存该设置"
+    },
+    "simulation": {
+      "saveError": "无法保存该设置"
+    },
+    "sceneReplay": {
+      "replayError": "无法重播这段对话"
+    },
+    "participants": {
+      "you": "你"
+    },
+    "composer": {
+      "placeholder": "发消息",
+      "actPlaceholder": "说点什么，或 *做点什么*"
+    },
+    "stats": {
+      "conflictReload": "状态已在别处修改，且无法重新读取。请刷新页面后再保存。",
+      "conflictUpdated": "状态已在别处修改，现已同步到最新内容。请检查后再保存。"
+    },
+    "saves": {
+      "listError": "无法加载存档列表。",
+      "actionError": "操作失败。"
+    },
+    "worldUpdate": {
+      "fallbackAdmin": "你的管理员",
+      "checkError": "无法检查新版本。",
+      "downloadError": "无法开始下载。"
+    }
+  },
+  "shell": {
+    "connecting": "连接中…",
+    "resizePane": "调整{label}宽度",
+    "details": {
+      "title": "详情",
+      "resize": "调整详情面板宽度",
+      "empty": "选择角色或地点，即可在此查看详情。",
+      "tabs": {
+        "you": "你",
+        "character": "角色",
+        "place": "地点",
+        "chat": "聊天"
+      }
+    },
+    "logo": {
+      "brand": "Kazusa",
+      "meow": "喵~",
+      "hiss": "哈气！"
+    },
+    "topBar": {
+      "search": "搜索任何内容"
+    },
+    "unread": {
+      "texts": "未读",
+      "talks": "未听"
+    },
+    "social": {
+      "navLabel": "社区",
+      "cloud": "Kazusa Cloud",
+      "runYourOwn": "在 {cloud} 上运行你的世界",
+      "runYourOwnNewTab": "在 {cloud} 上运行你的世界（在新标签页打开）",
+      "opensInNewTab": "{name}（在新标签页打开）",
+      "links": {
+        "github": "GitHub",
+        "discord": "Discord",
+        "x": "X",
+        "qq": "QQ"
+      }
+    },
+    "visitorWelcome": {
+      "watchingWorld": "你正在旁观 {world}",
+      "watchingLive": "你正在旁观一个实时运行的世界",
+      "defaultDescription": "这里的角色各自过着自己的生活。你可以观看他们的一举一动，但他们看不到你。",
+      "runOnCloud": "在 {cloud} 上运行",
+      "explore": "开始探索"
+    },
+    "worldUpdate": {
+      "yourWorld": "你的世界",
+      "versionOut": "{name} 版本 {version} 已发布",
+      "newVersionOut": "{name} 有新版本可用",
+      "downloadSize": "需下载 {size}。",
+      "canBringInAfterDownload": "下载完成后，{admin} 可以将其更新到你的世界中，并保留至今发生的一切。",
+      "viewUpdate": "查看更新",
+      "versionDownloaded": "{name} 版本 {version} 已下载",
+      "downloaded": "{name} 已下载",
+      "canBringIn": "{admin} 可以将其更新到你的世界中，并保留至今发生的一切。",
+      "askAdmin": "让 {admin} 处理",
+      "unknownVersion": "未知"
+    },
+    "commandPalette": {
+      "title": "搜索",
+      "label": "搜索角色、地点、聊天和操作",
+      "placeholder": "搜索任何内容",
+      "empty": "找不到匹配的内容。",
+      "groups": {
+        "character": "角色",
+        "chat": "你的聊天",
+        "place": "地点",
+        "group": "群组",
+        "command": "前往",
+        "page": "百科",
+        "observed": "其他聊天"
+      },
+      "suggestions": {
+        "chats": "你的聊天",
+        "happeningNow": "正在发生",
+        "watching": "正在观看",
+        "goTo": "前往"
+      },
+      "actions": {
+        "message": "发消息",
+        "showOnMap": "在地图上的 {place} 查看",
+        "theirChats": "TA 的聊天",
+        "timeline": "时间线",
+        "wikiPage": "百科页面"
+      },
+      "details": {
+        "npc": "NPC",
+        "inactive": "已退场",
+        "earlier": "较早",
+        "notSimulated": "未模拟",
+        "place": "地点",
+        "clock": "时钟"
+      },
+      "commands": {
+        "playAs": "扮演角色…",
+        "runAtSpeed": "以 {speed}× 倍速运行",
+        "skipHour": "快进 1 小时",
+        "skipSixHours": "快进 6 小时"
+      },
+      "keywords": {
+        "switchCharacter": "切换角色",
+        "observer": "旁观者",
+        "time": "时间",
+        "clock": "时钟",
+        "theme": "主题",
+        "colour": "配色",
+        "color": "颜色"
+      }
+    },
+    "saves": {
+      "button": "存档与读档",
+      "buttonBusy": "正在存取档…",
+      "title": "存档",
+      "titleSaving": "正在存档",
+      "titleLoading": "正在读档",
+      "description": "存档会完整保存世界此刻的状态：所有聊天、角色以及他们的记忆。",
+      "descriptionRunning": "操作期间所有角色会暂停行动，请稍候片刻。",
+      "failedTitle": "操作失败",
+      "somethingWentWrong": "出了点问题。",
+      "requiresApp": "存档和读档需要 Kazusa 桌面应用或 <code>npm run dev</code>。",
+      "namePlaceholder": "存档名称（选填）",
+      "nameLabel": "存档名称",
+      "saveNow": "立即存档",
+      "loadingSaves": "正在加载存档",
+      "empty": "还没有存档。",
+      "autosave": "自动存档",
+      "defaultName": "存档",
+      "worldTime": "世界时间 {time}",
+      "savedAt": "保存于 {time}",
+      "factWorld": "世界版本 {version}",
+      "factBranch": "分支 {branch}",
+      "factKazusa": "Kazusa {version}",
+      "cautionKazusa": "此存档创建于 Kazusa {version}，可能无法正常加载。",
+      "cautionWorld": "会将世界回退到 {version} 版本。",
+      "deleting": "删除中",
+      "delete": "删除",
+      "load": "读取",
+      "confirmAction": "确认{action}",
+      "loadedWithProblem": "已读取，但出现问题",
+      "savedNamed": "已保存“{name}”",
+      "saved": "已保存",
+      "steps": {
+        "pausing": "正在暂停",
+        "stopping": "正在等待所有角色完成当前动作",
+        "saving": "正在写入存档",
+        "resuming": "正在恢复",
+        "loading": "正在读取存档",
+        "resumingPaused": "正在恢复（保持暂停）"
+      }
+    },
+    "more": {
+      "trigger": "菜单",
+      "triggerAttention": "菜单（有事项需要关注）",
+      "title": "菜单",
+      "search": "搜索",
+      "addToHomeScreen": "添加到主屏幕",
+      "yourDetails": "你的角色信息",
+      "youWatching": "你正在旁观",
+      "youAre": "你是 <highlight>{name}</highlight>",
+      "watchingSub": "这里没人看得到你。",
+      "atPlace": "位于 <placeLink>{place}</placeLink>",
+      "somewhere": "在世界的某个角落",
+      "switch": "切换",
+      "iosInstall": {
+        "title": "将 Kazusa 添加到主屏幕",
+        "description": "像原生应用一样全屏打开，直接进入你的世界。",
+        "gotIt": "知道了",
+        "step1": "轻点 Safari 工具栏中的<share>共享</share>按钮。",
+        "shareIconLabel": "（带向上箭头的方框图标）",
+        "step2": "选择“添加到主屏幕”，然后轻点“添加”。"
+      }
+    },
+    "clock": {
+      "unavailable": "时钟不可用",
+      "ownerOnly": "只有世界所有者可以控制时钟。",
+      "resume": "继续时间",
+      "pause": "暂停时间",
+      "speedBadge": "{speed}× 倍速",
+      "triggerLabelPaused": "{date}，已暂停。时钟选项",
+      "triggerLabelRunning": "{date}，{speed}× 倍速。时钟选项",
+      "dateAndPhase": "{date} · {phase}",
+      "panelSubtitle": "{phase}。世界里的每个人都按这个时钟生活。",
+      "speedHeading": "流速",
+      "speedAriaLabel": "模拟速度",
+      "speedLinePaused": "时间静止，无人思考或移动。",
+      "speedLineRealtime": "实时：这里的 1 小时等于现实的 1 小时。",
+      "speedLineMinutes": "这里的 1 小时约等于现实的 {minutes, plural, other {# 分钟}}。",
+      "speedLineSeconds": "这里的 1 小时约等于现实的 {seconds, plural, other {# 秒}}。",
+      "speedCautionHours": "角色仍按现实时间思考，思考半分钟就会消耗他们世界里的 {hours, plural, other {# 小时}}，导致回复和赴约比预期更晚。",
+      "speedCautionMinutes": "角色仍按现实时间思考，思考半分钟就会消耗他们世界里的 {minutes, plural, other {# 分钟}}，导致回复和赴约比预期更晚。",
+      "skipHeading": "快进",
+      "skipAriaLabel": "快进时长",
+      "skipNext": "下一事件",
+      "presets": {
+        "10": "10 分钟",
+        "60": "1 小时",
+        "360": "6 小时",
+        "1440": "24 小时"
+      },
+      "skipTo": "跳至",
+      "dayToday": "今天",
+      "dayTomorrow": "明天",
+      "dayLater": "之后",
+      "nextSummary": "快进到 {name} 完成<task>{type}</task>、决定下一步的时候。",
+      "nextSummaryWithMore": "快进到 {name} 完成<task>{type}</task>、决定下一步的时候。届时另有 {more, plural, other {# 人}}也会醒来。",
+      "nobodyWakes": "在此之前没有人的安排会结束。",
+      "someWake": "届时将有 {count, plural, other {# 人}}结束当前事务并决定下一步行动。",
+      "skipDurationMinutes": "{minutes} 分钟",
+      "skipDurationHours": "{hours, plural, other {# 小时}}",
+      "skipDurationHoursMinutes": "{hours} 小时 {minutes} 分钟",
+      "skipButton": "快进 {duration}",
+      "skipButtonEmpty": "快进",
+      "confirm": {
+        "title": "快进 {duration}？",
+        "description": "世界时间将直接跳至 {date} {time}（{phase}）。",
+        "agentConfirm": "将世界时钟向前推进 {duration}，操作不可撤销",
+        "saveFirst": "先存档",
+        "whoWakesMore": "{names} 等另外 {count} 人",
+        "nothingBetweenLead": "跳过期间不会发生任何事。",
+        "nothingBetweenBody": "这段时间里没人交谈、移动或发消息，也不会有人收到通知——他们只会发现时间已经过去。",
+        "littleTokensLead": "Token 消耗很少。",
+        "littleTokensBody": "在此之前没有人的安排会结束，因此不会提前唤醒角色。",
+        "burstTokensLead": "会有一次集中 Token 消耗。",
+        "burstTokensBody": "{count, plural, other {# 人（{names}）}}会同时结束手头事务并决定下一步：每人触发一次模型调用，随后互相回应还会继续消耗。",
+        "feelHoursLead": "角色会感受到时间流逝。",
+        "feelHoursBody": "他们的需求会像真的度过这段时间一样变化：更饿、更困，或更想念某人。",
+        "noUndoLead": "无法撤销。",
+        "noUndoBody": "如果想保留回到此刻的可能，请先存档。"
+      }
+    },
+    "status": {
+      "connection": {
+        "open": "在线",
+        "connecting": "重连中…",
+        "error": "离线"
+      },
+      "activity": {
+        "title": "活动",
+        "triggerLabel": "当前活动：{count}",
+        "empty": "此刻没有人在思考、输入或等待。",
+        "groupHeading": "{heading} · {count}",
+        "more": "等另外 {count} 人",
+        "waitingCount": "{count} 条待处理",
+        "waitingWithTask": "{count} 条待处理 · {task}",
+        "groups": {
+          "thinking": {
+            "heading": "思考中",
+            "about": "正在决定要做什么或说什么。"
+          },
+          "composing": {
+            "heading": "输入中",
+            "about": "正在打字或开口说话。"
+          },
+          "waiting": {
+            "heading": "等待回合",
+            "about": "有待留意或回复的动静（比如消息或有人走近），会在下一回合处理。"
+          }
+        }
+      },
+      "failures": {
+        "tryAgain": "他们会在下一回合重试。",
+        "openModels": "打开模型设置",
+        "details": "详情",
+        "clearAll": "全部清除",
+        "count": "{count} 次失败",
+        "title": "最近的失败",
+        "foldTitle": "失败",
+        "more": "等另外 {count} 项",
+        "aiService": "AI 服务",
+        "decision": "决策：{cause}",
+        "reasons": {
+          "billingDiamonds": {
+            "cause": "{provider} 的钻石余额不足。"
+          },
+          "billingCredit": {
+            "cause": "{provider} 余额不足。"
+          },
+          "billing": {
+            "fix": "请充值或切换其他模型。"
+          },
+          "auth": {
+            "cause": "{provider} 拒绝了该密钥。",
+            "fix": "请检查密钥。"
+          },
+          "sessionExpired": {
+            "cause": "{provider} 登录状态已失效。",
+            "fix": "请回到原先登录的地方重新登录，或切换其他模型。"
+          },
+          "noKey": {
+            "cause": "尚未为 {provider} 保存密钥。",
+            "fix": "请添加密钥或切换其他模型。"
+          },
+          "modelNotFound": {
+            "cause": "{provider} 找不到所请求的模型。",
+            "fix": "如果再次出现，请更换其他模型。"
+          },
+          "contextOverflow": {
+            "cause": "本回合的内容超出了该模型单次能读取的上限。",
+            "fix": "请换用上下文更大的模型。"
+          },
+          "rateLimit": {
+            "cause": "{provider} 正在限制请求频率。"
+          },
+          "overloaded": {
+            "cause": "{provider} 当前负载过高。"
+          },
+          "serverError": {
+            "cause": "{provider} 服务端发生错误。"
+          },
+          "timeout": {
+            "cause": "{provider} 响应超时或连接断开。"
+          },
+          "toolLoop": {
+            "cause": "工具持续调用失败，回合已中止。"
+          },
+          "format": {
+            "cause": "{provider} 认为请求格式有误并拒绝处理。",
+            "fix": "如果再次出现，请更换其他模型。"
+          },
+          "emptyResponse": {
+            "cause": "{provider} 返回了空响应。"
+          },
+          "tlsCertificate": {
+            "cause": "无法安全连接到 {provider}。"
+          },
+          "generic": {
+            "cause": "{provider} 未能完成本次回合。"
+          },
+          "unreachable": {
+            "cause": "无法连接到 {provider}。",
+            "fix": "请确认它正在运行。"
+          },
+          "badAnswer": {
+            "cause": "{provider} 返回了无法使用的回答。"
+          },
+          "decisionOverflow": {
+            "cause": "内容超出了该模型单次能读取的上限。",
+            "fix": "请在运行它的地方调大上下文长度，或换用其他模型。"
+          }
+        }
+      },
+      "hold": {
+        "creditTitle": "{provider} 余额不足",
+        "keyTitle": "{provider} 拒绝了密钥",
+        "whatToDo": {
+          "credit": "时间已自动暂停，以免角色回合接连失败。充值或提高密钥额度后再恢复时间。",
+          "key": "时间已自动暂停，以免角色回合接连失败。请在“模型”设置中检查密钥后再恢复时间。"
+        },
+        "openModels": "打开模型设置",
+        "badgeCredit": "余额不足",
+        "badgeKey": "密钥无效"
+      },
+      "machine": {
+        "badge": {
+          "memory": "内存不足",
+          "storage": "存储空间不足",
+          "processor": "处理能力不足",
+          "several": "资源不足"
+        },
+        "title": {
+          "memory": "内存即将用完",
+          "storage": "存储空间即将用完",
+          "processor": "处理能力不足"
+        },
+        "description": {
+          "memory": "最近半小时，你的世界一直占用约 {used, number, ::.#} / {limit, number, ::.#} GB 内存。用完后，部分程序会重新启动。",
+          "storage": "已用 {used, number, ::.#} / {limit, number, ::.#} GB。用满后，你的世界将无法保存新内容。",
+          "processor": "最近半小时，你的世界几乎用完了处理能力，角色的行动可能会变慢。"
+        },
+        "help": {
+          "memory": "减少已登场角色可以腾出内存。",
+          "processor": "请减少已登场角色，或降低同时思考上限。"
+        }
+      },
+      "problems": {
+        "title": "百科中的问题",
+        "ariaLabel": "百科中的问题：{summary}",
+        "errors": "{count, plural, other {# 个错误}}",
+        "warnings": "{count, plural, other {# 个警告}}",
+        "both": "{errors}，{warnings}"
+      },
+      "update": {
+        "availableTitle": "Kazusa {version} 已推出",
+        "availableDescription": "更新会重启 Kazusa，你的世界数据会原样保留。",
+        "viewUpdate": "查看更新",
+        "button": "更新到 {version}"
+      },
+      "youAre": {
+        "observer": "旁观者",
+        "switchVisitor": "在这里你可以做什么",
+        "switchWatching": "扮演角色",
+        "switchPlaying": "切换扮演角色",
+        "withPlace": "你是 <who>{name}</who>，在 <placeLink>{place}</placeLink>",
+        "withoutPlace": "你是 <who>{name}</who>"
+      }
+    }
+  },
+  "entities": {
+    "chatFallback": "一段聊天",
+    "activities": {
+      "sleeping": "睡觉",
+      "traveling": "出行",
+      "eating": "用餐",
+      "studying": "学习",
+      "working": "工作",
+      "socializing": "社交",
+      "having_fun": "娱乐",
+      "miscellaneous": "其他"
+    }
+  },
+  "places": {
+    "loading": "正在加载地点…",
+    "notFound": "地图上找不到名为“{id}”的地点。",
+    "breadcrumbLabel": "位于",
+    "actionsFor": "{name} 的操作",
+    "hereBadge": "你在这里",
+    "goHere": "前往这里",
+    "onTheMap": "在地图上查看",
+    "moreFor": "{name} 的更多操作",
+    "more": "更多",
+    "wikiPage": "百科页面",
+    "nobodyHere": "这里现在空无一人。",
+    "arrivingIn": "{duration}后到达",
+    "sections": {
+      "gettingAround": "周边路线",
+      "hereNow": "当前在场",
+      "inside": "内部地点",
+      "onTheWay": "正在赶来"
+    },
+    "ways": {
+      "none": "未连接到任何地点。",
+      "onFoot": "步行 {minutes} 分钟",
+      "byMode": "{mode} {minutes} 分钟",
+      "out": "离开 · {way}",
+      "in": "进入 · {way}"
+    }
+  },
+  "stats": {
+    "changeFailed": "无法修改 {stat}",
+    "provenance": {
+      "character": "由角色于 {time} 更改",
+      "reviewed": "于 {time} 在睡眠回顾中更改",
+      "user": "由你于 {time} 更改",
+      "system": "由系统助手于 {time} 更改"
+    },
+    "world": {
+      "triggerLabel": "世界状态",
+      "title": "世界状态",
+      "description": "当前对所有人成立的全局状态。角色每回合都会读取这些值。"
+    }
+  },
+  "chats": {
+    "sections": {
+      "inPerson": "当面交谈",
+      "messages": "消息",
+      "earlier": "较早的当面交谈"
+    },
+    "display": {
+      "justYou": "只有你",
+      "preview": {
+        "sticker": "贴纸",
+        "picture": "图片",
+        "you": "你：{text}",
+        "sender": "{name}：{text}",
+        "voice": "语音消息"
+      },
+      "receipt": {
+        "sent": "已发送",
+        "notObservedYet": "还没人注意到",
+        "readAt": "{time} 已读",
+        "observedByAt": "{names} 于 {time} 注意到",
+        "readByEveryoneAt": "全部已读 · {time}",
+        "observedByEveryoneAt": "所有人都注意到了 · {time}",
+        "readBySome": "{names} 已读 · {read}/{total}",
+        "observedBySome": "{names} 已注意到 · {read}/{total}"
+      },
+      "talkingAt": "在 {place} 聊天",
+      "onTheWayTo": "前往 {place} 的路上"
+    },
+    "stage": {
+      "console": "控制台",
+      "loadError": "无法加载对话列表。",
+      "loading": "加载中…",
+      "sectionLabel": "聊天",
+      "pickConversation": "选择一个对话"
+    },
+    "list": {
+      "searchLabel": "搜索聊天",
+      "searchMemberPlaceholder": "搜索 {name} 的聊天",
+      "console": "控制台",
+      "newChat": "发起聊天",
+      "newChatDisabled": "扮演角色后才能发起聊天",
+      "filterLabel": "筛选聊天",
+      "memberFilter": "{name} 的聊天",
+      "memberFilterClear": "重新显示全部聊天",
+      "filters": {
+        "all": {
+          "label": "全部",
+          "searchPlaceholder": "搜索全部聊天"
+        },
+        "direct": {
+          "label": "私聊",
+          "searchPlaceholder": "搜索私聊"
+        },
+        "group": {
+          "label": "群聊",
+          "searchPlaceholder": "搜索群聊"
+        },
+        "favorites": {
+          "label": "收藏",
+          "searchPlaceholder": "搜索收藏"
+        }
+      },
+      "retry": "重试",
+      "error": {
+        "partial": "部分聊天未能加载。",
+        "unreachable": "无法连接到 Kazusa 服务器，聊天列表未加载。"
+      },
+      "empty": {
+        "noMatch": "没有与“{query}”匹配的聊天。",
+        "loading": "正在加载聊天…",
+        "memberEmpty": "TA 还没有给任何人发过消息。",
+        "noDirect": "还没有私聊消息。",
+        "noGroups": "还没有群聊。",
+        "noTexts": "还没有消息。等角色开始互发消息后，会显示在这里。",
+        "favoritesTitle": "收藏的角色暂无聊天",
+        "favoritesBody": "你收藏的角色还没有给任何人发过消息。",
+        "noFavoritesTitle": "还没有收藏",
+        "noFavoritesBody": "在角色面板的“更多”菜单中收藏角色，即可在这里关注 TA。"
+      },
+      "loadingOlder": "正在加载更早的聊天…",
+      "showOlder": "显示更早的聊天",
+      "noMessages": "暂无消息",
+      "adminBadge": "管理员",
+      "readingAlong": "旁听中",
+      "unread": "未读"
+    },
+    "header": {
+      "aboutCharacter": "关于 {name}",
+      "peopleIn": "{title} 中的成员",
+      "details": "详情",
+      "typing": "正在输入",
+      "speaking": "正在说话",
+      "inPersonWith": "当面 · {names}",
+      "inPersonAlone": "当面 · 只有你",
+      "wasInPersonWith": "曾当面交谈 · {names}",
+      "wasInPersonAlone": "曾当面交谈 · 只有你",
+      "justYou": "只有你",
+      "noOneHere": "这里没人",
+      "directMessage": "私聊",
+      "timeLeft": "· 剩余 {duration}",
+      "talkInPerson": "当面交谈",
+      "recording": "正在录音"
+    },
+    "conversation": {
+      "messagePlaceholder": "给 {name} 发消息",
+      "observingLabel": "{name}，旁观中",
+      "observingEnded": "正在旁观一段已结束的对话。",
+      "observingReadOnly": "旁观模式（只读），这里没人能察觉到你。",
+      "observingCreateWorld": "在属于你的世界里和他们聊天",
+      "pictureNotSent": "图片未能发送",
+      "messageNotDelivered": "消息未能送达"
+    },
+    "aiNotice": {
+      "written": "消息由 AI 撰写，并非真人。",
+      "withPeople": "除非有真人扮演，角色均由 AI 撰写。"
+    },
+    "replyBox": {
+      "label": "消息",
+      "messagePlaceholder": "发消息",
+      "actPlaceholder": "说点什么，或 *做点什么*",
+      "pictureCaptionPlaceholder": "附带一句话",
+      "sendPicture": "发送图片",
+      "sendAction": "发送动作",
+      "sendMessage": "发送消息",
+      "attachPicture": "添加图片",
+      "picturePreviewAlt": "待发送的图片",
+      "removePicture": "移除图片",
+      "pictureRejectedTitle": "无法发送这张图片",
+      "pictureRejectedDescription": "请使用不超过 10 MB 的 WebP、PNG、JPEG、GIF 或 AVIF 图片。"
+    },
+    "transcript": {
+      "logLabel": "{name} 中的消息",
+      "aboutCharacter": "关于 {name}",
+      "pictureCaptionTitle": "角色看到的内容",
+      "empty": {
+        "direct": {
+          "title": "向 {name} 打个招呼吧",
+          "body": "这里的消息仅你和对方可见。"
+        },
+        "group": {
+          "title": "欢迎来到 {name}",
+          "body": "群里的所有人都能看到你的消息并回复。"
+        },
+        "huddle": {
+          "title": "还没有人开口",
+          "body": "你们正面对面，在场所有人都能听见你说话。"
+        },
+        "observed": {
+          "title": "还没有人发言",
+          "body": "消息发出后会显示在这里。"
+        }
+      },
+      "actions": {
+        "copy": "复制文字",
+        "copied": "已复制",
+        "copyFailed": "复制失败：浏览器拦截了剪贴板访问。",
+        "readAloud": "朗读",
+        "replay": "从此处重播",
+        "screenshot": "截图"
+      },
+      "status": {
+        "sending": "发送中…",
+        "notDelivered": "未送达",
+        "retry": "重试"
+      }
+    },
+    "notices": {
+      "failure": {
+        "couldNotRespondOne": "{name} 无法回应",
+        "couldNotRespondMany": "{name} 和另外 {others, plural, other {# 人}}无法回应",
+        "consoleRetry": "再发一条消息以重试。"
+      },
+      "alone": {
+        "label": "这里没有其他人"
+      },
+      "emptyRoom": {
+        "label": "这里没人",
+        "title": "房间空了",
+        "body": "大家都离开了，等有人过来吧。"
+      }
+    },
+    "controls": {
+      "alone": {
+        "inPersonTitle": "附近没有其他人",
+        "groupTitle": "群里现在只有你",
+        "inPersonCanAdd": "喊个人过来开始聊天吧。",
+        "groupCanAdd": "消息会等到有人加入后再被看到。添加角色来开启对话吧。",
+        "cannotAdd": "目前还没有其他人在场。"
+      },
+      "rename": {
+        "button": "重命名群聊",
+        "inputLabel": "群聊名称",
+        "save": "保存名称",
+        "failed": "无法重命名群聊"
+      },
+      "candidates": {
+        "active": "已登场",
+        "inactive": "已退场",
+        "inactiveHint": "已退场：不会立即回复",
+        "here": "在场",
+        "talkingWith": "正与 {names} 交谈"
+      },
+      "addPeople": {
+        "callOverButton": "喊过来",
+        "addButton": "添加角色",
+        "callOverTitle": "喊角色过来",
+        "addTitle": "添加角色",
+        "emptyAtPlace": "{place} 没有其他人可以喊过来。",
+        "emptyHere": "这里没有其他人可以喊过来。",
+        "emptyGroup": "没有可以添加的人了。",
+        "listLabel": "角色",
+        "searchHere": "在场共 {count} 人，输入搜索",
+        "searchGroup": "共 {count} 人，输入搜索",
+        "callOverNote": "他们会听到你在招呼他们过来。",
+        "addNote": "他们将从现在起看到新消息。",
+        "callOverAction": "招手叫 {names} 过来",
+        "joinedToast": "你加入了 {names} 的对话",
+        "calledOverToast": "已喊 {names} 过来",
+        "addedToast": "已添加 {names}",
+        "callOverFailed": "无法喊他们过来",
+        "addFailed": "无法添加角色"
+      },
+      "removeMember": {
+        "button": "移除 {name}",
+        "title": "移除 {name}？",
+        "description": "群里的所有人都会看到这一变动，对方也不会再收到此群消息。",
+        "agentConfirm": "将 {name} 移出群聊",
+        "success": "已移除 {name}",
+        "failed": "无法移除 {name}"
+      },
+      "leave": {
+        "inPersonTitle": "离开这段对话？",
+        "groupTitle": "退出 {title}？",
+        "inPersonDescriptionAtPlace": "你仍会留在 {place}，其他人会继续交谈。向他们搭话即可重新加入。",
+        "inPersonDescriptionHere": "你仍会留在原地，其他人会继续交谈。向他们搭话即可重新加入。",
+        "openGroupDescription": "群里所有人都会看到你退出了。这是公开群聊，你可以随时重新加入。",
+        "closedGroupDescription": "群里所有人都会看到你退出了。你仍可查看记录，但需要别人重新邀请才能发言。",
+        "agentConfirm": "退出 {title}",
+        "inPersonSuccess": "你已离开这段对话",
+        "groupSuccess": "你已退出 {title}",
+        "inPersonFailed": "无法离开这段对话",
+        "groupFailed": "无法退出群聊"
+      },
+      "join": {
+        "button": "加入群聊",
+        "success": "你已加入 {title}",
+        "failed": "无法加入群聊"
+      },
+      "openToJoin": {
+        "label": "允许自由加入",
+        "hint": "角色和访客都可以自行加入，就像公开频道一样。",
+        "failed": "无法更改加入权限"
+      },
+      "discord": {
+        "label": "Discord 频道",
+        "placeholder": "粘贴频道 ID",
+        "link": "关联",
+        "unlink": "取消关联",
+        "linkedToast": "已关联到 Discord",
+        "unlinkedToast": "已取消 Discord 关联",
+        "failed": "无法更改 Discord 关联",
+        "linkedChannel": "已关联至 <strong>#{channel}</strong>",
+        "linkedInServer": "已关联至 {server} 中的 <strong>#{channel}</strong>",
+        "hintDirect": "这里的对话会同步显示到该频道，你关联的账号会在那里以你扮演的身份发言。",
+        "hintGroup": "这里的对话会同步显示到该频道，在那里发言的人会以访客身份加入。",
+        "hintDisconnected": "请先在“设置 → 聊天应用”中连接 Discord 机器人。"
+      }
+    },
+    "detail": {
+      "type": {
+        "direct": "私聊",
+        "group": "群聊",
+        "huddle": "当面交谈"
+      },
+      "meta": {
+        "startsOnSend": "发送第一条消息后开始",
+        "ended": "已结束",
+        "watching": "旁观中",
+        "justYou": "只有你",
+        "youAndNames": "你和 {names}",
+        "youAndOthers": "你和其他 {count, plural, other {# 人}}"
+      },
+      "unavailable": "无法读取此聊天。",
+      "actionsLabel": "{title} 的操作",
+      "open": {
+        "joinTalk": "加入交谈",
+        "listenIn": "旁听",
+        "openChat": "打开聊天",
+        "readAlong": "旁观聊天"
+      },
+      "more": "更多",
+      "moreLabel": "{title} 的更多操作",
+      "leave": "离开",
+      "characters": "角色",
+      "empty": {
+        "title": "这里没人",
+        "body": "大家都离开了。"
+      },
+      "guest": "访客",
+      "sharing": {
+        "title": "共享",
+        "openToJoin": "允许自由加入",
+        "onDiscord": "已连 Discord",
+        "private": "私密"
+      },
+      "presence": {
+        "idle": "空闲",
+        "thinking": "思考中",
+        "composing": "输入中",
+        "offstage": "已退场"
+      }
+    },
+    "newChat": {
+      "title": "发起聊天",
+      "description": "给好友发消息，或向别人发送好友申请。",
+      "listLabel": "角色",
+      "searchPlaceholder": "共 {count} 人，输入搜索",
+      "groupNameLabel": "群聊名称",
+      "groupNamePlaceholder": "为群聊起个名字（选填）",
+      "hereWithYou": "与你同处一地",
+      "inactiveHint": "已退场：不会立即回复",
+      "groupNeedsFriends": "只有好友才能加入，请移除 {names}。",
+      "groups": {
+        "hereWithYou": "与你同处一地",
+        "friends": "好友",
+        "everyone": "所有人",
+        "strangers": "非好友",
+        "inactive": "已退场"
+      }
+    },
+    "friends": {
+      "noneTitle": "你和 {name} 不是好友",
+      "noneBody": "{name} 同意申请后就能发消息。",
+      "messageLabel": "申请附言",
+      "messagePlaceholder": "附言（选填）",
+      "add": "加好友",
+      "outgoingTitle": "好友申请已发送",
+      "takeBack": "撤回申请",
+      "incomingTitle": "{name} 想加你为好友",
+      "incomingBody": "同意后即可互发消息。",
+      "accept": "同意",
+      "acceptName": "同意 {name} 的申请",
+      "decline": "拒绝",
+      "declineName": "拒绝 {name} 的申请",
+      "failed": "无法更新好友列表",
+      "deleteTitle": "删除好友 {name}？",
+      "deleteBody": "在重新成为好友之前，你们无法互发消息。{name} 不会收到通知。",
+      "deleteAgentConfirm": "将 {name} 从好友中删除",
+      "deleted": "已删除好友 {name}"
+    },
+    "brain": {
+      "showEarlierCalls": "展开更早的 {count, plural, other {# 次模型调用}}",
+      "thinking": "思考中",
+      "modelCall": "模型调用",
+      "tokens": "{count} Token",
+      "noUsage": "未上报用量",
+      "run": {
+        "waiting": "等待开始",
+        "working": "准备中",
+        "thinking": "等待模型响应",
+        "model": "等待 {model} 响应"
+      },
+      "elapsed": {
+        "seconds": "{seconds} 秒",
+        "minutes": "{minutes} 分 {seconds} 秒"
+      },
+      "closing": {
+        "typed": "未执行：工具调用写成了文字",
+        "note": "给自己的备注",
+        "silent": "选择什么都不做",
+        "empty": "模型返回了空回复"
+      },
+      "thought": "思考过程",
+      "usage": {
+        "input": "输入 {count, number}",
+        "output": "输出 {count, number}",
+        "cached": "缓存命中 {count, number}",
+        "cacheWrite": "缓存写入 {count, number}",
+        "reasoning": "推理 {count, number}"
+      },
+      "tool": {
+        "input": "输入",
+        "error": "错误",
+        "result": "结果",
+        "noResult": "未记录返回结果，该调用可能仍已执行。"
+      }
+    },
+    "screenshot": {
+      "byAuthor": "作者：{author}",
+      "leftOut": "已排除",
+      "topHandleLabel": "截图顶部边界。可用方向键按消息微调。",
+      "bottomHandleLabel": "截图底部边界。可用方向键按消息微调。",
+      "selectUpToHere": "选到这里",
+      "toolbarLabel": "截图",
+      "messageCount": "{count, plural, other {# 条消息}}",
+      "hintPointer": "点击添加或移除",
+      "hintTouch": "轻点添加或移除",
+      "createImage": "生成图片",
+      "title": "截图",
+      "saveImage": "保存图片",
+      "share": "分享",
+      "copyImage": "复制图片",
+      "previewAlt": "包含 {count, plural, other {# 条消息}}的截图",
+      "makingImage": "正在生成图片",
+      "tooManyMessages": "选中的消息过多，无法合成一张图。请少选一些再试。",
+      "failed": "无法生成图片。",
+      "copied": "图片已复制",
+      "copyFailed": "复制失败：浏览器拦截了剪贴板访问，请改为保存图片。",
+      "saved": "图片已保存",
+      "shareFailed": "无法分享图片，请改为保存图片。"
+    },
+    "voiceMessage": {
+      "play": "播放语音消息",
+      "making": "正在生成语音…",
+      "stop": "停止",
+      "showWords": "显示文字",
+      "position": "播放进度"
+    },
+    "gone": {
+      "title": "{name} 已被删除"
+    }
+  },
+  "world": {
+    "stage": {
+      "label": "世界",
+      "inPerson": "当面交谈"
+    },
+    "noMap": {
+      "title": "还没有地图",
+      "description": "添加到世界的地点会显示在这里，并标出每位登场角色所在的位置。"
+    },
+    "whosWhere": {
+      "searchLabel": "搜索角色、地点和对话",
+      "searchPlaceholder": "搜索角色和地点",
+      "youAreHere": "你在这里",
+      "loading": "正在加载谁在这里…",
+      "error": "无法加载在场信息。",
+      "groups": {
+        "traveling": "在路上",
+        "unplaced": "某处"
+      },
+      "filter": {
+        "label": "显示",
+        "all": "全部",
+        "talking": "交谈中",
+        "favorites": "收藏"
+      },
+      "empty": {
+        "noMatches": "没有匹配“{query}”的结果。",
+        "allQuietTitle": "一片安静",
+        "allQuietDescription": "此刻没有人在当面交谈。有人开口聊起来后会显示在这里。",
+        "seeEveryone": "查看所有人",
+        "noFavoritesAroundTitle": "附近没有收藏的角色",
+        "noFavoritesAroundDescription": "你收藏的角色目前均未登场。",
+        "noFavoritesYetTitle": "还没有收藏",
+        "noFavoritesYetDescription": "在角色面板的“更多”菜单中收藏角色，即可在这里关注 TA。",
+        "nobodyActive": "目前还没有角色登场。"
+      }
+    },
+    "placePeople": {
+      "you": "你",
+      "quote": "“{text}”",
+      "said": "{name}：{text}",
+      "thinkingAloud": "{names}，自言自语中",
+      "talking": "{names}，交谈中",
+      "joinTalk": "加入交谈",
+      "listenIn": "旁听",
+      "watch": "观看 {name}"
+    },
+    "watch": {
+      "label": "正在观看 {name}",
+      "onTheWay": "在路上",
+      "somewhere": "某处",
+      "doing": "<person>{name}</person> · {doing}",
+      "alone": "<person>{name}</person> 正独自一人。",
+      "thought": "“{thought}”",
+      "footer": "观看中：当 {name} 说话或有人找 TA 聊天时，会显示在这里。"
+    },
+    "talk": {
+      "readingMode": "阅读模式",
+      "fullscreen": "全屏",
+      "replay": "重播",
+      "stopReplay": "停止重播",
+      "showAs": "显示方式",
+      "modeScene": "场景",
+      "modeTranscript": "文字记录",
+      "backToMap": "返回地图",
+      "showFailed": "查看",
+      "replayingNote": "重播中，点击查看下一句。",
+      "observingLabel": "{name}，旁观中"
+    },
+    "scene": {
+      "inPerson": "当面交谈",
+      "regionLabel": "{place} 的场景",
+      "behindJumpToLive": "落后 <num>{count}</num> 条 · 跳至实时",
+      "hearAgain": "再听一遍",
+      "dialogueLogLabel": "对话内容",
+      "empty": "还没有人说话。",
+      "speakerPrefix": "{name}：",
+      "transcriptTitle": "文字记录",
+      "controlsLabel": "场景",
+      "transcript": "文字记录",
+      "readingHint": "阅读模式：有未读台词时世界会暂停等待。点击画面或按空格键继续下一句。",
+      "exitFullscreen": "退出全屏",
+      "figureAltMood": "{name}，{mood}",
+      "reading": {
+        "speaking": "{name} 正在说话",
+        "thinking": "{name} 正在思考",
+        "waiting": "等待有人开口",
+        "ready": "有新台词：点击画面或按空格键查看。"
+      }
+    },
+    "map": {
+      "traveler": {
+        "label": "{name}，在路上"
+      },
+      "personPeek": {
+        "youName": "{name}（你）",
+        "timeLeft": "剩余 {duration}",
+        "atPlace": "在 {place}",
+        "onTheWayTo": "正前往 {place} · {duration}",
+        "presence": {
+          "thinking": "思考中",
+          "composing": "输入中",
+          "offstage": "已退场"
+        }
+      },
+      "editor": {
+        "editButton": "编辑地图",
+        "editing": "编辑中",
+        "toolbarLabel": "编辑",
+        "undo": "撤销",
+        "undoAction": "撤销：{action}",
+        "redo": "重做",
+        "redoAction": "重做：{action}",
+        "addPlace": "添加地点",
+        "autoArrange": "自动排布整张地图",
+        "close": "关闭",
+        "save": "保存",
+        "saving": "保存中",
+        "closeCard": "关闭{label}",
+        "roadHandleTooltip": "拖到另一个地点以连接路线",
+        "addRoadFrom": "从 {name} 添加路线",
+        "dropInto": "放入 {area}",
+        "roadTo": "通往 {place} 的路线",
+        "newPlaceName": "新地点",
+        "minutesUnit": "分钟",
+        "minutes": "{minutes} 分钟",
+        "saveSuccess": "地图已保存",
+        "saveRelocated": "{count, plural, other {# 人已从被删除的地点移出。}}",
+        "saveSkipped": "已跳过对 {places} 的编辑（期间已被移除）。",
+        "saveDescriptionBoth": "{relocated} {skipped}",
+        "saveError": "无法保存地图",
+        "summary": {
+          "created": "新增 {count, plural, other {# 处}}",
+          "removed": "删除 {count, plural, other {# 处}}",
+          "renamed": "重命名 {count, plural, other {# 处}}",
+          "nested": "层级调整 {count, plural, other {# 处}}",
+          "roads": "路线变动 {count, plural, other {# 条}}",
+          "moved": "移动 {count, plural, other {# 处}}"
+        },
+        "place": {
+          "cardLabel": "编辑 {name}",
+          "nameLabel": "名称",
+          "openWiki": "打开百科",
+          "rearrange": "重新排布",
+          "delete": "删除",
+          "inside": "所属区域",
+          "insidePlaceholder": "无",
+          "walkIn": "步行进入耗时",
+          "roads": "路线",
+          "editRoadTo": "编辑通往 {name} 的路线",
+          "removeRoadTo": "移除通往 {name} 的路线",
+          "addRoadLabel": "添加路线至",
+          "addRoadPlaceholder": "添加路线"
+        },
+        "road": {
+          "cardLabel": "{from} 与 {to} 之间的路线",
+          "delete": "删除",
+          "usualWayBy": "常用出行方式",
+          "wayBy": "方式 {index}",
+          "usualWayMinutes": "常用方式耗时（分钟）",
+          "wayMinutes": "方式 {index} 耗时（分钟）",
+          "removeWay": "移除方式 {index}",
+          "anotherWay": "添加出行方式",
+          "noteLabel": "备注",
+          "notePlaceholder": "备注"
+        },
+        "history": {
+          "move": "移动 {name}",
+          "putIn": "将 {name} 放入 {area}",
+          "moveToTop": "将 {name} 移至顶层",
+          "rename": "重命名 {name}",
+          "add": "添加 {name}",
+          "remove": "删除 {name}",
+          "addRoad": "添加从 {from} 到 {to} 的路线",
+          "removeRoad": "移除从 {from} 到 {to} 的路线",
+          "changeWalk": "修改步入 {name} 的耗时",
+          "arrangeInside": "排布 {name} 内部",
+          "arrangeMap": "排布地图",
+          "changeRoad": "修改路线",
+          "removeWay": "移除出行方式",
+          "addWay": "添加出行方式",
+          "changeRoadNote": "修改路线备注"
+        },
+        "discardDialog": {
+          "title": "放弃更改？"
+        },
+        "deleteDialog": {
+          "titleOne": "删除 {place}？",
+          "titleMany": "删除这 {count, plural, other {# 个地点}}？",
+          "movingToPlace": "{place} 中的 {count, plural, other {# 人}}将移至 {destination}。",
+          "movingToNearest": "{place} 中的 {count, plural, other {# 人}}将移至最近的地点。"
+        }
+      }
+    }
+  },
+  "timeline": {
+    "facets": {
+      "social": "偶遇",
+      "mind": "睡眠与梦境",
+      "chat": "聊天",
+      "task": "活动",
+      "world": "时钟"
+    },
+    "kinds": {
+      "task_started": "开始活动",
+      "task_delayed": "延长活动",
+      "task_stopped": "中断活动",
+      "message_sent": "消息",
+      "chat_created": "新对话",
+      "chat_renamed": "重命名",
+      "chat_members_changed": "成员变动",
+      "clock_changed": "时钟",
+      "attention_decided": "忽略 / 暂缓",
+      "location_noticed": "察觉",
+      "memory_consolidated": "睡眠与梦境"
+    },
+    "presets": {
+      "highlights": "精选",
+      "activity": "动态",
+      "everything": "全部"
+    },
+    "search": {
+      "clock": "时钟",
+      "speed": "速度"
+    },
+    "sidebar": {
+      "searchLabel": "搜索角色和社团",
+      "searchPlaceholder": "搜索角色与社团",
+      "followingEveryone": "关注所有人",
+      "followingMany": "{name} +{others}",
+      "showEveryone": "显示所有人",
+      "noMatches": "没有匹配“{query}”的结果。",
+      "everyone": "所有人",
+      "everyoneSub": "同时浏览整个世界",
+      "favorites": "收藏",
+      "favoritesSub": "你收藏的角色",
+      "clubsLabel": "社团与群组",
+      "stopFollowing": "取消关注 {name}",
+      "alsoFollow": "同时关注 {name}"
+    },
+    "stage": {
+      "label": "时间线",
+      "title": "时间线",
+      "live": "实时",
+      "searchEvents": "搜索事件",
+      "detailLevel": "详细程度",
+      "eventsLabel": "事件",
+      "worldEventsLabel": "世界事件",
+      "newEvents": "{count, plural, other {# 条新事件}}",
+      "beginning": "世界的开端"
+    },
+    "filters": {
+      "eventTypes": "事件类型",
+      "filterEventTypes": "筛选事件类型"
+    },
+    "actions": {
+      "tryAgain": "重试",
+      "loadEarlier": "加载更早事件",
+      "searchEarlier": "搜索更早事件",
+      "showEverything": "显示全部"
+    },
+    "errors": {
+      "loadTimeline": "无法加载时间线：{message}",
+      "loadEarlier": "无法加载更早的事件：{message}"
+    },
+    "empty": {
+      "noFavoritesTitle": "还没有收藏",
+      "noFavoritesBody": "在角色面板的“更多”菜单中收藏角色，即可在这里关注 TA。",
+      "noSearchMatchesTitle": "找不到“{query}”",
+      "noSearchMatchesBody": "搜索仅检查已加载的事件。试试换个词，或加载更早的历史记录。",
+      "noFilterMatchesTitle": "没有符合筛选条件的事件",
+      "noFilterMatchesBody": "试试提高详细程度，或切换其他角色。",
+      "nothingRecordedTitle": "尚无记录",
+      "nothingRecordedBody": "角色行动、出行、相遇或做梦时，事件会陆续出现在这里。"
+    },
+    "chips": {
+      "newPage": "新",
+      "openTalk": "打开对话",
+      "listenIn": "旁听",
+      "openChat": "打开聊天",
+      "peekChat": "速览聊天"
+    },
+    "events": {
+      "clock": {
+        "advanced": "时钟快进了 {duration}",
+        "paused": "模拟已暂停",
+        "speedSet": "流速已设为 {speed}"
+      },
+      "taskStarted": {
+        "toward": "前往 {destination}",
+        "estimatedTimeLeft": "预计剩余时间"
+      },
+      "taskDelayed": {
+        "title": "<actors></actors> <soft>延长了活动</soft>"
+      },
+      "taskStopped": {
+        "title": "<actors></actors> <soft>中止了</soft> <task></task>"
+      },
+      "messageSent": {
+        "inChat": "<actors></actors> <soft>在</soft> <chat></chat>",
+        "inUnknownChat": "<actors></actors> <soft>在</soft>一段聊天中"
+      },
+      "chatCreated": {
+        "huddleWith": "<actors></actors> 开始与 <others></others> 交谈",
+        "huddleAlone": "<actors></actors> 开始自言自语",
+        "group": "<actors></actors> 创建了群聊 <name>{title}</name>",
+        "chat": "<actors></actors> 发起了聊天 <name>{title}</name>"
+      },
+      "chatRenamed": {
+        "withChat": "<actors></actors> <soft>将</soft> <chat></chat> <soft>改名为</soft> <name>{title}</name>",
+        "withoutChat": "<actors></actors> <soft>将一段聊天改名为</soft> <name>{title}</name>"
+      },
+      "chatMembersChanged": {
+        "added": "<actors></actors> <soft>添加了</soft> <added></added>",
+        "addedInChat": "<actors></actors> <soft>在</soft> <chat></chat> <soft>中添加了</soft> <added></added>",
+        "removed": "<actors></actors> <soft>移除了</soft> <removed></removed>",
+        "removedInChat": "<actors></actors> <soft>在</soft> <chat></chat> <soft>中移除了</soft> <removed></removed>",
+        "addedAndRemoved": "<actors></actors> <soft>添加了</soft> <added></added><soft>，移除了</soft> <removed></removed>",
+        "addedAndRemovedInChat": "<actors></actors> <soft>在</soft> <chat></chat> <soft>中添加了</soft> <added></added><soft>，移除了</soft> <removed></removed>",
+        "updatedInChat": "<actors></actors> <soft>在</soft> <chat></chat>"
+      },
+      "attention": {
+        "messagesFromOne": "{count, plural, =1 {<sender></sender> 的消息} other {<sender></sender> 的 # 条消息}}",
+        "messagesFromTwo": "{count, plural, =1 {<first></first> 和 <second></second> 的消息} other {<first></first> 和 <second></second> 的 # 条消息}}",
+        "messagesMany": "{count, plural, =1 {一条消息} other {# 条消息}}",
+        "ignored": "忽略了 <what></what>",
+        "ignoredInGroup": "忽略了 <chat></chat> 中的<what></what>",
+        "deferred": "将 <what></what> 留到稍后处理",
+        "deferredInGroup": "将 <chat></chat> 中的<what></what>留到稍后处理",
+        "deferredUntil": "将 <what></what> 留到 <task></task> 结束后处理（{time}）",
+        "deferredInGroupUntil": "将 <chat></chat> 中的<what></what>留到 <task></task> 结束后处理（{time}）",
+        "stoppedFollowing": "不再关注 <chat></chat>",
+        "andStoppedFollowing": "；不再关注 <chat></chat>",
+        "whileActivity": "· 正忙于 <task></task>",
+        "excerpt": "“{excerpt}”",
+        "excerptsSummary": "{count, plural, other {# 条摘录}}"
+      },
+      "noticed": {
+        "arrive": "<actors></actors> 在 <place></place> 撞见了 <subjects></subjects>",
+        "comes": "<actors></actors> 在 <place></place> 看到了 <subjects></subjects>",
+        "cross": "<actors></actors> 在 <place></place> 与 <subjects></subjects> 擦肩而过",
+        "meet": "<actors></actors> 在 <place></place> 从 <subjects></subjects> 身边经过",
+        "arriveBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间撞见了 <subjects></subjects>",
+        "comesBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间看到了 <subjects></subjects>",
+        "crossBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间与 <subjects></subjects> 擦肩而过",
+        "meetBetween": "<actors></actors> 在 <place></place> 与 <other></other> 之间从 <subjects></subjects> 身边经过",
+        "encounterRollSummary": "偶遇判定",
+        "encounterRollDetail": "{word} · 概率 {percent}%（掷点 {roll}）"
+      },
+      "memory": {
+        "dreamedOvernight": "<actors></actors> 整夜做梦",
+        "sleptOnTheDay": "<actors></actors> 睡了一觉，整理了这一天",
+        "memoriesUpdated": "记忆已更新"
+      }
+    },
+    "heard": {
+      "othersTalked": "其他人的交谈",
+      "othersTalkedInChats": "其他人在 {count, plural, other {# 个聊天}}中交谈",
+      "showMessages": "查看 {count, plural, other {# 条消息}}"
+    },
+    "burst": {
+      "speakerInChat": "<speaker></speaker> <soft>在</soft> <chat></chat>",
+      "showConversation": "展开对话",
+      "oneSpentTime": "<actor></actor> 花了些时间{activity}",
+      "severalPeople": "几个人一起{activity}",
+      "showActivityNotes": "展开{activity}记录"
+    },
+    "recent": {
+      "attention": {
+        "ignored": "{count, plural, =1 {忽略了一条消息} other {忽略了 # 条消息}}",
+        "deferred": "{count, plural, =1 {暂缓了一条消息} other {暂缓了 # 条消息}}",
+        "stoppedFollowing": "不再关注一段对话",
+        "changed": "注意力变化",
+        "quote": "{sender}：“{excerpt}”",
+        "until": "直到 {time} · {description}",
+        "stoppedFollowingDetail": "已停止关注该对话。"
+      },
+      "noticed": {
+        "someone": "某人",
+        "arrive": "撞见了 {people}",
+        "comes": "看到了 {people}",
+        "cross": "与 {people} 擦肩而过",
+        "meet": "从 {people} 身边经过",
+        "between": "在 {place} 与 {between} 之间",
+        "at": "在 {place}"
+      }
+    }
+  },
+  "characters": {
+    "favorites": {
+      "empty": "在角色面板的“更多”菜单中收藏角色，即可在这里关注 TA。"
+    },
+    "presence": {
+      "idle": "空闲",
+      "thinking": "思考中",
+      "composing": "输入中",
+      "offstage": "已退场"
+    },
+    "grouping": {
+      "noGroup": "未分组"
+    },
+    "stop": {
+      "notStopped": "{name} 当前没有正在运行的思考过程。",
+      "requested": "已请求停止 {name} 的当前思考。",
+      "error": "无法停止 {name}"
+    },
+    "avatar": {
+      "labelWithPresence": "{name}，{presence}"
+    },
+    "brain": {
+      "title": "{name} 的思维",
+      "subtitle": "实时显示当前会话中的各个回合。",
+      "failed": "失败",
+      "ended": "已结束，无记录",
+      "modelCalls": "{count, plural, other {# 次模型调用}}",
+      "tokens": "{count} Token",
+      "models": "{count, plural, other {# 个模型}}",
+      "loading": "加载中…",
+      "readError": "无法读取思维记录：{message}",
+      "empty": "当前会话尚无回合记录。",
+      "showOlderTurns": "显示更早的回合"
+    },
+    "actions": {
+      "barLabel": "{name} 的操作",
+      "message": "发消息",
+      "talkInPerson": "当面交谈",
+      "goToPlace": "前往 {place}",
+      "goThere": "前往那里",
+      "watch": "观看",
+      "watchName": "观看 {name}",
+      "watchingName": "正在观看 {name}",
+      "stop": "停止",
+      "brain": "思维",
+      "memory": "记忆",
+      "more": "更多",
+      "moreFor": "{name} 的更多操作",
+      "favorite": "收藏",
+      "unfavorite": "取消收藏",
+      "profile": "资料",
+      "wikiPage": "百科页面",
+      "theirChats": "TA 的聊天",
+      "timeline": "时间线",
+      "deleteFriend": "删除好友",
+      "endPlay": "让 {name} 停止扮演",
+      "endPlayError": "无法结束对方的扮演",
+      "makeActive": "让其登场",
+      "makeInactive": "让其退场",
+      "latestTurnFailed": "最近一回合失败"
+    },
+    "statusLine": {
+      "notSimulated": "未模拟",
+      "npc": "NPC",
+      "playedBy": "由 {name} 扮演"
+    },
+    "chooser": {
+      "nobodyKeyword": "无",
+      "you": "你",
+      "searchPlaceholder": "搜索 {count, plural, other {# 位角色}}"
+    },
+    "detail": {
+      "notFound": "TA 不在这个世界。",
+      "folds": {
+        "states": "状态",
+        "friends": "好友",
+        "recent": "近期动态",
+        "model": "模型",
+        "context": "上下文"
+      }
+    },
+    "friends": {
+      "loading": "正在加载好友…",
+      "loadError": "无法加载好友",
+      "incoming": "好友申请",
+      "outgoing": "已发送的申请",
+      "empty": "还没有好友。",
+      "showAll": "显示全部 {count} 人",
+      "showFewer": "收起",
+      "summaryWithRequests": "{count} · {requests, plural, other {# 个申请}}"
+    },
+    "stage": {
+      "loading": "正在查找…",
+      "notFound": "找不到名为“{id}”的角色。"
+    },
+    "clubGroup": {
+      "showPeopleIn": "查看 {group} 中的角色"
+    },
+    "desires": {
+      "title": "当前感受",
+      "paused": "已暂停",
+      "pausedHint": "角色退场后，需求与感受会暂停变化。",
+      "fewer": "收起",
+      "allCount": "全部 {count} 项",
+      "risingTo": "将于 {time} 上升至{state}",
+      "fallingTo": "将于 {time} 下降至{state}",
+      "turnsIn": "{duration}后变为{state}",
+      "holdingWhileInactive": "退场期间保持不变",
+      "movingTo": "{state}，正转向{target}",
+      "tileLabel": "{name}：{reading}",
+      "names": {
+        "energy": "精力",
+        "satiety": "饱腹",
+        "social": "社交",
+        "stimulation": "乐趣",
+        "composure": "舒适",
+        "purpose": "充实",
+        "expression": "表达"
+      },
+      "levels": {
+        "depleted": "枯竭",
+        "low": "偏低",
+        "fine": "良好",
+        "full": "充沛"
+      }
+    },
+    "gallery": {
+      "title": "角色",
+      "activeCount": "{active} / {total} 已登场",
+      "searchLabel": "查找角色或群组",
+      "searchPlaceholder": "名称或群组",
+      "showLabel": "显示",
+      "show": {
+        "all": "所有人",
+        "onstage": "已登场",
+        "offstage": "已退场",
+        "favorites": "收藏"
+      },
+      "arrangeLabel": "排序",
+      "arrange": {
+        "group": "按群组",
+        "name": "按名称"
+      },
+      "more": "更多",
+      "newCharacter": "新建角色",
+      "whosActive": "登场管理…",
+      "playAs": "扮演角色…",
+      "empty": {
+        "noMatch": "没有与“{query}”匹配的角色。",
+        "noFavoritesTitle": "还没有收藏",
+        "nobodyInactiveTitle": "没有退场角色",
+        "nobodyInactive": "所有角色均已登场，正在自主思考与行动。",
+        "nobodyActiveTitle": "没有登场角色",
+        "nobodyActiveManage": "在 ⋯ 菜单中打开“登场管理”以让角色登场。",
+        "nobodyActive": "目前没有角色正在被模拟。",
+        "noCharactersTitle": "还没有角色",
+        "noCharactersManage": "在 ⋯ 菜单中选择“新建角色”即可添加。",
+        "noCharacters": "这个世界里还没有任何角色。"
+      },
+      "writingWikiPage": "正在百科中撰写 {name} 的页面",
+      "writingWikiPageDescription": "未模拟的角色存放在“百科”中，而非“角色”列表。",
+      "activeInGroup": "{group} 中的登场角色",
+      "makeAllActive": "全部登场",
+      "makeAllInactive": "全部退场",
+      "favoriteBadge": "已收藏"
+    },
+    "looksEditor": {
+      "usualClothes": "日常服装",
+      "outfitDescriptionLabel": "“{outfit}”服装描述",
+      "whatIsWorn": "穿着内容",
+      "outfitDescriptionRequired": "请填写服装描述，或移除这套服装。",
+      "removeOutfit": "移除服装",
+      "removeOutfitTitle": "移除“{outfit}”服装？",
+      "removeOutfitDescription": "这套服装下没有任何图片。",
+      "portraitWhat": "{name} 的“{picture}”造型",
+      "addLook": "添加造型",
+      "stickers": "贴纸",
+      "stickerWhat": "{name} 的“{picture}”贴纸",
+      "stickerShowsLabel": "“{sticker}”贴纸画面描述",
+      "stickerShowsPlaceholder": "{mood}，以及画面内容",
+      "addSticker": "添加贴纸",
+      "newOutfit": "新服装",
+      "newOutfitPlaceholder": "泳装",
+      "whatIsWornPlaceholder": "深蓝色连体泳衣配白色遮阳帽",
+      "addOutfit": "添加服装",
+      "outfitTakesPicture": "图片“{picture}”会被归到这套服装下。请换一个名称。",
+      "addStickerTitle": "为 {name} 添加贴纸",
+      "addLookTitle": "为 {name} 添加造型",
+      "addedPicture": "已添加 {picture}",
+      "editingBarLabel": "编辑中",
+      "autosaveNote": "所有更改会自动保存。",
+      "closeEditor": "关闭编辑器"
+    },
+    "looks": {
+      "loading": "正在获取 {name} 的图片…",
+      "readError": "无法读取 TA 的图片。",
+      "empty": "{name} 还没有立绘或贴纸。"
+    },
+    "memoryEditor": {
+      "saved": "已保存 TA 记在心里的事",
+      "saveError": "无法保存",
+      "fieldLabel": "记在心里的事",
+      "editingBarLabel": "编辑中",
+      "conflict": "编辑期间，TA 睡觉时已重写了这部分内容。",
+      "unsavedChanges": "有未保存的更改",
+      "noChanges": "暂无更改",
+      "loadNewVersion": "加载新版本",
+      "discardChanges": "放弃更改",
+      "cancel": "取消",
+      "save": "保存"
+    },
+    "memory": {
+      "counts": {
+        "characters": "{count, plural, other {# 位角色}}",
+        "concepts": "{count, plural, other {# 个概念}}",
+        "days": "{count, plural, other {# 篇日记}}"
+      },
+      "keptInMindLabel": "记在心里",
+      "keptInMindTitle": "{name} 记在心里的事",
+      "keptInMindDescription": "关于生活和计划的备忘，会在每晚睡眠时整理重写。",
+      "reading": "读取中…",
+      "readError": "无法读取记忆。",
+      "empty": "暂无内容：{name} 还没有睡过一觉来整理记忆。",
+      "wikiLabel": "{name} 的百科",
+      "wikiTitle": "{name} 的个人百科",
+      "wikiDescriptionWithCounts": "关于 {summary} 的长期记忆。",
+      "wikiDescriptionEmpty": "积累之后，关于人物、地点和概念的长期记忆会存放在这里。",
+      "openWiki": "打开 {name} 的百科"
+    },
+    "newDialog": {
+      "title": "新建角色",
+      "nameLabel": "名称",
+      "idLabel": "ID",
+      "idDescription": "链接和文件名都会用到，创建后无法更改。",
+      "customizeId": "自定义",
+      "useNameId": "随名称自动生成",
+      "simulatedLabel": "自主模拟",
+      "simulatedHint": "TA 会自主思考、说话和生活。初始处于退场状态，登场前不会消耗 Token。",
+      "wikiOnlyHint": "仅在世界百科中建一页：别人可以知道 TA，但 TA 不会自主行动。",
+      "cancel": "取消",
+      "confirm": "确认",
+      "createdTitle": "{name} 已加入角色列表（未登场）",
+      "createdDescription": "准备好让 TA 开始思考时，再将其设为登场。",
+      "createCharacterError": "无法添加角色",
+      "createPageError": "无法创建页面",
+      "idProblem": {
+        "empty": "请输入 ID。",
+        "taken": "已有其他页面使用此 ID。",
+        "tooLong": "请控制在 {max} 个字符以内。",
+        "invalid": "仅限小写字母 a–z、数字、- 或 _，且须以字母或数字开头。"
+      }
+    },
+    "people": {
+      "readingNotes": "正在读取 {name} 写的角色笔记…",
+      "readWikiError": "无法读取 {name} 的百科。",
+      "empty": "{name} 还没有写过关于任何人的笔记。",
+      "notSimulated": "未模拟",
+      "noTakeYet": "{name} 为对方建了页面，但还没写下评价。",
+      "noMoreWritten": "{by} 没有写下更多关于 {about} 的内容。",
+      "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。"
+    },
+    "playAs": {
+      "title": "扮演角色",
+      "description": "化身世界中的某个人，或以旁观者身份观看。",
+      "cancel": "取消",
+      "justWatch": "只观看",
+      "confirm": "确认",
+      "chooserLabel": "选择扮演角色",
+      "chooserGroup": "扮演",
+      "playedBy": "由 {name} 扮演",
+      "playedBySomeoneElse": "正由他人扮演",
+      "switchError": "无法切换",
+      "observer": {
+        "group": "旁观",
+        "label": "旁观者",
+        "sub": "不扮演任何人，自由观看",
+        "summary": "随时随地查看一切，但只能与世界控制台对话。",
+        "summaryInvited": "随时随地查看一切，但不能与任何人对话。"
+      },
+      "outcome": {
+        "systemAgent": "{name} 当前是控制台操作员。请先在“设置”中更换控制台操作员。",
+        "reserved": "{name} 是所有者的控制台操作员，任何人都无法扮演。",
+        "playedElsewhere": "已有其他人正在扮演 {name}。",
+        "alreadyPlaying": "你已经在扮演 {name} 了。",
+        "alreadyWatching": "你现在已经是旁观者了。",
+        "takeOver": "你将接管 {name}：TA 只会按你的选择发言和行动；若原本退场，将自动登场。",
+        "takeOverFrom": "你将接管 {next}：TA 只会按你的选择发言和行动；若原本退场，将自动登场。{current} 在回顾你代为做过的事后，会恢复自主思考。",
+        "stopPlaying": "你将结束扮演，转为旁观。",
+        "stopPlayingFrom": "你将结束扮演，转为旁观。{current} 在回顾你代为做过的事后，会恢复自主思考。"
+      }
+    },
+    "recent": {
+      "loading": "加载中…",
+      "empty": "尚无记录。",
+      "openInTimeline": "在时间线中打开",
+      "latestAt": "{title} · {time}"
+    },
+    "rightNow": {
+      "title": "此刻状态",
+      "inactiveWaiting": "已退场，有 {count} 条动静等待 TA 回归后处理。",
+      "inactive": "已退场：回归前不会进行模拟。",
+      "notSimulated": "未模拟：没有活动或位置。",
+      "noStatus": "暂无状态报告。",
+      "notPlaced": "尚未位于任何地点。",
+      "arrivesAt": "{time} 到达",
+      "toPlace": "<to>前往</to><place>{name}</place>",
+      "durationHere": "在此已待 {duration}",
+      "with": "一起的人",
+      "timeLeft": "剩余 {duration}",
+      "due": "即将结束",
+      "taskProgress": "活动进度，{span}"
+    },
+    "settingsFolds": {
+      "model": {
+        "chatModel": "聊天模型",
+        "useWorldDefault": "使用世界默认",
+        "chatModelFor": "{name} 的聊天模型",
+        "loadError": "无法加载 TA 的模型配置。重置为世界默认即可恢复。",
+        "chosenFor": "专为 {name} 指定。",
+        "ownDefault": "模型自身默认。",
+        "followsWorldDefault": "跟随世界默认。",
+        "reasoning": "推理",
+        "reasoningFor": "{name} 的推理设置",
+        "followsModelDefault": "跟随模型自身默认。",
+        "worldDefaults": "世界默认设置",
+        "worldSuffix": "{name}（世界默认）"
+      },
+      "context": {
+        "dialogTitle": "{name} 的记忆与上下文",
+        "dialogDescription": "未在此修改的项目将跟随世界设置。<link>了解上下文机制</link>",
+        "cancel": "取消",
+        "confirm": "确认",
+        "loadError": "无法加载 TA 的设置：{message}",
+        "loading": "正在加载设置…",
+        "followsWorld": "跟随世界设置。",
+        "customize": "自定义",
+        "summaryWorld": "跟随世界",
+        "summaryOwn": "{count, plural, other {已自定义 # 项}}"
+      }
+    },
+    "stageDialog": {
+      "title": "登场管理",
+      "description": "登场角色会自主思考、行动并消耗 Token；退场角色会保持静止，直到再次登场。",
+      "cancel": "取消",
+      "confirm": "确认",
+      "searchLabel": "搜索角色列表",
+      "searchPlaceholder": "搜索 {count, plural, other {# 位角色}}",
+      "all": "全选",
+      "none": "全不选",
+      "noMatch": "找不到叫这个名字的角色。",
+      "played": "正在扮演",
+      "stepsOn": "将登场",
+      "stepsOff": "将退场",
+      "groupCount": "{active}/{total}",
+      "tickWhoActive": "勾选需要登场的角色。",
+      "summaryBoth": "{active} 人登场，{inactive} 人退场。{note}",
+      "summaryActive": "{active} 人登场。{note}",
+      "summaryInactive": "{inactive} 人退场。",
+      "makeActiveTitle": "让 {name} 登场？",
+      "makeActiveDescription": "{name} 将重新开始思考与行动。{note}",
+      "makeInactiveTitle": "让 {name} 退场？",
+      "makeInactiveDescription": "{name} 将停止思考与行动。发给 TA 的消息会保留到再次登场后再看。",
+      "onNote": {
+        "onePaused": "时钟恢复运行后，TA 会开始思考。",
+        "onePausedWaiting": "时钟恢复运行后，TA 会先查看 {waiting, plural, other {# 条待读消息}}并开始思考。",
+        "oneNow": "TA 会立刻开始思考。",
+        "oneNowWaiting": "TA 会立刻先查看 {waiting, plural, other {# 条待读消息}}并开始思考。",
+        "manyPaused": "时钟恢复运行后，他们都会开始思考。",
+        "manyPausedWaiting": "时钟恢复运行后，他们会先查看 {waiting, plural, other {# 条待读消息}}并开始思考。",
+        "manyNow": "他们都会立刻开始思考。",
+        "manyNowWaiting": "他们会立刻先查看 {waiting, plural, other {# 条待读消息}}并开始思考。"
+      }
+    },
+    "states": {
+      "loading": "加载中…",
+      "defineStates": "定义状态",
+      "empty": "这个世界还没有为角色定义任何状态。",
+      "toward": "针对对象",
+      "meterNote": "这只会调整数值，不会直接决定 TA 如何对待 {name}——真正起作用的是 TA 百科里关于 {name} 的页面。",
+      "nobodyYet": "暂无对象。",
+      "someoneElse": "其他人",
+      "someoneElseCount": "其他人（{count}）"
+    },
+    "voice": {
+      "microphoneError": "无法使用麦克风",
+      "voiceLabel": "音色",
+      "searchOrPasteId": "搜索或粘贴音色 ID",
+      "searchVoices": "搜索音色",
+      "emptyLibrary": "这里没有找到，可从语音库粘贴音色 ID。",
+      "emptyVoices": "没有叫这个名字的音色。",
+      "useId": "使用 ID {id}",
+      "inUse": "使用中",
+      "removeVoice": "移除 {title}",
+      "hearError": "无法播放 {name} 的声音",
+      "assignError": "无法为 {name} 设置该音色",
+      "readError": "无法读取语音配置。",
+      "loading": "正在读取 {name} 的音色…",
+      "noModel": "当前没有可用的语音模型，请在“设置 → 语音”查看原因。",
+      "saveStyleError": "无法保存说话风格",
+      "removeError": "无法移除音色",
+      "voicesListLabel": "{name} 的音色列表",
+      "designedVoice": "定制音色",
+      "designed": "定制",
+      "recording": "录音克隆",
+      "seconds": "{seconds} 秒",
+      "noVoiceYet": "还没有设置音色。",
+      "libraryHint": "可在<link>语音库</link>查找更多音色，并将 ID 粘贴到此处。",
+      "notRecordingTitle": "这不是有效的录音文件",
+      "notRecordingDescription": "请使用 WAVE、MP3、M4A 或 WebM 格式的音频。",
+      "stopRecording": "停止（{seconds} 秒）",
+      "record": "录音",
+      "recordAgain": "重新录音",
+      "upload": "上传",
+      "recordingLengthHint": "10 至 30 秒的纯净单人语音",
+      "describeLabel": "描述音色",
+      "describePlaceholder": "沉稳、声线偏低的女生",
+      "makeVoice": "生成音色",
+      "cancel": "取消",
+      "designVoice": "设计音色",
+      "modelOffersNoVoices": "{model} 未提供可用音色，请在“设置”中更换模型。",
+      "speakingStyleLabel": "说话风格",
+      "speakingStylePlaceholder": "开朗、有活力",
+      "speakingStylePresetHint": "选填。会在每句台词前结合表情情绪一并提示。",
+      "speakingStyleDesignedHint": "定制音色本身已贴合 {name}，此处不生效（仅结合表情情绪）；选用预设音色时才会使用。",
+      "speakingStyleRecordingHint": "录音克隆本身已贴合 {name}，此处不生效（仅结合表情情绪）；选用预设音色时才会使用。",
+      "testVoiceLabel": "试听音色",
+      "testVoicePlaceholder": "输入一句台词来试听",
+      "testVoiceDescription": "场景中每句台词的情绪来自“形象”标签页。",
+      "plainMood": "平淡",
+      "defaultMoods": {
+        "happy": "开心",
+        "sad": "难过",
+        "angry": "生气",
+        "shy": "害羞",
+        "surprised": "惊讶"
+      },
+      "removePickTitle": "移除 {name} 的 {provider} 音色？",
+      "deleteRecordingTitle": "删除 {name} 的录音？",
+      "removePickDescription": "{provider} 的模型中，不支持声音克隆的将无法为 TA 发声。",
+      "deleteRecordingDescription": "所有支持声音克隆的模型都会用到这段录音。",
+      "removePickConfirm": "移除 {name} 的 {provider} 音色",
+      "deleteRecordingConfirm": "删除 {name} 的录音"
+    },
+    "idPast": {
+      "named": "{name} 曾使用过此 ID",
+      "unnamed": "已有角色认识使用此 ID 的人",
+      "body": "其他角色的记忆和以前的聊天都会算到新角色身上。仍要使用请点“确认”，否则请更换 ID。"
+    },
+    "stickerDialog": {
+      "usualDescription": "穿着没有专属贴纸的服装时会发送。",
+      "outfitDescription": "穿着“{outfit}”服装时，只会发送这套服装的贴纸。",
+      "picture": "图片",
+      "crop": "裁剪",
+      "zoom": "缩放",
+      "upload": "上传",
+      "uploaded": "已上传",
+      "ownPicture": "当前",
+      "moving": "动图会完整保留。",
+      "cropOthers": "{count, plural, =2 {两张都这样裁剪} other {# 张都这样裁剪}}",
+      "unreadable": "无法打开这张图片。"
+    }
+  },
+  "wiki": {
+    "actions": {
+      "cancel": "取消",
+      "save": "保存",
+      "confirm": "确认",
+      "edit": "编辑",
+      "create": "创建",
+      "duplicate": "复制",
+      "everyone": "所有人",
+      "worldWiki": "世界百科",
+      "ownerWiki": "{owner} 的百科",
+      "theirWiki": "TA 的百科",
+      "errorLevel": "错误",
+      "warningLevel": "警告"
+    },
+    "page": {
+      "loadError": "无法读取此页面。"
+    },
+    "layers": {
+      "readers": {
+        "none": "无人可见",
+        "count": "{count, plural, other {# 位读者}}"
+      }
+    },
+    "pageKind": {
+      "place": "地点",
+      "group": "群组",
+      "concept": "概念",
+      "person": "角色"
+    },
+    "levels": {
+      "depth": {
+        "none": "从未听说",
+        "heardOf": "听说过",
+        "familiar": "了解",
+        "intimate": "熟知"
+      }
+    },
+    "idProblem": {
+      "empty": "请输入 ID。",
+      "taken": "已有其他页面使用此 ID。",
+      "tooLong": "请控制在 {max} 个字符以内。",
+      "invalid": "仅限小写字母 a–z、数字、- 或 _，且须以字母或数字开头。"
+    },
+    "route": {
+      "minuteUnit": "分钟"
+    },
+    "article": {
+      "veil": {
+        "showAnyway": "仍然显示",
+        "onlySubject": "只有 {subject} 知道这些",
+        "neverHeardPerson": "{reader} 从未听说过 {subject}",
+        "neverHeardThing": "{reader} 从未听说过它",
+        "notClosePerson": "{reader} 对 {subject} 还不够熟悉",
+        "notCloseThing": "{reader} 对此还不够了解",
+        "onlyHeardPerson": "{reader} 只是听说过 {subject}",
+        "onlyHeardThing": "{reader} 只是听说过它"
+      }
+    },
+    "backdrop": {
+      "loadError": "无法读取背景图。",
+      "slotWhat": "“{picture}”背景图",
+      "addSlot": "添加{label}",
+      "emptySlot": "无{label}",
+      "alsoBehind": "同时用于 <places></places>",
+      "usualState": "常规",
+      "otherPictures": "其他图片",
+      "sameAsArea": "与 {area} 相同",
+      "noAreaSet": "无",
+      "savedToast": "背景图已保存",
+      "saveErrorToast": "无法保存背景图",
+      "setSelectLabel": "背景图集",
+      "newSetButton": "新建图集",
+      "setFromArea": "{set} · 继承自 <area></area>",
+      "empty": "暂无背景图。",
+      "newSetDialog": {
+        "title": "新建背景图集",
+        "description": "每个时段对应一张图，多个地点可共用同一图集。",
+        "nameLabel": "名称",
+        "namePlaceholder": "天台花园",
+        "nameTaken": "已存在名为“{name}”的图集。",
+        "savedAs": "已保存为 {name}",
+        "submit": "创建图集"
+      }
+    },
+    "leaveGuard": {
+      "title": "放弃修改？",
+      "description": "你的更改将不会被保存。"
+    },
+    "linkField": {
+      "empty": "没有叫这个名字的页面。"
+    },
+    "newPage": {
+      "title": "新建页面",
+      "inOwnerWiki": "位于 {owner} 的百科。",
+      "inTheirWiki": "位于 TA 的百科。",
+      "kindLabel": "类型",
+      "nameLabel": "名称",
+      "insideLabel": "所属区域",
+      "insidePlaceholder": "无",
+      "idLabel": "ID",
+      "idDescription": "链接会用到此 ID，创建后无法更改。",
+      "customizeId": "自定义",
+      "useAutoId": "随名称自动生成",
+      "simulatedLabel": "自主模拟",
+      "simulatedOnHint": "能自主生活和行动。",
+      "simulatedOffHint": "仅作为百科页面存在。",
+      "characterCreated": "{name} 已加入世界（未登场）",
+      "createError": "无法创建"
+    },
+    "dialogs": {
+      "delete": {
+        "title": "删除 {name}？",
+        "placeDescription": "内部地点将移至上级区域。此操作无法撤销。",
+        "characterDescription": "该角色的页面、记忆和图片将被永久删除，聊天会保留。",
+        "description": "此操作无法撤销。",
+        "agentConfirm": "永久删除 {name}",
+        "success": "已删除 {name}",
+        "error": "无法删除 {name}",
+        "relocated": "{id} 现已移至 {to}",
+        "updatedPages": "已同步更新 {count, plural, other {# 个关联页面}}",
+        "knownBy": "{count, plural, other {{names}认识该角色}}",
+        "others": "{count, plural, other {另外 # 人}}",
+        "stillRemembered": "他们仍会记得 {name}，但再也联系不上。",
+        "orInactive": "他们仍会记得 {name}，但再也联系不上。改为退场可以让 {name} 暂停活动，并保留一切。",
+        "makeInactive": "让其退场",
+        "madeInactive": "{name} 已退场"
+      },
+      "duplicate": {
+        "title": "复制 {name}",
+        "defaultName": "{name}（副本）",
+        "success": "已创建 {name}",
+        "error": "无法复制"
+      }
+    },
+    "editor": {
+      "discardSwitchDescription": "你的更改不会带入切换后的视图。",
+      "discardCloseDescription": "你的更改将不会被保存。",
+      "savingRegion": "保存中",
+      "editWithLabel": "编辑方式",
+      "modeForm": "表单",
+      "modeMarkdown": "Markdown",
+      "conflictStatus": "自你打开后已被修改",
+      "unsavedChanges": "有未保存的更改",
+      "noChangesYet": "暂无更改",
+      "loadNewVersion": "加载新版本",
+      "nameLabel": "名称",
+      "pageIdTitle": "页面 ID（与文件名绑定，不可更改）",
+      "aliasesLabel": "别名",
+      "aliasesPlaceholder": "添加别名…",
+      "chipPlaceLabel": "地点",
+      "chipPlaceTitle": "显示在地图上，可供前往",
+      "chipGroupLabel": "群组",
+      "chipGroupTitle": "角色可以归属的组织或群体",
+      "unplaceWarning": "保存后将从地图移除：内部地点会移至上级区域，在场角色也会随之转移。",
+      "relationToOwnerLabel": "{subject} 是 {owner} 的什么人",
+      "relationToThemLabel": "{subject} 是 TA 的什么人",
+      "relationPlaceholder": "妹妹、竞争对手、导师",
+      "homeLabel": "住所",
+      "homePlaceholder": "无住所",
+      "whoKnowsThemTitle": "谁了解 TA",
+      "whoKnowsItTitle": "谁知道它",
+      "subjectIsIn": "{subject} 所属群组",
+      "memberInvolvementLabel": "{subject} 在 {group} 中的参与程度",
+      "addGroupTheyAreIn": "添加所属群组",
+      "alsoKnownBy": "还有谁知道",
+      "howWellKnowsLabel": "{who} 对 {subject} 的了解程度",
+      "addWhoKnowsLabel": "添加知情者",
+      "addWhoKnowsPlaceholderMore": "添加群组或角色",
+      "addWhoKnowsPlaceholderEmpty": "所有人、群组或角色",
+      "inGroup": "{subject} 的成员",
+      "groupMemberInvolvementLabel": "{name} 的参与程度",
+      "addMemberLabel": "添加成员",
+      "addMemberPlaceholder": "添加角色",
+      "legacyAudienceTitle": "知晓范围当前写在 Markdown 中",
+      "legacyAudienceBody": "这个世界使用的是旧版格式。",
+      "ownerSectionTitle": "{owner} 对此的看法",
+      "theirSectionTitle": "TA 对此的看法",
+      "pageSectionTitle": "页面正文",
+      "personalSummaryLabel": "一句话概括",
+      "summaryFromOpening": "取自概览首句：{sentence}",
+      "summaryPlaceholder": "一句话",
+      "personalOpeningLabel": "TA 的印象",
+      "personalOpeningPlaceholder": "用直白的话写出 TA 的看法。",
+      "worldOpeningPlaceholder": "用直白的话介绍 {subject} 是谁或是什么。",
+      "personalCloseLabel": "详细内容",
+      "closePlaceholder": "## 习惯\n\n只有亲近的人才知道的事。",
+      "onlyPlaceholder": "TA 的思维和说话方式、想要什么、隐瞒了什么。",
+      "unreadFieldsTitle": "未识别字段",
+      "moveUnreadFieldsLabel": "保存时并入正文",
+      "savedToast": "已保存 {name}",
+      "saveErrorToast": "无法保存页面",
+      "removeItem": "移除 {name}",
+      "newGroupOption": "新建群组“{query}”"
+    },
+    "facts": {
+      "timelineAction": "时间线",
+      "theirWikiAction": "TA 的百科",
+      "onTheMapAction": "在地图上查看"
+    },
+    "header": {
+      "problemsLabel": "此页面的问题",
+      "allProblems": "全部"
+    },
+    "menu": {
+      "copiedToast": "已复制为 Markdown",
+      "copyErrorToast": "无法复制页面",
+      "moreFor": "{name} 的更多操作",
+      "more": "更多",
+      "details": "详情",
+      "favorite": "收藏",
+      "unfavorite": "取消收藏",
+      "newPlaceInside": "在内部新建地点",
+      "copyAsMarkdown": "复制为 Markdown",
+      "deletePage": "删除页面"
+    },
+    "pictures": {
+      "removeTitle": "移除{what}？",
+      "removeDescription": "图片将被永久删除，此操作无法撤销。",
+      "addDialog": {
+        "outfitDescription": "穿着“{outfit}”服装。",
+        "usualDescription": "穿着日常服装。",
+        "moodLabel": "情绪",
+        "moodPlaceholder": "happy",
+        "nameTaken": "已存在“{name}”：请在对应的卡片上直接替换。",
+        "otherOutfit": "以“{outfit}”开头的名称属于那套服装。",
+        "savedAs": "已保存为 {name}",
+        "chooseOrDrop": "选择或拖入图片"
+      }
+    },
+    "placeEditor": {
+      "sectionTitle": "位置与路线",
+      "insideLabel": "所属区域",
+      "insidePlaceholder": "无",
+      "onFootFromThereLabel": "从上级区域步入耗时",
+      "insideList": "包含地点：<places></places>",
+      "insideListMore": "包含地点：<places></places> 等另外 {count} 处",
+      "routesLabel": "路线",
+      "remoteRoute": "<place></place> · {ways} · 定义于对方页面",
+      "addRoute": "添加路线",
+      "routeToLabel": "通往",
+      "routeToPlaceholder": "目的地",
+      "removeRouteLabel": "移除此路线",
+      "wayByLabel": "方式",
+      "wayByPlaceholder": "步行",
+      "minutesByLabel": "{mode}耗时（分钟）",
+      "minutesByDefaultLabel": "该方式耗时（分钟）",
+      "removeWayLabel": "移除{mode}",
+      "removeWayDefaultLabel": "移除此方式",
+      "anotherWay": "添加出行方式",
+      "routeNoteLabel": "路线备注",
+      "routeNotePlaceholder": "备注，例如“仅白天开放”"
+    },
+    "reach": {
+      "namesPair": "<initial></initial> 和 <last></last>",
+      "namesAndOthers": "<names></names> <others>等另外 {count, plural, other {# 人}}</others>",
+      "summaryKnowingAndHeardPerson": "{knowing, plural, other {# 人}}了解 TA · {heard} 人听说过",
+      "summaryKnowingAndHeardThing": "{knowing, plural, other {# 人}}知道它 · {heard} 人听说过",
+      "summaryKnowingPerson": "{knowing, plural, other {# 人}}了解 TA",
+      "summaryKnowingThing": "{knowing, plural, other {# 人}}知道它",
+      "summaryHeardPerson": "{heard, plural, other {# 人}}听说过 TA",
+      "summaryHeardThing": "{heard, plural, other {# 人}}听说过它",
+      "summaryNonePerson": "无人认识 TA",
+      "summaryNoneThing": "无人知道",
+      "popoverTitle": "阅读权限范围"
+    },
+    "sourceEditor": {
+      "worldSavingNote": "带日期的事件请写在 ## History 下方。",
+      "ownerSavingNote": "{owner} 可能会在睡眠时重写此内容。",
+      "theirSavingNote": "TA 可能会在睡眠时重写此内容。",
+      "savedRenamedToast": "已保存并重命名为 {id}",
+      "saveAnyway": "仍覆盖保存我的版本",
+      "conflictBody": "你可以加载新版本重新编辑，或直接用你的版本覆盖它。",
+      "newPageBadge": "新页面",
+      "markdownLabel": "{name} 的 Markdown 源码"
+    },
+    "theirPage": {
+      "noteSourceToldBy": "听 <person></person> 说起",
+      "noteSourceOverheard": "无意听到 <person></person> 提起",
+      "quotedSummary": "“{summary}”",
+      "guessesThinks": "{by} 猜测 {about} 的想法",
+      "stillOpen": "未了之事",
+      "notesHeading": "笔记",
+      "worldColumn": "世界设定",
+      "editWorldPage": "编辑世界百科页面",
+      "notInWorldWiki": "未收录于世界百科。",
+      "ownColumn": "{name} 的笔记",
+      "editOwnNotes": "编辑 {name} 的笔记",
+      "pageMenuName": "{owner} 关于 {page} 的页面",
+      "writeNotes": "撰写笔记",
+      "noOwnPage": "{owner} 没有关于 {about} 的页面。",
+      "sheetLabel": "{owner} 眼中的 {title}",
+      "inOwnerWiki": "位于 {owner} 的百科",
+      "knowledgeBadge": "{name} · {depth}"
+    },
+    "whoKnows": {
+      "heading": "知晓情况",
+      "awareOfTotal": "{aware} / {total}",
+      "searchLabel": "查找角色",
+      "searchPlaceholder": "查找角色…",
+      "noMatch": "找不到与“{query}”匹配的角色。",
+      "showingFirst": "当前显示前 {shown} / {total} 位，继续输入以缩小范围。",
+      "noOneHeard": "还没有人听说过。",
+      "showAllCount": "显示全部 {count} 位",
+      "tabs": {
+        "well": "熟知",
+        "knows": "了解",
+        "heard": "听说过"
+      },
+      "badges": {
+        "well": "熟知",
+        "knows": "了解",
+        "heard": "听说过",
+        "none": "未听说"
+      },
+      "reasons": {
+        "member": "成员",
+        "ownNotes": "个人笔记",
+        "everyone": "所有人",
+        "direct": "直接知晓",
+        "home": "住所",
+        "nearHome": "住所附近"
+      }
+    },
+    "castNotes": {
+      "heading": "大家的看法",
+      "empty": "还没有人记下笔记。",
+      "openThreads": "未了之事",
+      "openNotes": "打开笔记"
+    },
+    "sidebar": {
+      "searchLabel": "搜索页面",
+      "searchPlaceholder": "搜索",
+      "searchPlaceholderCount": "搜索 {count, plural, other {# 个页面}}",
+      "newPage": "新建页面",
+      "loadError": "无法读取此百科。",
+      "noMatches": "没有匹配“{query}”的结果。",
+      "ownerEmpty": "{owner} 还没有任何页面。",
+      "worldEmpty": "还没有任何页面。",
+      "nights": "夜间记录",
+      "whoseWikiLabel": "当前百科：{label}",
+      "readAsPlaceholder": "以某人视角阅读…",
+      "nobodyByThatName": "找不到叫这个名字的角色。",
+      "newKind": {
+        "place": "新建地点",
+        "person": "新建角色",
+        "group": "新建群组",
+        "concept": "新建概念"
+      },
+      "duplicateAction": "复制…",
+      "deleteAction": "删除…",
+      "theirPagesLabel": "TA 的页面"
+    },
+    "stage": {
+      "unreachable": "目前无法访问百科。",
+      "errorCount": "{count, plural, other {# 个错误}}",
+      "warningCount": "{count, plural, other {# 个警告}}",
+      "theirOwnWiki": "TA 的个人百科",
+      "worldAsItIs": "世界的真实设定",
+      "latestDiaryAria": "最近几篇日记",
+      "latestDiaryHeading": "最近日记",
+      "problems": {
+        "title": "问题列表",
+        "eyebrow": "全部百科",
+        "loadError": "无法读取问题列表",
+        "countFound": "发现 {count} 处",
+        "none": "无",
+        "theWorld": "世界百科"
+      },
+      "nights": {
+        "sheetLabel": "{name} 每晚的记忆变化",
+        "title": "夜间记录",
+        "description": "记录每晚睡眠时整理重写的内容。",
+        "empty": "{name} 还没有经历过夜间整理。",
+        "fileCount": "{count, plural, other {# 个文件}}"
+      }
+    },
+    "worldPage": {
+      "editingSheetLabel": "正在编辑 {name}",
+      "writeIt": "开始撰写",
+      "empty": "尚无内容。"
+    }
+  },
+  "settingsPages": {
+    "unavailable": {
+      "defaultTitle": "当前后端暂不支持此功能",
+      "unreachableTitle": "无法连接到 Kazusa 服务器",
+      "retry": "重试",
+      "connection": "连接设置",
+      "noAnswer": "Gateway 没有响应。",
+      "unreachableBody": "{reason} 请启动 Gateway，或在“连接”设置中指向正在运行的实例。",
+      "needs": "需要：<code>{domains}</code>"
+    },
+    "connection": {
+      "title": "连接",
+      "description": "浏览器通过此代理通信，Gateway 凭据仅保存在服务端。",
+      "retry": "重试",
+      "status": {
+        "open": "已连接",
+        "connecting": "重连中…",
+        "error": "离线",
+        "unreachable": "无法连接服务器"
+      },
+      "detail": {
+        "proxying": "正在通过本应用代理至 {url}",
+        "sameOrigin": "同源代理"
+      },
+      "errors": {
+        "readFailed": "无法读取连接设置。",
+        "saveFailed": "无法保存连接设置。",
+        "ownerReachFailed": "无法连接到 Kazusa，请重试。",
+        "urlRequired": "请输入 Gateway URL。",
+        "urlInvalid": "请输入有效的 http:// 或 https:// Gateway URL。",
+        "urlProtocol": "Gateway URL 必须以 http:// 或 https:// 开头。",
+        "urlCredentials": "请将 Gateway Token 填在Token 栏中，不要放在 URL 里。",
+        "tokenRequired": "请输入此服务器的 Gateway Token。"
+      },
+      "remote": {
+        "title": "OpenClaw Gateway 目标地址",
+        "description": "将此网页客户端指向本地 Gateway 或远程 OpenClaw 服务器，配置保存在本机的 .env.local 中。",
+        "loadErrorTitle": "无法加载 Gateway 目标地址",
+        "urlLabel": "Gateway URL",
+        "urlDescription": "本机请填 http://127.0.0.1:18789，远程请填 Tailscale / HTTPS / 隧道转发的 Gateway URL。",
+        "tokenLabel": "Gateway Token",
+        "tokenPlaceholderSaved": "已保存 Token（留空则保持不变）",
+        "tokenPlaceholderEmpty": "粘贴 Gateway Token",
+        "tokenDescription": "仅保存在本服务端的 .env.local 中，绝不会发送到浏览器。",
+        "saveAndConnect": "保存并连接",
+        "resetToLocal": "重置为本地",
+        "savedToast": "Gateway 目标已保存",
+        "restoredToast": "已恢复本地 Gateway",
+        "reloadingDescription": "正在重新加载以连接…",
+        "guideTitle": "连接到远程 OpenClaw",
+        "guideStep1": "通过专用网络或隧道连接远程 Gateway，例如 Tailscale Serve 或 <code>ssh -N -L 18789:127.0.0.1:18789 user@host</code>。",
+        "guideStep2": "从远程主机的 <path>apps/kazusa/world/.state/.env</path> 中复制 <code>OPENCLAW_GATEWAY_TOKEN</code>。",
+        "guideStep3": "在上方粘贴 URL 和 Token，点击“保存并连接”即可立即生效，无需重启。"
+      },
+      "owner": {
+        "accessTitle": "所有者权限",
+        "accessDescription": "此浏览器已作为世界所有者登录。",
+        "signOut": "退出登录"
+      },
+      "access": {
+        "title": "访问码",
+        "description": "粘贴你收到的链接；如果这是你的世界，请使用 Gateway Token。",
+        "linkOnly": "粘贴你收到的链接。"
+      }
+    },
+    "general": {
+      "title": "通用",
+      "description": "设置世界名称、控制台回应角色以及新游戏的默认开局。",
+      "unavailableTitle": "通用设置需要在线的 Gateway",
+      "loadErrorTitle": "无法加载这些设置",
+      "loading": "加载中…",
+      "change": "更改",
+      "charactersGroup": "角色",
+      "savedToast": "已保存",
+      "saveFailedToast": "无法保存",
+      "world": {
+        "title": "世界",
+        "version": "版本 {version}",
+        "nameLabel": "名称",
+        "descriptionLabel": "简介",
+        "picturesHint": "安装向导会在下载世界前展示封面。请使用不超过 1 MB 的 WebP、PNG、JPEG 或 AVIF 图片。",
+        "pictures": {
+          "cover": {
+            "name": "封面",
+            "what": "世界封面",
+            "add": "添加封面"
+          },
+          "avatar": {
+            "name": "头像",
+            "what": "世界头像",
+            "add": "添加头像"
+          }
+        }
+      },
+      "console": {
+        "title": "系统控制台",
+        "description": "通过控制台，你可以创建新世界或对现有世界进行大幅调整。",
+        "operatorLabel": "控制台操作员",
+        "operatorDescription": "在控制台与你对话的对象。",
+        "changeAriaLabel": "更改控制台操作员",
+        "nobody": {
+          "group": "控制台",
+          "label": "无角色",
+          "sub": "纯系统控制台",
+          "summary": "不附带任何角色形象或记忆的控制台。"
+        },
+        "detailChosen": "与生活在世界中的 {name} 是同一个人。",
+        "detailNobody": "不关联角色，仅记住控制台内的对话。",
+        "outcomeAlreadyPlaying": "你当前正在扮演 {name}。",
+        "outcomeDefaultPlayer": "新游戏默认扮演 {name}，请先在下方更改该项。",
+        "outcomeSameChosen": "{name} 已经拥有控制台权限。",
+        "outcomeSamePlain": "当前已经在使用纯系统控制台。",
+        "outcomeTakeoverChosenFrom": "将由 {name} 接替 {previous} 负责控制台（与生活在世界中的 {name} 是同一人）。你之前与 {previous} 的控制台记录会保留为只读。",
+        "outcomeTakeoverChosenFromPlain": "将由 {name} 接管控制台（与生活在世界中的 {name} 是同一人）。你之前与纯系统控制台的记录会保留为只读。",
+        "outcomeTakeoverPlainFrom": "将由纯系统控制台接替 {previous}，世界里的角色不会知道你在这里说了什么。你之前与 {previous} 的控制台记录会保留为只读。",
+        "outcomeTakeoverPlainFromPlain": "将由纯系统控制台接管，世界里的角色不会知道你在这里说了什么。之前的控制台记录会保留为只读。"
+      },
+      "newGames": {
+        "title": "新游戏",
+        "description": "设置新游戏开局时的默认状态，不会影响你当前正在游玩的世界。",
+        "playAsLabel": "初始身份",
+        "playAsDescription": "新游戏开始时你所扮演的角色。",
+        "playAsChangeAriaLabel": "更改初始身份",
+        "observer": {
+          "group": "旁观",
+          "label": "旁观者",
+          "sub": "不扮演任何人，自由观看",
+          "summary": "随时随地查看一切，但只能与控制台对话。"
+        },
+        "playAsDetailChosen": "开局时扮演 {name}。",
+        "playAsDetailObserver": "开局时作为旁观者观看。",
+        "playAsOutcomeBlocked": "{name} 当前是控制台操作员，请先在上方更换控制台操作员。",
+        "playAsOutcomeChosen": "新游戏开局时你将扮演 {name}。",
+        "playAsOutcomeObserver": "新游戏开局时你将以旁观者身份观看。",
+        "startsActiveLabel": "初始登场角色",
+        "startsActiveChangeAriaLabel": "更改初始登场角色",
+        "startsActiveCount": "{count, plural, other {# 位角色}}",
+        "startsActiveDetail": "其余角色保持退场，直到你手动让他们登场。",
+        "startsActiveDescription": "新游戏开始时就会自主生活和交谈的角色。"
+      }
+    },
+    "models": {
+      "title": "模型",
+      "unavailableTitle": "模型设置需要在线的 Gateway",
+      "mainSectionTitle": "主要模型",
+      "missingKey": "请先在“服务商”下为 {provider} 添加密钥后再使用。",
+      "characters": {
+        "title": "角色",
+        "description": "驱动角色的对话、行动与思考。每位角色也可以单独指定模型。",
+        "chatModelLabel": "聊天模型",
+        "reasoningLabel": "推理"
+      },
+      "console": {
+        "title": "控制台",
+        "description": "在控制台中回复你并协助构建世界，需要擅长工具调用的模型。",
+        "modelLabel": "控制台模型",
+        "ownDefault": "控制台默认",
+        "reasoningLabel": "控制台推理"
+      },
+      "helpers": {
+        "title": "辅助模型",
+        "description": "均为可选项，各自负责一项专门任务。"
+      },
+      "decisions": {
+        "title": "决策",
+        "modelLabel": "决策模型",
+        "description": "判断某件事是否值得角色关注，避免角色对一切动静都做出反应。",
+        "noneLabel": "无",
+        "noneHint": "角色会对所有动静做出反应，消耗更多"
+      },
+      "memorySearch": {
+        "title": "记忆搜索",
+        "modelLabel": "记忆搜索模型",
+        "description": "按语义检索记忆，而不局限于字面关键词。",
+        "noneLabel": "无",
+        "noneHint": "仅按关键词检索记忆",
+        "indexing": "正在索引记忆片段：{embedded, number} / {total, number}。",
+        "switchTitle": "切换到 {name}？",
+        "switchTitleFallback": "切换模型？",
+        "switchDescription": "记忆将在后台重新建立索引。在此完成之前，角色会按关键词回忆；切回原模型则会立即生效。",
+        "switchConfirm": "将记忆搜索切换为 {name} 并重新索引片段",
+        "switchConfirmFallback": "切换记忆搜索模型"
+      },
+      "pictures": {
+        "title": "识图",
+        "modelLabel": "识图模型",
+        "description": "为你发送的每张图片生成描述，供角色阅读。",
+        "noneLabel": "无",
+        "noneHint": "无法发送图片",
+        "nonePicked": "未选择识图模型，因此无法发送图片。",
+        "noneCapable": "当前没有支持识图的模型，无法发送图片。请添加支持识图的服务商密钥。"
+      },
+      "configFile": {
+        "title": "OpenClaw 配置文件",
+        "description": "手动编辑高级 Gateway 与模型选项。",
+        "showFile": "打开所在位置",
+        "openFailed": "无法打开该文件",
+        "openedFolder": "已打开文件夹"
+      },
+      "picker": {
+        "defaultChatModelLabel": "聊天模型",
+        "defaultReasoningLabel": "推理",
+        "worldDefault": "世界默认",
+        "openClawDefault": "OpenClaw 默认",
+        "modelDefault": "模型默认",
+        "defaultOption": "默认",
+        "defaultGroup": "默认",
+        "noneOption": "无",
+        "noneGroup": "无",
+        "unavailable": "模型不可用",
+        "unreachable": "{name}（不可达）",
+        "loading": "正在加载模型…",
+        "noModel": "无模型",
+        "dialogTitleCharacter": "此角色的聊天模型",
+        "dialogTitleWorld": "默认聊天模型",
+        "searchChatModels": "搜索聊天模型",
+        "searchRoleModels": "搜索{title}",
+        "searchPlaceholder": "搜索模型…",
+        "empty": "没有匹配的模型。",
+        "refreshCatalog": "刷新列表",
+        "providerHeadingWithStatus": "{provider} · {status}",
+        "inheritWithHint": "{label}（{hint}）"
+      },
+      "thinking": {
+        "off": "关闭",
+        "on": "开启",
+        "minimal": "极低",
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "xhigh": "极高",
+        "adaptive": "自适应",
+        "max": "最大"
+      },
+      "status": {
+        "unavailable": {
+          "missing-auth": "缺少密钥",
+          "auth-failed": "密钥无效",
+          "cooldown": "冷却中"
+        },
+        "provider": {
+          "ready": "就绪",
+          "auth-rejected": "密钥无效",
+          "unavailable": "不可用"
+        },
+        "providerLower": {
+          "ready": "就绪",
+          "auth-rejected": "密钥无效",
+          "unavailable": "不可用"
+        }
+      }
+    },
+    "providers": {
+      "title": "服务商",
+      "description": "模型的运行来源，可以是云端服务或你本机的服务。",
+      "addButton": "添加服务商",
+      "refreshModels": "刷新模型",
+      "loadErrorTitle": "无法加载服务商",
+      "loading": "正在加载服务商…",
+      "emptyNone": "角色需要模型才能思考，请先添加一个服务商。",
+      "emptyByHand": "当前模型来自 openclaw.json。你可以在这里添加更多服务商。",
+      "removeFailed": "无法移除 {label}",
+      "pauseOnProblem": {
+        "label": "服务商异常时自动暂停",
+        "hint": "当某个服务商余额不足或密钥被拒绝时自动暂停时间，避免角色回合接连失败。",
+        "error": "无法更改此设置"
+      },
+      "row": {
+        "modelsCount": "{count, plural, other {# 个模型}}",
+        "optionsAriaLabel": "{label} 选项",
+        "edit": "编辑",
+        "remove": "移除",
+        "originEnv": "密钥来自环境变量",
+        "originConfig": "配置于 OpenClaw 配置文件",
+        "originNone": "通过 OpenClaw 登录"
+      },
+      "problem": {
+        "authRejectedLabel": "密钥无效",
+        "authRejectedDetail": "请更换密钥以继续使用其模型。",
+        "unavailableLabel": "无法连接",
+        "unavailableDetail": "没有响应。",
+        "unavailableDetailAt": "{address} 没有响应。",
+        "noModelsLabel": "无可用模型",
+        "noModelsLocal": "{label} 正在运行吗？",
+        "noModelsLocalAt": "{label} 是否正在 {address} 上运行？",
+        "noModelsRemote": "该密钥下未返回任何可用模型。"
+      },
+      "uses": {
+        "characters": "角色",
+        "console": "控制台",
+        "decisions": "决策",
+        "memorySearch": "记忆搜索",
+        "pictures": "识图",
+        "voices": "语音",
+        "translation": "翻译",
+        "runs": "用于{uses}",
+        "notUsedYet": "尚未使用",
+        "removalRuns": "它当前负责{uses}，移除后这些功能以及选用其模型的角色都需要重新指定模型。",
+        "removalRunsOwn": "它当前负责{uses}，移除后这些功能以及选用其模型的角色都需要重新指定模型，且服务器地址和模型列表也会一并清除。",
+        "removalUnused": "选用其模型的角色将需要重新指定模型。",
+        "removalUnusedOwn": "选用其模型的角色将需要重新指定模型，且服务器地址和模型列表也会一并清除。"
+      },
+      "addDialog": {
+        "title": "添加服务商",
+        "searchLabel": "搜索服务商",
+        "searchPlaceholder": "搜索服务商…",
+        "empty": "找不到叫这个名字的服务商。",
+        "addByAddress": "通过地址自定义添加",
+        "groupOwn": "自定义",
+        "customLabel": "OpenAI 兼容服务商",
+        "customHint": "任意接口地址，自选模型列表",
+        "groupLocal": "本地运行",
+        "groupOnline": "云端服务",
+        "voicesHint": "语音"
+      },
+      "removeDialog": {
+        "title": "移除 {label}？",
+        "titleFallback": "移除服务商？",
+        "agentConfirm": "清除 {label} 及其密钥",
+        "agentConfirmFallback": "清除该服务商及其密钥"
+      },
+      "keyDialog": {
+        "connectTitle": "连接 {label}",
+        "editTitle": "编辑 {label}",
+        "localDescription": "请确保 {label} 正在运行。",
+        "remoteDescription": "密钥仅保存在当前世界的 Gateway 中。",
+        "addressLabel": "{label} 地址",
+        "apiKeyLabel": "{label} API 密钥",
+        "keepKeyPlaceholder": "保持现有密钥不变",
+        "optionalPlaceholder": "选填",
+        "pasteKeyPlaceholder": "粘贴你的 API 密钥",
+        "getLocalLink": "获取 {label}",
+        "getKeyLink": "获取 {label} 密钥"
+      },
+      "customDialog": {
+        "addTitle": "添加自定义服务商",
+        "editTitle": "编辑 {label}",
+        "addDescription": "任何兼容 OpenAI API 的服务器，无论在本机还是云端。",
+        "addressLabel": "服务器地址",
+        "addressDescription": "其 OpenAI 兼容 API 的基础 URL。",
+        "apiKeyLabel": "服务器 API 密钥",
+        "keepKeyPlaceholder": "保持现有密钥不变",
+        "optionalPlaceholder": "选填",
+        "nameLabel": "服务商名称",
+        "namePlaceholder": "我的服务器",
+        "modelsHeading": "模型",
+        "findModels": "获取模型",
+        "detailsAriaLabel": "{id} 的详情",
+        "removeAriaLabel": "移除 {id}",
+        "modelNameLabel": "模型名称",
+        "usedForLabel": "用途",
+        "use": {
+          "chat": "聊天",
+          "memory": "记忆搜索",
+          "decision": "决策"
+        },
+        "contextLengthLabel": "上下文长度",
+        "contextLengthDescription": "单次可读取的上限。留空默认按 128K 计算，如果服务器限制更低请手动填写。",
+        "tokensUnit": "Token",
+        "seesPictures": "支持识图",
+        "reasonsLabel": "回答前支持推理",
+        "reasonsHint": "启用推理强度选项，需要服务器支持 reasoning_effort 参数。",
+        "factsSeesPictures": "支持识图",
+        "factsReasons": "支持推理",
+        "addModelLabel": "添加模型",
+        "addModelPlaceholder": "按模型 ID 添加",
+        "createModelLabel": "添加“{query}”",
+        "modelIdNoSpaces": "模型 ID 不能包含空格。",
+        "addAll": "全部添加（{count}）",
+        "maxModelsNote": "每个服务商最多保留 {max} 个模型，请添加你会用到的模型。",
+        "noModelsListedNote": "服务器已响应但未列出模型清单，请按模型 ID 手动添加。"
+      }
+    },
+    "voice": {
+      "title": "语音",
+      "description": "每位角色的音色可在各自的“语音”标签页中设置。",
+      "unavailableTitle": "语音设置需要在线的 Gateway",
+      "modelsSection": {
+        "title": "模型",
+        "change": "更改",
+        "voiceRowTitle": "语音",
+        "translationRowTitle": "翻译",
+        "none": "无",
+        "loading": "加载中…",
+        "worldChatModel": "世界聊天模型",
+        "worldChatModelWithName": "世界聊天模型 · {name}",
+        "nobodyHeardTitle": "当前没有角色能发声"
+      },
+      "generationSection": {
+        "title": "生成时机",
+        "description": "每句台词只生成一次并缓存，重复播放不额外收费。",
+        "makeVoicesLabel": "语音生成时机",
+        "when": {
+          "asked": "仅在玩家点击播放时",
+          "players": "玩家观看场景时",
+          "anyone": "任何人观看时（含访客）",
+          "always": "所有台词一律生成（无论是否观看）"
+        },
+        "whenAlwaysNote": "开销最高：即使没人观看，所有台词也会生成语音。"
+      },
+      "translationSection": {
+        "title": "翻译",
+        "description": "在生成语音前额外调用一次大语言模型，将台词文字翻译为目标语言。",
+        "targetLanguageLabel": "目标语言",
+        "notTranslated": "不翻译"
+      },
+      "modelRows": {
+        "voiceTitle": "语音",
+        "voiceModelLabel": "语音模型",
+        "voiceDescription": "将台词朗读出来。音色按服务商分别保存，切换服务商可能导致部分角色暂时静音。",
+        "voiceNoneLabel": "无",
+        "voiceNoneHint": "场景保持静音",
+        "translationTitle": "翻译",
+        "translationModelLabel": "翻译模型",
+        "translationDescription": "语音设置了目标语言时，翻译要朗读的台词。还可以为语音消息加上呼吸声和笑声。",
+        "translationNoneLabel": "世界聊天模型",
+        "switchTitle": "使用 {name} 生成语音？",
+        "switchTitleFallback": "切换模型？",
+        "switchConfirm": "将语音模型切换为 {name}",
+        "switchConfirmFallback": "切换语音模型"
+      },
+      "capabilities": {
+        "presets": "预设音色",
+        "clone": "声音克隆",
+        "describe": "音色设计"
+      },
+      "spokenLanguages": {
+        "one": "仅支持 {language}。",
+        "few": "支持 {languages}。",
+        "many": "支持 {count} 种语言。"
+      },
+      "switchWarning": "已配置语音的 {total} 位角色中，有 {silent} 位在 {name} 下没有音色，将会静音。原有音色配置仍会保留，切回即可恢复。",
+      "heardOn": {
+        "none": "目前还没有角色配置音色。",
+        "count": "已配置语音的 {total} 位角色中，当前有 {covered} 位可以发声。"
+      }
+    },
+    "context": {
+      "title": "上下文",
+      "description": "控制角色每回合记住并发送多少内容。",
+      "howContextWorks": "了解上下文机制",
+      "unavailableTitle": "上下文设置需要在线的 Gateway",
+      "loadErrorTitle": "无法加载上下文设置",
+      "loading": "正在加载上下文设置…",
+      "reset": "重置",
+      "followWorld": "使用世界默认（{value}）",
+      "savedCharacterToast": "已保存 {name} 的设置",
+      "savedWorldToast": "上下文设置已保存",
+      "sections": {
+        "promptSize": {
+          "title": "提示词上限",
+          "description": "角色每回合发送的 Token 总上限。近期活动、聊天记录及下方所有记忆预算都包含在此额度内。"
+        },
+        "longTermMemory": {
+          "title": "长期记忆",
+          "description": "根据同行的人、所在地点和正在做的事，从百科中唤起的记忆条目。"
+        },
+        "modelRequests": {
+          "title": "模型请求",
+          "description": "每位思考中的角色同一时间占用一个聊天模型请求，此项限制并发请求数。名额占满时其余角色会排队，期间收到的新动静会一并带入下一回合。是否回应的快速决策判断不计入其中。"
+        }
+      },
+      "fields": {
+        "contextUnlimited": {
+          "label": "使用模型的完整上下文窗口",
+          "hint": "尽可能用满所选模型支持的上下文长度。"
+        },
+        "maxContextTokens": {
+          "label": "最大上下文",
+          "description": "每次提示词发送的 Token 硬性上限。"
+        },
+        "onYourMindTokens": {
+          "label": "百科记忆",
+          "description": "为相关的人物、地点与事物百科笔记预留的 Token 空间。"
+        },
+        "peopleLimit": {
+          "label": "角色数量",
+          "description": "每回合最多列出的熟悉角色数量。"
+        },
+        "placesLimit": {
+          "label": "地点数量",
+          "description": "每回合最多列出的熟悉和附近地点数量。"
+        },
+        "maxConcurrentBrains": {
+          "label": "同时思考上限",
+          "description": "调高后等待中的角色会立即开始思考；调低后会先等正在进行的回合结束。"
+        },
+        "answerPlayersFirst": {
+          "label": "优先回复玩家",
+          "hint": "回复你或其他玩家的角色会在队列中优先插队，一对一对话时优先级更高。关闭后所有角色按请求先后排队；已在排队中的角色位置不变。"
+        }
+      },
+      "units": {
+        "tokens": "{count, plural, other {Token}}",
+        "characters": "{count, plural, other {位角色}}",
+        "places": "{count, plural, other {个地点}}"
+      },
+      "validation": {
+        "enterNumber": "请输入数字。",
+        "wholeNumber": "请输入整数。",
+        "atLeast": "最少 {min, number} {unit}。",
+        "atMost": "最多 {max, number} {unit}。"
+      },
+      "describe": {
+        "people": "{count} 人",
+        "places": "{count} 处地点",
+        "atOnce": "同时 {count} 个",
+        "on": "开启",
+        "off": "关闭",
+        "unlimited": "模型完整窗口",
+        "tokens": "{count, number} Token"
+      }
+    },
+    "simulation": {
+      "title": "模拟",
+      "description": "控制角色思考和行动的频率。所有时长均按世界时间计算。",
+      "unavailableTitle": "模拟设置需要在线的 Gateway",
+      "loadErrorTitle": "无法加载模拟设置",
+      "loading": "正在加载模拟设置…",
+      "reset": "重置",
+      "savedToast": "模拟设置已保存",
+      "sections": {
+        "minor": {
+          "title": "配角",
+          "description": "有一段时间没有收到玩家消息的角色。"
+        },
+        "activities": {
+          "title": "活动"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "放慢配角",
+          "hint": "减少思考次数，节省 Token。玩家发来消息后会恢复正常。"
+        },
+        "slowAfterHours": {
+          "label": "多久后放慢",
+          "description": "没有收到玩家消息的时长。"
+        },
+        "slowTurnMinutes": {
+          "label": "最短思考间隔",
+          "description": "在此期间，其他配角发来的消息会先等着。"
+        },
+        "minActivityMinutes": {
+          "label": "最短活动时长",
+          "description": "角色安排的活动不能短于此时长。"
+        }
+      },
+      "units": {
+        "hours": "{count, plural, other {小时}}",
+        "minutes": "{count, plural, other {分钟}}"
+      },
+      "validation": {
+        "enterNumber": "请输入数字。",
+        "wholeNumber": "请输入整数。",
+        "atLeast": "最少 {min, number} {unit}。",
+        "atMost": "最多 {max, number} {unit}。"
+      }
+    },
+    "states": {
+      "title": "状态",
+      "description": "追踪角色自身、人际关系以及整个世界的变量。",
+      "unavailableTitle": "状态设置需要在线的 Gateway",
+      "loadErrorTitle": "无法加载状态",
+      "loading": "正在加载状态…",
+      "sectionTitle": "已追踪的状态",
+      "newStateButton": "新建状态",
+      "emptyNote": "还没有状态。点击“新建状态”即可创建，也可以从示例模板开始。",
+      "editAriaLabel": "编辑 {name}",
+      "bandScale": {
+        "segment": "{name}（自 {from} 起）",
+        "ariaLabel": "{segments}；初始值为 {initial}"
+      },
+      "stale": {
+        "title": "状态可能不是最新",
+        "readAgain": "重新读取",
+        "body": "无法自动刷新最新状态。",
+        "refreshFailedTitle": "无法读取状态",
+        "refreshFailedDescription": "服务器没有响应，请稍后再试。"
+      },
+      "summary": {
+        "range": "{min} 至 {max}",
+        "line": "{subject} · {values} · {changedBy}"
+      },
+      "trackedCount": {
+        "advised": "角色每回合会留意其中 {seen} 项状态。控制在 {advised} 项以内效果最佳。",
+        "over": "角色每回合要留意 {seen} 项状态，超过了建议的 {advised} 项左右，每项获得的注意力都会被分散。"
+      },
+      "toasts": {
+        "undo": "撤销",
+        "saveFailed": "无法保存状态",
+        "added": "已添加状态",
+        "saved": "已保存状态",
+        "deleted": "已删除状态",
+        "restored": "已恢复状态",
+        "restoreFailed": "无法恢复 {name}",
+        "restoreNameTaken": "已有其他状态使用了这个名称。",
+        "conflictSave": "无法保存 {name}",
+        "conflictDelete": "无法删除 {name}",
+        "conflictDeletedDescription": "打开期间，{name} 已在别处被删除。",
+        "conflictChangedDescription": "打开期间，{name} 已在别处被修改，请重新打开查看最新版本。"
+      },
+      "on": {
+        "character": {
+          "label": "每位角色",
+          "hint": "每个角色各自拥有一份数值。"
+        },
+        "pair": {
+          "label": "角色对另一角色的看法",
+          "hint": "每个角色对其他每个人都有一份私密数值。"
+        },
+        "world": {
+          "label": "整个世界",
+          "hint": "所有人共享同一份数值。"
+        }
+      },
+      "changedBy": {
+        "manual": {
+          "label": "仅由你修改",
+          "summary": "手动调整",
+          "hint": "仅在你或系统助手修改时发生变化。"
+        },
+        "character": {
+          "label": "角色自行调整",
+          "summary": "由角色决定",
+          "hint": "角色在行动时会按照上方写明的规则自行修改。"
+        },
+        "reviewed": {
+          "label": "夜间睡眠回顾",
+          "summary": "每晚回顾调整",
+          "hint": "角色每晚回顾当天经历，如有重要事件则调整一档，适合缓慢积累的状态。"
+        }
+      },
+      "shown": {
+        "self": {
+          "label": "仅角色本人",
+          "hint": "角色每回合都会读取。"
+        },
+        "everyone": {
+          "label": "角色本人与同处一地的人",
+          "hint": "同在一处的人也能看到，比如穿着打扮。"
+        },
+        "nobody": {
+          "label": "无人可见",
+          "hint": "仅供你查看，角色不会读取。"
+        }
+      },
+      "kind": {
+        "choice": {
+          "label": "枚举选项",
+          "hint": "一组固定名称的值，如服装或剧情章节。"
+        },
+        "number": {
+          "label": "数值区间",
+          "hint": "在一定范围内的数字，如生命值、金钱或信任度。"
+        }
+      },
+      "examples": {
+        "mood": "心情",
+        "warmth": "对某人的好感",
+        "money": "金钱",
+        "hp": "生命值 (HP)",
+        "chapter": "故事章节"
+      },
+      "dialog": {
+        "editTitle": "编辑状态",
+        "newTitle": "新建状态",
+        "description": "角色会直接阅读你在这里填写的名称和规则，请尽量写得清晰直白。",
+        "delete": "删除",
+        "startFrom": "从示例开始",
+        "nameLabel": "名称",
+        "namePlaceholder": "mood",
+        "nameDescriptionRename": "改名后会从初始值重新开始，旧名称下记录的数值仍保留在旧名下。",
+        "nameDescriptionDefault": "使用小写字母，单词间用 _ 分隔。",
+        "ruleLabel": "含义及变化条件",
+        "rulePlaceholder": "你此刻的心情。只有在明显影响情绪的事件发生时才会改变。",
+        "ruleDescription": "角色本人或夜间回顾更新此状态时遵循的规则。",
+        "whoHasItLabel": "归属对象",
+        "kindLabel": "值类型",
+        "lowestLabel": "最小值",
+        "highestLabel": "最大值",
+        "startsAtLabel": "初始值",
+        "bandsLabel": "区间档位名称（选填）",
+        "bandsPlaceholder": "cold: 0: 宁愿避开对方\nfriendly: 4\nclose: 7",
+        "bandsDescription": "每行一项，格式为“名称: 起始值”，后面可选填说明。",
+        "stepLabel": "单步幅度（选填）",
+        "stepDescription": "每次上调或下调一档的变化量。",
+        "valuesLabel": "可选值",
+        "valuesPlaceholder": "calm: 平静，心里没什么负担\ncheerful: 轻松愉快",
+        "valuesDescription": "每行一项，格式为“名称: 说明”（说明可省略）。",
+        "startsAtPlaceholder": "calm",
+        "startsAtDescription": "所有人的初始值。",
+        "whatChangesItLabel": "变化方式",
+        "whoReadsItLabel": "可见范围"
+      },
+      "deleteDialog": {
+        "title": "删除 {name}？",
+        "titleFallback": "删除状态？",
+        "description": "将从世界中移除此状态定义。已记录的数值会保留，若日后重新添加同名的状态可继续使用。",
+        "agentConfirm": "从世界中删除状态 {name}",
+        "agentConfirmFallback": "删除此状态"
+      },
+      "errors": {
+        "name": "仅限小写字母、数字和 _，且须以字母开头。",
+        "description": "请说明这个状态的含义。",
+        "values": "请至少填写两个不同的值，每行一个。",
+        "initial": "初始值必须是可选值之一，或处于数值范围内。",
+        "min": "请输入数字。",
+        "max": "请输入大于最小值的数字。",
+        "bands": "每行按 `名称: 起始值` 填写，从小到大排列，首项须等于最小值且不能超过最大值。",
+        "step": "请输入大于 0 的数字。",
+        "nameTaken": "已有其他状态使用此名称。",
+        "nameOutfit": "outfit 为内置状态：所有配置了服装的角色都已自带该状态。"
+      },
+      "advice": {
+        "choiceReviewedText": "随时间缓慢积累的状态更适合用带区间档位的数值。枚举选项中每个词都是跨度很大的一步，角色很少会触发切换。",
+        "choiceReviewedBrief": "作为枚举项很少变动：建议改为带区间档位的数值。",
+        "missingBandsText": "建议添加区间档位名称。没有档位时，夜间回顾必须直接挑一个数字；有了档位只需判断升高还是降低，角色把握得准确得多。",
+        "missingBandsBrief": "需要区间档位，便于夜间回顾只做升降判断。",
+        "narrowBandsText": "{stride, plural, =1 {这些档位只相差 1 步，一件要紧事就会换档，平淡日子过几周也会凑满一档。间隔约 {advised} 步会更稳定。} other {这些档位只相差 # 步，大约 # 件要紧事就会换档，平淡日子过几周也会凑满一档。间隔约 {advised} 步会更稳定。}}",
+        "narrowBandsBrief": "{stride, plural, =1 {档位仅隔 1 步：建议间隔约 {advised} 步更稳定。} other {档位仅隔 # 步：建议间隔约 {advised} 步更稳定。}}",
+        "steadyBandsText": "大约需要 {stride} 件有分量的事，才会从当前档位跨到下一档。",
+        "meterNoteText": "角色是依据自身记忆行动，而不是直接读取这个数值——它更像是给你和系统助手观察用的仪表盘。",
+        "reviewedTogether": "{count, plural, =2 {{names} 这两项都会在夜间针对同一对象做回顾，因此同样的事件会让它们一起变动。只有你能明确区分什么事只影响其中一个时，才建议同时保留。} other {{names} 这些状态都会在夜间针对同一对象做回顾，因此同样的事件会让它们一起变动。只有你能明确区分各自受什么事件影响时，才建议同时保留多个。}}"
+      }
+    },
+    "access": {
+      "title": "访问权限",
+      "description": "进来的每个人都能看到所有聊天，包括你的。",
+      "loadErrorTitle": "无法加载有访问权限的人",
+      "tryAgain": "重试",
+      "failedToast": "无法保存",
+      "local": {
+        "title": "只有这台电脑可以打开这个世界",
+        "description": "要让朋友加入，请运行 <code>{command}</code>，并按照显示的提示操作。"
+      },
+      "loopback": {
+        "title": "在这里复制的链接只有这台电脑可以打开",
+        "description": "请用隧道的地址打开 Kazusa，再复制链接。"
+      },
+      "public": {
+        "label": "公开",
+        "off": "只有你和下面的人可以打开。",
+        "on": "知道地址的任何人都可以观看这个世界。"
+      },
+      "people": {
+        "title": "成员",
+        "empty": "还没有人。",
+        "addPerson": "添加成员",
+        "addDescription": "对方游玩时的 AI 费用由你承担。",
+        "nameLabel": "名字",
+        "roleLabel": "权限",
+        "roles": {
+          "play": "可以游玩",
+          "view": "仅可观看"
+        },
+        "roleAria": "{name} 的权限",
+        "copyLink": "复制链接",
+        "copyLinkAria": "复制 {name} 的链接",
+        "copiedToast": "已复制 {name} 的链接",
+        "copyFailedToast": "无法复制链接",
+        "removeAria": "移除 {name}",
+        "removeTitle": "要移除 {name} 吗？",
+        "removePlayer": "对方的链接会立即失效，所扮演的角色会交还给 AI。",
+        "removeViewer": "对方的链接会立即失效。",
+        "removeAgentConfirm": "将 {name} 移出这个世界"
+      }
+    },
+    "chatApps": {
+      "title": "聊天应用",
+      "discord": {
+        "title": "Discord",
+        "description": "直接在 Discord 中收发消息。",
+        "loadErrorTitle": "无法加载 Discord 连接状态"
+      },
+      "botState": {
+        "connected": "已连接",
+        "connecting": "连接中",
+        "failed": "无法连接",
+        "off": "未连接"
+      },
+      "account": {
+        "titleFallback": "你的 Discord 账号",
+        "detailLinked": "在已关联频道中，你会以自己的角色发言。",
+        "detailReady": "关联后，你可以在 Discord 中以自己的角色发言。",
+        "detailNeedsBot": "关联账号前需要先连接机器人。",
+        "detailOwnersBotOff": "世界所有者的 Discord 机器人未连接。",
+        "loading": "加载中…",
+        "unlink": "解除关联",
+        "link": "关联",
+        "linkedToast": "已关联至 {name}",
+        "codeExpiredToast": "验证码已过期，请重新生成后再关联。",
+        "codeFailedToast": "无法生成验证码",
+        "unlinkedToast": "已解除关联",
+        "unlinkFailedToast": "无法解除关联",
+        "codeAriaLabel": "关联验证码",
+        "codeInstructions": "将此验证码私信发给 {bot}，或在服务器中输入 <cmd>/link {code}</cmd>。十分钟内单次有效。",
+        "waitingForDiscord": "正在等待 Discord 确认…"
+      },
+      "bot": {
+        "titleFallback": "机器人",
+        "detailConnected": "负责在 Kazusa 与 Discord 之间传递消息的机器人。",
+        "detailTokenSaved": "已保存 Token。",
+        "detailNoBot": "尚未配置机器人。请按下方步骤创建后填入 Token。",
+        "changeToken": "更换 Token",
+        "addToken": "添加 Token",
+        "tokenLabel": "机器人 Token",
+        "tokenPlaceholder": "粘贴机器人 Token",
+        "tokenDescription": "与你的服务商密钥一起保存在本机，之后不会再次明文显示。",
+        "connect": "连接",
+        "removeToken": "移除 Token",
+        "saveFailedToast": "无法保存 Token"
+      },
+      "channels": {
+        "heading": "已关联频道",
+        "inServer": "{channel} <muted>位于 {server}</muted>",
+        "linkedTo": "已关联至 {title}",
+        "emptyNote": "还没有关联频道。可在任意聊天的详情面板中关联，或在下方新建对应群聊。"
+      },
+      "newGroup": {
+        "description": "新建一个关联到 Discord 频道的公开群聊，方便角色和访客加入。",
+        "nameLabel": "群聊名称",
+        "namePlaceholder": "休息室",
+        "channelIdLabel": "频道 ID",
+        "submit": "创建群聊",
+        "invalidChannelId": "请输入纯数字的 Discord 频道 ID。",
+        "createdToast": "已为该频道创建群聊“{name}”",
+        "createFailedToast": "无法创建群聊"
+      },
+      "setupGuide": {
+        "title": "配置 Discord 机器人",
+        "step1": "前往 <portal>Discord Developer Portal</portal> 创建一个应用，在其 Bot 页面即可获取 Token。",
+        "step2": "在 Bot 页面中，开启 Message Content intent。",
+        "step3": "在 OAuth2 → URL Generator 中勾选 <bot>bot</bot> 和 <commands>applications.commands</commands>，并勾选 View Channels、Send Messages、Read Message History、Manage Webhooks、Manage Messages 和 Add Reactions 权限，然后打开生成的 URL 将机器人添加到你的服务器。",
+        "step4": "在上方粘贴机器人 Token 并点击“连接”。",
+        "step5": "在 Discord 中（需开启开发者模式）复制频道 ID，然后在聊天详情中关联，或在上方新建群聊。"
+      }
+    },
+    "usage": {
+      "title": "用量",
+      "unavailableTitle": "用量统计需要在线的 Gateway",
+      "resources": {
+        "title": "系统资源",
+        "description": "内存和处理能力为最近半小时的平均值。",
+        "memory": "内存",
+        "storage": "存储空间",
+        "processor": "处理能力",
+        "gigabytes": "{used, number, ::.#} / {limit, number, ::.#} GB",
+        "share": "{share, number, ::percent}"
+      },
+      "cost": {
+        "title": "LLM 费用",
+        "description": "按现实日期统计所有模型调用，费用为估算值。"
+      },
+      "dateRangeAriaLabel": "日期范围",
+      "ranges": {
+        "today": "今天",
+        "7d": "7 天",
+        "30d": "30 天",
+        "90d": "90 天",
+        "all": "全部"
+      },
+      "loadErrorTitle": "无法读取用量",
+      "loading": "正在加载用量…",
+      "partial": {
+        "settlingTitle": "仍在读取历史用量…",
+        "incompleteTitle": "历史数据不完整",
+        "refresh": "刷新",
+        "settlingBody": "随着剩余日志加载完成，总计数值可能会继续增加。",
+        "incompleteBody": "OpenClaw 尚未读取完所有历史日志，因此当前统计可能偏低。"
+      },
+      "tiles": {
+        "totalTokens": "总 Token 数",
+        "totalTokensNote": "输入 {input} · 输出 {output}",
+        "cachedTokens": "缓存 Token",
+        "cachedTokensNote": "写入 {written}",
+        "estimatedCost": "预估费用",
+        "missingPriceNote": "{count, plural, other {# 次调用无定价信息}}",
+        "sessions": "会话数",
+        "toolCallsNote": "{count, plural, other {# 次工具调用}}"
+      },
+      "daily": {
+        "tooltip": "{date}：{tokens} Token · {cost}",
+        "tableCaption": "每日 Token 用量"
+      },
+      "byCharacter": {
+        "title": "按角色统计",
+        "description": "按 Token 消耗从高到低排序，点击角色可在详情面板中查看。",
+        "empty": "此时间范围内没有角色消耗 Token。"
+      },
+      "byModel": {
+        "title": "按模型统计",
+        "empty": "此时间范围内没有模型调用。",
+        "unknownModel": "未知模型",
+        "callsCount": "{count, plural, other {# 次调用}}"
+      }
+    },
+    "updates": {
+      "title": "更新",
+      "description": "让 Kazusa 和你的世界保持最新。",
+      "releaseNotes": "更新说明",
+      "noneYet": "暂无说明",
+      "target": {
+        "installed": "已安装",
+        "yoursIsNewer": "你的版本较新",
+        "building": "构建中…",
+        "getInstaller": "获取安装包",
+        "update": "更新"
+      },
+      "releaseNote": {
+        "building": "安装包仍在构建中，大约需要半小时。就绪后 Kazusa 会通知你。",
+        "failed": "此版本安装包构建失败，暂无法安装。"
+      },
+      "download": {
+        "lessThanMinute": "剩余不到 1 分钟",
+        "minutesLeft": "{minutes, plural, other {预计剩余 # 分钟}}",
+        "starting": "正在启动…",
+        "preparing": "正在准备…",
+        "unpacking": "正在解压…",
+        "barLabel": "正在下载 {title}"
+      },
+      "progress": {
+        "downloadingVersion": "正在下载 {version}…",
+        "downloadingUpdate": "正在下载更新…",
+        "restarting": "正在重启并切换到 {version}…",
+        "restartingBody": "角色会先完成手头的动作，这可能需要几分钟。可在 Kazusa 的终端窗口查看进度。",
+        "downloadingBody": "下载更新期间，你的世界仍可照常运行。"
+      },
+      "world": {
+        "title": "世界",
+        "description": "Kazusa 每小时会检查一次 {name} 是否有新版本，并在下载前询问你。{admin} 会把更新整合进你的世界，同时保留至今发生的一切。",
+        "checkWorld": "检查世界更新",
+        "checkFailedToast": "无法检查新版本",
+        "downloadFailedToast": "无法下载",
+        "yourWorld": "你的世界",
+        "upToDate": "已是最新",
+        "newVersion": "有新版本",
+        "downloadFailedNote": "下载失败：{error}",
+        "downloadingPlaysNote": "下载期间世界仍可照常游玩。",
+        "newerKazusaNote": "使用 Kazusa {version} 制作。请先更新 Kazusa，否则可能无法正常运行。",
+        "downloadButton": "下载",
+        "downloadedReady": "已下载完成。{admin} 会先向你确认几个问题。",
+        "downloadedReadyWithReason": "已下载完成：{reason} {admin} 会先向你确认几个问题。",
+        "askOwnerNote": "请联系世界所有者，由 {admin} 执行更新。",
+        "askAdminButton": "让 {admin} 处理",
+        "downloadingAdminNote": "下载完成后，{admin} 即可为你更新世界。在此期间世界照常运行。"
+      },
+      "kazusa": {
+        "title": "Kazusa",
+        "description": "更新会重启 Kazusa，你的世界数据会原样保留。",
+        "checkAgain": "重新检查",
+        "updateFailedToast": "无法更新",
+        "updateFailedTitle": "无法更新到 {version}",
+        "updateFailedBody": "{error} 当前程序和你的世界都未受影响。",
+        "thisCopy": "当前版本",
+        "unknownVersion": "未知",
+        "onBranch": "位于 {branch} 分支",
+        "latestRelease": "最新正式版",
+        "skippedNote": "你之前跳过了此更新，但仍可随时在此安装。",
+        "skipButton": "跳过此更新",
+        "development": "开发版",
+        "newChanges": "{count, plural, other {# 项新改动}}",
+        "devNotInstallableNote": "尚未发布。安装开发版需要通过 git 和 Node.js 部署的副本。",
+        "devInstallableNote": "尚未发布。包含最新改动，但测试最少。",
+        "checking": "正在检查更新…",
+        "blocked": {
+          "container": "当前 Kazusa 运行在容器中，需要由维护者启动新版镜像来更新。世界仍可在此处更新。",
+          "dirty": "此副本有未提交的本地更改。请先提交或暂存，然后再更新。",
+          "unsupervised": "Kazusa 不是通过 npm run dev 或应用本身启动的，因此无法自行重启以完成更新。"
+        }
+      },
+      "saveDialog": {
+        "title": "更新前先存档？",
+        "description": "如果更新出错，可以读取此存档恢复。它会覆盖你上次更新前创建的存档。",
+        "code": "会在你的电脑上运行新代码",
+        "skills": "有新的 AI 技能",
+        "trust": "只在信任作者时更新。",
+        "updateWithoutSaving": "直接更新",
+        "saveThenUpdate": "先存档再更新",
+        "supervisedNote": "存档需要 Kazusa 桌面应用或 <code>npm run dev</code>。",
+        "saveFailedTitle": "无法存档",
+        "messageAdminFailed": "无法联系 {admin}",
+        "saveBeforeUpdateFailed": "更新前存档失败",
+        "askAnyway": "仍让 {admin} 处理"
+      }
+    },
+    "publishing": {
+      "title": "发布",
+      "loading": "加载中…",
+      "unavailable": "目前无法发布。",
+      "addCover": "添加封面",
+      "changeCover": "更换封面",
+      "counts": {
+        "characters": "{count, plural, other {角色}}",
+        "pages": "{count, plural, other {Wiki 页面}}",
+        "pictures": "{count, plural, other {图片}}",
+        "voices": "{count, plural, other {语音}}"
+      },
+      "publish": "发布",
+      "update": "发布更新",
+      "version": "版本",
+      "latest": "最新版本：{version}",
+      "published": "版本 {version}",
+      "versionForm": "请输入三个数字，例如 1.2.0。",
+      "too-low": "版本必须高于 {version}。",
+      "behind": "版本 {version} 已发布，你的世界还没有其中的改动。",
+      "getUpdate": "更新",
+      "anyway": "仍然发布",
+      "anywayTitle": "不带版本 {version} 发布？",
+      "anywayChanged": "这会撤销它对 {count} 个文件的改动。",
+      "anywayLost": "这会撤销它的改动。",
+      "confirm": "在打开的页面上点击“发布”，然后输入代码。",
+      "open": "打开页面",
+      "code": "代码",
+      "codeWrong": "代码不对。",
+      "stages": {
+        "starting": "正在准备",
+        "sending": "正在上传",
+        "checking": "正在检查"
+      },
+      "checkingNote": "你可以离开这个页面。",
+      "done": "已发布",
+      "waiting": "等待审核",
+      "reviewing": "通过后，其他人就能看到。",
+      "seePage": "查看页面",
+      "failed": "无法发布",
+      "public": "会公开",
+      "publicDetail": "当前的世界 Wiki、外观、语音，以及角色一开始就知道的事。",
+      "publicCurrent": "当前的世界 Wiki、外观、语音，以及角色现在知道的事。",
+      "openWiki": "打开 Wiki",
+      "private": "不会公开",
+      "privateDetail": "聊天、日记、存档、密钥，以及游玩中的记忆。",
+      "codeAndSkills": "包含代码和 AI 技能",
+      "includesCode": "包含代码",
+      "includesSkills": "包含 AI 技能",
+      "warned": "玩家开始你的世界前会看到提醒。",
+      "yoursFrom": "这个世界来自 {repository}",
+      "yoursElsewhere": "这个世界不是在这里创建的",
+      "yours": "只有它是你的作品时才能发布。",
+      "move": "把 {place} 上的玩家迁移过来",
+      "moveDetail": "在 <repository></repository> 中，把这一行加到 <code>package.json</code> 的 <code>kazusa</code> 里，然后在那里再发布一个版本。",
+      "moved": "完成",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "无法复制",
+      "privateCurrent": "聊天、日记、存档、密钥。",
+      "current": "发布当前记忆",
+      "currentOff": "角色在游玩中得知的内容不会公开。",
+      "currentOn": "角色在游玩中得知的内容会永久公开。",
+      "blank": "{count} 个角色开局时谁都不认识",
+      "skipped": "未包含 {count} 个文件",
+      "skippedWhy": "类型不支持、太大，或是游玩中产生的：{files}",
+      "tooBig": {
+        "all": "这个世界超过了上限（{limit}）。",
+        "page": "Wiki 超过了上限（{limit}）。",
+        "memory": "角色的记忆超过了上限（{limit}）。",
+        "settings": "设置文件超过了上限（{limit}）。",
+        "picture": "图片超过了上限（{limit}）。",
+        "voice": "语音超过了上限（{limit}）。"
+      },
+      "fileCount": "{count, number} 个文件",
+      "pageCount": "{count, number} 页",
+      "problems": {
+        "not-yours": "只能发布你自己创建的世界。",
+        "updating": "请先完成更新。",
+        "unnamed": "请先给这个世界改名，再发布。",
+        "changed": "这个世界在发布过程中有变动。"
+      },
+      "nameIt": "改名",
+      "openUpdates": "打开更新"
+    }
+  },
+  "setup": {
+    "asciiCat": {
+      "meow": "喵~"
+    },
+    "intro": {
+      "welcome": "欢迎来到 Kazusa。",
+      "tagline": "创造鲜活的世界，让 AI 角色走出属于自己的轨迹。",
+      "skip": "跳过片头"
+    },
+    "worldPicker": {
+      "listLabel": "世界",
+      "headingDefault": "选择一个世界开始探索",
+      "headingWorld": "从 {title} 开始探索",
+      "headingRepo": "从链接开始探索",
+      "headingFailed": "无法下载 {title}",
+      "headingFailedUnnamed": "无法下载你的世界",
+      "unnamed": "你的链接",
+      "newGlyph": "[新建]",
+      "ready": "就绪",
+      "repoLabel": "来自链接",
+      "repoGlyph": "[链接]",
+      "repoDescription": "粘贴世界页面的网址或它的 Git URL，Kazusa 会自动下载最新版本。",
+      "repoUrlLabel": "网址",
+      "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
+      "download": "下载"
+    },
+    "downloadProgress": {
+      "downloading": "正在下载",
+      "starting": "正在启动…",
+      "preparing": "正在准备…",
+      "unpacking": "正在解压…",
+      "percent": "{percent}%",
+      "percentWithRemaining": "{percent}% · {remaining}",
+      "lessThanMinuteLeft": "剩余不到 1 分钟",
+      "minutesLeft": "{minutes, plural, other {预计剩余 # 分钟}}"
+    },
+    "characterCard": {
+      "observerName": "旁观者",
+      "observerSummary": "随时随地观看一切，但只能与世界控制台对话。",
+      "defaultSummary": "已准备好加入这个世界。"
+    },
+    "castPicker": {
+      "searchLabel": "搜索角色和群组",
+      "searchPlaceholder": "搜索 {count, plural, other {# 位角色和群组}}",
+      "recommended": "推荐",
+      "all": "全部",
+      "clear": "清空",
+      "groupsLabel": "群组",
+      "noMatch": "没有匹配“{query}”的结果。",
+      "removeGroup": "移除 {name}",
+      "selectGroup": "选择 {name}",
+      "alwaysActiveCharacter": "{name} 始终保持登场",
+      "removeCharacter": "移除 {name}",
+      "addCharacter": "添加 {name}",
+      "alwaysActive": "始终登场",
+      "remove": "移除",
+      "add": "添加"
+    },
+    "playAsPicker": {
+      "listLabel": "选择扮演身份",
+      "searchPlaceholder": "搜索 {count, plural, other {# 位角色}}",
+      "watchGroup": "旁观",
+      "observerLabel": "旁观者",
+      "observerSub": "不扮演任何人，自由观看",
+      "observerKeywords": "旁观者, 观看, 无角色, observer, watch, nobody",
+      "recommendedGroup": "推荐",
+      "worldDefault": "世界默认",
+      "charactersGroup": "角色"
+    },
+    "accessGate": {
+      "title": "这个世界是私密的",
+      "hint": "请向所有者索取链接。如果这是你的世界，请使用 Gateway Token。",
+      "askHint": "请向所有者索取链接。",
+      "ownerSignIn": "这是你的世界吗？<link>在 {host} 登录</link>",
+      "setupTitle": "登录以配置 Kazusa",
+      "setupHint": "运行 Kazusa 的终端里写明了 Gateway Token 的位置。",
+      "setupLabel": "Gateway Token",
+      "setupSignIn": "<link>在 {host} 登录</link>"
+    },
+    "accessCode": {
+      "label": "访问码",
+      "enter": "进入",
+      "refused": "这个访问码无效。",
+      "unreachable": "无法连接到 Kazusa，请重试。"
+    },
+    "startOver": {
+      "title": "开启新世界",
+      "outdated": "你的世界由旧版 Kazusa 创建，当前版本已无法直接运行。现在世界会直接从创作者处下载，方便日后持续接收更新。",
+      "keepsOldWorld": "开启新世界时，旧世界仍会保留在 <code>{path}</code> 中，不会删除任何内容。",
+      "apiKeyNote": "你的 API 密钥保留在旧世界中，请提前备好：稍后的向导会再次要求填写。",
+      "errorTitle": "无法移开旧世界",
+      "moveFailed": "无法暂存旧世界目录，请检查终端日志。",
+      "action": "开启新世界"
+    },
+    "guide": {
+      "worldWarning": {
+        "code": "会在你的电脑上运行代码",
+        "skills": "会使用作者的 AI 技能",
+        "trust": "只在信任作者时开始。"
+      },
+      "stepsNavLabel": "配置步骤",
+      "steps": {
+        "world": "世界",
+        "cast": "角色",
+        "play": "你的身份",
+        "keys": "模型"
+      },
+      "world": {
+        "downloadFailedTitle": "下载失败",
+        "tryAgain": "重试",
+        "pickAnother": "选择其他世界",
+        "switchTitle": "切换世界？",
+        "switchDescription": "将停止下载 {current}，并切换到 {next}。",
+        "switchFallbackDescription": "当前下载将会停止。"
+      },
+      "cast": {
+        "title": "哪些角色初始登场？",
+        "subtitle": "之后随时可以在“设置”中调整登场角色。",
+        "selectedCount": "已选择 {count, plural, other {# 位角色}}"
+      },
+      "play": {
+        "title": "选择你的身份"
+      },
+      "keys": {
+        "title": "连接模型服务商",
+        "providerLabel": "模型服务商",
+        "apiKeyLabel": "{provider} API 密钥",
+        "apiKeyPlaceholder": "粘贴你的密钥",
+        "getKey": "获取你的 {provider} 密钥",
+        "addKeyInstead": "改为填写密钥",
+        "skipForNow": "暂时跳过"
+      },
+      "noKey": {
+        "title": "角色暂时还无法思考",
+        "body": "在为服务商填入密钥之前，包括管理员在内的所有角色都无法回复或行动。进入后会自动打开“设置 → 模型”，在那里粘贴任意服务商的密钥即可立刻使用。",
+        "decisionsNote": "决策和记忆搜索会自动选用提供相应能力的服务商（如 OpenRP 或 OpenRouter）。若未配置，角色会对所有动静都做出反应（更慢且花费更多），并仅按关键词检索记忆。"
+      },
+      "starting": {
+        "title": "开始构建你的世界",
+        "slow": "耗时比预期要长，请检查 Kazusa 的终端窗口。",
+        "normal": "通常需要约 2 分钟。",
+        "normalPaused": "通常需要约 2 分钟。时间默认处于暂停状态，继续时间之前不会产生费用。"
+      },
+      "errors": {
+        "downloadFailed": "无法下载 {title}，请检查终端。",
+        "downloadFailedUnnamed": "下载失败，请检查终端。",
+        "keyRequired": "请粘贴密钥，或选择暂时跳过。",
+        "setupFailed": "初始化失败，请检查终端。"
+      },
+      "actions": {
+        "back": "上一步",
+        "continue": "继续",
+        "start": "开始"
+      }
+    }
+  },
+  "general": {
+    "language": {
+      "title": "角色语言",
+      "description": "角色今后说话和写字用的语言，偶尔仍可能说出其他语言。",
+      "none": "未设置"
+    }
+  }
+}

@@ -1,17 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { Button } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { useTypewriter } from "@/hooks/use-typewriter";
 import { AsciiCat } from "./ascii-cat";
-import { PICK_HEADING, STORY_TITLE, TITLE_TRANSITION } from "./world-picker";
+import { STORY_TITLE, TITLE_TRANSITION } from "./world-picker";
 
-const LINES = [
-  "Welcome to Kazusa.",
-  "create living worlds where AI characters make their own moves.",
-  PICK_HEADING,
-];
 const HOLD_MS = 2200;
 
 /**
@@ -20,9 +16,15 @@ const HOLD_MS = 2200;
  * picker's heading (`onDone`).
  */
 export function Intro({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("setup");
+  const lines = [
+    t("intro.welcome"),
+    t("intro.tagline"),
+    t("worldPicker.headingDefault"),
+  ];
   const [beat, setBeat] = useState(0);
-  const { shown, done } = useTypewriter(LINES[beat]);
-  const last = beat === LINES.length - 1;
+  const { shown, done } = useTypewriter(lines[beat]);
+  const last = beat === lines.length - 1;
   const next = last ? onDone : () => setBeat(beat + 1);
   useEffect(() => {
     if (!done) return;
@@ -43,7 +45,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         )}
       >
         <span className="sr-only" aria-live="polite">
-          {LINES[beat]}
+          {lines[beat]}
         </span>
         <span aria-hidden>
           {shown}
@@ -53,7 +55,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         </span>
       </button>
       <Button tone="ghost" size="sm" onClick={onDone}>
-        Skip intro
+        {t("intro.skip")}
       </Button>
     </main>
   );

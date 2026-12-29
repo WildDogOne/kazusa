@@ -1,3 +1,4 @@
+import type { Person } from "@kazusa/client";
 import { z } from "zod";
 import type { StateStore } from "../state.ts";
 
@@ -27,8 +28,18 @@ export interface StageRecord {
   readonly since: number;
   /** The person playing them (`user:<id>`), while one is. */
   readonly playedBy?: string;
+  /** Their name, to tell the others who it is. */
+  readonly playerName?: string;
   /** Sim time the person took them over. */
   readonly playedSince?: number;
+  /** They were offstage, and came on to be played by that person. */
+  readonly broughtOn?: true;
+}
+
+/** A person and the character they play. */
+export interface Played {
+  readonly person: Person;
+  readonly character: string;
 }
 
 export type StageStore = StateStore<StageRecord>;
@@ -53,7 +64,7 @@ export interface Stage {
     id: string,
     onstage: boolean,
     at: number,
-    person?: string,
+    person?: Person,
   ): Promise<StageRecord | undefined>;
   /**
    * Records who plays them: a person, or nobody (their model again). Returns
@@ -61,7 +72,7 @@ export interface Stage {
    */
   setPlayer(
     id: string,
-    person: string | undefined,
+    person: Person | undefined,
     at: number,
   ): Promise<StageRecord | undefined>;
   /** The character this person plays, if any. */
@@ -71,6 +82,8 @@ export interface Stage {
    * anything has asked `playing` (the start-up warms it).
    */
   playingNow(person: string): string | undefined;
+  /** Everyone who plays, and the character each does. */
+  players(): Promise<Played[]>;
   /** Whether a person plays them now. */
   isPlayed(id: string): Promise<boolean>;
   /** Nobody has come on, gone off or been played yet: a world's first start. */
@@ -137,19 +150,31 @@ export function createStage(
   /** One character per person, one person per character. */
   const claim = async (
     id: string,
-    person: string,
+    person: Person,
     previous: StageRecord | undefined,
   ): Promise<void> => {
-    if (previous?.playedBy && previous.playedBy !== person)
+    if (previous?.playedBy && previous.playedBy !== person.id)
       throw new Error(`${id} is already being played.`);
-    const playing = (await players()).get(person);
+    const playing = (await players()).get(person.id);
     if (playing !== undefined && playing !== id)
-      throw new Error(`${person} is playing someone else.`);
+      throw new Error(`${person.name} is playing someone else.`);
   };
   return {
     isOnstage,
     isSimulated,
     playingNow: (person) => index.byPerson?.get(person),
+    players: async () =>
+      (await store.entries()).flatMap(({ key, value }) =>
+        value.playedBy
+          ? {
+              person: {
+                id: value.playedBy,
+                name: value.playerName ?? value.playedBy,
+              },
+              character: key,
+            }
+          : [],
+      ),
     isPlayed: async (id) => Boolean((await store.lookup(id))?.playedBy),
     untouched: async () => (await store.entries()).length === 0,
     async presentAt(id, at) {
@@ -169,18 +194,21 @@ export function createStage(
         if (!onstage) throw new Error("Only someone onstage can be played.");
         await claim(id, person, previous);
       }
-      const playedBy = person ?? previous?.playedBy;
+      const playedBy = person?.id ?? previous?.playedBy;
+      const playerName = person?.name ?? previous?.playerName;
       await store.register(id, {
         onstage,
         since: at,
         ...(playedBy
           ? {
               playedBy,
+              ...(playerName ? { playerName } : {}),
               playedSince: person ? at : (previous?.playedSince ?? at),
+              ...(person ? { broughtOn: true as const } : {}),
             }
           : {}),
       });
-      if (person) (await players()).set(person, id);
+      if (person) (await players()).set(person.id, id);
       return previous;
     },
     async setPlayer(id, person, at) {
@@ -192,10 +220,12 @@ export function createStage(
       await store.register(id, {
         onstage,
         since: previous?.since ?? at,
-        ...(person ? { playedBy: person, playedSince: at } : {}),
+        ...(person
+          ? { playedBy: person.id, playerName: person.name, playedSince: at }
+          : {}),
       });
       if (previous?.playedBy) byPerson.delete(previous.playedBy);
-      if (person) byPerson.set(person, id);
+      if (person) byPerson.set(person.id, id);
       return previous;
     },
     playing: async (person) => (await players()).get(person),

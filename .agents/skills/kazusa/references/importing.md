@@ -13,13 +13,13 @@ Writing a world's lore from a source is the system agent's job, in the
 
 ## 1. What Kazusa reads
 
-| What      | Files                                                                    | Spec                                                                |
-| --------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Avatar    | `workspaces/<id>/avatar.webp` (or `.png`, `.jpg`), square                | `world-building` skill                                              |
-| Stickers  | `workspaces/<id>/stickers/<[outfit-]mood>.webp`, `stickers.json`         | [Messaging](messaging.md#stickers)                                  |
-| Portraits | `workspaces/<id>/portraits/<same names>.webp`, `portraits.json`          | [Visual novel](../../kazusa-client/references/visual-novel.md) §8.1 |
-| Backdrops | `shared/backdrops/<set>/<[state-]time>.webp`, a place's `backdrop:` line | [Visual novel](../../kazusa-client/references/visual-novel.md) §8.2 |
-| Voice     | `workspaces/<id>/voice/reference.wav`, `voice.json`                      | [Voices](voices.md)                                                 |
+| What      | Files                                                                                              | Spec                                                                |
+| --------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Avatar    | `workspaces/<id>/avatar.webp` (or `.png`, `.jpg`), square                                          | `world-building` skill                                              |
+| Stickers  | `workspaces/<id>/stickers/<[outfit-]mood>.webp`, `stickers.json`; none needed for packed portraits | [Messaging](messaging.md#stickers)                                  |
+| Portraits | `workspaces/<id>/portraits/<same names>.webp`, `portraits.json`                                    | [Visual novel](../../kazusa-client/references/visual-novel.md) §8.1 |
+| Backdrops | `shared/backdrops/<set>/<[state-]time>.webp`, a place's `backdrop:` line                           | [Visual novel](../../kazusa-client/references/visual-novel.md) §8.2 |
+| Voice     | `workspaces/<id>/voice/reference.wav`, `voice.json`                                                | [Voices](voices.md)                                                 |
 
 What the import must get right:
 
@@ -102,6 +102,15 @@ What the import must get right:
 - Label moods by eye from the contact sheet.
 - Portraits are the same pictures whole. Name each one by cutting the sticker it
   would give and matching that against the stickers.
+- Place portraits first. Write the square you cropped for each outfit as its
+  `placement.<outfit>.sticker`, in the placed portrait's pixels, then run
+  `node ../../../scripts/picture.mjs pack` from the world folder. It keeps what
+  an outfit's portraits share once (a tenth of the size for game art), and
+  deletes the sticker files they give. Without a square or sticker files it
+  finds one from where the faces differ. Run it again after every import. It
+  redraws nothing it has packed, so don't compress portraits first.
+- Keep a sticker file where the portrait can't give it: other art, or a painted
+  background the sticker doesn't have.
 - That match looks only at the face, so a series in other clothes can pass.
   Check each outfit's clothes by eye.
 - Check head sizes with heads side by side as drawn.

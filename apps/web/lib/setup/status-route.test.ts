@@ -57,7 +57,7 @@ describe("GET /status", () => {
   it("tells nothing without the owner's token, in every mode", async () => {
     const fetch = gateway({});
     vi.stubGlobal("fetch", fetch);
-    for (const mode of ["local", "public", "trusted-proxy"]) {
+    for (const mode of ["local", "public"]) {
       vi.stubEnv("KAZUSA_AUTH_MODE", mode);
       for (const authorization of [
         undefined,

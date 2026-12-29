@@ -18,40 +18,59 @@ export interface GatewayConnectionInfo {
   readonly isDefault: boolean;
 }
 
+export type GatewayConfigErrorCode =
+  | "urlRequired"
+  | "urlInvalid"
+  | "urlProtocol"
+  | "urlCredentials"
+  | "tokenRequired";
+
+export type GatewayConfigErrorMessages = Readonly<
+  Record<GatewayConfigErrorCode, string>
+>;
+
+export const GATEWAY_CONFIG_ERROR_MESSAGES: GatewayConfigErrorMessages = {
+  urlRequired: "Enter the Gateway URL.",
+  urlInvalid: "Enter a valid http:// or https:// Gateway URL.",
+  urlProtocol: "Gateway URL must start with http:// or https://.",
+  urlCredentials:
+    "Put the Gateway token in the token field, not inside the URL.",
+  tokenRequired: "Enter the Gateway token for this server.",
+};
+
 export class GatewayConfigError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: GatewayConfigErrorCode,
   ) {
     super(message);
     this.name = "GatewayConfigError";
   }
 }
 
-export function normalizeGatewayUrl(raw: string): string {
+export function normalizeGatewayUrl(
+  raw: string,
+  messages: GatewayConfigErrorMessages = GATEWAY_CONFIG_ERROR_MESSAGES,
+): string {
   const trimmed = raw.trim();
   if (!trimmed) {
-    throw new GatewayConfigError(400, "Enter the Gateway URL.");
+    throw new GatewayConfigError(400, messages.urlRequired, "urlRequired");
   }
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new GatewayConfigError(
-      400,
-      "Enter a valid http:// or https:// Gateway URL.",
-    );
+    throw new GatewayConfigError(400, messages.urlInvalid, "urlInvalid");
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new GatewayConfigError(
-      400,
-      "Gateway URL must start with http:// or https://.",
-    );
+    throw new GatewayConfigError(400, messages.urlProtocol, "urlProtocol");
   }
   if (parsed.username || parsed.password) {
     throw new GatewayConfigError(
       400,
-      "Put the Gateway token in the token field, not inside the URL.",
+      messages.urlCredentials,
+      "urlCredentials",
     );
   }
   const pathname = parsed.pathname.replace(/\/+$/, "");
@@ -162,6 +181,7 @@ export interface SaveGatewayInput {
 export function saveGatewayConnection(
   input: SaveGatewayInput,
   paths: { envFile?: string; localWorldEnvFile?: string } = {},
+  messages: GatewayConfigErrorMessages = GATEWAY_CONFIG_ERROR_MESSAGES,
 ): GatewayConnectionInfo {
   const defaults = defaultEnvFiles();
   const envFile = paths.envFile ?? defaults.envFile;
@@ -177,7 +197,7 @@ export function saveGatewayConnection(
       readTokenFromFile(localWorldEnvFile) ??
       (process.env.OPENCLAW_GATEWAY_TOKEN?.trim() || undefined);
   } else {
-    nextUrl = normalizeGatewayUrl(input.url ?? "");
+    nextUrl = normalizeGatewayUrl(input.url ?? "", messages);
     const typedToken = input.token?.trim();
     nextToken =
       typedToken ||
@@ -187,7 +207,8 @@ export function saveGatewayConnection(
     if (!nextToken) {
       throw new GatewayConfigError(
         400,
-        "Enter the Gateway token for this server.",
+        messages.tokenRequired,
+        "tokenRequired",
       );
     }
   }

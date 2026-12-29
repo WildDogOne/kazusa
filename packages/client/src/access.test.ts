@@ -22,8 +22,6 @@ describe("viewer access", () => {
   it("defaults only an absent deployment mode to local", () => {
     expect(deploymentRole(parseAuthMode(undefined))).toBe("owner");
     expect(deploymentRole(parseAuthMode("public"))).toBe("visitor");
-    expect(parseAuthMode("trusted-proxy")).toBe("trusted-proxy");
-    expect(deploymentRole(parseAuthMode("trusted-proxy"))).toBe("visitor");
     for (const value of ["", "PUBLIC", "publci", "unknown"]) {
       expect(() => parseAuthMode(value)).toThrow();
     }
@@ -31,7 +29,13 @@ describe("viewer access", () => {
 
   it("does not expose operator-only routes or treat all GETs as public", () => {
     expect(KAZUSA_ROUTES.get("memory/consolidate")?.proxy).toBe(false);
-    for (const path of ["providers", "models", "context/settings", "usage"]) {
+    for (const path of [
+      "providers",
+      "models",
+      "context/settings",
+      "usage",
+      "machine",
+    ]) {
       expect(KAZUSA_ROUTES.get(path)?.permission).toBe("manage");
     }
     // Speaking a line makes audio and changes nothing in the world; the

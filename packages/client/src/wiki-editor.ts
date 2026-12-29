@@ -34,9 +34,24 @@ export const WikiPictureSchema = z.object({
 });
 export type WikiPicture = z.infer<typeof WikiPictureSchema>;
 
+/** A sticker that is part of a portrait instead of a picture of its own. */
+export const WikiStickerCutSchema = z.object({
+  portrait: WikiNameSchema,
+  /** `[left, top, side]`, in the portrait's own pixels. */
+  square: z.tuple([z.int(), z.int(), z.int().positive()]),
+  /**
+   * The square is its outfit's: every sticker there that follows it shows the
+   * same part of its own look.
+   */
+  outfit: z.boolean().optional(),
+});
+export type WikiStickerCut = z.infer<typeof WikiStickerCutSchema>;
+
 export const WikiStickerSchema = WikiPictureSchema.extend({
   /** What it shows, mood first, as `stickers.json` says. */
   look: z.string().optional(),
+  /** Absent for one with a file of its own. */
+  cut: WikiStickerCutSchema.optional(),
 });
 export type WikiSticker = z.infer<typeof WikiStickerSchema>;
 
@@ -88,13 +103,15 @@ export type WikiPictureKind = z.infer<typeof WikiPictureKindSchema>;
  * `POST /kazusa/wiki/picture?…` with the picture's bytes as the body and its
  * type as `Content-Type`. `owner` is the character (not for a backdrop), `set`
  * the backdrop set, `name` the picture's name without its extension (not for an
- * avatar).
+ * avatar). `mood` is what a new look or sticker is called in its outfit:
+ * refused when the name would read as another outfit's.
  */
 export const WikiUploadQuerySchema = z.object({
   kind: WikiPictureKindSchema,
   owner: z.string().min(1).optional(),
   set: WikiNameSchema.optional(),
   name: WikiNameSchema.optional(),
+  mood: WikiNameSchema.optional(),
 });
 export type WikiUploadQuery = z.infer<typeof WikiUploadQuerySchema>;
 
@@ -119,7 +136,10 @@ export const WikiRemovePayloadSchema = z.object({
 });
 export type WikiRemovePayload = z.infer<typeof WikiRemovePayloadSchema>;
 
-/** Changes to `stickers.json`: outfits and looks; `null` drops one. */
+/**
+ * Changes to a character's stickers: outfits and looks, where `null` drops one,
+ * and `cuts`, which add a sticker or change its picture.
+ */
 export const WikiStickersPayloadSchema = z.object({
   id: z.string().min(1),
   outfits: z
@@ -127,6 +147,13 @@ export const WikiStickersPayloadSchema = z.object({
     .optional(),
   looks: z
     .record(WikiNameSchema, z.string().trim().max(500).nullable())
+    .optional(),
+  cuts: z
+    .record(
+      WikiNameSchema,
+      // The mood it is saved as, to notice that its outfit is gone.
+      WikiStickerCutSchema.extend({ mood: WikiNameSchema.optional() }),
+    )
     .optional(),
 });
 export type WikiStickersPayload = z.infer<typeof WikiStickersPayloadSchema>;

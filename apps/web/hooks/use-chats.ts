@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import useSWRInfinite from "swr/infinite";
+import { useTranslations } from "use-intl";
 import {
   fetchChats,
   fetchMessages,
@@ -55,22 +56,34 @@ export function useChatsResource() {
 
 /** The player's chats, newest first, titled for display. */
 export function useChats() {
+  const t = useTranslations("chats.display");
   const { player, operator } = useSources();
   const { data, error, isLoading, mutate } = useChatsResource();
   const { byId } = useCharacters();
   const chats = useMemo(() => {
-    const nameOf = (id: string) =>
+    const nameIn = (chat: ChatInfo) => (id: string) =>
       byId.get(id)?.name ??
       (id === operator.id ? operator.name : undefined) ??
+      chat.gone?.[id] ??
       id;
+    const titleLabels = {
+      justYou: t("justYou"),
+      talkingAt: (place: string) => t("talkingAt", { place }),
+      onTheWayTo: (place: string) => t("onTheWayTo", { place }),
+    };
     // The console is the person's own; every other chat the character's.
     return sortChats(
       (data?.chats ?? []).map((chat) => ({
         ...chat,
-        name: chatTitle(chat, selfIn(chat, player.id, operator.id), nameOf),
+        name: chatTitle(
+          chat,
+          selfIn(chat, player.id, operator.id),
+          nameIn(chat),
+          titleLabels,
+        ),
       })),
     );
-  }, [data, byId, player.id, operator.id, operator.name]);
+  }, [data, byId, player.id, operator.id, operator.name, t]);
 
   return {
     chats,

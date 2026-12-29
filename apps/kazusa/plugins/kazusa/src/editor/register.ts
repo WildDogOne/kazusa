@@ -1,4 +1,3 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
@@ -9,6 +8,8 @@ import {
   WikiRemovePayloadSchema,
   WikiStickersPayloadSchema,
   WikiUploadQuerySchema,
+  splitPictureName,
+  takenByOutfit,
   type WikiBackdropsResponse,
   type WikiCharacterResponse,
 } from "@kazusa/client";
@@ -19,19 +20,37 @@ import {
   readBytes,
   readJsonBody,
   TEXT_BODY_BYTES,
+  refuseSystemAgent,
   sendJson,
+  type RouteRegistrar,
 } from "../http/helpers.ts";
 import { LOCATION_CONFIG } from "../location/config.ts";
 import type { Place } from "../location/map.ts";
-import { pictureVersion, readPictures, splitPictureName } from "../pictures.ts";
+import { pictureBytes } from "../draw.ts";
+import { pictureVersion } from "../pictures.ts";
 import {
   backdropUrl,
   backdropsBeside,
   readBackdrops,
 } from "../scene/backdrops.ts";
 import { SCENE_CONFIG } from "../scene/config.ts";
+import {
+  isPacked,
+  readPortraitFiles,
+  readPortraitsJson,
+  readPortraitsManifest,
+  removePatch,
+  STICKER_SQUARE,
+  writePortraitsJson,
+} from "../scene/portrait-files.ts";
 import { portraitUrl, readPortraits } from "../scene/portraits.ts";
-import { declaredOutfits, stickerUrl } from "../stickers/stickers.ts";
+import {
+  declaredOutfits,
+  readStickerFiles,
+  stickersProblem,
+  stickerUrl,
+  type StickerPicture,
+} from "../stickers/stickers.ts";
 import { readCharacterCard, worldWikiDir } from "../characters/card.ts";
 import {
   EditConflict,
@@ -96,11 +115,43 @@ export function registerWikiEditor(
     forSave = false,
   ): StickersFile => {
     const read = readJsonObject(stickersFile(workspace));
+    const wrong = forSave && read.ok ? stickersProblem(read.value) : undefined;
+    if (wrong !== undefined)
+      throw new Refusal(
+        `Kazusa can't read ${wrong} in stickers/stickers.json. Mend it first.`,
+      );
     if (read.ok) return read.value;
     if (read.missing || !forSave) return {};
     throw new Refusal(
       `stickers/stickers.json ${read.problem}. Mend it first: saving now would lose what it holds.`,
     );
+  };
+
+  const writeStickersFile = (workspace: string, value: StickersFile) =>
+    writeWhole(stickersFile(workspace), `${JSON.stringify(value, null, 2)}\n`);
+
+  /** Forgets which portrait a sticker is cut from, for one that isn't now. */
+  const dropCut = (workspace: string, name: string, hidden = false): void => {
+    const manifest = readStickersFile(workspace, true);
+    const { cut, ...rest } = manifest.stickers?.[name] ?? {};
+    if (!cut && !hidden) return;
+    writeStickersFile(workspace, {
+      ...manifest,
+      stickers: {
+        ...manifest.stickers,
+        [name]: { ...rest, ...(hidden ? { hidden } : {}) },
+      },
+    });
+  };
+
+  /**
+   * Keeps a sticker cut from a portrait out of a character's set, once it has
+   * no file of its own to delete; how many it hid.
+   */
+  const hideSticker = (workspace: string, name: string): number => {
+    if (!readStickerFiles(workspace).some((one) => one.name === name)) return 0;
+    dropCut(workspace, name, true);
+    return 1;
   };
 
   const character = async (id: string): Promise<WikiCharacterResponse> => {
@@ -125,32 +176,39 @@ export function registerWikiEditor(
           mood: portrait.mood,
         }),
       ),
-      stickers: (readPictures(path.join(workspace, "stickers")) ?? []).map(
-        (picture) => {
-          const { prefix, rest } = splitPictureName(picture.name, outfits);
-          const look = looks[picture.name]?.look;
-          return {
+      stickers: readStickerFiles(workspace).map((picture) => {
+        const { prefix, rest } = splitPictureName(picture.name, outfits);
+        const look = looks[picture.name]?.look;
+        return {
+          name: picture.name,
+          url: stickerUrl(id, {
             name: picture.name,
-            url: stickerUrl(id, {
-              name: picture.name,
-              v: pictureVersion(picture.modified),
-            }),
-            ...(prefix ? { outfit: prefix } : {}),
-            mood: rest,
-            ...(typeof look === "string" ? { look } : {}),
-          };
-        },
-      ),
+            v: pictureVersion(picture.modified),
+          }),
+          ...(prefix ? { outfit: prefix } : {}),
+          mood: rest,
+          ...(typeof look === "string" ? { look } : {}),
+          ...(picture.portrait && picture.cut
+            ? {
+                cut: {
+                  portrait: picture.portrait,
+                  square: [...picture.cut],
+                  outfit: picture.shared,
+                },
+              }
+            : {}),
+        };
+      }),
       times: times.map((time) => time.name),
     };
   };
 
   /** Runs a route's work; a refusal, conflict or bad payload says why. */
   const handle =
-    (work: (req: IncomingMessage, res: ServerResponse) => Promise<void>) =>
-    async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    (work: Parameters<RouteRegistrar>[2]): Parameters<RouteRegistrar>[2] =>
+    async (req, res, viewer): Promise<void> => {
       try {
-        await work(req, res);
+        await work(req, res, viewer);
       } catch (error) {
         if (error instanceof EditConflict)
           sendJson(res, 409, { error: error.message, current: error.current });
@@ -167,8 +225,9 @@ export function registerWikiEditor(
   route(
     "wiki/character",
     "GET",
-    handle(async (req, res) => {
+    handle(async (req, res, viewer) => {
       const { id } = WikiCharacterQuerySchema.parse(queryOf(req.url));
+      refuseSystemAgent(currentConfig(api), viewer, id);
       sendJson(res, 200, (await character(id)) satisfies WikiCharacterResponse);
     }),
   );
@@ -184,6 +243,82 @@ export function registerWikiEditor(
       sendJson(res, 200, writeTextOver(file, payload.text, payload.base));
     }),
   );
+
+  /** `portraits.json` to write again, refused when it can't be read. */
+  const portraitsJson = (workspace: string) => {
+    try {
+      return readPortraitsJson(workspace);
+    } catch {
+      throw new Refusal(
+        "Kazusa can't read all of portraits/portraits.json. Mend it first.",
+      );
+    }
+  };
+
+  /**
+   * Replaces or removes a portrait with `change`. The stickers cut from it stay
+   * as they were, in files of their own.
+   */
+  const changePortrait = async <T>(
+    workspace: string,
+    portrait: string,
+    change: () => T,
+  ): Promise<T> => {
+    // One it can't read would hide the stickers cut from this portrait.
+    readStickersFile(workspace, true);
+    if (readPortraitsManifest(workspace).patches?.[portrait])
+      portraitsJson(workspace);
+    const drawn = new Map<string, Buffer | undefined>();
+    const keyOf = ({ name, modified, cut }: StickerPicture) =>
+      JSON.stringify([name, modified, cut]);
+    // Another save may come in between while they are drawn, so they are read
+    // again until nothing is new, and then written without waiting.
+    for (;;) {
+      const cuts = readStickerFiles(workspace).filter(
+        (sticker) => sticker.portrait === portrait,
+      );
+      const waiting = cuts.filter((sticker) => !drawn.has(keyOf(sticker)));
+      for (const sticker of waiting)
+        drawn.set(keyOf(sticker), await pictureBytes(sticker));
+      if (waiting.length) continue;
+      for (const sticker of cuts) {
+        const bytes = drawn.get(keyOf(sticker));
+        if (!bytes) continue;
+        const dir = path.join(workspace, "stickers");
+        putPicture(dir, sticker.name, bytes, "webp");
+        dropCut(workspace, sticker.name);
+      }
+      return change();
+    }
+  };
+
+  /** Refuses a new picture whose outfit was dropped, or that names another. */
+  const checkOutfit = (
+    name: string,
+    mood: string,
+    outfits: Parameters<typeof splitPictureName>[1],
+  ): void => {
+    const { prefix, rest } = splitPictureName(name, outfits);
+    if (rest !== mood)
+      throw new Refusal(
+        prefix
+          ? `Names that start with ${prefix} belong to that outfit.`
+          : "That outfit isn't there any more.",
+      );
+  };
+
+  /** A character's portraits by name, whole and packed. */
+  const looksOf = (workspace: string) =>
+    new Map(
+      readPortraitFiles(workspace, readPortraitsManifest(workspace)).map(
+        (look) => [look.name, look],
+      ),
+    );
+  const lookOf = (looks: ReturnType<typeof looksOf>, portrait: string) => {
+    const look = looks.get(portrait);
+    if (!look) throw new Refusal(`The ${portrait} look isn't there any more.`);
+    return look;
+  };
 
   /** Where a picture of this kind goes, and the name it is filed under. */
   const placeOf = (query: {
@@ -238,6 +373,12 @@ export function registerWikiEditor(
     handle(async (req, res) => {
       const query = WikiUploadQuerySchema.parse(queryOf(req.url));
       const where = placeOf(query);
+      if (query.mood && query.name)
+        checkOutfit(
+          query.name,
+          query.mood,
+          declaredOutfits(workspaceOf(query.owner)),
+        );
       let bytes: Buffer;
       try {
         bytes = await readBytes(req, WIKI_MAX_PICTURE_BYTES);
@@ -249,7 +390,22 @@ export function registerWikiEditor(
         throw new Refusal(
           "That isn't a picture the Wiki takes: use WebP, PNG, JPEG, GIF or AVIF.",
         );
-      const file = putPicture(where.dir, where.stem, bytes, type.ext);
+      const put = () => putPicture(where.dir, where.stem, bytes, type.ext);
+      let file: string;
+      if (query.kind === "portrait") {
+        const workspace = workspaceOf(query.owner);
+        file = await changePortrait(workspace, where.stem, () => {
+          const written = put();
+          removePatch(workspace, where.stem);
+          return written;
+        });
+      } else if (query.kind === "sticker") {
+        const workspace = workspaceOf(query.owner);
+        // Refuses one it can't change before anything is.
+        readStickersFile(workspace, true);
+        file = put();
+        dropCut(workspace, where.stem);
+      } else file = put();
       sendJson(res, 200, { file });
     }),
   );
@@ -261,7 +417,21 @@ export function registerWikiEditor(
       const payload = WikiRemovePayloadSchema.parse(await readJsonBody(req));
       const name = payload.kind === "avatar" ? undefined : payload.name;
       const where = placeOf({ ...payload, name });
-      const removed = removePicture(where.dir, where.stem);
+      const remove = () => removePicture(where.dir, where.stem);
+      let removed: number;
+      if (payload.kind === "portrait") {
+        const workspace = workspaceOf(payload.owner);
+        removed = await changePortrait(
+          workspace,
+          where.stem,
+          () => Number(removePatch(workspace, where.stem)) + remove(),
+        );
+      } else if (payload.kind === "sticker") {
+        const workspace = workspaceOf(payload.owner);
+        // Refuses one it can't change before anything is.
+        readStickersFile(workspace, true);
+        removed = remove() + hideSticker(workspace, where.stem);
+      } else removed = remove();
       if (removed === 0) throw new Refusal("There is no such picture.");
       sendJson(res, 200, { removed });
     }),
@@ -273,11 +443,38 @@ export function registerWikiEditor(
     handle(async (req, res) => {
       const payload = WikiStickersPayloadSchema.parse(await readJsonBody(req));
       const workspace = workspaceOf(payload.id);
+      const cuts = Object.entries(payload.cuts ?? {});
+      const drawnFrom = new Map<string, string>();
+      // Drawn once before anything is saved: the sticker's own file goes.
+      for (const [name, { portrait, square }] of cuts) {
+        const look = lookOf(looksOf(workspace), portrait);
+        drawnFrom.set(name, JSON.stringify(look));
+        const drawn =
+          STICKER_SQUARE.safeParse(square).success &&
+          (await pictureBytes({ ...look, cut: square }));
+        if (!drawn)
+          throw new Refusal(
+            `The ${portrait} look is too large to cut a sticker from.`,
+          );
+      }
       const manifest = readStickersFile(workspace, true);
       const outfits = { ...(manifest.outfits ?? {}) };
+      const pictures = [
+        ...readPortraitFiles(workspace, readPortraitsManifest(workspace)),
+        ...readStickerFiles(workspace),
+      ].map(({ name }) => name);
       for (const [word, worn] of Object.entries(payload.outfits ?? {}))
         if (worn === null) delete outfits[word];
-        else outfits[word] = worn;
+        else {
+          const moved = Object.hasOwn(outfits, word)
+            ? undefined
+            : takenByOutfit(word, Object.keys(outfits), pictures);
+          if (moved)
+            throw new Refusal(
+              `The ${moved} picture would move into the ${word} outfit. Use another name.`,
+            );
+          outfits[word] = worn;
+        }
       const stickers = { ...(manifest.stickers ?? {}) };
       for (const [name, look] of Object.entries(payload.looks ?? {})) {
         const { look: _old, ...rest } = stickers[name] ?? {};
@@ -286,6 +483,32 @@ export function registerWikiEditor(
           else delete stickers[name];
         } else stickers[name] = { ...rest, look };
       }
+      if (cuts.length) {
+        const looks = looksOf(workspace);
+        const words = new Set(Object.keys(outfits));
+        const json = portraitsJson(workspace);
+        const placement = { ...json.placement };
+        for (const [name, { portrait, square, outfit, mood }] of cuts) {
+          const look = lookOf(looks, portrait);
+          if (JSON.stringify(look) !== drawnFrom.get(name))
+            throw new Refusal(
+              `The ${portrait} look was changed just now. Try again.`,
+            );
+          if (mood) checkOutfit(name, mood, words);
+          const { cut: _cut, hidden: _hidden, ...rest } = stickers[name] ?? {};
+          if (outfit) {
+            const { prefix = "" } = splitPictureName(name, words);
+            placement[prefix] = { ...placement[prefix], sticker: square };
+          }
+          // A packed look then follows its outfit's square.
+          if (!outfit || portrait !== name || !isPacked(workspace, look))
+            stickers[name] = { ...rest, cut: { portrait, square } };
+          else if (Object.keys(rest).length) stickers[name] = rest;
+          else delete stickers[name];
+        }
+        if (cuts.some(([, { outfit }]) => outfit))
+          writePortraitsJson(workspace, { ...json, placement });
+      }
       const next: StickersFile = {
         ...manifest,
         ...(Object.keys(outfits).length ? { outfits } : { outfits: undefined }),
@@ -293,7 +516,10 @@ export function registerWikiEditor(
           ? { stickers }
           : { stickers: undefined }),
       };
-      writeWhole(stickersFile(workspace), `${JSON.stringify(next, null, 2)}\n`);
+      writeStickersFile(workspace, next);
+      // Last: a file wins over the cut until it is gone.
+      for (const [name] of cuts)
+        removePicture(path.join(workspace, "stickers"), name);
       sendJson(res, 200, { ok: true });
     }),
   );

@@ -1,0 +1,38 @@
+# Holds every pull request to `AGENTS.md`, whoever or whatever wrote it: design
+# scores for UI, and `/review` on its last commit (`scripts/agent-rules.mjs`).
+# It runs again when the description is edited.
+#
+# It runs `main`'s copy of the script, so a pull request is held to `main`'s rules.
+# `pull_request_target` would never start: GitHub blocks it in public repositories.
+name: Agent rules
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: agent-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    name: Agent rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.19.0
+      - run:
+          node scripts/agent-rules.mjs pr "${{ github.event.pull_request.number
+          }}" "${{ github.repository }}"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

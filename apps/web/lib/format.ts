@@ -3,30 +3,24 @@
  * `lib/time/sim.ts`). Day boundaries are UTC too, and "today" is relative to
  * the simulation's now, not the viewer's.
  */
-const timeFormatter = new Intl.DateTimeFormat(undefined, {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "UTC",
-});
+const cachedDateFormatters = new Map<string, Intl.DateTimeFormat>();
 
-const weekdayFormatter = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  timeZone: "UTC",
-});
-
-const shortDateFormatter = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
-const longDateFormatter = new Intl.DateTimeFormat(undefined, {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
+function dateFormatterFor(
+  locale: string | undefined,
+  key: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const id = `${locale ?? ""}:${key}`;
+  let formatter = cachedDateFormatters.get(id);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      ...options,
+      timeZone: "UTC",
+    });
+    cachedDateFormatters.set(id, formatter);
+  }
+  return formatter;
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -34,39 +28,77 @@ function startOfDay(timestamp: number) {
   return Math.floor(timestamp / DAY) * DAY;
 }
 
-export function formatTime(timestamp: number) {
-  return timeFormatter.format(timestamp);
+export function formatTime(timestamp: number, locale?: string) {
+  return dateFormatterFor(locale, "time", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(timestamp);
 }
 
-export function formatListTimestamp(timestamp: number, now: number) {
-  const dayDiff = Math.round((startOfDay(now) - startOfDay(timestamp)) / DAY);
-  if (dayDiff <= 0) return timeFormatter.format(timestamp);
-  if (dayDiff === 1) return "Yesterday";
-  if (dayDiff < 7) return weekdayFormatter.format(timestamp);
-  return shortDateFormatter.format(timestamp);
+export interface DayLabels {
+  readonly today: string;
+  readonly yesterday: string;
 }
 
-export function formatDayLabel(timestamp: number, now: number) {
+export function formatListTimestamp(
+  timestamp: number,
+  now: number,
+  locale: string | undefined,
+  labels: Pick<DayLabels, "yesterday">,
+) {
   const dayDiff = Math.round((startOfDay(now) - startOfDay(timestamp)) / DAY);
-  if (dayDiff <= 0) return "Today";
-  if (dayDiff === 1) return "Yesterday";
-  return longDateFormatter.format(timestamp);
+  if (dayDiff <= 0) return formatTime(timestamp, locale);
+  if (dayDiff === 1) return labels.yesterday;
+  if (dayDiff < 7)
+    return dateFormatterFor(locale, "weekday", { weekday: "short" }).format(
+      timestamp,
+    );
+  return dateFormatterFor(locale, "shortDate", {
+    month: "short",
+    day: "numeric",
+  }).format(timestamp);
+}
+
+export function formatDayLabel(
+  timestamp: number,
+  now: number,
+  locale: string | undefined,
+  labels: DayLabels,
+) {
+  const dayDiff = Math.round((startOfDay(now) - startOfDay(timestamp)) / DAY);
+  if (dayDiff <= 0) return labels.today;
+  if (dayDiff === 1) return labels.yesterday;
+  return dateFormatterFor(locale, "longDate", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  }).format(timestamp);
 }
 
 /**
  * A moment outside the app, where "Today" means nothing: "Tuesday, March 3,
  * 14:32".
  */
-export function formatDateTime(timestamp: number) {
-  return `${longDateFormatter.format(timestamp)}, ${timeFormatter.format(timestamp)}`;
+export function formatDateTime(timestamp: number, locale?: string) {
+  const date = dateFormatterFor(locale, "longDate", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  }).format(timestamp);
+  return `${date}, ${formatTime(timestamp, locale)}`;
 }
 
 export function isSameDay(a: number, b: number) {
   return startOfDay(a) === startOfDay(b);
 }
 
-/** "Noa Ushio" → "Noa": how someone is named in passing. */
-export function firstName(name: string) {
+/** Cards can specify how someone is called, independent of name order. */
+export function shortName(
+  person: string | { name: string; shortName?: string },
+) {
+  if (typeof person !== "string" && person.shortName) return person.shortName;
+  const name = typeof person === "string" ? person : person.name;
   return name.split(/\s+/)[0];
 }
 
@@ -78,14 +110,6 @@ export function initials(name: string) {
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-/** "Airi is typing", "Airi and Natsu are speaking". */
-export function formatTypingLabel(names: string[], doing = "typing") {
-  if (names.length === 0) return "";
-  if (names.length === 1) return `${names[0]} is ${doing}`;
-  if (names.length === 2) return `${names[0]} and ${names[1]} are ${doing}`;
-  return `${names[0]} and ${names.length - 1} others are ${doing}`;
 }
 
 const COMPACT_TOKENS = new Intl.NumberFormat("en", {
@@ -118,9 +142,24 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(digits)} ${BYTE_UNITS[unit]}`;
 }
 
+const cachedListFormatters = new Map<string, Intl.ListFormat>();
+
 /** "Airi", "Airi and Natsu", "Airi, Natsu and Yoshimi": how a line names them. */
-export function andList(names: readonly string[]): string {
-  return names.length < 2
-    ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+export function andList(names: readonly string[], locale?: string): string {
+  if (names.length < 2) return names[0] ?? "";
+  if (locale) {
+    let formatter = cachedListFormatters.get(locale);
+    if (!formatter) {
+      formatter = new Intl.ListFormat(locale, {
+        style: "long",
+        type: "conjunction",
+      });
+      cachedListFormatters.set(locale, formatter);
+    }
+    return formatter.format(names);
+  }
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
+
+/** A world's version as its page has it: a registry numbers them 1, 2, 3. */
+export const shortVersion = (version: string) => version.replace(/\.0\.0$/, "");

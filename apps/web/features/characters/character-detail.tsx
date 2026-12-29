@@ -1,6 +1,8 @@
 "use client";
 
+import { RichText } from "@kazusa/pages";
 import type { ComponentType } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useRunsOnModel } from "@/hooks/use-models";
@@ -10,13 +12,13 @@ import { Detail, DetailAbout, DetailHeader } from "@/ui/detail";
 import { Fold, Folds } from "@/ui/fold";
 import { Note } from "@/ui/note";
 import { CharacterRecentSection, CharacterRecentSummary } from "./recent";
+import { CharacterFriendsSection, CharacterFriendsSummary } from "./friends";
 import { CharacterStatesSection, CharacterStatesSummary } from "./states";
 import { useWorldNow } from "../world/world-state";
 import { CharacterActions, FailureLine, StatusLine } from "./character-actions";
 import { CharacterAvatar } from "./character-avatar";
 import { Desires } from "./desires";
 import { usePresence } from "./presence";
-import { RichText } from "../wiki/links";
 import { RightNow } from "./right-now";
 import {
   CharacterContextSection,
@@ -33,9 +35,9 @@ type FoldSpec = {
 };
 
 /**
- * The folds under someone's live state: their states, and for whoever runs the
- * world their model and context. `recent` adds their latest events, which a
- * profile shows as its Story instead.
+ * The folds under someone's live state: their states and friends, and for
+ * whoever runs the world their model and context. `recent` adds their latest
+ * events, which a profile shows as its Story instead.
  */
 export function CharacterFolds({
   id,
@@ -47,21 +49,33 @@ export function CharacterFolds({
   /** The one you play: you think for them, so no recent turns, model or context. */
   yours?: boolean;
 }) {
+  const t = useTranslations("characters.detail");
   const { hasPermission } = useAccess();
   const runsOnModel = useRunsOnModel({ id });
+  const { byId } = useCharacters();
   const entity: EntityRef = { kind: "character", id };
   const folds: FoldSpec[] = [
     {
       value: "states",
-      title: "States",
+      title: t("folds.states"),
       Section: CharacterStatesSection,
       Summary: CharacterStatesSummary,
     },
+    ...(byId.get(id)?.kind === "agent"
+      ? [
+          {
+            value: "friends",
+            title: t("folds.friends"),
+            Section: CharacterFriendsSection,
+            Summary: CharacterFriendsSummary,
+          },
+        ]
+      : []),
     ...(recent && !yours
       ? [
           {
             value: "recent",
-            title: "Recent",
+            title: t("folds.recent"),
             Section: CharacterRecentSection,
             Summary: CharacterRecentSummary,
           },
@@ -71,13 +85,13 @@ export function CharacterFolds({
       ? [
           {
             value: "model",
-            title: "Model",
+            title: t("folds.model"),
             Section: CharacterModelSection,
             Summary: CharacterModelSummary,
           },
           {
             value: "context",
-            title: "Context",
+            title: t("folds.context"),
             Section: CharacterContextSection,
             Summary: CharacterContextSummary,
           },
@@ -111,7 +125,8 @@ export function CharacterDetail({
   id: string;
   onClose?: () => void;
 }) {
-  const { byId } = useCharacters();
+  const t = useTranslations("characters.detail");
+  const { byId, isLoading } = useCharacters();
   const character = byId.get(id);
   const { status, presence } = usePresence({ id, kind: character?.kind });
   const { rooms } = useWorldNow();
@@ -119,7 +134,7 @@ export function CharacterDetail({
   const yours = id === player.id;
 
   if (!character)
-    return <Note inset="panel">{`Nobody called "${id}" here.`}</Note>;
+    return isLoading ? null : <Note inset="panel">{t("notFound")}</Note>;
 
   const room = rooms.find((r) => r.members.some((m) => m.id === id));
   const company = room?.members.filter((m) => m.id !== id) ?? [];

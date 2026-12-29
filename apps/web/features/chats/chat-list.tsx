@@ -1,9 +1,9 @@
 "use client";
 
-import type { CharacterSummary } from "@kazusa/client";
 import { EyeIcon, SquarePenIcon, TerminalIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
@@ -11,7 +11,7 @@ import { useChats } from "@/hooks/use-chats";
 import { useObservedTexts } from "@/hooks/use-observed-chats";
 import { usePlay } from "@/hooks/use-play";
 import { useSelfIn } from "@/hooks/use-self";
-import { formatListTimestamp } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
 import { useRealtimeStore } from "@/lib/live/realtime-state";
 import { messagePreview } from "@/lib/source/chats/display";
 import type { ChatInfo } from "@/lib/source/chats/types";
@@ -21,7 +21,6 @@ import { serializeEntityRef } from "@/lib/state/entity-ref";
 import { matchesQuery } from "@/lib/state/grouping";
 import { useWatchlist } from "@/lib/state/preferences-store";
 import { markQuietSelection } from "@/lib/state/ui-store";
-import { AvatarStack } from "@/ui/avatar";
 import { Button, IconButton } from "@/ui/button";
 import { SearchInput } from "@/ui/input";
 import {
@@ -34,22 +33,14 @@ import {
 } from "@/ui/list";
 import { EmptySeats } from "@/ui/empty-seats";
 import { Note } from "@/ui/note";
-import { NO_FAVORITES } from "../characters/favorites";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { chatIcon } from "../entities/chat-meta";
-import { CharacterAvatar } from "../characters/character-avatar";
+import { ChatAvatars, chatFaces, type ChatProfiles } from "./chat-avatars";
 import { CHAT_FILTERS, CONSOLE_DM, chatsParsers } from "./search-params";
 import { NewChat } from "./new-chat";
 import { conversationParsers, conversationPatch } from "./open";
 
 type Show = (typeof CHAT_FILTERS)[number];
-
-const FILTERS: Record<Show, { label: string; placeholder: string }> = {
-  all: { label: "All", placeholder: "Search all chats" },
-  direct: { label: "DMs", placeholder: "Search DMs" },
-  group: { label: "Group Chats", placeholder: "Search group chats" },
-  favorites: { label: "Favorites", placeholder: "Search favorites" },
-};
 
 interface Row {
   readonly chat: ChatInfo;
@@ -62,12 +53,14 @@ interface Row {
  * replaces the filter with that character's conversations.
  */
 export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
-  const { world } = useSources();
+  const t = useTranslations("chats.list");
+  const { world, operator } = useSources();
   const { canManage } = useAccess();
   const selfOf = useSelfIn();
   const { canAct } = usePlay();
   const { chats: mine, isLoading, error, reload } = useChats();
-  const { characters, byId } = useCharacters();
+  const { characters, byId, isLoading: loadingProfiles } = useCharacters();
+  const profiles = { byId, operator, isLoading: loadingProfiles };
   const now = useSimNow();
   const unread = useRealtimeStore((state) => state.unreadByChat);
   const [params, setParams] = useQueryStates({
@@ -150,35 +143,36 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
     if (observed.error) void observed.reload();
   }
 
+  const memberName = member ? (byId.get(member)?.name ?? member) : "";
   const placeholder = member
-    ? `Search ${byId.get(member)?.name ?? member}'s chats`
-    : FILTERS[show].placeholder;
+    ? t("searchMemberPlaceholder", { name: memberName })
+    : t(`filters.${show}.searchPlaceholder`);
   const empty = q
-    ? `No chats match “${query}”.`
+    ? t("empty.noMatch", { query })
     : isLoading || observed.isLoading
-      ? "Loading chats…"
+      ? t("empty.loading")
       : member
-        ? "They haven't texted anyone yet."
+        ? t("empty.memberEmpty")
         : show === "direct"
-          ? "No direct messages yet."
+          ? t("empty.noDirect")
           : show === "group"
-            ? "No group chats yet."
-            : "No texts yet. They show up here as people start messaging.";
+            ? t("empty.noGroups")
+            : t("empty.noTexts");
 
   return (
     <ListPane
       head={
         <>
           <SearchInput
-            aria-label="Search chats"
+            aria-label={t("searchLabel")}
             placeholder={placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           {canManage && world?.console ? (
             <IconButton
-              label="Console"
-              title="Console"
+              label={t("console")}
+              title={t("console")}
               onClick={() =>
                 void setParams({ "chats.id": null, "chats.dm": CONSOLE_DM })
               }
@@ -187,8 +181,8 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
             </IconButton>
           ) : null}
           <IconButton
-            label="New chat"
-            title={canAct ? "New chat" : "Play as someone to start a chat"}
+            label={t("newChat")}
+            title={canAct ? t("newChat") : t("newChatDisabled")}
             disabled={!canAct}
             onClick={() => setNewChatOpen(true)}
           >
@@ -200,14 +194,14 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
       <div className="flex items-center gap-1.5 pb-3">
         {member ? (
           <FilterChip
-            clearLabel="Show all chats again"
+            clearLabel={t("memberFilterClear")}
             onClear={() => void setParams({ "chats.member": null })}
           >
-            {`${byId.get(member)?.name ?? member}'s chats`}
+            {t("memberFilter", { name: memberName })}
           </FilterChip>
         ) : (
           <Segmented<Show>
-            aria-label="Filter chats"
+            aria-label={t("filterLabel")}
             value={show}
             onValueChange={(next) =>
               next && void setParams({ "chats.show": next })
@@ -220,7 +214,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
                 value={value}
                 className="flex-auto px-1.5 whitespace-nowrap"
               >
-                {FILTERS[value].label}
+                {t(`filters.${value}.label`)}
               </SegmentedItem>
             ))}
           </Segmented>
@@ -233,23 +227,23 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
             inset="list"
             action={
               <Button tone="link" onClick={retry}>
-                Retry
+                {t("retry")}
               </Button>
             }
           >
-            {rows.length > 0
-              ? "Some chats couldn't be loaded."
-              : "Can't reach the Kazusa server, so your chats aren't loaded."}
+            {rows.length > 0 ? t("error.partial") : t("error.unreachable")}
           </Note>
         ) : null}
         {rows.length === 0 && !loadError ? (
           show === "favorites" && !q && !isLoading && !observed.isLoading ? (
             favorite.size ? (
-              <EmptySeats title="No chats with favorites">
-                None of your favorites have texted anyone yet.
+              <EmptySeats title={t("empty.favoritesTitle")}>
+                {t("empty.favoritesBody")}
               </EmptySeats>
             ) : (
-              <EmptySeats title="No favorites yet">{NO_FAVORITES}</EmptySeats>
+              <EmptySeats title={t("empty.noFavoritesTitle")}>
+                {t("empty.noFavoritesBody")}
+              </EmptySeats>
             )
           ) : (
             <Note inset="list">{empty}</Note>
@@ -263,7 +257,7 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
                   chat={chat}
                   own={own}
                   self={own ? selfOf(chat) : ""}
-                  byId={byId}
+                  profiles={profiles}
                   unread={unread[chat.id] ?? 0}
                   now={now}
                   current={params["chats.id"] === chat.id}
@@ -307,6 +301,7 @@ function MoreChats({
   loading: boolean;
   onMore: () => void;
 }) {
+  const t = useTranslations("chats.list");
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const element = ref.current;
@@ -323,7 +318,7 @@ function MoreChats({
   return (
     <li ref={ref} className="py-2 text-center">
       <Button tone="link" disabled={loading} onClick={onMore}>
-        {loading ? "Loading older chats…" : "Show older chats"}
+        {loading ? t("loadingOlder") : t("showOlder")}
       </Button>
     </li>
   );
@@ -333,7 +328,7 @@ function ChatRow({
   chat,
   own,
   self,
-  byId,
+  profiles,
   unread,
   now,
   current,
@@ -342,56 +337,59 @@ function ChatRow({
   chat: ChatInfo;
   own: boolean;
   self: string;
-  byId: ReadonlyMap<string, CharacterSummary>;
+  profiles: ChatProfiles;
   unread: number;
   now: number;
   current: boolean;
   onOpen: () => void;
 }) {
-  const faces = chat.members
-    .filter((id) => id !== self)
-    .map((id) => byId.get(id))
-    .filter((c): c is CharacterSummary => Boolean(c))
-    .slice(0, 2);
+  const t = useTranslations("chats.list");
+  const previewT = useTranslations("chats.display.preview");
+  const format = useFormatters();
+  const icon = chatFaces(chat, self, profiles);
   const last = chat.lastMessage;
   const preview = last
-    ? messagePreview(last, chat, self, (id) => byId.get(id)?.name ?? "")
-    : "No messages yet";
+    ? messagePreview(
+        last,
+        chat,
+        self,
+        (id) => profiles.byId.get(id)?.name ?? chat.gone?.[id] ?? "",
+        {
+          sticker: previewT("sticker"),
+          picture: previewT("picture"),
+          voice: previewT("voice"),
+          you: (text) => previewT("you", { text }),
+          sender: (name, text) => previewT("sender", { name, text }),
+        },
+      )
+    : t("noMessages");
   const ChatTypeIcon = chatIcon(chat.type);
   return (
     <ListRow
       current={current}
       onClick={onOpen}
       leading={
-        faces.length > 0 ? (
-          <AvatarStack>
-            {faces.map((c) => (
-              <CharacterAvatar
-                key={c.id}
-                id={c.id}
-                name={c.name}
-                avatarUrl={c.avatarUrl}
-                kind={c.kind}
-              />
-            ))}
-          </AvatarStack>
-        ) : (
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ui-tint text-ui-soft [&_svg]:size-4.5">
-            <ChatTypeIcon aria-hidden />
-          </span>
-        )
+        <span className="grid size-12 shrink-0 place-items-center">
+          {icon.faces.length > 0 ? (
+            <ChatAvatars {...icon} />
+          ) : (
+            <span className="grid size-10 place-items-center rounded-full bg-ui-tint text-ui-soft [&_svg]:size-4.5">
+              <ChatTypeIcon aria-hidden />
+            </span>
+          )}
+        </span>
       }
       title={
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate">{chat.name}</span>
           {chat.members.some((id) => id.startsWith("user:")) ? (
             <span className="shrink-0 rounded-full bg-ui-tint px-1.5 py-px text-[0.625rem] font-extrabold tracking-wide text-ui-soft uppercase">
-              Admin
+              {t("adminBadge")}
             </span>
           ) : null}
           {last && now ? (
             <span className="shrink-0 text-xs font-semibold text-ui-soft tabular-nums">
-              {formatListTimestamp(last.timestamp, now)}
+              {format.listTimestamp(last.timestamp, now)}
             </span>
           ) : null}
         </span>
@@ -402,14 +400,16 @@ function ChatRow({
         ) : (
           <>
             <EyeIcon
-              aria-label="Reading along"
+              aria-label={t("readingAlong")}
               className="me-1 inline size-3.5 align-[-0.15em]"
             />
             {preview}
           </>
         )
       }
-      trailing={unread > 0 ? <Badge count={unread} label="unread" /> : null}
+      trailing={
+        unread > 0 ? <Badge count={unread} label={t("unread")} /> : null
+      }
     />
   );
 }

@@ -9,6 +9,7 @@ import type { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import type { LocationService } from "../location/register.ts";
 import { lintMap, loadWorld } from "../location/world.ts";
 import { text, type Git } from "../world/git.ts";
+import { includesChanged, type Included } from "../world/release-files.ts";
 import {
   commitOf,
   downloadedRelease,
@@ -84,6 +85,7 @@ function summary(
     readonly template: string;
     readonly notes?: string;
   },
+  acts: readonly Included[],
 ) {
   const counts: Record<string, number> = {};
   for (const { outcome } of plan.changes)
@@ -96,6 +98,8 @@ function summary(
     version: versions,
     counts,
     areas: plan.areas,
+    /** What of it acts on its own, which the user is told of first. */
+    changesTo: acts,
     keptTheirs: plan.keptTheirs,
     arrangedPlaces: plan.arranged,
     arrangedPlacesTheCreatorMoved: plan.arrangedMoved,
@@ -381,9 +385,9 @@ export function registerWorldUpdate(
         template: label(git, release.commit, release.version),
         ...(release.notes ? { notes: release.notes } : {}),
       };
-      const plan = planUpdate(world, template, commitTree(git, base), {
-        layout,
-      });
+      const stood = commitTree(git, base);
+      const plan = planUpdate(world, template, stood, { layout });
+      const acts = includesChanged(git, base, release.commit);
       // Whether the user can go back if it goes wrong.
       const saved = before
         ? { saved: { name: before.name, at: before.savedAt } }
@@ -392,9 +396,9 @@ export function registerWorldUpdate(
             note: "The user made no save before this update, so there will be no way back. If they want one, they save first (Saves, beside the clock).",
           };
       if (action === "check")
-        return textResult({ ...summary(plan, versions), ...saved });
+        return textResult({ ...summary(plan, versions, acts), ...saved });
       await paused();
-      const planned = summary(plan, versions);
+      const planned = summary(plan, versions, acts);
       openReport(world, plan, layout, {
         from: base,
         to: release.commit,
@@ -404,7 +408,7 @@ export function registerWorldUpdate(
       // whoever is there follows it.
       const cancel = deps.location.expectRenames(plan.pendingRenames);
       try {
-        applyUpdate(world, template, plan);
+        applyUpdate(world, template, plan, stood);
       } catch (error) {
         cancel();
         throw error;

@@ -9,15 +9,18 @@ disable-model-invocation: true
 ---
 
 Plain factual notices filled by code. `{placeholders}` are interpolated at
-runtime (`{until}` is a clock time, with the day only when it isn't today;
-`{notes}` adds location/travel details).
+runtime (`{until}` is a clock time, with the day only when it isn't today).
 
 The `ledger-*` sections are what the activity log keeps of each change, which a
-character reads back under Recent activities: what they did and who with on
-the first line, their own words for it on the lines after, which only recent
-rows show (`DIALOGUE.activityWordsHours`). `{with}` is `ledger-with` after a
-space, or nothing. An extension is logged with no text. The `task-*` sections
-are the tool's result, read once.
+character reads back under Recent activities: what they did and who with on the
+first line, their own words for it on the lines after, which only recent rows
+show (`DIALOGUE.activityWordsHours`). The first line is `ledger-finished`,
+`ledger-with` and `ledger-started`, as far as each applies; `ledger-went` and
+`ledger-now` are the lines after. An extension is logged with no text. The
+`task-*` sections are the tool's result, read once: what they finished, what
+they started, location and travel details, then `task-until`. The `chat-read`
+sections head the chat's lines, and `recall-yours` and `recall-everyone` one
+entry each.
 
 ## lookup-limit
 
@@ -25,11 +28,11 @@ That is all you can find right now.
 
 ## recall-yours
 
-You remember: {entry}
+You remember:
 
 ## recall-everyone
 
-Everyone knows: {entry}
+Everyone knows:
 
 ## recall-chats
 
@@ -48,6 +51,12 @@ only just begun. When it ends, or something new comes up, you'll choose again.
 
 This call did not run: you're nearly out of time to act now. You can still
 speak, and choose what you do next if you haven't yet.
+
+## context-full
+
+This call did not run: this run has almost no room left. Save where the job
+stands in its project file, call `continue_work` with the next step, then end
+your turn. A fresh run takes it from there.
 
 ## hard-limit
 
@@ -69,12 +78,13 @@ by text: reply in `{chat}` with `send_message`, or say it once you're with them.
 
 ## aloud-gone
 
-{who} has already left{toward}, so they can't hear you. Text them with
-`send_message`, or go after them.
+{who} has already left, so they can't hear you. Text them with `send_message`,
+or go after them.
 
 ## aloud-gone-toward
 
-, heading toward {place}
+{who} has already left, heading toward {place}, so they can't hear you. Text
+them with `send_message`, or go after them.
 
 ## aloud-not-there
 
@@ -112,6 +122,12 @@ this did not run.
 That chat isn't one you write in, so nothing was sent. Answer people where they
 wrote to you.
 
+## left-chat
+
+Not sent yet: you already read the latest messages in that chat and chose not to
+reply. If you have news, an answer or a question for them, send this again and
+it will go through. If it's only chatter, leave it.
+
 ## chats-none
 
 No chats found. To text a few people at once, make a group with `create_group`.
@@ -120,19 +136,13 @@ No chats found. To text a few people at once, make a group with `create_group`.
 
 {count} new in {chat}:
 
-{rows}
-
 ## chat-read-newest
 
 {count} new in {chat}, the newest {shown}:
 
-{rows}
-
 ## chat-read-nothing-new
 
 Nothing new in {chat} since you last read it. The last lines there:
-
-{rows}
 
 ## chat-read-row
 
@@ -177,13 +187,13 @@ going with `delay_task`.
 ## speak-replay
 
 Most of that you already said a moment ago, so none of it was said. Look at
-where the conversation is now and answer that: if something new is worth
-saying, say only that; if not, it's fine to say nothing.
+where the conversation is now and answer that: if something new is worth saying,
+say only that; if not, it's fine to say nothing.
 
 ## speak-gesture
 
-You've done that again and again just now, so this time it wasn't done. Show
-how you feel another way, with words or something new, or let it be.
+You've done that again and again just now, so this time it wasn't done. Show how
+you feel another way, with words or something new, or let it be.
 
 ## speech-lines
 
@@ -199,9 +209,68 @@ An in-person conversation can only be left, so this did not run.
 {who} writes in from outside and can only be reached inside the chats they
 message into.
 
+## friend-needed
+
+You and {who} aren't friends, so this did not go through. Send a friend request
+with `manage_friend` (`{id}`).
+
+## friend-waiting
+
+{who} hasn't accepted your friend request yet, so this did not go through.
+
+## friend-unanswered
+
+You haven't accepted {who}'s friend request, so this did not go through. Accept
+it with `manage_friend` (action `add`, `{id}`) to send them a message.
+
+## friend-gone
+
+You're not on {who}'s friends list any more, so this did not go through.
+
+## friend-asked
+
+Your friend request to {who} is sent.
+
+## friend-accepted
+
+You and {who} are now friends. Message them at `chat:direct:{id}`.
+
+## friend-already-friends
+
+You and {who} are already friends.
+
+## friend-already-asked
+
+{who} still hasn't answered your last request.
+
+## friend-deleted
+
+You deleted {who} from your friends list.
+
+## friend-declined
+
+You declined {who}'s friend request.
+
+## friend-withdrawn
+
+You cancelled your friend request to {who}.
+
+## friend-not-friends
+
+{who} isn't on your friends list.
+
 ## chat-not-joinable
 
 That chat isn't open to join, so this did not run.
+
+## chat-leave
+
+Leave this group? You can't come back unless someone adds you. Call again to
+confirm.
+
+## chat-leave-open
+
+Leave this group? Call again to confirm.
 
 ## chat-join-first
 
@@ -223,8 +292,11 @@ the chats you are in.
 
 ## task-started
 
-It's {now}, and you've started {type}: "{description}".{notes} It lasts until
-about {until}.
+It's {now}, and you've started {type}: "{description}".
+
+## task-until
+
+It lasts until about {until}.
 
 ## state-changed
 
@@ -324,7 +396,7 @@ with `new`: true.
 
 ## task-finished
 
-Finished {type}. {started}
+Finished {type}.
 
 ## task-stopped
 
@@ -336,30 +408,30 @@ Still {type}, now: "{description}" (was "{before}").
 
 ## task-finished-summary
 
-Finished {type}: "{summary}". {started}
+Finished {type}: "{summary}".
 
 ## task-delayed
 
-It's {now}; you carry on until about {until}.{notes}
+It's {now}; you carry on until about {until}.
 
 ## task-delayed-reason
 
-It's {now}; you carry on until about {until}. {reason}{notes}
+It's {now}; you carry on until about {until}. {reason}
 
 ## ledger-started
 
 Started {type}.
-- Now: "{description}"
 
 ## ledger-finished
 
-Finished {type}.{with} Started {next}.
-- Now: "{description}"
+Finished {type}.
 
-## ledger-finished-summary
+## ledger-went
 
-Finished {type}.{with} Started {next}.
 - How it went: "{summary}"
+
+## ledger-now
+
 - Now: "{description}"
 
 ## ledger-with

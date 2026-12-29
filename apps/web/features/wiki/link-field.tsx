@@ -1,10 +1,10 @@
 "use client";
 
 import type { WikiListItem } from "@kazusa/client";
+import { SHELF_ICON, shelfOf } from "@kazusa/pages";
 import { useMemo, type ComponentProps } from "react";
-import { shelfOf } from "@/lib/wiki/index-tree";
+import { useTranslations } from "use-intl";
 import { SuggestTextarea } from "@/ui/suggest-textarea";
-import { SHELF_ICON } from "./shelf-icon";
 
 /** The pages that answer a link being typed, names that start with it first. */
 export function linkMatches(
@@ -42,6 +42,7 @@ export function LinkField({
 > & {
   pages: readonly WikiListItem[];
 }) {
+  const t = useTranslations("wiki");
   const byId = useMemo(
     () => new Map(pages.map((page) => [page.id, page])),
     [pages],
@@ -50,7 +51,7 @@ export function LinkField({
     <SuggestTextarea
       {...props}
       trigger="[["
-      emptyText="No page by that name."
+      emptyText={t("linkField.empty")}
       suggest={(query) =>
         linkMatches(pages, query).map((page) => ({
           value: page.id,

@@ -7,7 +7,7 @@ const nextConfig = {
   // (`lib/proxy/visitor-read.ts`).
   cacheComponents: true,
   partialPrefetching: true,
-  transpilePackages: ["@kazusa/client"],
+  transpilePackages: ["@kazusa/client", "@kazusa/pages"],
   typescript: {
     ignoreBuildErrors: true,
   },

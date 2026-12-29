@@ -105,6 +105,65 @@ describe("Decision context sources", () => {
     expect(JSON.stringify(result)).toContain("chat:group:club");
   });
 
+  it("scores texts by Kazusa's own rubric for someone whose own has no such part", async () => {
+    const workspace = await fixture();
+    const skill = path.join(workspace, "skills", "perception");
+    await fs.mkdir(skill, { recursive: true });
+    const question = "{ criteria: { WAKE: Now., IGNORE: No. } }";
+    await fs.writeFile(
+      path.join(skill, "SKILL.md"),
+      `---
+rubric:
+  instructions: Judge.
+  questions:
+    wake_decision: ${question}
+    attention_allocation: ${question}
+    response_latency:
+      criteria:
+        - { minutes: 0, description: Now. }
+        - { minutes: 5, description: Soon. }
+---
+`,
+    );
+    const now = Date.parse("2026-10-24T12:00:00Z");
+    vi.mocked(readSessionTranscriptCatalogPage).mockResolvedValue({
+      items: [],
+    });
+    const config = {};
+    const assembler = createDecisionContextAssembler(
+      {
+        id: "kazusa",
+        rootDir: fileURLToPath(new URL("../..", import.meta.url)),
+        config,
+        pluginConfig: { memory: { wikiDir: await fixture() } },
+        logger: { warn: vi.fn() },
+        runtime: {
+          config: { current: () => config },
+          agent: {
+            resolveAgentWorkspaceDir: () => workspace,
+            session: { resolveStorePath: () => "/store" },
+          },
+        },
+      } as unknown as OpenClawPluginApi,
+      { clock: { time: () => now }, phone: async () => [] },
+    );
+    const { questions, reply } = await assembler("alice", {
+      brainStatus: "idle",
+      incomingBundle: [
+        {
+          id: "1",
+          sender: "bob",
+          sessionKey: "agent:alice:chat:direct:bob",
+          timestamp: now,
+          text: "Hello",
+        },
+      ],
+      pendingQueue: [],
+    });
+    expect(Object.keys(questions)).toEqual(["need", "pull", "free", "spark"]);
+    expect(reply).toBeDefined();
+  });
+
   it("recollects from what came in oldest first, so a chat's newest words are searched", async () => {
     const workspace = await fixture();
     const wiki = await fixture();

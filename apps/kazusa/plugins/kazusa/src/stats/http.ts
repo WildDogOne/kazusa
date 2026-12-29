@@ -20,6 +20,7 @@ import {
   UnreadableCatalogError,
   type StatsService,
 } from "./register.ts";
+import { WORLD_KEY } from "./stats.ts";
 
 /**
  * Serves the world's states and what each stands at (`GET /kazusa/stats`), and
@@ -35,19 +36,20 @@ export function registerStatsHttp(
 
   const read = async (): Promise<StatsResponse> => {
     const ids = castOf(currentConfig(api));
+    // One read for everyone: every open page asks again on each change, and a
+    // lookup per character held the Gateway's main thread for a crowd.
+    const stored = await stats.records();
     const records: Record<string, StatRecord> = {};
-    await Promise.all(
-      ids.map(async (id) => {
-        const record = await stats.record(id);
-        if (record) records[id] = record;
-      }),
-    );
+    for (const id of ids) {
+      const record = stored.get(id);
+      if (record) records[id] = record;
+    }
     const catalog = stats.catalog();
     return {
       catalog,
       revision: catalogRevision(catalog),
       records,
-      world: (await stats.world())?.own ?? {},
+      world: stored.get(WORLD_KEY)?.own ?? {},
       outfits: Object.fromEntries(
         ids.flatMap((id) => {
           const outfits = stats.outfits(id);

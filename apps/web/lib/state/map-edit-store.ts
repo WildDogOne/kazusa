@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { EMPTY_DRAFT, type MapDraft } from "../location/map-edit";
-import type { Point } from "../location/map-layout";
+import type { Point } from "@kazusa/pages/map";
 
 /*
  * The map editor: whether it's open, its draft with the way back and forward,

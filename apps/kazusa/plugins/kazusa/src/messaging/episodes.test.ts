@@ -1295,6 +1295,36 @@ describe("episode links (§5)", () => {
     ).toHaveLength(4);
   });
 
+  it("numbers a conversation once however many chunks it was cut in, and anew after a silence", async () => {
+    const trio = ["alice", "bob", "dana"];
+    const talk = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        said(
+          i % 2 ? "dana" : "bob",
+          "huddle:kiln",
+          trio,
+          from + i,
+          long(`line ${from + i}`),
+        ),
+      );
+    const store = await storeOf([...talk(-400, 12), ...talk(-40, 12)]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    const chunks = [];
+    for (
+      let chunk = store.lastClosed("huddle:kiln");
+      chunk;
+      chunk = store.chunkBefore(chunk)
+    )
+      chunks.unshift(chunk);
+    const numbers = chunks.map((chunk) => store.conversationOf(chunk));
+    // Same as the chunk before exactly when only the size cap parted them.
+    expect(numbers.slice(1).map((number, i) => number === numbers[i])).toEqual(
+      chunks.slice(0, -1).map((chunk) => chunk.closed === "size"),
+    );
+    expect(numbers.length).toBeGreaterThan(6);
+    expect(new Set(numbers).size).toBe(2);
+  });
+
   it("counts chunks, so a long conversation can't fill every slot", async () => {
     const trio = ["alice", "bob", "dana"];
     const store = await storeOf([

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useAccess } from "@/hooks/use-access";
 import { readSimNow } from "@/hooks/use-clock";
@@ -44,6 +45,7 @@ export function useConversation(
     onFailed?: { label: string; run: () => void };
   },
 ) {
+  const t = useTranslations("chats.conversation");
   const { canPlay } = useAccess();
   const { player, send, sendPicture, commitSentMessage, refreshChats } =
     useChatActions();
@@ -108,7 +110,7 @@ export function useConversation(
             lines.has(m.id) ? { ...m, status: "failed" } : m,
           ),
         );
-        toast.error(picture ? "Picture not sent" : "Message not delivered", {
+        toast.error(picture ? t("pictureNotSent") : t("messageNotDelivered"), {
           description: error instanceof Error ? error.message : undefined,
           ...(onFailed
             ? { action: { label: onFailed.label, onAction: onFailed.run } }
@@ -126,6 +128,7 @@ export function useConversation(
       onSent,
       refreshChats,
       onFailed,
+      t,
     ],
   );
 

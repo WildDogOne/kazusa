@@ -1,6 +1,8 @@
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cachedStore,
+  forgetState,
   resetStateCaches,
   stateCacheStats,
   type StateStore,
@@ -109,5 +111,80 @@ describe("cachedStore", () => {
     const cached = cachedStore("test-size", store);
     await cached.register("alice", "x".repeat(100));
     expect(stats("test-size")?.bytes).toBeGreaterThanOrEqual(100);
+  });
+});
+
+describe("forgetState", () => {
+  beforeEach(resetStateCaches);
+
+  it("deletes one character's records, and nobody else's", async () => {
+    const namespaces = new Map<string, Map<string, unknown>>();
+    const openKeyedStore = ({ namespace }: { namespace: string }) => {
+      const values =
+        namespaces.get(namespace) ??
+        namespaces.set(namespace, new Map()).get(namespace)!;
+      return {
+        lookup: async (key: string) => values.get(key),
+        register: async (key: string, value: unknown) =>
+          void values.set(key, value),
+        entries: async () =>
+          [...values].map(([key, value]) => ({ key, value, createdAt: 0 })),
+        delete: async (key: string) => values.delete(key),
+      };
+    };
+    const kept = {
+      tasks: ["amy-two", "bea"],
+      models: ["world", "agent:bea"],
+      friends: ["amy-two:bea"],
+      chats: ["direct:amy"],
+    };
+    for (const [namespace, keys] of Object.entries(kept))
+      for (const key of keys)
+        await openKeyedStore({ namespace }).register(key, {});
+    for (const [namespace, key] of [
+      ["tasks", "amy"],
+      ["models", "agent:amy"],
+      ["friends", "amy:bea"],
+      ["friends", "ada:amy"],
+    ])
+      await openKeyedStore({ namespace }).register(key, {});
+    const tasks = cachedStore("tasks", openKeyedStore({ namespace: "tasks" }));
+    expect(await tasks.lookup("amy")).toEqual({});
+
+    await forgetState(
+      {
+        runtime: { state: { openKeyedStore } },
+      } as unknown as OpenClawPluginApi,
+      "amy",
+    );
+    for (const [namespace, keys] of Object.entries(kept))
+      expect([...namespaces.get(namespace)!.keys()]).toEqual(keys);
+    expect(await tasks.lookup("amy")).toBeUndefined();
+  });
+
+  it("goes on past a store that fails, then says so", async () => {
+    const deleted: string[] = [];
+    const openKeyedStore = ({ namespace }: { namespace: string }) => ({
+      entries: async () => [{ key: "amy:bea", value: {}, createdAt: 0 }],
+      delete: async (key: string) => {
+        if (namespace === "desires") throw new Error("disk full");
+        deleted.push(`${namespace} ${key}`);
+      },
+    });
+    await expect(
+      forgetState(
+        {
+          runtime: { state: { openKeyedStore } },
+        } as unknown as OpenClawPluginApi,
+        "amy",
+      ),
+    ).rejects.toThrow("disk full");
+    expect(deleted).toEqual(
+      expect.arrayContaining([
+        "tasks amy",
+        "models agent:amy",
+        "friends amy:bea",
+      ]),
+    );
   });
 });

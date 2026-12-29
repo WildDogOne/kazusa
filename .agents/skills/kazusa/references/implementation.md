@@ -48,7 +48,7 @@ apps/kazusa/
 │       ├── stats/                      # States: shared/stats.json, "stats" store, task `changes`, change_state, sleep review, outfit, GET /kazusa/stats
 │       ├── location/                   # World map, "location" store, task `where`, location.* RPCs, GET /kazusa/places|locations
 │       ├── context-engine/             # Brain context, skill resolution, assemble()
-│       ├── decisions/                  # `kazusa/jev`: Jev through OpenRouter or TypeSafe, as picked
+│       ├── decisions/                  # `kazusa/jev`: the picked decision model, and which each provider has
 │       ├── perception/                 # Text ingress, retained inbox, bounded attention admission
 │       ├── stickers/                   # Per-character sticker sets, GET /kazusa/sticker
 │       ├── scene/                      # Scene art: portraits, backdrop sets, scene.times, GET /kazusa/portraits|portrait|backdrop
@@ -77,35 +77,32 @@ apps/kazusa/
 
 ### Worlds, Setup and Providers
 
-- **Worlds and the live world**: each world is its own repository, listed in
-  `apps/kazusa/world-sources.json`; setup lists them by `package.json` alone (a
-  shallow peek) and clones only the one picked; `apps/kazusa/base.json` is the
-  config every world shares. A world's `package.json` is npm's (`name` a lasting
-  slug, `displayName`, semver `version` raised with each release, `author`,
-  `homepage`, `repository`, `private: true`) with Kazusa's under `kazusa`:
-  `title` (the setup guide's label, else `displayName`), `systemAgent`,
-  `defaultGroup`, `defaultUserCharacter` (who the setup guide picks for the
-  person to play; saved as `config.user.defaultCharacter`, played on the world's
-  first start), `renames`, and `config` (merged into the plugin's config at
-  setup; it must name the operator, `config.user`, which has no default).
-  Schema: `WorldPackageSchema` in `@kazusa/client`; the plugin reads it in
+- **Worlds and the live world**: each world is its own repository. Kazusa comes
+  with the empty `starter` alone; `apps/kazusa/world-sources.json` names the
+  registries whose first worlds setup lists, and can list repositories too,
+  which it peeks at by `package.json`. It clones only the one picked;
+  `apps/kazusa/base.json` is the config every world shares. A world's
+  `package.json` is npm's (`name` a lasting slug, `displayName`, semver
+  `version` raised with each release, `author`, `homepage`, `repository`,
+  `private: true`) with Kazusa's under `kazusa`: `title` (the setup guide's
+  label, else `displayName`), `systemAgent`, `defaultGroup`,
+  `defaultUserCharacter` (who the setup guide picks for the person to play;
+  saved as `config.user.defaultCharacter`, played on the world's first start),
+  `renames`, and `config` (merged into the plugin's config at setup; it must
+  name the operator, `config.user`, which has no default). Schema:
+  `WorldPackageSchema` in `@kazusa/client`; the plugin reads it in
   `src/world/package.ts` (the credit on `GET /kazusa/world`). Field rules:
   [worlds](worlds.md). The setup guide (`apps/web/lib/setup/setup.ts`) clones
   the picked world's newest release into the git-ignored `world/`
   (`scripts/world.mjs clone`, over `src/world/repo.ts`; git shipped in `git/`),
-  which is the Gateway's cwd, so playing never touches the Kazusa repo. From the
-  moment setup is first shown it also fetches the first listed world ahead into
-  the git-ignored `library/<id>/` (`world.mjs prefetch`): picking it moves it
-  in, a pick of it mid-fetch waits on that fetch, and a listed world picked and
-  then swapped goes back there. Whatever stays is a finished world the system
-  agent reads while building another (`world-project`). It is on unless the
-  player unticked the Windows installer's "Download Kivotos" component, which
-  writes `{ "fetchAhead": false }` to `apps/kazusa/install.json`. An in-app
-  update keeps the file; running the installer again writes it afresh from its
-  checkbox. **Nothing from an older Kazusa is migrated**: a set-up world that
-  isn't a clone never starts, and the frontend offers Start a new world, which
-  moves it to `old-worlds/` (worlds §3). A new world, or a change to one, goes
-  in its own repository; worlds hold no SQLite.
+  which is the Gateway's cwd, so playing never touches the Kazusa repo. A
+  repository listed there that was picked and then swapped waits in the
+  git-ignored `library/<id>/`. Before 0.12 Kazusa listed Kivotos and fetched it
+  there ahead of the pick, so older installs may still have it. **Nothing from
+  an older Kazusa is migrated**: a set-up world that isn't a clone never starts,
+  and the frontend offers Start a new world, which moves it to `old-worlds/`
+  (worlds §3). A new world, or a change to one, goes in its own repository;
+  worlds hold no SQLite.
 - **Canon, play, checkpoints, saves and updates** (design agreed 2026-11-05,
   repositories, saves and updates redesigned 2026-11-14; worlds as clones and
   updates built for `main`, the rest not: [worlds](worlds.md) §2, §4, status in
@@ -176,7 +173,9 @@ apps/kazusa/
   which drains turns like Ctrl+C even on Windows, where `kill()` can't. It also
   applies updates staged by Settings → Updates (`scripts/update.mjs`,
   `.update/pending.json`): stop everything, apply, start the new version in the
-  same terminal. Never change files from inside a running copy instead.
+  same terminal. Never change files from inside a running copy instead. The
+  frontend's port is 3000 unless `--port` or `KAZUSA_PORT` says otherwise; the
+  Gateway's is always 18789.
 - **Provider keys** are OpenClaw auth profiles named `<provider>:manual`, in the
   shared auth store (`.state/state/openclaw.sqlite`; `src/providers/keys.ts`,
   SDK `openclaw/plugin-sdk/provider-auth`). A profile is the only place a key
@@ -212,9 +211,11 @@ apps/kazusa/
   `dev.mjs`) allows a bundled plugin `base.json` allows that the world's
   `openclaw.json` doesn't list yet. A save is kept only if a fresh catalog then
   shows the provider serving models (`keyProblem`): otherwise the old key goes
-  back, or none, and the route answers 422 with why. It uses Gateway auth, since
-  `models.list` runs as the caller. TypeSafe (Jev only, in no catalog) isn't
-  checked.
+  back, or none, and the route answers 422 with why. Decision models are in no
+  catalog, so one of those is enough too on a server the player runs
+  (`decidesOnly`); a provider online may show its list to anyone, so there it
+  proves nothing about the key. It uses Gateway auth, since `models.list` runs
+  as the caller. TypeSafe (Jev only, in no catalog) isn't checked.
 - **Players' own providers** are OpenAI-compatible servers added in Settings →
   Models (`src/providers/custom.ts`): up to eight, `custom-1` to `custom-8`
   (`CUSTOM_PROVIDER_IDS` in `@kazusa/client`). Each is one auth profile like any
@@ -227,12 +228,12 @@ apps/kazusa/
   Kazusa plugin could reload it. Models have a `use`: `chat` goes through
   OpenClaw; `memory` joins the embedding choices (`<address>/embeddings`) and
   `decision` the decision routes (`<address>/systemone`), both read straight
-  from the profile. `customModel` guesses the use from a model's id. `lookUp`
-  asks `<address>/models`, trying `/v1` too; a save is kept only if that
-  answers, though a server without a list may still have its models typed.
-  Decision calls may go to this computer or network for these providers only. A
-  saved key is only ever sent to the server it was saved for, and an id that a
-  pick still names is reused last.
+  from the profile. A model's use is what the server's list says, else
+  `customModel`'s guess from its id. `lookUp` asks `<address>/models`, trying
+  `/v1` too; a save is kept only if that answers, though a server without a list
+  may still have its models typed. Decision calls may go to this computer or
+  network for these providers only. A saved key is only ever sent to the server
+  it was saved for, and an id that a pick still names is reused last.
 - **Gateway token**: required even on loopback, because without it any website
   can POST to the Gateway. `scripts/dev.mjs` makes it once, keeps it in that
   `.env`, and hands it to the frontend's proxy. Plugin routes read it from
@@ -256,15 +257,30 @@ apps/kazusa/
     (`models.list` through `callGatewayFromCli`, re-read for ~10 s while a new
     world's catalog fills; never `refresh: true` there, which stopped the whole
     process tree) and on every world catalog read, which Settings does after
-    each key change; turns only read it, waiting for the start-up one.
+    each key change; turns only read it, waiting for the start-up one. OpenClaw
+    keeps a catalog per agent and a refresh renews only one, so a character
+    about to run a model theirs lacks has it renewed first
+    (`src/models/own-catalog.ts`).
   - **Decisions**: `agents.defaults.decisionModel` is fixed at `kazusa/jev`, our
     one decision provider (`src/decisions/jev.ts`), which reads the pick per
     call and posts to OpenRouter's, TypeSafe's or OpenRP's System One endpoint
     (OpenRP serves only the pinned `typesafe/jev-1.14.0`) (`JEV_ROUTES`),
     unpicked by `models.decision` (`jevRoute`), else the first route. OpenRouter
-    requires non-empty `instructions`. The official `typesafe` plugin isn't
-    used: it can't reach OpenRouter, and switching to it would mean a config
-    change.
+    requires non-empty `instructions`. The choices also list the decision models
+    of every connected provider in `SOURCES` (`src/decisions/catalog.ts`), found
+    by what its own model list says of each (OpenRouter's `output_modalities`,
+    Google's `createDecision`, Ollama's `capabilities`, and so on), so new
+    models need no change; only OpenAI and Fireworks, whose lists don't tell,
+    have theirs named. One whose `baseUrl` the owner points elsewhere is left
+    out, since its key is for there. The lists are read for the choices alone,
+    and those of providers online are kept five minutes. A pick becomes a route
+    from its name alone, never run unpicked, and each decision sends only the
+    decision: no options, no lookups. Everyone takes TypeSafe's System One but
+    Google and OpenAI, whose formats `src/decisions/formats.ts` turns to and
+    from it. Score levels go out as plain text to anything but `JEV_ROUTES`,
+    since several open models refuse our objects. The official `typesafe` plugin
+    isn't used: it can't reach OpenRouter, and switching to it would mean a
+    config change.
   - **Memory search**: choices in `src/memory/embedding-models.ts`, each naming
     the `vectors` it makes. The index's `useVectors` switches sets (all kept),
     so the same model through another provider costs nothing and a new model
@@ -328,9 +344,9 @@ connect these modules in process.
   while the clock is stopped (`drainState` returns early; `resume()` runs on the
   clock's restart, from a listener owned by the first registration: a per-turn
   registration has no decision runtime). `start_task`, `delay_task`,
-  `send_message`, `create_group`, `speak` and `manage_chat` wait in
-  `untilRunning` before acting, and the typing gap between bubbles waits in
-  `sleepSim` instead of sending the rest at once. A turn already generating
+  `send_message`, `create_group`, `speak`, `manage_chat` and `manage_friend`
+  wait in `untilRunning` before acting, and the typing gap between bubbles waits
+  in `sleepSim` instead of sending the rest at once. A turn already generating
   finishes its model call and then holds at its next tool call. Live, before
   this, a paused four-person meeting ran a hundred bubbles at one sim instant.
   **Stopping while paused**: `shutdownSignal()` (`src/shutdown.ts`, one per
@@ -420,7 +436,8 @@ connect these modules in process.
   about what just happened instead of `NO_REPLY` (whose text the brain channel
   never delivers). `agent_end` keeps the run's last assistant text, `NO_REPLY`
   stripped and cut at 400 characters, with the activity it happened in (a retry
-  of the run replaces its note). They show under Current activity ("What you
+  of the run replaces its note). A tool call typed out as text is no note; the
+  brain view marks it (`closingOf`). They show under Current activity ("What you
   noted:", the first and the newest within `DIALOGUE.notesTokens`), so the
   summary of what they did can be told from them, and go into the payload of
   that activity's log row when it ends; the prompt then sees them no more.
@@ -545,6 +562,14 @@ connect these modules in process.
   which the client links to. Accept native catalog display clipping; add no
   source quotas or further per-message clipping, incognito feature, or
   external-channel adapter.
+- **Simulation settings** (`simulation/settings.ts`,
+  `SimulationSettingsSchema`): when characters slow down
+  ([minor characters](perception.md#123-minor-characters)) and the shortest
+  activity they can start. The whole world's, in the retained
+  `"simulationSettings"` store (key `world`, sparse) over the plugin config's
+  `simulation` and `taskman.minDuration`. Served by
+  `GET /kazusa/simulation/settings` and `POST /kazusa/simulation/settings/save`;
+  a save applies at once.
 - **Multi-Media Architecture**: Grounded preflight + on-demand inspection. Media
   processors receive the Context Engine's assembled background (location,
   identities, conversation thread) to produce situation-aware descriptions.
@@ -568,8 +593,9 @@ connect these modules in process.
 - Uses OpenClaw's native token estimator and owns context management
   (`ownsCompaction: true`). Assembly windows original records; `compact()`
   returns a benign "Nothing to compact" skip for preflight, manual and overflow
-  requests. Never delegate to runtime summarization or report a fabricated token
-  reduction. Windowing never deletes ledger history.
+  requests. Never report a fabricated token reduction. Windowing never deletes
+  ledger history. Only a console run that overflows is summarized by OpenClaw
+  ([compaction](context_engine.md#a-console-run-that-outgrows-its-window)).
 - Chat keys distinguish `agent:<id>:chat:direct:<peer-id>` from
   `agent:<id>:chat:group:<group-id>`. Read only the owner's streams.
 - **Character skills**: A card-backed character's owned system prompt includes
@@ -655,6 +681,10 @@ connect these modules in process.
   none. Work from the stores it is built from (task, location, feelings, read
   receipts) and the transcript, or `trajectory_runtime_events`
   (`context.compiled`) in the agent's database, which holds each run's prompt.
+  The Docker image doesn't record those (`OPENCLAW_TRAJECTORY=0`), and with them
+  off `scripts/old-traces.mjs` removes a world's old ones before each Gateway
+  start. When OpenClaw's agent schema version moves, check the table there and
+  raise `AGENT_SCHEMA`.
 - Behavioral instructions belong in skills, not TypeScript prompt constants.
 - See [context-engine conventions](context_engine.md) for budgets, timestamps,
   SDK lifecycle requirements, and the messaging contract.
@@ -703,11 +733,17 @@ connect these modules in process.
     (hardcoded). Live, that sent 38% of decisions to the fallback. Perception's
     lock already holds one call per character, and Location's `notice` judges
     under it, so the onstage cast bounds concurrency. The direct call keeps the
-    host's deadline (≤30 s), checks every answer against its question, and has a
-    process-wide breaker (3 failures, or a `Retry-After`, stop calls for 10–60
-    s; a missed deadline doesn't count). It gives up OpenClaw's decision
-    counters. `kazusa/jev` is still registered as OpenClaw's configured decision
-    model.
+    host's deadline (30 s unless the world sets less, so a model on the player's
+    computer has time to load), checks every answer against its question, and
+    has a process-wide breaker (3 failures, or a `Retry-After`, stop calls for
+    10–60 s; a missed deadline doesn't count, nor does a call nothing waits on,
+    `optional`: the voice moments). It gives up OpenClaw's decision counters.
+    `kazusa/jev` is still registered as OpenClaw's configured decision model.
+  - **Failures** are kept per character in memory (`src/decisions/failures.ts`)
+    until one of their decisions gets through or another model is picked, and
+    shown as `decisionFailure` in their status: they carry on without the
+    decision, so nothing else would tell the owner. Only the kind of failure is
+    kept, never the response, which can echo the request.
   - **Cost**: OpenClaw keeps decision tokens only in memory, and its usage
     report reads session transcripts, where decisions never appear. Jev reports
     every answered call (`onUsage`); the `"decisions"` store sums them per UTC
@@ -981,12 +1017,33 @@ connect these modules in process.
   rewrites `place_id`, `parent`, `home`, `to`, `entity.place.<id>` and `[[id]]`
   links in every world page and each character's wiki, card file included;
   `remove` deletes the page for good, moves what was in it up a level, drops
-  connections to it, moves homes there up, and unlinks links; characters' cards
-  stay. Exposed as `POST /kazusa/wiki/delete` (any page; a registered
-  character's world card is refused), saving a world place page with a new
-  `place_id` (a rename) or without one (off the map, the page kept), and ARONA's
-  `map_rename_place`/`map_remove_place`. A world without places disables
-  Location. `visibleFrom` = parent, children, siblings, connection ends.
+  connections to it, and moves homes there up; characters' cards stay. Every
+  deleted page, whatever it was, ends in `unlinkPage`: `[[id|words]]` becomes
+  its words and `[[id]]` the page's name, in the World Wiki and in each
+  character's wiki that has no page of its own by that id; `known` and `in` drop
+  it. Exposed as `POST /kazusa/wiki/delete` (any page; a registered character's
+  world card is refused, and the app calls `character/delete` instead, below),
+  saving a world place page with a new `place_id` (a rename) or without one (off
+  the map, the page kept), and ARONA's `map_rename_place`/`map_remove_place`. A
+  world without places disables Location. `visibleFrom` = parent, children,
+  siblings, connection ends.
+- **Deleting a character (`character/delete` in `characters/http.ts`)**: for
+  good. They leave the stage and their groups, then the cast; their page goes
+  (`unlinkPage`, above), then their workspace, with everything they remembered,
+  what the world kept by their id (`forgetState`: activity, place, states,
+  friends, settings; list a new store there), and their sessions
+  (`forgetSessions`). OpenClaw keeps a packed copy of those in
+  `.state/agents/<id>/`, which nothing reads. What others remember of them
+  stays, and so do their messages: `GET chats` and `observe/chats` name whoever
+  is no longer in the cast in `gone`, and the client shows the chat without a
+  reply box. The app says who knows them first and offers to make them inactive
+  instead; it is refused only while someone plays them. Create, delete and
+  taking a character to play run one at a time.
+- **An id with a past**: `GET character/past?id=` gives who has a page on that
+  id in their own wiki or was in a conversation with them (`knownBy`), whether
+  anyone knows it or it has messages (`used`), and the name it last wrote under.
+  A new character may take such an id, and with it what others remember and the
+  old chats; the app warns first.
 - **Knowledge (`knowledge.ts`)**: known places are exactly the character's
   cards, `workspaces/<id>/wiki/concepts/<place_id>.md`. **Visit loop**: with no
   card, **Where you are** shows the whole description; starting the next
@@ -1160,6 +1217,10 @@ connect these modules in process.
   06:00, dusk 17:00, night 19:00.
 - Names everywhere follow `PICTURE_NAME` (`src/pictures.ts`, shared with
   stickers): lowercase words joined by `-`. Raster only; capability `scene`.
+  `splitPictureName` (`@kazusa/client`) says which outfit a name belongs to. The
+  Wiki refuses a new picture that would land in another outfit than the one
+  chosen, and a new outfit whose word would take pictures already there
+  (`takenByOutfit`); its dialogs and the routes check with the same functions.
 - Design and art layout:
   [visual novel](../../kazusa-client/references/visual-novel.md) §6 and §8. The
   art is imported by each world's own tools ([importing](importing.md)).
@@ -1182,8 +1243,8 @@ connect these modules in process.
   on `reflect` (`reviewed`, for values with a rubric); or by hand
   (`POST /kazusa/stats/set`, the system agent's `set_state`).
 - `outfit` is built in: its values are each character's own outfits, and
-  `send_message` offers only the stickers and faces of what they wear
-  (`stats.wearing`).
+  `send_message` offers the stickers and faces of what they wear
+  (`stats.wearing`), or where that outfit has none, those that name no outfit.
 - Characters read `### Your state` in the situation message; the client reads
   `GET /kazusa/stats` and SSE `stats`.
 - There is no `on: "player"` any more: the person is nobody in the world, and
@@ -1270,8 +1331,8 @@ connect these modules in process.
   `#console-nobody` is its page and no roleplay prompt is loaded. Its tools act
   as them: `send_message` and `list_chats` only in the console chat,
   `recall`/`remember`/`reflect` on their memory. `start_task`, `delay_task`,
-  `speak`, `create_group`, `manage_chat` and `change_state` are denied in
-  `base.json`, and the messaging ones refused in code too.
+  `speak`, `create_group`, `manage_chat`, `manage_friend` and `change_state` are
+  denied in `base.json`, and the messaging ones refused in code too.
 - **A person's chat is the console's.** Every other brain, the worn character's
   own included, never sees a direct chat with a `user:` member in its inbox,
   recent chats or `list_chats`, and can't write in one
@@ -1314,8 +1375,7 @@ method/path/permission policy, an uncached `/kazusa/access`, and guards in both
 the Next proxy and plugin registrar. Local defaults to owner; public forces
 visitor. Keep the Gateway credential server-side and fail closed if missing.
 Messaging uses the same registrar as the other routes. Native Gateway-auth
-handlers retain their caller authority. Multi-user identity and trusted-proxy
-integration are later PRs, as is the UI's read-only treatment; see the separate
+handlers retain their caller authority. See the separate
 [implementation tracker](auth.md). Visitor caching and SSE fan-out belong to a
 deferred OpenRP PR.
 
@@ -1324,13 +1384,14 @@ deferred OpenRP PR.
 - **Character Tool Surface (`tools.profile` + `tools.alsoAllow`)**: characters
   inherit native `minimal` plus `tools.alsoAllow`: `start_task`, `delay_task`,
   `send_message`, `create_group`, `speak`, `list_chats`, `manage_chat`,
-  `recall`, `remember`, `view_image`, `skills_read`. Memory goes through tools,
-  not files; ARONA keeps file access. **Character skills**: OpenClaw shows each
-  character the world's `shared/skills` (`skills.load.extraDirs`) and their own
-  workspace's `skills/` and `.agents/skills`, a copy there replacing the world's
-  for them alone. There is no `agents.defaults.skills` list: Kazusa's own ten
-  skills are `skills.entries.<name>.enabled: false` (Kazusa reads them itself),
-  and OpenClaw's bundled ones are hidden by
+  `manage_friend`, `recall`, `remember`, `view_image`, `skills_read`. Memory
+  goes through tools, not files; ARONA keeps file access. **Character skills**:
+  OpenClaw shows each character the world's `shared/skills`
+  (`skills.load.extraDirs`) and their own workspace's `skills/` and
+  `.agents/skills`, a copy there replacing the world's for them alone. There is
+  no `agents.defaults.skills` list: Kazusa's own ten skills are
+  `skills.entries.<name>.enabled: false` (Kazusa reads them itself), and
+  OpenClaw's bundled ones are hidden by
   `skills.allowBundled: ["kazusa:no-bundled-skills"]`, a name no skill has,
   since OpenClaw reads an empty list as "all" (set by setup from
   `apps/kazusa/base.json`). Repo skills (`kazusa`, `typescript`,
@@ -1405,13 +1466,14 @@ deferred OpenRP PR.
   the `world-building` skill, and whole worlds are `world-project`. Both live in
   `.agents/skills/`, so coding agents working in this repo get them as well as
   every world's system agent, whose workspace `.agents` is a copy of the repo's.
-  Long jobs survive the run limits through a project file and `continue_work`,
-  which starts a fresh run once this one ends (`perception/continue.ts`), up to
-  `perception.systemAgent.maxContinuations` runs without the user speaking.
-  Retained consumers use the host-injected `api.runtime.config.current()` rather
-  than retaining `api.config` for live agent/identity/workspace lookups.
-  `GET /kazusa/world` carries `world.console` (`member`, `agent`) for the
-  operator alone. Never infer administrator status from a name or biography.
+  Long jobs survive the run limits, and a full context, through a project file
+  and `continue_work`, which starts a fresh run once this one ends
+  (`perception/continue.ts`), up to `perception.systemAgent.maxContinuations`
+  runs without the user speaking. Retained consumers use the host-injected
+  `api.runtime.config.current()` rather than retaining `api.config` for live
+  agent/identity/workspace lookups. `GET /kazusa/world` carries `world.console`
+  (`member`, `agent`) for the operator alone. Never infer administrator status
+  from a name or biography.
 - **Time Shown to Characters**: one format everywhere, `formatSimTime` in
   brackets. Every assembled user message (the background message, deliveries,
   the situation message) opens with `[<sim time>]`, which stops OpenClaw from

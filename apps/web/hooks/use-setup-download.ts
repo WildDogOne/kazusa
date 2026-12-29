@@ -21,7 +21,8 @@ export function useSetupDownload(
   const { data } = useSWR(
     enabled ? ["setup/world/progress"] : null,
     fetchProgress,
-    { refreshInterval: intervalMs },
+    // SWR's own two seconds would skip every other poll.
+    { refreshInterval: intervalMs, dedupingInterval: 0 },
   );
   return data ?? undefined;
 }

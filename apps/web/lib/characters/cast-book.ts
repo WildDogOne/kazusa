@@ -1,33 +1,5 @@
 import type { StatEntry, WikiListItem } from "@kazusa/client";
 
-/** Where one character sits in the cast as the gallery orders it. */
-export interface CastPlace {
-  readonly index: number;
-  readonly total: number;
-  readonly prev: string | undefined;
-  readonly next: string | undefined;
-}
-
-/**
- * The previous and next character in `order`, wrapping round, like turning a
- * page of a yearbook. Undefined when `id` isn't in it.
- */
-export function placeInCast(
-  order: readonly string[],
-  id: string,
-): CastPlace | undefined {
-  const index = order.indexOf(id);
-  if (index < 0) return undefined;
-  const total = order.length;
-  if (total < 2) return { index, total, prev: undefined, next: undefined };
-  return {
-    index,
-    total,
-    prev: order[(index - 1 + total) % total],
-    next: order[(index + 1) % total],
-  };
-}
-
 /** Someone a character keeps a page on, and how they stand toward them. */
 export interface Acquaintance {
   readonly id: string;

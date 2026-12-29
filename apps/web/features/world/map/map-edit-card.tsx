@@ -1,5 +1,6 @@
 "use client";
 
+import type { Place } from "@kazusa/client";
 import { useMemo } from "react";
 import {
   descendants,
@@ -8,10 +9,15 @@ import {
   pairOf,
   type Road,
 } from "@/lib/location/map-edit";
-import { areaPath, placeName, type PlaceIndex } from "@/lib/location/places";
+import { type PlaceIndex, areaPath, placeName } from "@kazusa/pages/map";
 import type { MapEditPick } from "@/lib/state/map-edit-store";
 import type { PickOption } from "@/ui/combobox";
-import { editLabel, PlacePanel, RoadPanel, type PlaceRoad } from "./map-editor";
+import {
+  PlacePanel,
+  RoadPanel,
+  useEditLabels,
+  type PlaceRoad,
+} from "./map-editor";
 
 /** What the editor's card can do to the draft. */
 export interface MapEditActions {
@@ -46,12 +52,13 @@ export function MapEditCard({
 }: {
   pick: MapEditPick;
   /** Every place, as the draft leaves them. */
-  world: PlaceIndex;
+  world: PlaceIndex<Place>;
   /** The places on the map shown: what a place can be put inside. */
   plane: PlaceIndex;
   roads: ReadonlyMap<string, Road>;
   actions: MapEditActions;
 }) {
+  const editLabel = useEditLabels();
   const nameOf = (id: string) => placeName(world, id);
   const everywhere = useMemo(() => optionsOf(world, world), [world]);
   const onPlane = useMemo(() => optionsOf(plane, world), [plane, world]);

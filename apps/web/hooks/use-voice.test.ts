@@ -2,7 +2,9 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { SWRConfig } from "swr";
+import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messagesFor } from "@/lib/i18n/messages";
 import { useHearLine } from "./use-voice";
 
 const mocks = vi.hoisted(() => ({
@@ -17,15 +19,23 @@ vi.mock("@/lib/source/voice/http", () => ({
   fetchVoiceCast: () => Promise.resolve(mocks.cast),
   speakLine: mocks.speakLine,
 }));
-vi.mock("@/lib/voice/player", () => ({ playVoice: mocks.playVoice }));
+vi.mock("@/lib/voice/player", () => ({
+  playVoice: mocks.playVoice,
+  allowVoice: vi.fn(),
+}));
 vi.mock("@/ui/toast", () => ({ toast: { error: mocks.error } }));
 
 const wrapper = ({ children }: { children: ReactNode }) =>
-  createElement(
-    SWRConfig,
-    { value: { provider: () => new Map(), dedupingInterval: 0 } },
-    children,
-  );
+  createElement(IntlProvider, {
+    locale: "en",
+    messages: messagesFor("en"),
+    timeZone: "UTC",
+    children: createElement(
+      SWRConfig,
+      { value: { provider: () => new Map(), dedupingInterval: 0 } },
+      children,
+    ),
+  });
 
 describe("useHearLine", () => {
   beforeEach(() => {

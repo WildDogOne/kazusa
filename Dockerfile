@@ -5,8 +5,8 @@
 #     -v kazusa-world:/app/apps/kazusa/world kazusa
 #
 # The world lives in the volume, so it outlives the container. The frontend
-# answers on port 3000 in public mode: whoever reaches it watches, and the
-# owner signs in with the Gateway token in the world's `.state/.env`. The first
+# answers on port 3000 in public mode: the world is private, and its owner signs
+# in with the Gateway token in the world's `.state/.env`. The first
 # visit is the setup guide: pick or make a world, its cast and your role.
 #
 # Port 3000 is plain HTTP, which is fine on the machine itself. Reached over a
@@ -19,18 +19,32 @@
 #
 # Whoever starts a container can make those choices ahead (`-e`, each read
 # only until the world is set up):
-# - `KAZUSA_WORLD`: a listed world's id or a git URL; the guide opens on it,
-#   already downloading, until a world is downloaded.
+# - `KAZUSA_WORLD`: a listed world's id or any world's address; the guide opens
+#   on it, already downloading, until a world is downloaded.
 # - `KAZUSA_PROVIDER_KEY`, for `KAZUSA_PROVIDER` (default `openrp`): saved
 #   before setup (`scripts/provider-key.mjs`); the guide skips its key step.
 # - `KAZUSA_OWNER_TOKEN`: the Gateway token, so the owner can be sent a sign-in
 #   link, `https://<where it answers>/#owner=<token>`, instead of typing it.
 #
+# - `KAZUSA_SIGN_IN_URL`, read all along: where a host signs its owner in. A
+#   private world links there instead of asking for a token.
+# - `KAZUSA_UPDATE_URL`, read all along: the page where a host lets its owner
+#   update Kazusa. The owner is then told of new versions, with a link there.
+# - `KAZUSA_AI_NOTICE=1`, read all along: chats say that AI writes the messages,
+#   as laws on AI companions ask of whoever runs one for others. On anyway in a
+#   world with `KAZUSA_SIGN_IN_URL`.
+#
+# OpenClaw's debug trace of every run (its prompt, answer and tool calls) is
+# off: up to 512 MB a character fills a small disk, and Kazusa never reads it.
+# `-e OPENCLAW_TRAJECTORY=1` turns it on, as `tools/quality` needs. While it is
+# off, each start removes the traces a world already has.
+#
 # A clean stop lets turns finish and autosaves, which can take minutes, hence
 # the long stop timeout.
 #
-# Kazusa in a container doesn't update itself: Settings says so. Start a newer
-# image on the same volume instead. The world still updates from Settings.
+# Kazusa in a container doesn't update itself: Settings says so, or links to
+# `KAZUSA_UPDATE_URL`. Start a newer image on the same volume instead. The world
+# still updates from Settings.
 #
 # A host that runs worlds for other people (Kazusa Cloud) keeps each one from
 # the machine and from the others: any user but root (`--user`), a read-only
@@ -64,6 +78,8 @@ RUN if [ -n "$KAZUSA_VERSION" ]; then echo "$KAZUSA_VERSION" > VERSION; fi
 LABEL org.opencontainers.image.version=$KAZUSA_VERSION
 # For the updater (`installKind` in `scripts/update.mjs`).
 ENV KAZUSA_CONTAINER=1
+# No debug traces (above). `scripts/dev.mjs` passes it on to the Gateway.
+ENV OPENCLAW_TRAJECTORY=0
 
 # Next's caches are this build's own (`clearOtherBuildCaches`).
 RUN for dir in cache server/route-cache; do \
@@ -71,7 +87,7 @@ RUN for dir in cache server/route-cache; do \
     && cp apps/web/.next/BUILD_ID apps/web/.next/$dir/.kazusa-build; \
   done
 
-# Worlds fetched ahead or set aside, and what Next keeps of rendered pages.
+# Worlds setup set back or set aside, and what Next keeps of rendered pages.
 LABEL kazusa.writable="/app/apps/kazusa/library /app/apps/kazusa/old-worlds /app/apps/web/.next/cache /app/apps/web/.next/server/route-cache"
 EXPOSE 3000
 CMD ["sh", "-c", "node scripts/provider-key.mjs && exec node scripts/dev.mjs --container"]

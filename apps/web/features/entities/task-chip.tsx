@@ -1,7 +1,8 @@
 "use client";
 
 import { parseAsString, useQueryStates } from "nuqs";
-import { taskIcon, taskLabel } from "@/lib/state/task-icon";
+import { useActivityLabel } from "@/hooks/use-activity-label";
+import { taskIcon } from "@/lib/state/task-icon";
 import { TextButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { timelineParsers, timelinePatch } from "../timeline/search-params";
@@ -31,11 +32,12 @@ export function TaskChip({
     "tl.actors": timelineParsers["tl.actors"],
     "tl.watch": timelineParsers["tl.watch"],
   });
+  const activityLabel = useActivityLabel();
   const Icon = taskIcon(type);
   const content = (
     <>
       <Icon aria-hidden />
-      {capital ? taskLabel(type) : type}
+      {activityLabel(type, capital)}
     </>
   );
   if (!actor) return <span className={cx(CHIP, className)}>{content}</span>;

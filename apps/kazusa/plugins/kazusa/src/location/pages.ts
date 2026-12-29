@@ -10,8 +10,10 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { placeDirs } from "../wiki-layout.ts";
+import YAML from "yaml";
 import { z } from "zod";
 import { readFrontmatter } from "../markdown/frontmatter.ts";
+import { parsePage } from "../memory/page.ts";
 
 /**
  * Editing place pages so the map stays whole: a rename follows the place into
@@ -75,30 +77,171 @@ export function renamedText(
 }
 
 /**
+ * Front matter whose `known` and `in` no longer name `refs` (in lower case).
+ * Only a field that named one is written again. One left empty goes, as it
+ * would read as null and spoil the page.
+ */
+function withoutGroups(opening: string, refs: ReadonlySet<string>): string {
+  const start = opening.indexOf("\n") + 1;
+  const yaml = OPENING.exec(opening)?.[1] ?? "";
+  // Most pages name none of them, and parsing thousands takes a while. An
+  // escape (`"\u0063lub"`) can hide one.
+  const lower = yaml.toLowerCase();
+  if (!yaml.includes("\\") && ![...refs].some((ref) => lower.includes(ref)))
+    return opening;
+  const document = YAML.parseDocument(yaml);
+  if (document.errors.length || !YAML.isMap(document.contents)) return opening;
+  const gone = (ref: unknown) => refs.has(String(ref).trim().toLowerCase());
+  let next = yaml;
+  // From the last field up, so the earlier ones stay where they are.
+  for (const { key, value } of document.contents.items.toReversed()) {
+    if (!YAML.isScalar(key) || (key.value !== "known" && key.value !== "in"))
+      continue;
+    if (!YAML.isNode(value) || !key.range || !value.range) continue;
+    const said: unknown = value.toJS(document);
+    let kept: unknown;
+    let left: number;
+    let all: number;
+    if (typeof said === "string" || Array.isArray(said)) {
+      const list: unknown[] = Array.isArray(said) ? said : said.split(",");
+      const rest = list.filter((ref) => !gone(ref));
+      [all, left] = [list.length, rest.length];
+      kept = Array.isArray(said) ? rest : rest.join(",").trim();
+    } else if (said && typeof said === "object") {
+      const entries = Object.entries(said);
+      const rest = entries.filter(([ref]) => !gone(ref));
+      [all, left] = [entries.length, rest.length];
+      kept = Object.fromEntries(rest);
+    } else continue;
+    if (left === all) continue;
+    const before = next.slice(0, key.range[0]);
+    const after = next.slice(value.range[2]);
+    const field = left
+      ? YAML.stringify({ [key.value]: kept }, { lineWidth: 0 })
+      : "";
+    next = before + field + after.replace(/^[ \t]*\r?\n/u, "");
+  }
+  if (next === yaml) return opening;
+  next = next.replace(/\r?\n$/u, "");
+  // Whatever it was, a page is never left worse than it was found.
+  if (YAML.parseDocument(next).errors.length) return opening;
+  // `---` twice with nothing between reads as text.
+  if (!next) return "";
+  return opening.slice(0, start) + next + opening.slice(start + yaml.length);
+}
+
+/**
+ * A page's text once `page` is gone: links to it, by its id or one of `names`,
+ * become the words they showed or its name, and `known` and `in` no longer name
+ * it.
+ */
+export function withoutLinks(
+  text: string,
+  page: {
+    readonly id: string;
+    readonly name: string;
+    readonly names: readonly string[];
+  },
+): string {
+  const { id, name } = page;
+  const refs = new Set([id, ...page.names].map((ref) => ref.toLowerCase()));
+  const plain = (part: string, fallback: string) =>
+    part.replace(
+      /\[\[([^[\]|]+)(?:\|([^[\]]*))?\]\]/gu,
+      (link, ref: string, words?: string) =>
+        refs.has(ref.trim().toLowerCase()) ? words?.trim() || fallback : link,
+    );
+  const opening = OPENING.exec(text)?.[0] ?? "";
+  // `everyone` there is the whole world, whatever a page is called.
+  const groups = new Set([...refs].filter((ref) => ref !== "everyone"));
+  const head = withoutGroups(opening, groups);
+  // A name with YAML's own marks or a line break could break a summary.
+  return (
+    plain(head, /["'\\:#\r\n]/u.test(name) ? id : name) +
+    plain(text.slice(opening.length), name)
+  );
+}
+
+/** Which of `names` (in lower case) a page among `files` goes by too. */
+function takenNames(
+  files: readonly string[],
+  names: readonly string[],
+): Set<string> {
+  const taken = new Set<string>();
+  if (!names.length) return taken;
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    // Its file, front matter and, without a name there, its title.
+    const head = [
+      path.basename(file),
+      OPENING.exec(text)?.[0],
+      ...(text.match(/^# .+$/gmu) ?? []),
+    ].join("\n");
+    // Only one that says it somewhere, or may in an escape, is worth parsing.
+    const lower = head.toLowerCase();
+    if (!head.includes("\\") && !names.some((name) => lower.includes(name)))
+      continue;
+    const page = parsePage(text, file);
+    for (const name of [page.id, page.name, ...page.aliases])
+      taken.add(name.toLowerCase());
+  }
+  return taken;
+}
+
+/**
+ * Takes the links to a deleted page out of each of `wikis`: every delete ends
+ * here. One that still has a page of that id, as a character's own on someone
+ * gone, keeps its links to it, and a name another page goes by still leads
+ * there (`world` is the World Wiki). Returns what it rewrote.
+ */
+export function unlinkPage(params: {
+  readonly world: string;
+  readonly wikis: readonly string[];
+  readonly page: {
+    readonly id: string;
+    readonly name: string;
+    readonly aliases: readonly string[];
+  };
+  readonly cwd: string;
+}): PageEdit[] {
+  const { world, wikis, page, cwd } = params;
+  const names = [page.name, ...page.aliases]
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
+  const inWorld = takenNames(markdownUnder(world), names);
+  /** The names that lead nowhere now, for each page. */
+  const lost = new Map<string, readonly string[]>();
+  for (const wiki of wikis) {
+    const files = markdownUnder(wiki);
+    if (files.some((file) => path.basename(file) === `${page.id}.md`)) continue;
+    const here = wiki === world ? inWorld : takenNames(files, names);
+    const only = names.filter((name) => !inWorld.has(name) && !here.has(name));
+    for (const file of files) lost.set(file, only);
+  }
+  return rewriteAll([...lost.keys()], cwd, (text, file) =>
+    withoutLinks(text, {
+      id: page.id,
+      name: page.name,
+      names: lost.get(file) ?? [],
+    }),
+  );
+}
+
+/**
  * A page's text once the place `id` is gone: an area it held is in `parent`
- * instead (top level when it had none), a home there moves to `parent`,
- * connections to it go, and links to it become plain text.
+ * instead (top level when it had none), a home there moves to `parent`, and
+ * connections to it go.
  */
 export function withoutPlace(
   text: string,
   removed: {
     readonly id: string;
-    readonly name: string;
     readonly parent?: string;
-    /** The page stays, only not as a place: links to it stay too. */
-    readonly keepLinks?: boolean;
   },
 ): string {
-  const { id, name, parent } = removed;
+  const { id, parent } = removed;
   const opening = OPENING.exec(text);
-  const unlinked = (body: string) =>
-    removed.keepLinks
-      ? body
-      : body.replace(
-          new RegExp(`\\[\\[${escape(id)}\\s*(?:\\|([^\\]]*))?\\]\\]`, "g"),
-          (_match, label: string | undefined) => label?.trim() || name,
-        );
-  if (!opening) return unlinked(text);
+  if (!opening) return text;
   const newline = opening[0].includes("\r\n") ? "\r\n" : "\n";
   const lines = opening[1].split(/\r?\n/u);
   const value = `"?${escape(id)}"?[ \\t]*$`;
@@ -132,7 +275,7 @@ export function withoutPlace(
   const listed = out.findIndex((line) => /^connections:\s*$/u.test(line));
   if (listed !== -1 && !/^\s*-/u.test(out[listed + 1] ?? ""))
     out[listed] = "connections: []";
-  return `---${newline}${out.join(newline)}${newline}---${newline}${unlinked(text.slice(opening[0].length))}`;
+  return `---${newline}${out.join(newline)}${newline}---${newline}${text.slice(opening[0].length)}`;
 }
 
 /** Writes a page whole or not at all. */
@@ -144,6 +287,19 @@ function writeAtomic(file: string, text: string): void {
   );
   writeFileSync(temporary, text, { flag: "wx" });
   renameSync(temporary, file);
+}
+
+/**
+ * Mends the other pages once `file` is deleted or changed. If that fails, the
+ * page is as it was, so the same change can be tried again.
+ */
+export function orRestore<T>(file: string, text: string, mend: () => T): T {
+  try {
+    return mend();
+  } catch (error) {
+    writeAtomic(file, text);
+    throw error;
+  }
 }
 
 /** Every Markdown file under a wiki, hidden folders (trash, temp) skipped. */
@@ -167,22 +323,43 @@ function markdownUnder(root: string): string[] {
   return found.sort();
 }
 
-/** Rewrites each page `change` changes; returns those, relative to `base`. */
+/** A page rewritten, by its path from the Gateway's working directory. */
+interface PageEdit {
+  readonly path: string;
+  readonly before: string;
+  readonly after: string;
+}
+
+/** Puts pages just rewritten back as they were. */
+function undoEdits(edits: readonly PageEdit[], base: string): void {
+  for (const { path: page, before } of edits)
+    writeAtomic(path.resolve(base, page), before);
+}
+
+/** Rewrites each page `change` changes: all of them, or none if one fails. */
 function rewriteAll(
   files: readonly string[],
   base: string,
-  change: (text: string) => string,
-): string[] {
-  const changed: string[] = [];
-  for (const file of files) {
-    const text = readFileSync(file, "utf8");
-    const next = change(text);
-    if (next === text) continue;
-    writeAtomic(file, next);
-    changed.push(path.relative(base, file).split(path.sep).join("/"));
+  change: (text: string, file: string) => string,
+): PageEdit[] {
+  const edits = files.flatMap((file) => {
+    const before = readFileSync(file, "utf8");
+    const after = change(before, file);
+    const page = path.relative(base, file).split(path.sep).join("/");
+    return after === before ? [] : [{ path: page, before, after }];
+  });
+  try {
+    for (const { path: page, after } of edits)
+      writeAtomic(path.resolve(base, page), after);
+  } catch (error) {
+    undoEdits(edits, base);
+    throw error;
   }
-  return changed;
+  return edits;
 }
+
+const pathsOf = (edits: readonly PageEdit[]): string[] =>
+  edits.map((edit) => edit.path);
 
 const PLACE_FIELDS = z.object({
   place_id: z.string().optional(),
@@ -244,10 +421,12 @@ export function renamePlacePages(params: {
   writeAtomic(target, renamedText(readFileSync(source, "utf8"), renames));
   unlinkSync(source);
   const change = (text: string) => renamedText(text, renames);
-  const changed = rewriteAll(
-    markdownUnder(wikiDir).filter((file) => file !== target),
-    cwd,
-    change,
+  const changed = pathsOf(
+    rewriteAll(
+      markdownUnder(wikiDir).filter((file) => file !== target),
+      cwd,
+      change,
+    ),
   );
   for (const workspace of params.workspaces) {
     const root = path.join(workspace, "wiki");
@@ -261,7 +440,7 @@ export function renamePlacePages(params: {
       unlinkSync(card);
       changed.push(path.relative(cwd, moved).split(path.sep).join("/"));
     }
-    changed.push(...rewriteAll(markdownUnder(root), cwd, change));
+    changed.push(...pathsOf(rewriteAll(markdownUnder(root), cwd, change)));
   }
   return changed;
 }
@@ -296,13 +475,15 @@ export function renameCards(params: {
 
 /**
  * Deletes a place page for good and mends the World Wiki around it. Characters'
- * own cards stay: they remember a place that's gone. `file` picks one page when
- * two say the same `place_id`; while another still does, the place stays and
- * nothing else changes. Returns the pages rewritten, relative to the Gateway's
- * working directory.
+ * own cards stay, since they remember a place that's gone; in a wiki without
+ * one (`workspaces`), links to it go as they do in the world's. `file` picks
+ * one page when two say the same `place_id`; while another still does, the
+ * place stays and nothing else changes. Returns the pages rewritten, relative
+ * to the Gateway's working directory.
  */
 export function removePlacePages(params: {
   readonly wikiDir: string;
+  readonly workspaces: readonly string[];
   readonly id: string;
   readonly file?: string;
   readonly cwd: string;
@@ -327,16 +508,35 @@ export function removePlacePages(params: {
   if (keepAs === undefined) unlinkSync(source);
   else writeAtomic(source, keepAs);
   if (placeFile(wikiDir, id)) return { changed: [] };
-  const changed = rewriteAll(
-    markdownUnder(wikiDir).filter((file) => file !== source),
-    cwd,
-    (page) =>
-      withoutPlace(page, {
-        id,
-        name: fields.name ?? id,
-        ...(parent === undefined ? {} : { parent }),
-        ...(keepAs === undefined ? {} : { keepLinks: true }),
-      }),
-  );
-  return { ...(parent === undefined ? {} : { parent }), changed };
+  const changed = orRestore(source, text, () => {
+    const mended = rewriteAll(
+      markdownUnder(wikiDir).filter((file) => file !== source),
+      cwd,
+      (page) =>
+        withoutPlace(page, {
+          id,
+          ...(parent === undefined ? {} : { parent }),
+        }),
+    );
+    if (keepAs !== undefined) return mended;
+    try {
+      const unlinked = unlinkPage({
+        world: wikiDir,
+        wikis: [
+          wikiDir,
+          ...params.workspaces.map((dir) => path.join(dir, "wiki")),
+        ],
+        page: { ...parsePage(text, source), id },
+        cwd,
+      });
+      return [...mended, ...unlinked];
+    } catch (error) {
+      undoEdits(mended, cwd);
+      throw error;
+    }
+  });
+  return {
+    ...(parent === undefined ? {} : { parent }),
+    changed: [...new Set(pathsOf(changed))],
+  };
 }

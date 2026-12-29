@@ -1,8 +1,12 @@
+"use client";
+
 import type { NumberStat } from "@kazusa/client";
+import { useTranslations } from "use-intl";
 
 const TICKS_SHOWN = 16;
 
 export function BandScale({ stat }: { stat: NumberStat }) {
+  const t = useTranslations("settingsPages.states.bandScale");
   const bands = [...(stat.bands ?? [])].sort((a, b) => a.min - b.min);
   const span = stat.max - stat.min;
   if (bands.length < 2 || span <= 0) return null;
@@ -22,9 +26,12 @@ export function BandScale({ stat }: { stat: NumberStat }) {
   return (
     <div
       role="img"
-      aria-label={`${segments
-        .map(({ name, from }) => `${name} from ${from}`)
-        .join(", ")}; starts at ${stat.initial}`}
+      aria-label={t("ariaLabel", {
+        segments: segments
+          .map(({ name, from }) => t("segment", { name, from }))
+          .join(", "),
+        initial: stat.initial,
+      })}
       className="flex flex-col gap-1.5 pt-2"
     >
       <div className="relative flex gap-0.5">

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import type { VoiceModelOption, VoiceResponse } from "@kazusa/client";
 import { act, createElement } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { createAgent } from "@/ui/agent";
 import { VoiceTab } from "./voice-tab";
 

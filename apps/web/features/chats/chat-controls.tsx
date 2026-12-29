@@ -10,15 +10,17 @@ import {
 } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useAccess } from "@/hooks/use-access";
 import { useBridges } from "@/hooks/use-bridges";
 import { useCastPicks } from "@/hooks/use-cast-picks";
 import { useCharacters } from "@/hooks/use-characters";
 import { useChatActions } from "@/hooks/use-chats";
+import { useFriendship } from "@/hooks/use-friends";
 import { useOccupancy } from "@/hooks/use-location";
 import { useObservedChats } from "@/hooks/use-observed-chats";
-import { andList } from "@/lib/format";
+import { useFormatters } from "@/lib/i18n/format";
 import { setChatSettings } from "@/lib/source/chats/http";
 import type { Chat } from "@/lib/source/chats/types";
 import { Button, buttonClass, IconButton } from "@/ui/button";
@@ -44,18 +46,19 @@ function failed(what: string, error: unknown) {
 }
 
 /** What being alone in a conversation says, wherever it's said. */
-export function aloneCopy(
+export function useAloneCopy(
   chat: Pick<Chat, "type">,
   canAdd: boolean,
 ): { title: string; body: string } {
+  const t = useTranslations("chats.controls.alone");
   const inPerson = chat.type === "huddle";
   return {
-    title: inPerson ? "Nobody else is around" : "It's just you in here",
+    title: inPerson ? t("inPersonTitle") : t("groupTitle"),
     body: canAdd
       ? inPerson
-        ? "Call someone over to start talking."
-        : "Messages wait until someone joins. Add characters to get it going."
-      : "No one else is here yet.",
+        ? t("inPersonCanAdd")
+        : t("groupCanAdd")
+      : t("cannotAdd"),
   };
 }
 
@@ -69,6 +72,8 @@ export function RenameTitle({
   title: string;
   className: string;
 }) {
+  const t = useTranslations("chats.controls.rename");
+  const ui = useTranslations("ui");
   const { manage } = useChatActions();
   const { canPlay } = useAccess();
   const [draft, setDraft] = useState<string | null>(null);
@@ -81,7 +86,7 @@ export function RenameTitle({
         <h2 className={className}>{title}</h2>
         {renamable ? (
           <IconButton
-            label="Rename group"
+            label={t("button")}
             size="sm"
             className="opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
             onClick={() => setDraft(title)}
@@ -107,7 +112,7 @@ export function RenameTitle({
       });
       setDraft(null);
     } catch (error) {
-      failed("Couldn't rename the group", error);
+      failed(t("failed"), error);
     } finally {
       setSaving(false);
     }
@@ -122,7 +127,7 @@ export function RenameTitle({
       }}
     >
       <TextInput
-        aria-label="Group name"
+        aria-label={t("inputLabel")}
         value={draft}
         autoFocus
         disabled={saving}
@@ -136,7 +141,7 @@ export function RenameTitle({
         }}
       />
       <IconButton
-        label="Save name"
+        label={t("save")}
         size="sm"
         type="submit"
         pending={saving}
@@ -145,7 +150,7 @@ export function RenameTitle({
         <CheckIcon aria-hidden />
       </IconButton>
       <IconButton
-        label="Cancel"
+        label={ui("cancel")}
         size="sm"
         disabled={saving}
         onClick={() => setDraft(null)}
@@ -162,6 +167,8 @@ export function RenameTitle({
  * walked over to, so they show but can't be picked).
  */
 function useCandidates(chat: Chat): readonly PickGroup[] {
+  const t = useTranslations("chats.controls.candidates");
+  const format = useFormatters();
   const { characters, byId } = useCharacters();
   const agentIds = useMemo(
     () => characters.filter((c) => c.kind === "agent").map((c) => c.id),
@@ -169,7 +176,8 @@ function useCandidates(chat: Chat): readonly PickGroup[] {
   );
   const occupied = useOccupancy(agentIds);
   const { chats: observed } = useObservedChats();
-  const cast = useCastPicks(chat.members);
+  const everyone = useCastPicks(chat.members);
+  const friendshipWith = useFriendship();
 
   return useMemo(() => {
     const face = (id: string, name: string, avatarUrl?: string) => (
@@ -183,14 +191,22 @@ function useCandidates(chat: Chat): readonly PickGroup[] {
       />
     );
     if (chat.type !== "huddle") {
-      const item = (one: (typeof cast)[number]) =>
-        castPickItem(
-          one,
-          one.offstage ? "Inactive: won't reply right away" : undefined,
-        );
+      const item = (one: (typeof everyone)[number]) =>
+        castPickItem(one, one.offstage ? t("inactiveHint") : undefined);
+      // Only your own friends can be brought into a group.
+      const cast = everyone.filter((one) => {
+        const friendship = friendshipWith(one.id);
+        return friendship === undefined || friendship === "friends";
+      });
       return [
-        { label: "Active", items: cast.filter((c) => !c.offstage).map(item) },
-        { label: "Inactive", items: cast.filter((c) => c.offstage).map(item) },
+        {
+          label: t("active"),
+          items: cast.filter((c) => !c.offstage).map(item),
+        },
+        {
+          label: t("inactive"),
+          items: cast.filter((c) => c.offstage).map(item),
+        },
       ].filter((group) => group.items.length > 0);
     }
     const talking = new Map<string, readonly string[]>();
@@ -217,7 +233,10 @@ function useCandidates(chat: Chat): readonly PickGroup[] {
           label: name,
           media: face(id, name, character?.avatarUrl),
           ...(talking.has(id)
-            ? { sub: `Talking with ${andList(with_)}`, disabled: true }
+            ? {
+                sub: t("talkingWith", { names: format.list(with_) }),
+                disabled: true,
+              }
             : {}),
         };
       })
@@ -226,8 +245,8 @@ function useCandidates(chat: Chat): readonly PickGroup[] {
           Number(Boolean(a.disabled)) - Number(Boolean(b.disabled)) ||
           a.label.localeCompare(b.label),
       );
-    return items.length ? [{ label: "Here", items }] : [];
-  }, [chat, cast, occupied, observed, byId]);
+    return items.length ? [{ label: t("here"), items }] : [];
+  }, [chat, everyone, friendshipWith, occupied, observed, byId, t, format]);
 }
 
 /**
@@ -243,6 +262,9 @@ export function AddPeople({
   placeName?: string;
   size?: "sm" | "md";
 }) {
+  const t = useTranslations("chats.controls.addPeople");
+  const ui = useTranslations("ui");
+  const format = useFormatters();
   const { manage, callOver } = useChatActions();
   const [, setParams] = useQueryStates(conversationParsers);
   const groups = useCandidates(chat);
@@ -262,29 +284,30 @@ export function AddPeople({
   async function add() {
     setAdding(true);
     try {
+      const formattedNames = format.list(names);
       if (inPerson) {
         const response = await callOver(
           chat,
           chosen,
-          `waves ${andList(names)} over`,
+          t("callOverAction", { names: formattedNames }),
         );
         // Someone already talking with others means walking over to them.
         if (response.chatId !== chat.id) {
-          toast.info(`You joined ${andList(names)}'s conversation`);
+          toast.info(t("joinedToast", { names: formattedNames }));
           void setParams({ view: "world", "world.talk": response.chatId });
-        } else toast.success(`Called ${andList(names)} over`);
+        } else toast.success(t("calledOverToast", { names: formattedNames }));
       } else {
         await manage({
           sessionKey: chat.sessionKey,
           action: "add_members",
           members: chosen,
         });
-        toast.success(`Added ${andList(names)}`);
+        toast.success(t("addedToast", { names: formattedNames }));
       }
       setPicked([]);
       setOpen(false);
     } catch (error) {
-      failed(inPerson ? "Couldn't call them over" : "Couldn't add them", error);
+      failed(inPerson ? t("callOverFailed") : t("addFailed"), error);
     } finally {
       setAdding(false);
     }
@@ -300,36 +323,38 @@ export function AddPeople({
     >
       <PopoverTrigger className={buttonClass({ size, tone: "soft" })}>
         <UserPlusIcon aria-hidden />
-        {inPerson ? "Call over" : "Add characters"}
+        {inPerson ? t("callOverButton") : t("addButton")}
       </PopoverTrigger>
       <PopoverContent className="w-[min(22rem,calc(100vw-2rem))]">
         <PopoverTitle>
-          {inPerson ? "Call characters over" : "Add characters"}
+          {inPerson ? t("callOverTitle") : t("addTitle")}
         </PopoverTitle>
         {count === 0 ? (
           <PopoverText>
             {inPerson
-              ? `Nobody else is ${placeName ? `at ${placeName}` : "here"} to call over.`
-              : "Everyone is in it already."}
+              ? placeName
+                ? t("emptyAtPlace", { place: placeName })
+                : t("emptyHere")
+              : t("emptyGroup")}
           </PopoverText>
         ) : (
           <>
             <PickList
-              label="Characters"
+              label={t("listLabel")}
               groups={groups}
               value={picked}
               onValueChange={setPicked}
               placeholder={
-                inPerson ? `Find among ${count} here` : `Find among ${count}`
+                inPerson
+                  ? t("searchHere", { count })
+                  : t("searchGroup", { count })
               }
               autoFocus
               className="h-80"
             />
             <div className="flex items-center gap-2 border-t border-ui-line pt-2.5">
               <p className="min-w-0 flex-1 text-xs text-ui-soft">
-                {inPerson
-                  ? "They hear you call them over."
-                  : "They see messages from now on."}
+                {inPerson ? t("callOverNote") : t("addNote")}
               </p>
               <Button
                 tone="primary"
@@ -338,7 +363,7 @@ export function AddPeople({
                 pending={adding}
                 onClick={() => void add()}
               >
-                Confirm
+                {ui("confirm")}
               </Button>
             </div>
           </>
@@ -358,11 +383,12 @@ export function RemoveMember({
   id: string;
   name: string;
 }) {
+  const t = useTranslations("chats.controls.removeMember");
   const { manage } = useChatActions();
   return (
     <AlertDialog>
       <AlertDialogTrigger
-        aria-label={`Remove ${name}`}
+        aria-label={t("button", { name })}
         className={buttonClass({
           tone: "ghost",
           size: "sm",
@@ -373,18 +399,18 @@ export function RemoveMember({
         <UserMinusIcon aria-hidden />
       </AlertDialogTrigger>
       <AlertPanel
-        title={`Remove ${name}?`}
-        description="Everyone in the chat sees it, and they stop getting its messages."
+        title={t("title", { name })}
+        description={t("description")}
         danger
-        agentConfirm={`Removes ${name} from the group`}
+        agentConfirm={t("agentConfirm", { name })}
         onConfirm={() =>
           void manage({
             sessionKey: chat.sessionKey,
             action: "remove_members",
             members: [id],
           }).then(
-            () => toast.success(`Removed ${name}`),
-            (error: unknown) => failed(`Couldn't remove ${name}`, error),
+            () => toast.success(t("success", { name })),
+            (error: unknown) => failed(t("failed", { name }), error),
           )
         }
       />
@@ -406,32 +432,32 @@ export function LeaveChat({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useTranslations("chats.controls.leave");
   const { manage } = useChatActions();
   const inPerson = chat.type === "huddle";
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertPanel
-        title={inPerson ? "Leave the conversation?" : `Leave ${title}?`}
+        title={inPerson ? t("inPersonTitle") : t("groupTitle", { title })}
         description={
           inPerson
-            ? `You stay ${placeName ? `at ${placeName}` : "where you are"} and the others carry on without you. Say something to them to join again.`
+            ? placeName
+              ? t("inPersonDescriptionAtPlace", { place: placeName })
+              : t("inPersonDescriptionHere")
             : chat.joinable
-              ? "Everyone in it sees that you left. It's open, so you can join again."
-              : "Everyone in it sees that you left. You can still read it, but you can't write in it unless someone adds you back."
+              ? t("openGroupDescription")
+              : t("closedGroupDescription")
         }
         danger
-        agentConfirm={`Leaves ${title}`}
+        agentConfirm={t("agentConfirm", { title })}
         onConfirm={() =>
           void manage({ sessionKey: chat.sessionKey, action: "leave" }).then(
             () =>
               toast.success(
-                inPerson ? "You left the conversation" : `You left ${title}`,
+                inPerson ? t("inPersonSuccess") : t("groupSuccess", { title }),
               ),
             (error: unknown) =>
-              failed(
-                `Couldn't leave the ${inPerson ? "conversation" : "group"}`,
-                error,
-              ),
+              failed(inPerson ? t("inPersonFailed") : t("groupFailed"), error),
           )
         }
       />
@@ -441,6 +467,7 @@ export function LeaveChat({
 
 /** Join an open group the player isn't in; everyone in it sees them come in. */
 export function JoinGroup({ id, title }: { id: string; title: string }) {
+  const t = useTranslations("chats.controls.join");
   const { manage } = useChatActions();
   const [joining, setJoining] = useState(false);
   async function join() {
@@ -451,9 +478,9 @@ export function JoinGroup({ id, title }: { id: string; title: string }) {
         sessionKey: `chat:group:${id.slice("group:".length)}`,
         action: "join",
       });
-      toast.success(`You joined ${title}`);
+      toast.success(t("success", { title }));
     } catch (error) {
-      failed("Couldn't join the group", error);
+      failed(t("failed"), error);
     } finally {
       setJoining(false);
     }
@@ -465,7 +492,7 @@ export function JoinGroup({ id, title }: { id: string; title: string }) {
       disabled={joining}
       onClick={() => void join()}
     >
-      Join group
+      {t("button")}
     </Button>
   );
 }
@@ -481,6 +508,7 @@ export function OpenToJoin({
   id: string;
   joinable: boolean;
 }) {
+  const t = useTranslations("chats.controls.openToJoin");
   const { refreshChats } = useChatActions();
   const { reload } = useObservedChats();
   const [saving, setSaving] = useState(false);
@@ -490,15 +518,15 @@ export function OpenToJoin({
       await setChatSettings({ chatId: id, joinable: next });
       await Promise.all([refreshChats(), reload()]);
     } catch (error) {
-      failed("Couldn't change who can join", error);
+      failed(t("failed"), error);
     } finally {
       setSaving(false);
     }
   }
   return (
     <SwitchRow
-      label="Open to join"
-      hint="Characters and people can come in by themselves, as into a server channel."
+      label={t("label")}
+      hint={t("hint")}
       checked={joinable}
       disabled={saving}
       onCheckedChange={(next) => void change(next)}
@@ -518,6 +546,7 @@ export function DiscordChannel({
   id: string;
   direct?: boolean;
 }) {
+  const t = useTranslations("chats.controls.discord");
   const { data, link } = useBridges();
   const entry = data?.links.find((l) => l.chatId === id);
   const linked = entry?.channelId;
@@ -535,9 +564,9 @@ export function DiscordChannel({
     try {
       await link(id, channelId);
       setEdit(null);
-      toast.success(channelId ? "Linked to Discord" : "Unlinked from Discord");
+      toast.success(channelId ? t("linkedToast") : t("unlinkedToast"));
     } catch (error) {
-      failed("Couldn't change the Discord link", error);
+      failed(t("failed"), error);
     } finally {
       setSaving(false);
     }
@@ -552,13 +581,13 @@ export function DiscordChannel({
       }}
     >
       <label htmlFor={`discord-${id}`} className="text-sm font-bold">
-        Discord channel
+        {t("label")}
       </label>
       <div className="flex items-center gap-1.5">
         <TextInput
           id={`discord-${id}`}
           inputMode="numeric"
-          placeholder="Paste a channel ID"
+          placeholder={t("placeholder")}
           value={value}
           disabled={!connected && !linked}
           className="h-9 flex-1 bg-ui-surface tabular-nums"
@@ -571,7 +600,7 @@ export function DiscordChannel({
           disabled={!unlinking && next === (linked ?? null)}
           pending={saving}
         >
-          {unlinking ? "Unlink" : "Link"}
+          {unlinking ? t("unlink") : t("link")}
         </Button>
       </div>
       {entry?.problem ? (
@@ -580,17 +609,28 @@ export function DiscordChannel({
         </span>
       ) : entry?.channelName && edit === null ? (
         <span className="text-xs text-pretty text-ui-soft">
-          {"Linked to "}
-          <span className="font-bold text-ui-ink">#{entry.channelName}</span>
-          {entry.server ? ` in ${entry.server}` : null}
+          {entry.server
+            ? t.rich("linkedInServer", {
+                channel: entry.channelName,
+                server: entry.server,
+                strong: (chunks) => (
+                  <span className="font-bold text-ui-ink">{chunks}</span>
+                ),
+              })
+            : t.rich("linkedChannel", {
+                channel: entry.channelName,
+                strong: (chunks) => (
+                  <span className="font-bold text-ui-ink">{chunks}</span>
+                ),
+              })}
         </span>
       ) : (
         <span className="text-xs text-pretty text-ui-soft">
           {connected
             ? direct
-              ? "Its lines show there, and your linked account speaks there as whoever you play."
-              : "Its lines show there, and people writing there join in as guests."
-            : "Connect a Discord bot in Settings, Chat apps, first."}
+              ? t("hintDirect")
+              : t("hintGroup")
+            : t("hintDisconnected")}
         </span>
       )}
     </form>

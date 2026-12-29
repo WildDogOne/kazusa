@@ -3,17 +3,13 @@ import type {
   CharacterStatus,
   CharacterSummary,
   ClockHold,
+  MachineResource,
 } from "@kazusa/client";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import { createAgent } from "@/ui/agent";
 import { Clock } from "./clock/clock";
 import { SkipDialog } from "./clock/skip-dialog";
@@ -25,8 +21,11 @@ const mocks = vi.hoisted(() => ({
   watching: false,
   statuses: new Map<string, CharacterStatus>(),
   hold: undefined as ClockHold | undefined,
+  shortages: [] as MachineResource[],
   openPlayDialog: vi.fn(),
   openVisitorWelcome: vi.fn(),
+  openCastDialog: vi.fn(),
+  openSettings: vi.fn(),
 }));
 
 const CAST: CharacterSummary[] = [
@@ -38,7 +37,6 @@ vi.mock("@/hooks/use-access", () => ({
   useAccess: () => ({
     canPlay: mocks.role === "owner",
     canManage: mocks.role === "owner",
-    canMaintain: false,
     isReadOnly: mocks.role === "visitor",
     isLoading: false,
     hasPermission: () => mocks.role === "owner",
@@ -84,6 +82,12 @@ vi.mock("@/lib/state/ui-store", () => ({
   openPlayDialog: mocks.openPlayDialog,
   openVisitorWelcome: mocks.openVisitorWelcome,
   openSavesDialog: vi.fn(),
+  openCastDialog: mocks.openCastDialog,
+  requestThinkingLimit: vi.fn(),
+}));
+
+vi.mock("../settings/search-params", () => ({
+  useOpenSettings: () => mocks.openSettings,
 }));
 
 vi.mock("@/hooks/use-saves", () => ({
@@ -102,6 +106,10 @@ vi.mock("@/hooks/use-clock", () => ({
   }),
   useSimNow: () => Date.UTC(2026, 10, 20, 12, 0),
   useClockActions: () => ({ apply: vi.fn(), enabled: true }),
+}));
+
+vi.mock("@/hooks/use-machine", () => ({
+  useShortages: () => mocks.shortages,
 }));
 
 vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => false }));
@@ -155,6 +163,7 @@ afterEach(() => {
   mocks.watching = false;
   mocks.statuses = new Map();
   mocks.hold = undefined;
+  mocks.shortages = [];
   vi.clearAllMocks();
 });
 
@@ -172,6 +181,43 @@ describe("the status bar", () => {
     mocks.role = "visitor";
     render(wrap(createElement(StatusBar)));
     expect(screen.queryByRole("button", { name: /Out of credit/ })).toBeNull();
+  });
+
+  it("says what the world is low on, what that does, and what helps", () => {
+    const GB = 2 ** 30;
+    mocks.shortages = [
+      { resource: "memory", used: 3.74 * GB, limit: 4 * GB, isLow: true },
+      { resource: "processor", used: 1.9, limit: 2, isLow: true },
+    ];
+    render(wrap(createElement(StatusBar)));
+    fireEvent.click(screen.getByRole("button", { name: "Low on resources" }));
+    expect(
+      screen.getByText(/^Your world has used about 3\.7 of 4\sGB /),
+    ).toBeTruthy();
+    // One way to help both, said once.
+    expect(screen.getAllByText(/^Make fewer characters active/)).toHaveLength(
+      1,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Thinking at once" }));
+    expect(mocks.openSettings).toHaveBeenCalledWith("context");
+    // The notice makes way for what it opened.
+    expect(
+      screen.queryByRole("button", { name: "Thinking at once" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Low on resources" }));
+    fireEvent.click(screen.getByRole("button", { name: "Who's active" }));
+    expect(mocks.openCastDialog).toHaveBeenCalled();
+  });
+
+  it("offers nothing for a full disk, which nothing here helps", () => {
+    const GB = 2 ** 30;
+    mocks.shortages = [
+      { resource: "storage", used: 7 * GB, limit: 8 * GB, isLow: true },
+    ];
+    render(wrap(createElement(StatusBar)));
+    fireEvent.click(screen.getByRole("button", { name: "Low on storage" }));
+    expect(screen.getByText(/can't save anything new\.$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Who's active" })).toBeNull();
   });
 
   it("names every control, and draws only what can be pressed as a link", () => {

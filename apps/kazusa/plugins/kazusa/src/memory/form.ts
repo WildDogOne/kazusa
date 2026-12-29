@@ -244,10 +244,13 @@ export function splitPage(
     if (key === "connections") fields.connections = routesOf(front.connections);
   }
   const kept = Object.keys(front).filter(
-    (key) => KEPT.has(key) || (key === "map" && keys.includes(key)),
+    (key) =>
+      KEPT.has(key) ||
+      (key === "short_name" && spot.kind === "person") ||
+      (key === "map" && keys.includes(key)),
   );
   const other = Object.entries(front)
-    .filter(([key]) => !KEPT.has(key) && !keys.includes(key))
+    .filter(([key]) => !kept.includes(key) && !keys.includes(key))
     .map(([key, value]) => ({ key, value: display(value) }));
 
   // The body: an H1, the opening, then `##` topics.
@@ -334,7 +337,13 @@ export function composePage(
       if (key === "map") put("map", front.map);
     }
   }
-  for (const key of was.kept) if (key !== "map") out[key] = front[key];
+  for (const key of was.kept) {
+    if (key === "map") continue;
+    // The form cannot update the old short name along with the full name.
+    if (key === "short_name" && fields.name?.trim() !== was.fields.name?.trim())
+      continue;
+    out[key] = front[key];
+  }
   if (!moveOther) for (const { key } of was.other) out[key] = front[key];
 
   const close = topicsFrom(form.close, UNTITLED.close);

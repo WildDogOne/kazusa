@@ -546,6 +546,47 @@ describe("Context assembly", () => {
     ).toBe(true);
   });
 
+  it("speaks of voice messages only on a turn offered one, and says whom it is for", async () => {
+    const page = {
+      characterPage: "# Alice",
+      voice: { name: "Alice", who: "Alice is calm and dry." },
+    };
+    const anchor = async (voiceFor?: string) =>
+      contentOf(
+        (await assemble({ ...page, voiceFor })).messages,
+        "think and act as Alice",
+      );
+    const offered = await anchor("Bob `bob`");
+    expect(offered).toContain("[voice=");
+    expect(offered).toContain("Bob `bob`");
+    const unheard = await anchor();
+    expect(unheard).not.toContain("[voice=");
+    // After it, so a world that rewords the reminder keeps voice messages.
+    expect(offered.startsWith(`${unheard}\n\n`)).toBe(true);
+  });
+
+  it("names the language the world picks, after the conventions and last of all, and nothing where it picks none", async () => {
+    const page = {
+      characterPage: "# Alice",
+      voice: { name: "Alice", who: "Alice is calm and dry." },
+    };
+    const plain = await assemble(page);
+    const chinese = await assemble({ ...page, language: "Simplified Chinese" });
+
+    const prompt = chinese.systemPrompt ?? "";
+    expect(prompt).toContain("You speak Simplified Chinese");
+    expect(prompt.indexOf("You speak")).toBeLessThan(prompt.indexOf("# Alice"));
+    const last = contentOf(chinese.messages, "think and act as Alice");
+    expect(last.trim().split("\n\n").at(-1)).toContain(
+      "Speak, think and write in Simplified Chinese",
+    );
+
+    expect(plain.systemPrompt).not.toContain("You speak");
+    expect(contentOf(plain.messages, "think and act as Alice")).not.toContain(
+      "Speak, think and write",
+    );
+  });
+
   it("puts their voice after a recovery summary, and leaves it out when the turn needs the room", async () => {
     const voice = {
       name: "Alice",
@@ -1142,6 +1183,56 @@ describe("Context assembly", () => {
     expect(JSON.stringify(messages.at(-4))).toContain(
       "Current simulation time",
     );
+  });
+
+  it("shows the console's own run when it is taken up again, not earlier ones", async () => {
+    const work = (text: string, at: number): Message => ({
+      ...assistantBase,
+      content: [{ type: "text", text }],
+      stopReason: "stop",
+      timestamp: at,
+    });
+    const summary = (text: string, at: number): Message => ({
+      role: "compactionSummary",
+      summary: text,
+      tokensBefore: 100,
+      timestamp: at,
+    });
+    const run = { runSince: 1_000, prompt: "Continue the task" };
+    const { messages } = await assemble({
+      ...run,
+      messages: [
+        summary("an old job", 500),
+        work("an old step", 900),
+        summary("30 characters written", 3_000),
+        work("the latest step", 2_000),
+      ],
+    });
+    const text = JSON.stringify(messages);
+    expect(text).toContain("30 characters written");
+    expect(text).toContain("the latest step");
+    expect(text).not.toContain("an old job");
+    expect(text).not.toContain("an old step");
+
+    // OpenClaw hands back what we made for the run's next model call. Stamped
+    // with a clock ahead of the real one, it is still not the run's own work.
+    const next = await assemble({ ...run, messages });
+    expect(next.messages).toEqual(messages);
+
+    // The host sends a stimulus nothing was done about yet again itself.
+    const again = await assemble({
+      ...run,
+      messages: [{ ...user("build it"), timestamp: 2_000 }],
+    });
+    expect(JSON.stringify(again.messages)).not.toContain("build it");
+  });
+
+  it("calls a console run with no room left an overflow, which the host compacts", async () => {
+    const full = { characterPage: "x".repeat(8_000), tokenBudget: 1_000 };
+    await expect(assemble({ ...full, runSince: 0 })).rejects.toThrow(
+      /^Context overflow: /,
+    );
+    await expect(assemble(full)).rejects.toThrow(/^Kazusa context budget/);
   });
 
   it("preserves native recovery summaries as whole brain history", async () => {

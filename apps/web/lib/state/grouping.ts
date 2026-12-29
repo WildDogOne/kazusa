@@ -1,12 +1,21 @@
 import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import { nameInitial, type HanInitial } from "./name-index";
 
-/** Name, id or alias contains the words typed. */
+export function searchAliases(
+  person: Pick<CharacterSummary, "shortName" | "aliases">,
+) {
+  return person.shortName
+    ? [person.shortName, ...person.aliases]
+    : person.aliases;
+}
+
+/** Full name, short name, id or alias contains the words typed. */
 export function matchesQuery(character: CharacterSummary, query: string) {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   return (
     character.name.toLowerCase().includes(needle) ||
+    character.shortName?.toLowerCase().includes(needle) ||
     character.id.toLowerCase().includes(needle) ||
     character.aliases.some((alias) => alias.toLowerCase().includes(needle))
   );
@@ -35,6 +44,7 @@ export const nearestGroup = (character: CharacterSummary): string =>
 export function groupByNearest(
   characters: readonly CharacterSummary[],
   nameOf: (id: string) => string,
+  noGroupLabel: string,
 ): Group[] {
   const groups = new Map<string, CharacterSummary[]>();
   for (const character of characters) {
@@ -44,7 +54,7 @@ export function groupByNearest(
   return [...groups.entries()]
     .map(([key, members]) => ({
       key,
-      label: key === NO_GROUP ? "No group" : nameOf(key),
+      label: key === NO_GROUP ? noGroupLabel : nameOf(key),
       members: sorted(members),
     }))
     .sort((a, b) =>
@@ -78,13 +88,13 @@ export function groupByLetter(
 
 /** Where a character's mind is, busiest first; each has one (`statusOf`). */
 export const STATUSES = [
-  { key: "thinking", label: "Thinking" },
-  { key: "composing", label: "Composing" },
-  { key: "waiting", label: "Waiting" },
-  { key: "idle", label: "Idle" },
-  { key: "offstage", label: "Offstage" },
+  "thinking",
+  "composing",
+  "waiting",
+  "idle",
+  "offstage",
 ] as const;
-export type Status = (typeof STATUSES)[number]["key"];
+export type Status = (typeof STATUSES)[number];
 
 /**
  * One status per character, so the counts add up to the cast: someone thinking
@@ -104,15 +114,24 @@ export function statusOf(status: CharacterStatus | undefined): Status {
 export function groupByStatus(
   characters: readonly CharacterSummary[],
   statusFor: (id: string) => CharacterStatus | undefined,
+  labelOf: (status: Status) => string,
 ): Group[] {
   const groups = new Map<Status, CharacterSummary[]>();
   for (const character of characters) {
     const key = statusOf(statusFor(character.id));
     groups.set(key, [...(groups.get(key) ?? []), character]);
   }
-  return STATUSES.flatMap(({ key, label }) => {
+  return STATUSES.flatMap((key) => {
     const members = groups.get(key);
-    return members ? [{ key, label, members: sorted(members) }] : [];
+    return members
+      ? [
+          {
+            key,
+            label: labelOf(key),
+            members: sorted(members),
+          },
+        ]
+      : [];
   });
 }
 
@@ -129,6 +148,7 @@ export function groupByActivity(
   statusFor: (id: string) => CharacterStatus | undefined,
   order: readonly string[],
   labelOf: (category: string) => string,
+  labels: { readonly offstage: string; readonly none: string },
 ): Group[] {
   const groups = new Map<string, CharacterSummary[]>();
   for (const character of characters) {
@@ -150,9 +170,9 @@ export function groupByActivity(
       key,
       label:
         key === OFFSTAGE
-          ? "Offstage"
+          ? labels.offstage
           : key === NO_TASK
-            ? "Nothing in particular"
+            ? labels.none
             : labelOf(key),
       members: sorted(members),
     }))

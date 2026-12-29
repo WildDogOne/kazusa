@@ -1,4 +1,11 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,6 +90,77 @@ beforeEach(() => {
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
+});
+
+describe("deleting a page", () => {
+  it("takes its links out of how characters started too", () => {
+    const service = registerMemory(api as never, {
+      clock: { time: () => NOW },
+    });
+    writeFileSync(
+      path.join(root, "world/concepts/zeppelin.md"),
+      "---\nname: Zeppelin\n---\n\n# Zeppelin\n",
+    );
+    // The one agent of a config with none.
+    const start = path.join(root, "agents/main/.start/wiki/characters");
+    mkdirSync(start, { recursive: true });
+    writeFileSync(
+      path.join(start, "zed.md"),
+      "# Zed\n\nFlies the [[zeppelin]].\n",
+    );
+    expect(service.removePage("zeppelin")).toEqual([]);
+    expect(readFileSync(path.join(start, "zed.md"), "utf8")).not.toContain(
+      "[[",
+    );
+  });
+
+  it("leaves it there when a page that links to it can't be written", () => {
+    const service = registerMemory(api as never, {
+      clock: { time: () => NOW },
+    });
+    const world = path.join(root, "world");
+    const gone = path.join(world, "concepts/zeppelin.md");
+    const text = "---\nname: Zeppelin\n---\n\n# Zeppelin\n";
+    writeFileSync(gone, text);
+    writeFileSync(
+      path.join(world, "characters/zed.md"),
+      "---\nname: Zed\n---\n\nFlies the [[zeppelin]].\n",
+    );
+    chmodSync(path.join(world, "characters"), 0o555);
+    try {
+      expect(() => service.removePage("zeppelin")).toThrow("EACCES");
+    } finally {
+      chmodSync(path.join(world, "characters"), 0o755);
+    }
+    expect(readFileSync(gone, "utf8")).toBe(text);
+    expect(service.removePage("zeppelin")).toHaveLength(1);
+    expect(existsSync(gone)).toBe(false);
+    expect(
+      readFileSync(path.join(world, "characters/zed.md"), "utf8"),
+    ).not.toContain("[[");
+  });
+});
+
+describe("who someone is to them", () => {
+  it("gives what the world says of a person only as deep as they know them", () => {
+    const service = registerMemory(api as never, {
+      clock: { time: () => NOW },
+    });
+    const person = (id: string, everyone: string) =>
+      writeFileSync(
+        path.join(root, `world/characters/${id}.md`),
+        `---\nname: ${id}\nsummary: Sells rope.\nknown:\n  everyone: ${everyone}\n---\n\nOwes the Regent money.\n`,
+      );
+    person("rope-seller", "heard of");
+    person("rope-maker", "knows");
+    expect(service.acquaintance("mara-vell", "rope-seller").them).toEqual({
+      name: "rope-seller",
+      summary: "Sells rope.",
+    });
+    expect(service.acquaintance("mara-vell", "rope-maker").them).toMatchObject({
+      about: "Owes the Regent money.",
+    });
+  });
 });
 
 describe("recall", () => {
@@ -365,6 +443,19 @@ describe("a turn's query embeddings", () => {
 });
 
 describe("remember", () => {
+  it("does not treat a world short name alone as a known subject", async () => {
+    const file = "characters/robert-smith.md";
+    writeFileSync(
+      path.join(root, "world", file),
+      "---\nname: Robert Smith\nshort_name: Bob\n---\nA stranger.\n",
+    );
+    await call("remember", "mara-vell", { about: "Bob", note: "He arrived." });
+    expect(page("mara-vell", "concepts/bob.md")).toContain("He arrived.");
+    expect(existsSync(path.join(root, "agents/mara-vell/wiki", file))).toBe(
+      false,
+    );
+  });
+
   it("adds a note to an existing page, resolved by name", async () => {
     await call("remember", "mara-vell", {
       about: "Tobin",

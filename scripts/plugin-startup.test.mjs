@@ -37,6 +37,7 @@ function repo(world) {
                   decisionIdentityMaxTokens: 1000,
                   decisionSoulMaxTokens: 4000,
                 },
+                perception: { decisionTimeoutMs: 30000 },
               },
             },
             zai: { enabled: true, hooks: policy },
@@ -304,7 +305,7 @@ describe("denyImpliedTools", () => {
 });
 
 describe("skipUnusedStartupWork", () => {
-  it("turns both off in a world that has neither setting, once", () => {
+  it("turns all three off in a world that has no setting, once", () => {
     const { root, read } = repo({ meta: { lastTouchedVersion: "2026.10.5" } });
     expect(skipUnusedStartupWork(root)).toHaveLength(1);
     expect(read()).toEqual({
@@ -312,9 +313,17 @@ describe("skipUnusedStartupWork", () => {
         lastTouchedVersion: "2026.10.5",
         migrations: { webhookListeners: true },
       },
+      models: { catalogRefresh: { enabled: false } },
       worktreeAcceleration: false,
     });
     expect(skipUnusedStartupWork(root)).toEqual([]);
+  });
+
+  it("keeps the model list in a world that chose it, and its providers", () => {
+    const models = { catalogRefresh: { enabled: true }, providers: { a: {} } };
+    const { root, read } = repo({ models });
+    skipUnusedStartupWork(root);
+    expect(read().models).toEqual(models);
   });
 
   it("keeps webhook pins a world recorded", () => {
@@ -405,6 +414,25 @@ describe("raiseDecisionLimits", () => {
       decisionMaxTokens: 12000,
       decisionSoulMaxTokens: 4000,
     });
+  });
+
+  it("gives decisions the new wait, unless the owner chose one", () => {
+    const waiting = (decisionTimeoutMs) =>
+      repo({
+        plugins: {
+          entries: {
+            kazusa: { config: { perception: { decisionTimeoutMs } } },
+          },
+        },
+      });
+    const wait = (read) =>
+      read().plugins.entries.kazusa.config.perception.decisionTimeoutMs;
+    const old = waiting(10_000);
+    expect(raiseDecisionLimits(old.root)).toHaveLength(1);
+    expect(wait(old.read)).toBe(30_000);
+    const chosen = waiting(5_000);
+    expect(raiseDecisionLimits(chosen.root)).toEqual([]);
+    expect(wait(chosen.read)).toBe(5_000);
   });
 
   it("does nothing before a world exists", () => {

@@ -1,5 +1,6 @@
+import path from "node:path";
 import { z } from "zod";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 import {
   addressesThem,
@@ -8,10 +9,12 @@ import {
   namesOf,
   buildDecisionQuestions,
   parsePerceptionSkill,
+  scoresReply,
   quietConversationOf,
   textTokens,
   truncateText,
 } from "./decision-context.ts";
+import { kazusaSkillsDir, readSkillFile } from "./skill-loader.ts";
 import type { Stimulus } from "../stimulus.ts";
 
 const NOW = Date.parse("2026-10-24T12:00:00Z");
@@ -22,6 +25,10 @@ const message: Stimulus = {
   timestamp: NOW,
   text: "Help with the exam?",
 };
+
+const shippedPerception = () =>
+  readSkillFile(path.join(kazusaSkillsDir(), "perception", "SKILL.md"))!
+    .document;
 
 function assemble(
   overrides: Partial<Parameters<typeof assembleDecisionContext>[0]> = {},
@@ -250,6 +257,23 @@ describe("Bounded decision evidence", () => {
     });
     // A chat without facts (a check-in, a sighting) says neither.
     expect(JSON.stringify(assemble())).not.toContain("addressesYou");
+  });
+
+  it("addresses a group member by their short name instead of a shared family name", () => {
+    const group = { kind: "group" as const, memberCount: 4 };
+    const names = namesOf("midori-saiba", {
+      name: "Saiba Midori",
+      shortName: "Midori",
+      aliases: ["Green"],
+    });
+    expect(addressesThem("Hey Midori, are you coming?", group, names)).toBe(
+      true,
+    );
+    expect(addressesThem("Hey Saiba, are you coming?", group, names)).toBe(
+      false,
+    );
+    expect(addressesThem("Saiba Midori, over here!", group, names)).toBe(true);
+    expect(addressesThem("@Green", group, names)).toBe(true);
   });
 
   it("tells a line meant for someone by name, mention or a chat of two", () => {
@@ -514,6 +538,263 @@ describe("Bounded decision evidence", () => {
     ).toBeUndefined();
   });
 
+  it("scores a private text by itself, and shows the other chats on the phone", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const shipped = parsePerceptionSkill(
+      await readFile(
+        new URL(
+          "../../../../shared/skills/perception/SKILL.md",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const one = (...choices: string[]) => ({
+      description: `Which of ${choices.join(", ")}?`,
+      criteria: Object.fromEntries(choices.map((choice) => [choice, "It is."])),
+    });
+    const scoring = parsePerceptionSkill({
+      frontmatter: {
+        rubric: {
+          ...shipped,
+          reply: {
+            questions: {
+              need: one("NOTHING", "TALK", "ASK", "STUCK"),
+              pull: one("NONE", "SOME", "FRIEND", "COMPELS"),
+              free: one("NO", "PEEK", "YES"),
+              spark: one("NO", "SOME", "STRONG"),
+              left: one("NOTHING", "TALK", "ASK", "STUCK"),
+            },
+            group: {
+              need: one("NOTHING", "TALK", "ASK", "STUCK"),
+              duty: one("NO", "YES"),
+            },
+            habits: { alice: "FLOODS" },
+          },
+        },
+      },
+    } as unknown as Parameters<typeof parsePerceptionSkill>[0]);
+    const { sessionKey } = message;
+    const open = (key: string, other: string, minutes: number) => ({
+      sessionKey: key,
+      with: other,
+      messages: 12,
+      bothWrote: true,
+      lastFromThem: true,
+      lastAt: NOW - minutes * 60_000,
+      newest: "lol",
+    });
+    const base = {
+      agentId: "alice",
+      simTime: NOW,
+      brainStatus: "idle" as const,
+      incomingBundle: [message],
+      pendingQueue: [],
+      sessionsContext: {},
+      rubric: scoring,
+      phone: [
+        open(sessionKey, "bob", 0),
+        open("agent:alice:chat:direct:carol", "carol", 4),
+        open("agent:alice:chat:direct:dave", "dave", 30),
+      ],
+    };
+    const batch = assembleDecisionBatch(base);
+    expect(Object.keys(batch.questions)).toEqual([
+      "need",
+      "pull",
+      "free",
+      "spark",
+    ]);
+    expect(batch.reply).toMatchObject({
+      about: "text",
+      habit: "FLOODS",
+      counts: {
+        texts: 12,
+        live: 1,
+        ago: null,
+        minutesLeft: null,
+        asleep: false,
+        player: false,
+        outsider: false,
+      },
+    });
+    expect(batch.state).toMatchObject({
+      phone: {
+        openChats: [
+          { with: "bob", thisIsTheChatWithTheNewText: true, textsSoFar: 12 },
+          { with: "carol", minutesSinceLastText: 4 },
+          { with: "dave" },
+        ],
+      },
+    });
+    const silence = {
+      ...message,
+      silence: { messageId: "m1", looks: 0, since: NOW },
+    };
+    expect(
+      Object.keys(
+        assembleDecisionBatch({ ...base, incomingBundle: [silence] }).questions,
+      ),
+    ).toEqual(["left", "pull", "free"]);
+
+    const request = {
+      brainStatus: "idle" as const,
+      incomingBundle: [message],
+      pendingQueue: [],
+    };
+    const group = { ...message, sessionKey: "agent:alice:chat:group:club" };
+    expect(scoresReply({ ...request, incomingBundle: [group] })).toBe(true);
+    const lines = assembleDecisionBatch({
+      ...base,
+      incomingBundle: [{ ...group, text: "Alice, are you there?" }],
+      names: ["alice"],
+      traffic: { lines: 9, mine: 1 },
+    });
+    expect(Object.keys(lines.questions)).toEqual([
+      "need",
+      "pull",
+      "free",
+      "spark",
+      "duty",
+    ]);
+    expect(lines.reply?.counts).toMatchObject({
+      texts: 9,
+      group: { named: true, mine: 1 },
+    });
+    // A visitor is no player, and counts for the line that names them.
+    const visiting = (...texts: [sender: string, text: string][]) =>
+      assembleDecisionBatch({
+        ...base,
+        incomingBundle: texts.map(([sender, text]) => ({
+          ...group,
+          sender,
+          text,
+        })),
+        names: ["alice"],
+      }).reply?.counts;
+    const guest = "guest:discord-1";
+    expect(visiting([guest, "alice, hi"])).toMatchObject({
+      player: false,
+      outsider: true,
+    });
+    expect(visiting([guest, "hello all"])).toMatchObject({ outsider: true });
+    // Two characters are alone in a group only without guests.
+    const pair = (sender: string) =>
+      assembleDecisionBatch({
+        ...base,
+        incomingBundle: [{ ...group, sender, text: "hello all" }],
+        names: ["alice"],
+        chats: [
+          {
+            sessionKey: group.sessionKey,
+            kind: "group",
+            title: "Club",
+            memberCount: 2,
+            lastSpokeAt: null,
+            joinedAt: null,
+            unanswered: 1,
+            waitingSince: null,
+            unansweredBy: {},
+          },
+        ],
+      }).reply?.counts.group?.named;
+    expect(pair(guest)).toBe(false);
+    expect(pair("bob")).toBe(true);
+    expect(visiting([guest, "hi"], ["bob", "alice?"])).toMatchObject({
+      outsider: false,
+    });
+    expect(scoresReply(request)).toBe(true);
+    expect(scoresReply({ ...request, brainStatus: "busy_thinking" })).toBe(
+      false,
+    );
+    expect(
+      scoresReply({
+        ...request,
+        incomingBundle: [
+          message,
+          { ...message, sessionKey: "agent:alice:chat:group:club" },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it("scores texts by Kazusa's own rubric when a world's has no usable part for it", () => {
+    const shipped = shippedPerception();
+    const { reply } = parsePerceptionSkill(shipped);
+    const { reply: _reply, ...older } = shipped.frontmatter?.rubric as Record<
+      string,
+      unknown
+    >;
+    for (const written of [undefined, null, { questions: {} }, "off"]) {
+      const world = {
+        body: "",
+        frontmatter: {
+          rubric: { ...older, instructions: "Judge.", reply: written },
+        },
+      };
+      expect(parsePerceptionSkill(world, shipped)).toMatchObject({
+        instructions: "Judge.",
+        reply,
+      });
+      expect(() => parsePerceptionSkill(world)).toThrow("no usable reply part");
+    }
+  });
+
+  it("keeps what an older world's own rubric says about texts, and takes the rest from Kazusa's", () => {
+    const shipped = shippedPerception();
+    const { reply } = parsePerceptionSkill(shipped);
+    const { reply: _reply, ...rest } = shipped.frontmatter?.rubric as Record<
+      string,
+      unknown
+    >;
+    const unreadable = vi.fn();
+    const parsed = (written: unknown) =>
+      parsePerceptionSkill(
+        { body: "", frontmatter: { rubric: { ...rest, reply: written } } },
+        shipped,
+        unreadable,
+      ).reply;
+    const { group: _group, ...before } = reply;
+    const own = {
+      ...before,
+      habits: { alice: "FLOODS" },
+      weights: { talk: 2, busyRests: 1 },
+    };
+    expect(parsed(own)).toEqual({
+      ...reply,
+      habits: { alice: "FLOODS" },
+      weights: { ...reply.weights, talk: 2 },
+    });
+    expect(parsed({ habits: { alice: "SLOW" } })).toEqual({
+      ...reply,
+      habits: { alice: "SLOW" },
+    });
+    expect(parsed(undefined)).toEqual(reply);
+    expect(parsed({ questions: {} })).toEqual(reply);
+    // One question of its own, one level of another, one weight.
+    const { need, pull } = reply.questions;
+    expect(
+      parsed({
+        questions: {
+          need: { ...need, description: "Mine?" },
+          pull: { criteria: { SOME: "A bit." } },
+        },
+        weights: { bar: 9 },
+      }),
+    ).toEqual({
+      ...reply,
+      questions: {
+        ...reply.questions,
+        need: { ...need, description: "Mine?" },
+        pull: { ...pull, criteria: { ...pull.criteria, SOME: "A bit." } },
+      },
+      weights: { ...reply.weights, bar: 9 },
+    });
+    expect(unreadable).not.toHaveBeenCalled();
+    expect(parsed({ questions: { need: "off" } })).toEqual(reply);
+    expect(unreadable).toHaveBeenCalledOnce();
+  });
+
   it("shows who has the floor, and refuses to judge speech without a rubric for it", () => {
     expect(
       assemble({
@@ -536,7 +817,8 @@ describe("Bounded decision evidence", () => {
       },
     });
     expect(assemble()).toMatchObject({ speech: null });
-    const older = parsePerceptionSkill(`---
+    const older = parsePerceptionSkill(
+      `---
 rubric:
   instructions: Judge.
   questions:
@@ -549,7 +831,9 @@ rubric:
         - { minutes: 0, description: Now. }
         - { minutes: 5, description: Soon. }
 ---
-`);
+`,
+      shippedPerception(),
+    );
     expect(() =>
       buildDecisionQuestions("busy_thinking", older, false, {
         sessionKey: "agent:alice:chat:huddle:club",
@@ -591,7 +875,7 @@ rubric:
 # Perception Attention Gate Rubrics
 `;
 
-    const rubric = parsePerceptionSkill(rawMarkdown);
+    const rubric = parsePerceptionSkill(rawMarkdown, shippedPerception());
     expect(rubric.instructions).toContain("Judge attention strictly");
     expect(rubric.questions.wake_decision.description).toContain(
       "Should the character start a new thought",

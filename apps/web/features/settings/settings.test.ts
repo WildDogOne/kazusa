@@ -3,7 +3,6 @@ import {
   act as settle,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -19,7 +18,9 @@ import {
   it,
   vi,
 } from "vitest";
-import { hasPermission } from "@kazusa/client";
+import { hasPermission, type MachineResource } from "@kazusa/client";
+import { LOCALE_COOKIE } from "@/lib/i18n/locales";
+import { render } from "@/lib/i18n/testing";
 import {
   resetPreferences,
   usePreferencesStore,
@@ -29,6 +30,7 @@ import { filterAllowedCategories } from "./categories";
 import { ChatAppsSettings } from "./chat-apps-settings";
 import { ConnectionSettings } from "./connection-settings";
 import { ContextSettings } from "./context-settings";
+import { SimulationSettings } from "./simulation-settings";
 import { ModelSettings } from "./model-settings";
 import { GeneralSettings } from "./general-settings";
 import { StateSettings } from "./state-settings";
@@ -43,6 +45,8 @@ import { act } from "react";
 import {
   closeUpdateSaveDialog,
   openUpdateSaveDialog,
+  requestThinkingLimit,
+  useUiStore,
 } from "@/lib/state/ui-store";
 import {
   CharacterContextSection,
@@ -57,11 +61,15 @@ declare global {
 }
 
 const mocks = vi.hoisted(() => ({
+  machine: [] as MachineResource[],
   releaseStatus: "current",
+  updateUrl: null as string | null,
+  newerKazusa: null as string | null,
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
-  pictures: {} as { cover?: string; avatar?: string },
+  pictures: {},
   saveContext: vi.fn(),
+  saveSimulation: vi.fn(),
   saveCatalog: vi.fn(),
   saveVoiceSettings: vi.fn(),
   selectModel: vi.fn(),
@@ -70,6 +78,7 @@ const mocks = vi.hoisted(() => ({
   characterOverrides: {},
   saveBeforeUpdate: vi.fn(),
   askAdmin: vi.fn(),
+  refresh: vi.fn(),
   allowConfirm: true,
   access: {
     access: {
@@ -85,7 +94,6 @@ const mocks = vi.hoisted(() => ({
     isReadOnly: false,
     isOwner: true,
     isLocal: true,
-    canMaintain: true,
     hasPermission: () => true,
     mutate: vi.fn(),
   },
@@ -101,6 +109,10 @@ vi.mock("@/ui/toast", () => ({
   }),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: mocks.refresh }),
+}));
+
 vi.mock("@/hooks/use-access", () => ({
   useAccess: () => mocks.access,
 }));
@@ -112,6 +124,7 @@ vi.mock("@/lib/source/provider", () => ({
       clock: "live",
       general: "live",
       context: "live",
+      simulation: "live",
       models: "live",
       stats: "live",
       usage: "live",
@@ -192,6 +205,22 @@ vi.mock("@/hooks/use-context-settings", () => {
         save: mocks.saveContext,
       };
     },
+  };
+});
+
+vi.mock("@/hooks/use-simulation-settings", () => {
+  const inherited = {
+    slowAfterHours: 6,
+    slowTurnMinutes: 90,
+    minActivityMinutes: 10,
+  };
+  return {
+    useSimulationSettings: () => ({
+      enabled: true,
+      data: { inherited, overrides: {}, effective: inherited },
+      error: undefined,
+      save: mocks.saveSimulation,
+    }),
   };
 });
 
@@ -372,7 +401,7 @@ vi.mock("@/hooks/use-stats", () => ({
 
 vi.mock("@/hooks/use-bridges", () => ({
   useBridges: () => ({
-    enabled: true,
+    enabled: mocks.access.canManage,
     bridges: [
       {
         id: "discord",
@@ -412,6 +441,10 @@ vi.mock("@/hooks/use-observed-chats", () => ({
 
 vi.mock("@/features/entities/chat-meta", () => ({
   useChatTitle: (id: string) => ({ title: id, icon: null }),
+}));
+
+vi.mock("@/hooks/use-machine", () => ({
+  useMachine: () => mocks.machine,
 }));
 
 vi.mock("@/hooks/use-brain", () => ({
@@ -482,6 +515,7 @@ vi.mock("@/hooks/use-update", () => ({
         installable: true,
       },
       blocked: null,
+      updateUrl: mocks.updateUrl,
       error: null,
     },
     error: undefined,
@@ -493,10 +527,13 @@ vi.mock("@/hooks/use-update", () => ({
 }));
 
 vi.mock("@/hooks/use-world-update", () => ({
+  useNewerKazusa: () => mocks.newerKazusa,
   offered: () => false,
   reasonOf: () => undefined,
-  versionLabel: (version: { version?: string | null; commit: string }) =>
-    version.version ?? version.commit.slice(0, 7),
+  versionLabel: (
+    version: { version?: string | null; commit?: string | null },
+    unknown: string,
+  ) => version.version ?? version.commit?.slice(0, 7) ?? unknown,
   useWorldUpdate: () => ({
     update: undefined,
     admin: "System",
@@ -540,6 +577,8 @@ beforeAll(() => {
 beforeEach(() => {
   document.cookie = "kazusa-skipped-update=; Path=/; Max-Age=0";
   mocks.releaseStatus = "current";
+  mocks.updateUrl = null;
+  mocks.newerKazusa = null;
   window.localStorage.clear();
   resetPreferences();
   mocks.modelsError = undefined;
@@ -579,38 +618,50 @@ function wrapSWR(node: React.ReactNode) {
 
 describe("settings categories", () => {
   it("groups and restricts categories by viewer permission", () => {
-    const visitor = filterAllowedCategories(
-      (permission) => hasPermission("visitor", permission),
-      false,
+    const visitor = filterAllowedCategories((permission) =>
+      hasPermission("visitor", permission),
     ).map((item) => item.id);
     expect(visitor).toEqual(["connection", "appearance"]);
 
-    const collaborator = filterAllowedCategories(
-      (permission) => hasPermission("collaborator", permission),
-      false,
+    const collaborator = filterAllowedCategories((permission) =>
+      hasPermission("collaborator", permission),
     ).map((item) => item.id);
     expect(collaborator).toEqual(["connection", "appearance", "chat-apps"]);
 
-    const owner = filterAllowedCategories(
-      (permission) => hasPermission("owner", permission),
-      true,
+    const owner = filterAllowedCategories((permission) =>
+      hasPermission("owner", permission),
     ).map((item) => item.id);
     expect(owner).toEqual([
       "connection",
       "appearance",
       "general",
+      "access",
       "models",
       "voice",
       "context",
+      "simulation",
       "states",
       "chat-apps",
       "usage",
       "updates",
+      "publishing",
     ]);
   });
 });
 
 describe("AppearanceSettings and TopBar", () => {
+  it("shows its text in the language picked, and changes it in place", async () => {
+    render(createElement(AppearanceSettings), { locale: "zh-CN" });
+    expect(screen.getByRole("heading", { name: "外观" })).toBeTruthy();
+
+    const result = await agent.act({
+      steps: [{ ref: "语言", action: "setValue", args: ["日本語"] }],
+    });
+    expect(result.ok).toBe(true);
+    expect(document.cookie).toContain(`${LOCALE_COOKIE}=ja`);
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
   it("lets an agent change color mode and palette and syncs <html>", async () => {
     function Harness() {
       useAppearance();
@@ -754,6 +805,24 @@ describe("GeneralSettings and ContextSettings", () => {
     });
   });
 
+  it("lets an agent pick what characters speak, apart from the app's language", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+
+    const result = await agent.act({
+      steps: [
+        {
+          ref: "Characters' language",
+          action: "setValue",
+          args: ["Simplified Chinese"],
+        },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    expect(mocks.saveGeneral).toHaveBeenCalledWith({ language: "zh-Hans" });
+  });
+
   it("shows the world's cover and takes a display picture dropped in", async () => {
     mocks.pictures = { cover: "v1" };
     mocks.setPicture.mockResolvedValue(undefined);
@@ -775,6 +844,19 @@ describe("GeneralSettings and ContextSettings", () => {
     });
     expect(mocks.setPicture).toHaveBeenCalledWith("avatar", file);
     mocks.pictures = {};
+  });
+
+  it("goes to how many think at once when asked to, and only then", () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    render(wrapSWR(createElement(ContextSettings)));
+    expect(scrolled).not.toHaveBeenCalled();
+    settle(requestThinkingLimit);
+    expect(scrolled).toHaveBeenCalledOnce();
+    expect((scrolled.mock.contexts[0] as Element).textContent).toContain(
+      "Thinking at once",
+    );
+    expect(useUiStore.getState().thinkingLimitRequested).toBe(false);
+    scrolled.mockRestore();
   });
 
   it("lets an agent change context settings and save", async () => {
@@ -902,6 +984,71 @@ describe("GeneralSettings and ContextSettings", () => {
   });
 });
 
+describe("SimulationSettings", () => {
+  it("lets an agent change how minor characters slow down", async () => {
+    mocks.saveSimulation.mockResolvedValue(true);
+    render(createElement(SimulationSettings));
+    expect(assertEveryControlNamed()).toEqual(
+      expect.arrayContaining([
+        "Slow them down",
+        "Slow down after",
+        "Think at most once every",
+        "Shortest activity",
+      ]),
+    );
+    const result = await agent.act({
+      steps: [
+        { ref: "Think at most once every", action: "setValue", args: [120] },
+        { ref: "Shortest activity", action: "setValue", args: [15] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(mocks.saveSimulation).toHaveBeenCalledWith({
+      slowTurnMinutes: 120,
+      minActivityMinutes: 15,
+    });
+  });
+
+  it("says one hour, not one hours", async () => {
+    render(createElement(SimulationSettings));
+    expect(screen.getByText("hours")).toBeTruthy();
+    await agent.act({
+      steps: [{ ref: "Slow down after", action: "setValue", args: [1] }],
+    });
+    expect(screen.getByText("hour")).toBeTruthy();
+    expect(screen.queryByText("hours")).toBeNull();
+  });
+
+  it("keeps everyone at full pace, whatever was left in the hidden fields", async () => {
+    mocks.saveSimulation.mockResolvedValue(true);
+    render(createElement(SimulationSettings));
+    const result = await agent.act({
+      steps: [
+        { ref: "Slow down after", action: "setValue", args: [null] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(screen.getByText("Enter a number.")).toBeTruthy();
+    expect(mocks.saveSimulation).not.toHaveBeenCalled();
+
+    await agent.act({
+      steps: [
+        {
+          ref: "Slow them down",
+          action: "setChecked",
+          args: [false],
+        },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(mocks.saveSimulation).toHaveBeenCalledWith({
+      slowAfterHours: "never",
+    });
+  });
+});
+
 describe("remaining settings sections", () => {
   it("renders ModelSettings with strict accessible labels", () => {
     render(wrapSWR(createElement(ModelSettings)));
@@ -909,6 +1056,13 @@ describe("remaining settings sections", () => {
     expect(labels).toContain("Chat model");
     expect(labels).toContain("Reasoning");
     expect(screen.getAllByText("Claude Sonnet 4").length).toBeGreaterThan(0);
+  });
+
+  it("opens the decision models at the one picked, not at None", async () => {
+    render(wrapSWR(createElement(ModelSettings)));
+    await agent.act({ steps: [{ ref: "Decision model", action: "press" }] });
+    const highlighted = document.querySelector("[data-highlighted]");
+    expect(highlighted?.textContent).toBe("Claude Sonnet 4");
   });
 
   it("shows the voice and translation models and picks a language to translate into", async () => {
@@ -1002,6 +1156,19 @@ describe("remaining settings sections", () => {
     expect(labels).toContain("Channel ID");
   });
 
+  it("shows someone invited their own Discord account and nothing else", () => {
+    mocks.access = { ...mocks.access, role: "collaborator", canManage: false };
+    render(wrapSWR(createElement(ChatAppsSettings)));
+    expect(assertEveryControlNamed()).toEqual(["Link"]);
+    expect(
+      screen.getByText("The owner's Discord bot isn't connected."),
+    ).toBeTruthy();
+    // The bot's state, which would read as theirs.
+    expect(screen.queryByText("Not connected")).toBeNull();
+    expect(screen.queryByText("Linked channels")).toBeNull();
+    expect(screen.queryByText("Setting up a Discord bot")).toBeNull();
+  });
+
   it("renders UsageSettings and UpdateSettings cleanly", () => {
     render(wrapSWR(createElement(UsageSettings)));
     let labels = assertEveryControlNamed();
@@ -1012,6 +1179,43 @@ describe("remaining settings sections", () => {
     render(wrapSWR(createElement(UpdateSettings)));
     labels = assertEveryControlNamed();
     expect(labels).toContain("Check again");
+  });
+});
+
+describe("system resources", () => {
+  const GB = 2 ** 30;
+  afterEach(() => {
+    mocks.machine = [];
+  });
+
+  it("shows how much of each the world uses, and which it's low on", () => {
+    mocks.machine = [
+      { resource: "memory", used: 3.8 * GB, limit: 4 * GB, isLow: true },
+      { resource: "storage", used: 2 * GB, limit: 8 * GB, isLow: false },
+      { resource: "processor", used: 0.5, limit: 2, isLow: false },
+    ];
+    render(wrapSWR(createElement(UsageSettings)), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+    const readings = screen
+      .getAllByRole("meter")
+      .map((meter) => meter.getAttribute("aria-valuetext"));
+    expect(readings).toEqual([
+      "3.8 of 4\u00a0GB, Low on memory",
+      "2 of 8\u00a0GB",
+      "25%",
+    ]);
+    expect(screen.getByRole("button", { name: "Who's active" })).toBeTruthy();
+    // Fewer thinking at once hardly frees memory.
+    expect(
+      screen.queryByRole("button", { name: "Thinking at once" }),
+    ).toBeNull();
+  });
+
+  it("isn't there when nothing can be read", () => {
+    render(wrapSWR(createElement(UsageSettings)));
+    expect(screen.queryByText("System resources")).toBeNull();
+    expect(screen.getByText("LLM cost")).toBeTruthy();
   });
 });
 
@@ -1124,6 +1328,17 @@ describe("UpdateSaveDialog", () => {
     expect(mocks.askAdmin).not.toHaveBeenCalled();
   });
 
+  it("says first when the new version was made with a newer Kazusa", () => {
+    render(wrapSWR(createElement(UpdateSaveDialog)));
+    act(() => openUpdateSaveDialog());
+    expect(screen.queryByText(/^Made with Kazusa/)).toBeNull();
+    cleanup();
+    mocks.newerKazusa = "0.13.0";
+    render(wrapSWR(createElement(UpdateSaveDialog)));
+    expect(screen.getByText("Made with Kazusa 0.13.0")).toBeTruthy();
+    expect(screen.getByText(/Update Kazusa first/)).toBeTruthy();
+  });
+
   it("asks the system agent straight away without saving", async () => {
     mocks.askAdmin.mockResolvedValue(undefined);
     render(wrapSWR(createElement(UpdateSaveDialog)));
@@ -1173,4 +1388,15 @@ describe("skipping a release", () => {
       ),
     ).toBeDefined();
   });
+});
+
+it("sends a copy its host updates to the host's page", () => {
+  mocks.releaseStatus = "newer";
+  mocks.updateUrl = "https://host.example/worlds/1?change=update";
+  render(wrapSWR(createElement(UpdateSettings)));
+  const link = screen.getByRole("link", { name: "Update" });
+  expect(link.getAttribute("href")).toBe(mocks.updateUrl);
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+  expect(screen.queryByText("Development")).toBeNull();
 });

@@ -63,9 +63,10 @@ tab bar below `md`), sidebars, inspector (a sheet below `xl`), status bar
 kind breaking ties). Lists that re-sort keep their animations (`ui/steady.ts`,
 `[data-steady]`).
 
-**World**: the map (`features/world/map/*`: regions by `parent`, roads by
-`connections`, travellers on roads, the map editor in `map-editor.tsx` with its
-draft in `lib/location/map-edit.ts` and history in
+**World**: the map (drawn by `@kazusa/pages/map`, which other sites use too to
+show a world's map; `features/world/map/*` adds everyone living on it: regions
+by `parent`, roads by `connections`, travellers on roads, the map editor in
+`map-editor.tsx` with its draft in `lib/location/map-edit.ts` and history in
 `lib/state/map-edit-store.ts`, saved by `POST /kazusa/places/edit`) and the
 who's-where sidebar (`whos-where.tsx`, `place-people.tsx`). Talks show under
 their place; a talk of one (thinking aloud) shows once something is said, after
@@ -77,9 +78,11 @@ someone playing can walk somewhere.
 **Chats**: your chats and observed ones (`features/chats/`, sections in
 `lib/source/chats/sections.ts`), header, composer, read receipts, stickers,
 message actions and screenshots, the system agent's model calls between its
-messages. A huddle draws as a **scene** (`features/world/scene/*`: backdrop by
-sim hour, five slots or one, dialogue box that types each line out, reading mode
-advancing on click or Space) or as its transcript.
+messages. With someone who isn't a friend of whoever is played,
+`friend-gate.tsx` stands where the reply box would: ask, wait or answer. A
+huddle draws as a **scene** (`features/world/scene/*`: backdrop by sim hour,
+five slots or one, dialogue box that types each line out, reading mode advancing
+on click or Space) or as its transcript.
 
 **Characters**: the cast as a contact list (`features/characters/*`), New
 character, Who's active, Play as character; a character's page tabs (Page,
@@ -87,8 +90,9 @@ Memory, Looks, Stickers, their own wiki).
 
 **Inspector**: character header and toolbar (Message, Talk in person or Go
 there, Stop while thinking, Watch, Wiki, Memory, Chats, Timeline, Brain), Now,
-Desires, Recent, Model; Place (people here, ways); Chat (rename, add, leave,
-open to join). The Brain sheet traces a brain session's model calls live.
+Desires, Friends (`features/characters/friends.tsx`: friends and open requests,
+live), Recent, Model; Place (people here, ways); Chat (rename, add, leave, open
+to join). The Brain sheet traces a brain session's model calls live.
 
 **Timeline**: the journal stream (`features/timeline/*`,
 `GET /kazusa/timeline`), filters, paged 50 events at a time with the live tail
@@ -98,12 +102,27 @@ on top.
 diary, night diffs, lint, Markdown editing (`features/wiki/*`).
 
 **Settings**: Connection, Models (providers, including a player's own
-OpenAI-compatible servers, and a model for each job), Context, States, General
-(the world's `package.json`: name, who the system agent appears as, new games),
-Usage, Updates (Kazusa and the world).
+OpenAI-compatible servers, and a model for each job), Access (whether the world
+is public, and people by name, each with a link and a role: play or view; the
+owner only), Context, Simulation (when characters nobody writes to slow down,
+and the shortest activity), States, General (the world's `package.json`: name,
+what characters speak, who the system agent appears as, new games), Publishing
+(the world as others will find it on a registry, and putting it there; the owner
+only), Chat apps (the Discord bot and linked channels; someone invited sees only
+their own account), Usage, Updates (Kazusa and the world).
 
-**Visitors** (no `play`): always observers, told once what this is
-(`shell/visitor-welcome.tsx`).
+**Private world** (`setup/access-gate.tsx`): what anyone the owner hasn't let in
+sees instead of the app: one box for an access code, which takes the owner's
+Gateway token too and is filled in from a link (`setup/entry-link.tsx`). A page
+that loses its access asks `/kazusa/access`, gets 401 and reloads into it.
+
+**Visitors** (no `play`: anyone in a public world, or someone who may only
+view): always observers. Those the owner didn't let in by name are told once
+what this is (`shell/visitor-welcome.tsx`).
+
+**Several players**: someone the owner lets play is asked who to play when they
+arrive (`characters/play-as-dialog.tsx`). A character someone else plays says so
+under their name, and the owner can end that play from their More menu.
 
 **Not built**: the Social view, Attention and Relationships in the inspector,
 entity hover cards, the Player lens, timeline histogram and replay, a status
@@ -311,6 +330,7 @@ type Domain =
   | "usage"
   | "general"
   | "context"
+  | "simulation"
   | "scene"
   | "stats";
 
@@ -500,11 +520,12 @@ resolves `@/` to `apps/web` for hook and component integration tests.
 
 ### 6.1 Component architecture on ui-sdk
 
-All UI primitives live in `ui/` (wrapping `@ui-sdk/react` and `@ui-sdk/core`),
-and application screens live in `features/`, served at `/`. Read
-`references/ui-sdk.md` before working in either: the layering rules ESLint
-enforces, how to style with Tailwind v4 and `--ui-*` tokens, and how panels and
-overlays behave.
+A world's pages are drawn by `packages/pages` (`@kazusa/pages`), shared with
+other sites; change a page's layout there. All other UI primitives live in `ui/`
+(wrapping `@ui-sdk/react` and `@ui-sdk/core`), and application screens live in
+`features/`, served at `/`. Read `references/ui-sdk.md` before working in
+either: the layering rules ESLint enforces, how to style with Tailwind v4 and
+`--ui-*` tokens, and how panels and overlays behave.
 
 - **Dialog buttons (`Confirm` / `Cancel`)**: Confirming dialogs (`AlertPanel`,
   `DialogPanel`) use `Cancel` and `Confirm`, relying on the dialog's title,
@@ -516,6 +537,51 @@ overlays behave.
   and show a spinning `LoaderCircle` (`animate-ui-spin` built into `Button` and
   `IconButton` via `pending` or an `onClick` Promise) instead of changing the
   label text to `"Loading…"`, `"Stopping"`, or `"Starting…"`.
+
+### 6.2 Text and languages
+
+The app's own text lives in `apps/web/messages/`, read with `useTranslations`
+from `use-intl` (next-intl's core, with the same API). What characters say, and
+anything else from the world, is data and never goes there.
+
+**Text you add or change is translated in the same change, by you.** It is the
+last step, once the English is settled:
+
+1. Write the text in `messages/en.json` and build with it. New text goes there
+   even in a file whose older text is still in the code. A key that isn't there
+   fails the type check.
+2. Compare screenshots before and after, as for any change people can see.
+3. `npm run translate` lists what is new, or changed in English, for each
+   language. Translate those in the `<locale>.json` beside its English (the
+   app's `messages/`, or `packages/pages/messages` for the shared pages).
+4. `npm run translate -- --done` records it (`messages/translated.json`; don't
+   edit it by hand). It fails on a translation that drops a `{value}` or
+   `<tag>`, and `npm test` fails while anything is left.
+5. Take the screenshot again in each other language: a label that fits in
+   English may wrap or be cut.
+
+Translate as a well-made app in that language would say it, not word for word:
+short on buttons, plain in sentences, with the words the rest of its file
+already uses. Keep the names Kazusa, Gateway, OpenRP, OpenRouter and Discord.
+What has no translation shows in English, so nothing breaks in between.
+
+- **Key by where the text is used** (`appearance.mode.title`), never by its
+  words: the same English can need two translations. Registries such as
+  `SECTIONS` keep an `id`, and whoever draws them looks the name up by it.
+- **Whole sentences, with values in them** (`"{section} list"`, ICU plurals).
+  Don't join translated pieces: word order differs.
+- **Moving old text over:** most of the app still has its English in the code.
+  Move a whole file at a time and add it to `TRANSLATED_FILES` in
+  `eslint.config.mjs`, which then refuses text in the code. Dates and numbers in
+  it follow the language through `useFormatter`, with sim time in UTC.
+- **Tests** of components that read messages use `render` from
+  `lib/i18n/testing.ts`.
+- **A new language** is a line in `lib/i18n/locales.ts`, its import in
+  `messages.ts`, and a file holding `{}`, which `npm run translate` then lists.
+
+The server draws the first page in the language picked in Settings → Appearance
+(a cookie), else the first the browser asks for that the app has, else English
+(`localeFor`).
 
 ## 7. Visual language (summary)
 

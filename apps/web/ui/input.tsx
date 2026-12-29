@@ -40,6 +40,25 @@ export function TextInput({
   );
 }
 
+/**
+ * A text field with no box of its own, for one drawn on a card like a reply
+ * box.
+ */
+export function BareInput({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof Input>, "className"> & { className?: string }) {
+  return (
+    <Input
+      {...props}
+      className={cx(
+        "h-9 min-w-0 bg-transparent text-base text-ui-ink outline-none placeholder:text-ui-soft data-disabled:opacity-50 md:text-[0.9375rem]",
+        className,
+      )}
+    />
+  );
+}
+
 /** Several lines of text that grow with what is typed; name it like TextInput. */
 export function TextArea({
   className,

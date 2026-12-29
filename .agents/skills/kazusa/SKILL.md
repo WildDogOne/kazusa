@@ -43,11 +43,13 @@ system prompt already say. No em dashes or centre dots in anything they read.
 Measure a change to what they read with `tools/quality` before and after.
 
 Words a character reads belong in shared/world/character skills, not code. Use
-`skill-text.ts` sections for tools, results and deliveries. A character's skills
-override the world's, which override Kazusa defaults; watchers and
-`refresh_skills` invalidate cached bodies. World procedures belong in known
-concepts and locations when appropriate, rather than every character's global
-instructions. Knowledge eligibility does not guarantee retrieval.
+`skill-text.ts` sections for tools, results and deliveries. A section never goes
+inside another: placeholders hold data only (a name, a time, what someone
+wrote), and code puts sections one after another. A character's skills override
+the world's, which override Kazusa defaults; watchers and `refresh_skills`
+invalidate cached bodies. World procedures belong in known concepts and
+locations when appropriate, rather than every character's global instructions.
+Knowledge eligibility does not guarantee retrieval.
 
 ## Architectural invariants
 
@@ -129,7 +131,8 @@ instructions. Knowledge eligibility does not guarantee retrieval.
 | A world's art and voices from a game or wiki: the files, the world's own `tools/`, lessons | [Importing](references/importing.md)                                                                                |
 | Stats, mood, outfit and character/pair/world state                                         | [States](references/status.md)                                                                                      |
 | Template manifests/plugins, setup, updates, saves, publishing and migrations               | [Worlds](references/worlds.md)                                                                                      |
-| Browser auth, roles, server modes, wrapper boundary and recorded acceptance                | [Auth](references/auth.md)                                                                                          |
+| World registries: their protocol, and what a published world may have                      | [Registry](references/registry.md)                                                                                  |
+| Browser auth, roles, server modes, Cloud boundary and recorded acceptance                  | [Auth](references/auth.md)                                                                                          |
 | Measuring chat quality: slop, drift, voice, turn endings, replayed nights                  | [`tools/quality/README.md`](../../../tools/quality/README.md)                                                       |
 | OpenClaw primitive mapping                                                                 | [Primitives](references/primitives_mapping.md)                                                                      |
 

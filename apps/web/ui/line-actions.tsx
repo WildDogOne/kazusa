@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 import { Toolbar, ToolbarIconButton } from "./toolbar";
 
 export interface LineAction {
@@ -16,6 +17,7 @@ export interface LineAction {
  * instead, for the same actions in a sheet (`ContextMenu`).
  */
 export function LineActions({ actions }: { actions: readonly LineAction[] }) {
+  const labels = useUiLabels();
   return (
     <div
       className={cx(
@@ -23,7 +25,7 @@ export function LineActions({ actions }: { actions: readonly LineAction[] }) {
         "pointer-events-none group-hover/line:pointer-events-auto group-hover/line:scale-100 group-hover/line:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:scale-100 has-focus-visible:opacity-100",
       )}
     >
-      <Toolbar label="Message actions" className="p-0.5 shadow-none">
+      <Toolbar label={labels.messageActions} className="p-0.5 shadow-none">
         {actions.map((action) => (
           <ToolbarIconButton
             key={action.label}

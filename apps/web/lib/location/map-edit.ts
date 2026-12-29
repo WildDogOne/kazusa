@@ -1,19 +1,17 @@
 import type { Place, PlaceEdit } from "@kazusa/client";
 import {
+  type MapGeometry,
+  type PlaceIndex,
+  type Point,
+  buildPlaceIndex,
   computeMapGeometry,
   coordinatesOf,
   own,
+  placesOnPlane,
+  planesOf,
   positionsToSave,
   roundToMap,
-  type MapGeometry,
-  type Point,
-} from "./map-layout";
-import {
-  buildPlaceIndex,
-  planesOf,
-  placesOnPlane,
-  type PlaceIndex,
-} from "./places";
+} from "@kazusa/pages/map";
 
 /*
  * The map editor's draft: what the creator changed, kept apart from the map as
@@ -191,7 +189,7 @@ export function newPlaceId(name: string, taken: (id: string) => boolean) {
 }
 
 /** A name for a new place that no place on the map has yet. */
-export function freshName(index: PlaceIndex, base = "New place"): string {
+export function freshName(index: PlaceIndex, base: string): string {
   const names = new Set(index.places.map((place) => place.name));
   if (!names.has(base)) return base;
   for (let n = 2; ; n += 1)

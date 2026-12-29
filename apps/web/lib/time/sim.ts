@@ -36,31 +36,45 @@ const pad = (value: number) => String(value).padStart(2, "0");
  * plugin's `ClockSnapshot.formatted`) regardless of the viewer's timezone.
  * "Day N" needs a world start time that the backend doesn't expose yet.
  */
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-const longDateFormatter = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const simDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function simDateFormatter(locale: string, long: boolean): Intl.DateTimeFormat {
+  const key = `${locale}:${long ? "long" : "short"}`;
+  let formatter = simDateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(
+      locale,
+      long
+        ? {
+            weekday: "long",
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            timeZone: "UTC",
+          }
+        : {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            timeZone: "UTC",
+          },
+    );
+    simDateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
 
 export function formatSimTime(time: number) {
   const date = new Date(time);
   return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
-export function formatSimDate(time: number) {
-  return dateFormatter.format(time);
+export function formatSimDate(time: number, locale = "en-US") {
+  return simDateFormatter(locale, false).format(time);
 }
 
-export function formatSimDateLong(time: number) {
-  return longDateFormatter.format(time);
+export function formatSimDateLong(time: number, locale = "en-US") {
+  return simDateFormatter(locale, true).format(time);
 }
 
 export function simPhase(time: number) {
@@ -71,27 +85,8 @@ export function simDayStart(time: number) {
   return bucket(time, DAY);
 }
 
-/** `34m`, `1h 20m`, `2d 3h`. Sim minutes, rounded down. */
-export function formatSimDuration(ms: number) {
-  const minutes = Math.max(0, Math.floor(ms / MINUTE));
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    const rest = minutes % 60;
-    return rest ? `${hours}h ${rest}m` : `${hours}h`;
-  }
-  const days = Math.floor(hours / 24);
-  const rest = hours % 24;
-  return rest ? `${days}d ${rest}h` : `${days}d`;
-}
-
 /** Fraction of a task elapsed at `now`, clamped to [0, 1]. */
 export function progress(startedAt: number, endAt: number, now: number) {
   if (endAt <= startedAt) return 1;
   return Math.min(1, Math.max(0, (now - startedAt) / (endAt - startedAt)));
-}
-
-export function formatSpeed(speed: number) {
-  if (speed === 0) return "Paused";
-  return `${Number.isInteger(speed) ? speed : speed.toFixed(1)}×`;
 }

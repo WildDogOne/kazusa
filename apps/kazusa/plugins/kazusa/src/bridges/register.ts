@@ -9,7 +9,10 @@ import {
 } from "@kazusa/client";
 import { createPluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import {
+  KeyedAsyncQueue,
+  type OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import { currentConfig } from "../current-config.ts";
 import {
   createRouteRegistrar,
@@ -17,11 +20,16 @@ import {
   sendJson,
 } from "../http/helpers.ts";
 import { inBackground } from "../background.ts";
+import { createConsole } from "../console.ts";
+import { personName } from "../identity.ts";
 import type { PictureRef } from "../messaging/conversations.ts";
+import { NotFriends } from "../messaging/friends.ts";
 import type { Messaging } from "../messaging/messaging.ts";
 import type { SentPictures } from "../sent-pictures/register.ts";
 import { keepSentPicture } from "../sent-pictures/store.ts";
-import type { Player } from "../player.ts";
+import type { Players } from "../player.ts";
+import type { Absence } from "../stage/absence.ts";
+import { mayPlay } from "../world-access.ts";
 import { openUserSettings, type UserSettingsStore } from "../user-settings.ts";
 import { authProfileKeys, type ProviderKeys } from "../providers/keys.ts";
 import type { RemovableStateStore } from "../state.ts";
@@ -29,6 +37,7 @@ import {
   Bridge,
   BridgeLinkSchema,
   NotDelivered,
+  WATCHING,
   type BridgeDeps,
   type BridgeLink,
   type BridgeTransport,
@@ -66,6 +75,14 @@ function sharedBridge(
   api.lifecycle?.onDispose?.(() => bridge.release(deps));
   cell.unsubscribe ??= messaging.onAnyEvent((event) => bridge.outgoing(event));
   return bridge;
+}
+
+// Plugin registrations share the retained store, so links change one at a time
+// across them: two codes sent from one account leave it one person's.
+const ACCOUNTS = Symbol.for("kazusa.bridges.accounts");
+function accountChanges(): KeyedAsyncQueue {
+  const scope = globalThis as { [ACCOUNTS]?: KeyedAsyncQueue };
+  return (scope[ACCOUNTS] ??= new KeyedAsyncQueue());
 }
 
 /** Lets a test start from no bridge. */
@@ -119,8 +136,13 @@ export function registerBridges(
   api: OpenClawPluginApi,
   deps: {
     readonly messaging: Messaging;
-    /** Who the person at the keyboard is, and whom they play. */
-    readonly player: Pick<Player, "operator" | "playing">;
+    /** Everyone who plays: each may link an account, and speaks as theirs. */
+    readonly players: Pick<
+      Players,
+      "operator" | "of" | "playing" | "playingNow"
+    >;
+    /** Told when someone invited writes from the platform: they aren't away. */
+    readonly absence?: Pick<Absence, "here">;
     /** Each person's own settings, where a linked account is kept. */
     readonly userSettings?: UserSettingsStore;
     /** The characters there are, for checking members. */
@@ -152,8 +174,9 @@ export function registerBridges(
       namespace: "bridges",
       retention: "retained",
     });
+  const world = deps.world ?? process.cwd();
   const pictures = publicPictures({
-    world: deps.world ?? process.cwd(),
+    world,
     workspaceOf: (agentId) => {
       try {
         return api.runtime.agent.resolveAgentWorkspaceDir(
@@ -169,7 +192,18 @@ export function registerBridges(
   const settings = deps.userSettings ?? openUserSettings(api);
   const roster =
     deps.roster ?? (() => new Set(listAgentIds(currentConfig(api))));
-  const { messaging, player } = deps;
+  const { messaging, players } = deps;
+  const forgetAccount = async (person: string): Promise<void> => {
+    const { discord: _gone, ...rest } = await settings.get(person);
+    await settings.set(person, rest);
+  };
+  /**
+   * Asked of the world's own list for every line, so an account speaks no
+   * longer than its person may play, whatever the Gateway was told.
+   */
+  const mayStillPlay = (person: string): boolean =>
+    person === players.operator.id || mayPlay(world, person);
+  const systemConsole = createConsole(api);
   const bridge = sharedBridge(
     api,
     {
@@ -178,9 +212,8 @@ export function registerBridges(
       personOf: async (accountId) => {
         const person = await settings.byDiscord(accountId);
         if (!person) return undefined;
-        // Only the operator plays anyone until collaborators come.
-        const actor =
-          person === player.operator.id ? await player.playing() : undefined;
+        if (!mayStillPlay(person)) return undefined;
+        const actor = await players.playing(person);
         return { person, ...(actor ? { actor } : {}) };
       },
       ...(deps.pictures
@@ -197,8 +230,30 @@ export function registerBridges(
             },
           }
         : {}),
-      postAsCharacter: async ({ chatId, actor, text, requestId, picture }) => {
+      postAsCharacter: async ({
+        chatId,
+        person,
+        actor,
+        text,
+        requestId,
+        picture,
+      }) => {
+        // Describing a picture takes a while, as can Messaging's queue: whoever
+        // stopped playing them meanwhile, or was removed, says nothing more as
+        // them. Messaging asks again as it accepts the line.
+        const assertPlaying = () => {
+          if (!mayStillPlay(person) || players.playingNow(person) !== actor.id)
+            throw new NotDelivered(WATCHING);
+        };
+        assertPlaying();
         const members = await messaging.membersOf(chatId);
+        if (person !== players.operator.id) {
+          deps.absence?.here(person)();
+          if (systemConsole.isOperators(members))
+            throw new NotDelivered(
+              "Only the world's owner can write in the chat this channel is linked to, so nobody heard that.",
+            );
+        }
         let sessionKey: string;
         if (chatId.startsWith("direct:")) {
           // A direct chat is addressed by the other person in it.
@@ -216,42 +271,51 @@ export function registerBridges(
               .manageChat(
                 actor.id,
                 { action: "join", sessionKey },
-                undefined,
-                roster(),
+                assertPlaying,
+                roster,
               )
               .catch(() => {
+                assertPlaying();
                 throw new NotDelivered(
                   `${actor.name}, whom you play in Kazusa, isn't in the chat this channel is linked to, and it isn't open to join, so nobody heard that.`,
                 );
               });
         }
-        const { messageId } = await messaging.send(
-          actor.id,
-          actor.name,
-          {
-            sessionKey,
-            text,
-            requestId,
-            ...(picture ? { type: "picture" as const, picture } : {}),
-          },
-          undefined,
-          roster(),
-          true,
-        );
-        return messageId;
-      },
-      linkAccount: async (person, account) => {
-        // One account is one person's: whoever had it before loses it.
-        const before = await settings.byDiscord(account.id);
-        if (before && before !== person) {
-          const { discord: _gone, ...rest } = await settings.get(before);
-          await settings.set(before, rest);
+        try {
+          const { messageId } = await messaging.send(
+            actor.id,
+            actor.name,
+            {
+              sessionKey,
+              text,
+              requestId,
+              ...(picture ? { type: "picture" as const, picture } : {}),
+            },
+            assertPlaying,
+            roster,
+            true,
+          );
+          return messageId;
+        } catch (error) {
+          if (!(error instanceof NotFriends)) throw error;
+          const peer = members.find((member) => member !== actor.id) ?? "";
+          throw new NotDelivered(
+            `${actor.name}, whom you play in Kazusa, isn't friends with ${await personName(api, peer, currentConfig(api))}, so nobody heard that.`,
+          );
         }
-        await settings.set(person, {
-          ...(await settings.get(person)),
-          discord: { ...account, linkedAt: Date.now() },
-        });
       },
+      linkAccount: (person, account) =>
+        accountChanges().enqueue("accounts", async () => {
+          if (!mayStillPlay(person)) return false;
+          // One account is one person's: whoever had it before loses it.
+          const before = await settings.byDiscord(account.id);
+          if (before && before !== person) await forgetAccount(before);
+          await settings.set(person, {
+            ...(await settings.get(person)),
+            discord: { ...account, linkedAt: Date.now() },
+          });
+          return true;
+        }),
       avatarOf: pictures.avatarOf,
       stickerOf: pictures.stickerOf,
       warn,
@@ -365,9 +429,9 @@ export function registerBridges(
     sendJson(res, 200, respond());
   });
 
-  // Each person's own Discord account, for anyone who plays.
-  const account = async (): Promise<BridgeAccountResponse> => {
-    const { discord } = await settings.get(player.operator.id);
+  // The Discord account of whoever asks: each person's own, never another's.
+  const account = async (person: string): Promise<BridgeAccountResponse> => {
+    const { discord } = await settings.get(person);
     const status = bridge.status;
     return {
       account: discord
@@ -376,19 +440,19 @@ export function registerBridges(
       bot: status.state === "connected" ? status.name : null,
     };
   };
-  route("bridges/account", "GET", async (_req, res) => {
-    sendJson(res, 200, await account());
+  route("bridges/account", "GET", async (_req, res, viewer) => {
+    sendJson(res, 200, await account(players.of(viewer).person.id));
   });
-  route("bridges/account/code", "POST", async (_req, res) => {
+  route("bridges/account/code", "POST", async (_req, res, viewer) => {
     if (bridge.status.state !== "connected")
       throw new Error("There's no Discord bot connected to link with yet.");
-    const { code, until } = bridge.makeCode(player.operator.id);
+    const { code, until } = bridge.makeCode(players.of(viewer).person.id);
     sendJson(res, 200, { code, until } satisfies BridgeLinkCodeResponse);
   });
-  route("bridges/account/unlink", "POST", async (_req, res) => {
-    const { discord: _gone, ...rest } = await settings.get(player.operator.id);
-    await settings.set(player.operator.id, rest);
-    sendJson(res, 200, await account());
+  route("bridges/account/unlink", "POST", async (_req, res, viewer) => {
+    const person = players.of(viewer).person.id;
+    await accountChanges().enqueue("accounts", () => forgetAccount(person));
+    sendJson(res, 200, await account(person));
   });
 
   return { bridge };

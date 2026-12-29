@@ -2,12 +2,14 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import { useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useClockAnchor } from "@/hooks/use-clock";
 import { useOffstage, useStage } from "@/hooks/use-stage";
 import { usePageName } from "@/hooks/use-wiki";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
 import { groupByNearest, matchesQuery } from "@/lib/state/grouping";
+import { closeCastDialog, useUiStore } from "@/lib/state/ui-store";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { CheckList, CheckRow } from "@/ui/checkbox";
@@ -20,6 +22,7 @@ import {
 } from "@/ui/dialog";
 import { SearchInput } from "@/ui/input";
 import { Note } from "@/ui/note";
+import { useSimulated } from "./cast";
 
 /** What the list starts at: everyone on, everyone off, or as things are. */
 export type StageIntent = "onstage" | "offstage" | "choose";
@@ -30,9 +33,6 @@ export interface StageRequest {
   readonly cast: readonly CharacterSummary[];
   readonly intent: StageIntent;
 }
-
-const plural = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
 
 /** Who is being played: they stay on, the person playing them decides. */
 function usePlayed(): ReadonlySet<string> {
@@ -68,12 +68,27 @@ function useApply() {
 
 /** What stepping on sets off, and that a paused clock holds it. */
 function useOnNote(count: number, waiting: number): string {
+  const t = useTranslations("characters.stageDialog");
   const paused = useClockAnchor()?.clock.speed === 0;
   if (count === 0) return "";
-  const start = paused
-    ? `${count === 1 ? "They start" : "They all start"} thinking once the clock runs`
-    : `${count === 1 ? "They start" : "They all start"} thinking right away`;
-  return `${start}${waiting > 0 ? `, reading ${plural(waiting, "waiting message", "waiting messages")} first` : ""}.`;
+  if (count === 1) {
+    if (paused) {
+      return waiting > 0
+        ? t("onNote.onePausedWaiting", { waiting })
+        : t("onNote.onePaused");
+    }
+    return waiting > 0
+      ? t("onNote.oneNowWaiting", { waiting })
+      : t("onNote.oneNow");
+  }
+  if (paused) {
+    return waiting > 0
+      ? t("onNote.manyPausedWaiting", { waiting })
+      : t("onNote.manyPaused");
+  }
+  return waiting > 0
+    ? t("onNote.manyNowWaiting", { waiting })
+    : t("onNote.manyNow");
 }
 
 /**
@@ -121,6 +136,24 @@ export function StageDialog({
   );
 }
 
+/** The whole cast's, which opens from anywhere (`openCastDialog`). */
+export function CastDialog() {
+  const { open } = useUiStore((state) => state.castDialog);
+  const cast = useSimulated();
+  // Kept as it opened, once there is anyone: whoever arrives later has no tick
+  // to have been removed.
+  const [request, setRequest] = useState<StageRequest | null>(null);
+  if (open && !request && cast.length > 0)
+    setRequest({ label: "", cast, intent: "choose" });
+  if (!open && request) setRequest(null);
+  return (
+    <StageDialog
+      request={request}
+      onOpenChange={(next) => (next ? null : closeCastDialog())}
+    />
+  );
+}
+
 function StageOne({
   character,
   intent,
@@ -128,23 +161,24 @@ function StageOne({
   character: CharacterSummary;
   intent: StageIntent;
 }) {
+  const t = useTranslations("characters.stageDialog");
   const offstage = useOffstage();
   const on =
     intent === "choose" ? offstage.has(character.id) : intent === "onstage";
   const { run } = useApply();
   const waiting = useWaiting([character.id]);
   const note = useOnNote(1, waiting);
-  const name = firstName(character.name);
+  const name = shortName(character);
   return on ? (
     <AlertPanel
-      title={`Make ${name} active?`}
-      description={`${name} starts thinking and acting again. ${note}`}
+      title={t("makeActiveTitle", { name })}
+      description={t("makeActiveDescription", { name, note })}
       onConfirm={() => void run([character.id], [])}
     />
   ) : (
     <AlertPanel
-      title={`Make ${name} inactive?`}
-      description={`${name} stops thinking and acting. Anything sent to them waits for when they become active again.`}
+      title={t("makeInactiveTitle", { name })}
+      description={t("makeInactiveDescription", { name })}
       onConfirm={() => void run([], [character.id])}
     />
   );
@@ -161,6 +195,8 @@ function StageMany({
   setBusy: (busy: boolean) => void;
   onDone: () => void;
 }) {
+  const t = useTranslations("characters.stageDialog");
+  const grouping = useTranslations("characters.grouping");
   const { label, cast, intent } = request;
   const offstage = useOffstage();
   const played = usePlayed();
@@ -179,8 +215,8 @@ function StageMany({
     [cast, query],
   );
   const groups = useMemo(
-    () => (label ? [] : groupByNearest(shown, pageName)),
-    [label, shown, pageName],
+    () => (label ? [] : groupByNearest(shown, pageName, grouping("noGroup"))),
+    [label, shown, pageName, grouping],
   );
 
   const comingOn = cast
@@ -233,10 +269,10 @@ function StageMany({
           label={c.name}
           hint={
             played.has(c.id) ? (
-              "Played"
+              t("played")
             ) : changing ? (
               <span className={on ? "text-ui-accent-ink" : undefined}>
-                {on ? "Steps on" : "Steps off"}
+                {on ? t("stepsOn") : t("stepsOff")}
               </span>
             ) : undefined
           }
@@ -264,30 +300,36 @@ function StageMany({
           parent
           disabled={free.length === 0}
           label={<span className="font-extrabold">{title}</span>}
-          hint={`${on} of ${members.length}`}
+          hint={t("groupCount", { active: on, total: members.length })}
         />
         <div className="flex flex-col ps-4">{rows(members)}</div>
       </CheckList>
     );
   };
 
-  const summary = [
-    comingOn.length ? `${comingOn.length} active` : null,
-    goingOff.length ? `${goingOff.length} inactive` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const footerNote =
+    changes === 0
+      ? t("tickWhoActive")
+      : comingOn.length > 0 && goingOff.length > 0
+        ? t("summaryBoth", {
+            active: comingOn.length,
+            inactive: goingOff.length,
+            note: onNote,
+          })
+        : comingOn.length > 0
+          ? t("summaryActive", { active: comingOn.length, note: onNote })
+          : t("summaryInactive", { inactive: goingOff.length });
 
   return (
     <DialogPanel
-      title={"Who's active"}
-      description="Active characters think, act and spend tokens. Inactive characters are frozen until made active again."
+      title={t("title")}
+      description={t("description")}
       className="sm:h-[min(40rem,90dvh)]"
       full
       footer={
         <>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
-            Cancel
+            {t("cancel")}
           </DialogClose>
           <Button
             tone="primary"
@@ -310,15 +352,15 @@ function StageMany({
               }
             }}
           >
-            Confirm
+            {t("confirm")}
           </Button>
         </>
       }
     >
       <div className="flex flex-none items-center gap-1">
         <SearchInput
-          aria-label="Search the cast"
-          placeholder={`Search ${cast.length} characters`}
+          aria-label={t("searchLabel")}
+          placeholder={t("searchPlaceholder", { count: cast.length })}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="bg-ui-ground"
@@ -328,16 +370,16 @@ function StageMany({
           size="sm"
           onClick={() => setFor(shown, new Set(shown.map((c) => c.id)))}
         >
-          All
+          {t("all")}
         </Button>
         <Button tone="ghost" size="sm" onClick={() => setFor(shown, new Set())}>
-          None
+          {t("none")}
         </Button>
       </div>
 
       <div className="-mx-2 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2">
         {shown.length === 0 ? (
-          <Note>Nobody by that name.</Note>
+          <Note>{t("noMatch")}</Note>
         ) : label ? (
           section(label, label, shown)
         ) : (
@@ -346,7 +388,7 @@ function StageMany({
       </div>
 
       <p className="flex-none text-[0.8125rem] leading-normal text-pretty text-ui-soft">
-        {changes === 0 ? "Tick who should be active." : `${summary}. ${onNote}`}
+        {footerNote}
       </p>
     </DialogPanel>
   );

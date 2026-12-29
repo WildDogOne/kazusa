@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryIndex } from "./index.ts";
+import { parsePage } from "./page.ts";
 import { recollect, type ChatReader } from "./recollect.ts";
 import {
   entityParts,
@@ -22,6 +23,8 @@ import {
 import {
   brainRequest,
   linkedPages,
+  mentionsIn,
+  pageNames,
   retrieve,
   searchText,
   sendersOf,
@@ -232,6 +235,53 @@ describe("retrieve", () => {
     // Heard of it: its summary's link, not its opening's.
     expect(ids("the Seminar met today")).toContain("kivotos");
     expect(ids("the Seminar met today")).not.toContain("trinity");
+  });
+
+  it("recalls a world short name through a personal page unless that page has its own", () => {
+    const file = "characters/robert-smith.md";
+    const card = (short = "") => `---\nname: Robert Smith\n${short}\n---\n`;
+    write(`world/${file}`, card("short_name: Bob"));
+    write(`agents/ann/wiki/${file}`, card());
+    write(`agents/joe/wiki/${file}`, card("short_name: Bobby"));
+    const mentioned = (agentId: string, stimulus: string) =>
+      retrieve(index, { agentId, stimulus, now: NOW })
+        .find(({ id }) => id === "robert-smith")
+        ?.signals.includes("mention") ?? false;
+    expect(mentioned("ann", "We invited Bob.")).toBe(true);
+    expect(mentioned("ann", "The boats bob up and down.")).toBe(false);
+    expect(mentioned("joe", "We invited Bobby.")).toBe(true);
+    expect(mentioned("joe", "We invited Bob.")).toBe(false);
+  });
+
+  it("does not expand a hyphenated name part into a write target", () => {
+    const watson = parsePage("# Mary-Jane Watson", "characters/watson.md");
+    expect(mentionsIn("Mary Jane", [watson], "write")).toEqual([]);
+    expect(mentionsIn("Mary-Jane Watson", [watson], "write")).toEqual([
+      "watson",
+    ]);
+  });
+
+  it("recalls a person by a capitalized short name outside their full name", () => {
+    const bob = parsePage(
+      "---\nname: Robert Smith\nshort_name: Bob\n---\n",
+      "characters/robert-smith.md",
+    );
+    expect(pageNames(bob)).toContain("Bob");
+    for (const [shortName, hit, miss] of [
+      ["Bob", "We invited Bob.", "The boats bob up and down."],
+      ["Big Bob", "We invited Big Bob.", "We invited big bob."],
+      ["The Captain", "The Captain arrived.", "We met the captain."],
+      ["Mine", "We invited Mine.", "That one is mine. Mine is blue."],
+      ["Ai", "Hey Ai, are you coming?", "Hey ai"],
+      ["HQ", "At HQ", "At Hq"],
+      ["Друг", "Привет, Друг!", "друг подруга Подруга"],
+      ["小明", "我看見小明了", "小華"],
+    ] as const) {
+      const page = { ...bob, shortName };
+      expect(mentionsIn(hit, [page])).toEqual([bob.id]);
+      expect(mentionsIn(miss, [page])).toEqual([]);
+    }
+    expect(mentionsIn("Say Hi", [{ ...bob, shortName: "Hi" }])).toEqual([]);
   });
 
   it("does not take a common word for a name", () => {

@@ -7,13 +7,51 @@ export type Role = z.infer<typeof RoleSchema>;
 export const PermissionSchema = z.enum(["observe", "play", "manage"]);
 export type Permission = z.infer<typeof PermissionSchema>;
 
+/** Someone at a keyboard, outside the world, by their id and their name. */
+export const PersonSchema = z.object({
+  id: z
+    .string()
+    .max(100)
+    .regex(/^user:[a-z0-9][a-z0-9_-]*$/),
+  name: z.string().trim().min(1).max(100),
+});
+export type Person = z.infer<typeof PersonSchema>;
+
+/** Where a world keeps who may enter it besides its owner. */
+export const WORLD_ACCESS_FILE = ".state/kazusa/access.json";
+
+export const MemberSchema = z.object({
+  id: z.uuid(),
+  name: PersonSchema.shape.name,
+  role: z.enum(["play", "view"]),
+  /** What their link carries: whoever has it is them. */
+  code: z.string().min(22),
+});
+export type Member = z.infer<typeof MemberSchema>;
+
+export const WorldAccessSchema = z.object({
+  /** Anyone with the world's address may view it. */
+  public: z.boolean(),
+  members: z.array(MemberSchema),
+});
+export type WorldAccess = z.infer<typeof WorldAccessSchema>;
+
+/** A member's id as a person: never the owner's own. */
+export function invitedId(member: string): string {
+  return `user:invited-${member}`;
+}
+
 /** Viewer access is deliberately separate from world snapshots and player IDs. */
 export const AccessSchema = z.object({
   role: RoleSchema,
   permissions: z.array(PermissionSchema),
+  /** Whom the owner let in, by the name they gave them, to play or to view. */
+  person: PersonSchema.optional(),
   local: z.boolean().optional(),
   /** This server lets its owner sign in from elsewhere (`--public`). */
   signIn: z.boolean().optional(),
+  /** Where whoever hosts this world signs its owner in instead. */
+  signInUrl: z.string().optional(),
 });
 export type Access = z.infer<typeof AccessSchema>;
 
@@ -39,7 +77,7 @@ export function hasPermission(role: Role, permission: Permission): boolean {
 }
 
 /** Deployment authentication modes. Unknown modes must fail closed. */
-export const AuthModeSchema = z.enum(["local", "public", "trusted-proxy"]);
+export const AuthModeSchema = z.enum(["local", "public"]);
 export type AuthMode = z.infer<typeof AuthModeSchema>;
 
 export function parseAuthMode(value: string | undefined): AuthMode {
@@ -50,13 +88,25 @@ export function deploymentRole(mode: AuthMode): "owner" | "visitor" {
   return mode === "local" ? "owner" : "visitor";
 }
 
-/**
- * Only the authenticated Next-to-Gateway hop or trusted wrapper may supply
- * these headers.
- */
+/** Only the authenticated Next-to-Gateway hop may supply these headers. */
 export const VIEWER_ROLE_HEADER = "x-kazusa-role";
-export const PROXY_SECRET_HEADER = "x-kazusa-proxy-secret";
-export const WORLD_ID_HEADER = "x-kazusa-world-id";
+/** A collaborator's person, beside their role (`writePerson`). */
+export const VIEWER_PERSON_HEADER = "x-kazusa-person";
+
+/** A person as a header's value: any name survives a header's narrow letters. */
+export function writePerson(person: Person): string {
+  return encodeURIComponent(JSON.stringify(person));
+}
+
+/** The person a header names, or nothing when it isn't exactly one. */
+export function readPerson(value: unknown): Person | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    return PersonSchema.parse(JSON.parse(decodeURIComponent(value)));
+  } catch {
+    return undefined;
+  }
+}
 
 export interface RoutePolicy {
   readonly method: "GET" | "POST";
@@ -109,6 +159,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["clock", policy("POST", "manage")],
   // When the world first did things: its owner's, like its usage.
   ["milestones", policy("GET", "manage")],
+  ["machine", policy("GET", "manage")],
   ["characters", policy("GET", "observe")],
   ["character", policy("GET", "observe")],
   ["agents", policy("GET", "observe")],
@@ -124,9 +175,12 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["chats/manage", policy("POST", "play")],
   ["chats/settings", policy("POST", "manage")],
   ["chats/open", policy("POST", "play")],
+  ["friends", policy("GET", "observe")],
+  ["friends/manage", policy("POST", "play")],
   ["bridges", policy("GET", "manage")],
   ["bridges/token", policy("POST", "manage")],
   ["bridges/link", policy("POST", "manage")],
+  // Each person's own Discord account; it speaks only while they may play.
   ["bridges/account", policy("GET", "play")],
   ["bridges/account/code", policy("POST", "play")],
   ["bridges/account/unlink", policy("POST", "play")],
@@ -141,9 +195,12 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["locations", policy("GET", "observe")],
   ["move", policy("POST", "play")],
   ["player", policy("POST", "play")],
+  // Ends someone else's play: their character goes back to their own model.
+  ["player/release", policy("POST", "manage")],
   ["character/stage", policy("POST", "manage")],
   ["character/create", policy("POST", "manage")],
   ["character/delete", policy("POST", "manage")],
+  ["character/past", policy("GET", "manage")],
   ["avatar", policy("GET", "observe")],
   ["sticker", policy("GET", "observe")],
   ["portraits", policy("GET", "observe")],
@@ -157,6 +214,8 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["general/picture/remove", policy("POST", "manage")],
   ["context/settings", policy("GET", "manage")],
   ["context/settings/save", policy("POST", "manage")],
+  ["simulation/settings", policy("GET", "manage")],
+  ["simulation/settings/save", policy("POST", "manage")],
   ["models", policy("GET", "manage")],
   ["model", policy("POST", "manage")],
   ["thinking", policy("POST", "manage")],

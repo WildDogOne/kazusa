@@ -1,9 +1,12 @@
+import { isUser } from "../identity.ts";
+import type { Play } from "../stage/register.ts";
 import { currentConfig } from "../current-config.ts";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { resolveConfigPath } from "openclaw/plugin-sdk/state-paths";
-import type {
-  OpenClawConfig,
-  OpenClawPluginApi,
+import {
+  KeyedAsyncQueue,
+  type OpenClawConfig,
+  type OpenClawPluginApi,
 } from "openclaw/plugin-sdk/core";
 import {
   type CharacterDetail,
@@ -13,8 +16,11 @@ import {
   type CharactersResponse,
   CharacterCreatePayloadSchema,
   CharacterDeletePayloadSchema,
+  type CharacterPastResponse,
   type CharacterCreateResponse,
+  type WikiEditResult,
   PlayPayloadSchema,
+  ReleasePayloadSchema,
   type PlayResponse,
   StagePayloadSchema,
   type StageResponse,
@@ -39,13 +45,17 @@ import { castOf, createConsole } from "../console.ts";
 import { characterFile } from "../wiki-layout.ts";
 import { localAvatarUrl, registerAvatarHttp } from "./avatar.ts";
 import { defaultPortraitUrl } from "../scene/portraits.ts";
+import { decisionFailures } from "../decisions/failures.ts";
 import type { Stage } from "../stage/stage.ts";
 import {
   createRouteRegistrar,
   readJsonBody,
   sendJson,
+  type RouteRegistrar,
 } from "../http/helpers.ts";
-import type { Player } from "../player.ts";
+import type { Players } from "../player.ts";
+import type { Absence } from "../stage/absence.ts";
+import type { MemoryService } from "../memory/register.ts";
 
 /**
  * What the roster shows of a character, from their World Wiki page: its name,
@@ -86,6 +96,9 @@ async function castReloaded(
     await new Promise((resolve) => setTimeout(resolve, 200));
 }
 
+/** One queue for the process: the plugin can be registered more than once. */
+const CAST_CHANGES = Symbol.for("kazusa.cast-changes");
+
 /** Every page id in the World Wiki, any folder. */
 function wikiPageIds(wikiDir: string): Set<string> {
   const ids = new Set<string>();
@@ -105,6 +118,7 @@ export async function loadCharacterData(
   config: OpenClawConfig = api.config,
 ): Promise<{
   name: string;
+  shortName?: string;
   avatarUrl?: string;
   portraitUrl?: string;
   summary?: string;
@@ -123,6 +137,9 @@ export async function loadCharacterData(
   );
   return {
     name: configured || card?.name || agentId,
+    ...(card?.shortName && (!configured || configured === card.name)
+      ? { shortName: card.shortName }
+      : {}),
     ...(avatarUrl === undefined ? {} : { avatarUrl }),
     ...(portraitUrl === undefined ? {} : { portraitUrl }),
     ...(card?.summary ? { summary: card.summary } : {}),
@@ -153,6 +170,7 @@ export async function resolveCharacterStatus(
   ]);
   const composingIn = deps.messaging.getComposingChats(agentId);
   const playedBy = stageRecord?.playedBy;
+  const decisionFailure = decisionFailures().of(agentId);
 
   return {
     // A person playing them does what they do, with no activity of record.
@@ -186,6 +204,7 @@ export async function resolveCharacterStatus(
           },
         }
       : {}),
+    ...(decisionFailure ? { decisionFailure } : {}),
   };
 }
 
@@ -203,13 +222,22 @@ export function registerCharactersHttp(
       onstage: boolean,
       together: readonly string[],
     ) => Promise<void>;
-    /** The person at the keyboard and who they play. */
-    readonly player: Player;
+    /** Stops the turn they are in, if any. */
+    readonly stopTurn: (id: string) => void;
+    readonly removePage: MemoryService["removePage"];
+    readonly hasPageOn: MemoryService["hasPageOn"];
+    /** Deletes all the world kept about them: their state and sessions. */
+    readonly forget: (id: string) => Promise<void>;
+    /** Everyone who plays, and the character each does. */
+    readonly players: Players;
     /** Plays a character, or nobody (`undefined`), with every effect. */
-    readonly play: (person: string, id: string | undefined) => Promise<void>;
+    readonly play: Play;
+    /** Someone invited has no page open yet, or none that was seen. */
+    readonly absence: Pick<Absence, "expect">;
   },
 ): void {
   const getConfig = () => currentConfig(api);
+  const { players } = deps;
   const systemConsole = createConsole(api);
   const route = createRouteRegistrar(api);
   registerAvatarHttp(api, route);
@@ -237,11 +265,17 @@ export function registerCharactersHttp(
   deps.perception.onBrainStateChange((agentId) => {
     void broadcastStatus(agentId);
   });
+  api.lifecycle?.onDispose?.(
+    decisionFailures().onChange((agentId) => {
+      void broadcastStatus(agentId);
+    }),
+  );
   deps.taskman.onTaskChange((agentId) => {
     void broadcastStatus(agentId);
   });
   deps.messaging.onEvent((event) => {
-    if (event.type === "typing") {
+    // Whom a person writes to is theirs to know.
+    if (event.type === "typing" && !isUser(event.typing.senderId)) {
       void broadcastStatus(event.typing.senderId);
     }
   });
@@ -256,6 +290,7 @@ export function registerCharactersHttp(
         return {
           id,
           name: data.name,
+          shortName: data.shortName,
           kind: "agent",
           avatarUrl: data.avatarUrl,
           portraitUrl: data.portraitUrl,
@@ -305,121 +340,217 @@ export function registerCharactersHttp(
     sendJson(res, 200, { statuses } satisfies StageResponse);
   });
 
+  // One at a time: each reads the cast and the wiki, then changes both.
+  // Who is played too: nobody can start playing someone being deleted.
+  const scope = globalThis as { [CAST_CHANGES]?: KeyedAsyncQueue };
+  const changes = (scope[CAST_CHANGES] ??= new KeyedAsyncQueue());
+
   // Who the person plays: a character of the cast, or nobody (watching). The
   // character they leave goes back to their own model first.
-  route("player", "POST", async (req, res) => {
+  route("player", "POST", async (req, res, viewer) => {
     const { characterId } = PlayPayloadSchema.parse(await readJsonBody(req));
-    const config = getConfig();
-    if (characterId !== null) {
-      if (!castOf(config).includes(characterId)) {
-        sendJson(res, 404, { error: `Character not found: ${characterId}` });
+    await changes.enqueue("cast", async () => {
+      const config = getConfig();
+      if (characterId !== null) {
+        if (!castOf(config).includes(characterId)) {
+          sendJson(res, 404, { error: `Character not found: ${characterId}` });
+          return;
+        }
+        // The console wears them: one person can't be both.
+        if (characterId === systemConsole.face()) {
+          sendJson(res, 400, {
+            error:
+              viewer.role === "owner"
+                ? "They're the console operator. Pick someone else for that first."
+                : "They're the world's console operator, so nobody can play them.",
+          });
+          return;
+        }
+      }
+      const player = players.of(viewer);
+      const before = await player.playing();
+      await deps.play(player.person, characterId ?? undefined);
+      if (viewer.role === "collaborator" && characterId !== null)
+        deps.absence.expect(player.person.id);
+      const after = await player.playing();
+      for (const id of new Set([before?.id, after?.id]))
+        if (id) await broadcastStatus(id);
+      sendJson(res, 200, { player: after ?? null } satisfies PlayResponse);
+    });
+  });
+
+  // The owner ends someone's play: the character goes back to their own model.
+  route("player/release", "POST", async (req, res) => {
+    const { characterId } = ReleasePayloadSchema.parse(await readJsonBody(req));
+    const played = (await players.all()).find(
+      ({ character }) => character === characterId,
+    );
+    if (played) {
+      // They may switch first: whoever they play by then stays theirs.
+      await deps.play(played.person, undefined, (id) => id === characterId);
+      await broadcastStatus(characterId);
+    }
+    sendJson(res, 200, { ok: true });
+  });
+
+  const changing = (handle: Parameters<RouteRegistrar>[2]) =>
+    ((req, res, viewer) =>
+      changes.enqueue("cast", () => handle(req, res, viewer))) as typeof handle;
+
+  route(
+    "character/create",
+    "POST",
+    changing(async (req, res) => {
+      const { id, name } = CharacterCreatePayloadSchema.parse(
+        await readJsonBody(req),
+      );
+      const config = getConfig();
+      const cast = listAgentIds(config);
+      const wikiDir = worldWikiDir(api);
+      // Characters, places and concepts share one namespace of ids.
+      const taken = cast.includes(id) || wikiPageIds(wikiDir).has(id);
+      // The console's workspace is apart from everyone's.
+      const anchorAgent = castOf(config)[0];
+      const workspaces = anchorAgent
+        ? path.dirname(
+            api.runtime.agent.resolveAgentWorkspaceDir(config, anchorAgent),
+          )
+        : path.resolve("workspaces");
+      const workspace = path.join(workspaces, id);
+      if (taken || existsSync(workspace)) {
+        sendJson(res, 409, {
+          error: `There is already a page or character called ${id}.`,
+        });
         return;
       }
-      // The console wears them: one person can't be both.
-      if (characterId === systemConsole.face()) {
+      const page = characterFile(wikiDir, id);
+      mkdirSync(path.dirname(page), { recursive: true });
+      writeFileSync(
+        page,
+        `---\nname: ${JSON.stringify(name)}\n---\n\n# ${name}\n`,
+        { flag: "wx" },
+      );
+      mkdirSync(path.join(workspace, "wiki"), { recursive: true });
+      writeFileSync(path.join(workspace, "MEMORY.md"), `# ${name}\n`, {
+        flag: "wx",
+      });
+      const like = anchorAgent
+        ? config.agents?.entries?.[anchorAgent]
+        : undefined;
+      try {
+        // Offstage until someone brings them on: a new character costs nothing yet.
+        await deps.setOnstage(id, false, [id]);
+        editCast((entries) => {
+          entries[id] = {
+            // Beside the rest of the cast's, written the way theirs are.
+            workspace: `${
+              typeof like?.workspace === "string"
+                ? path.posix.dirname(like.workspace)
+                : "./workspaces"
+            }/${id}`,
+            // The same tools as the rest of the cast.
+            ...(like?.tools ? { tools: structuredClone(like.tools) } : {}),
+          };
+        });
+      } catch (error) {
+        // Nothing half made: the page and workspace go again.
+        rmSync(page, { force: true });
+        rmSync(workspace, { recursive: true, force: true });
+        throw error;
+      }
+      await castReloaded(getConfig, (ids) => ids.includes(id));
+      sendJson(res, 200, { id } satisfies CharacterCreateResponse);
+    }),
+  );
+
+  // Who would miss them, and whether someone had this id before: chats, and what
+  // others remember, are kept by id.
+  route("character/past", "GET", async (req, res) => {
+    const { id } = CharacterDeletePayloadSchema.parse({
+      id: new URL(req.url ?? "/", "http://localhost").searchParams.get("id"),
+    });
+    const met = new Set(await deps.messaging.everMet(id));
+    const knownBy = castOf(getConfig()).filter(
+      (other) => other !== id && (met.has(other) || deps.hasPageOn(other, id)),
+    );
+    const name = await deps.messaging.lastName(id);
+    sendJson(res, 200, {
+      knownBy,
+      used: met.size > 0 || knownBy.length > 0 || name !== undefined,
+      ...(name === undefined ? {} : { name }),
+    } satisfies CharacterPastResponse);
+  });
+
+  route(
+    "character/delete",
+    "POST",
+    changing(async (req, res) => {
+      const { id } = CharacterDeletePayloadSchema.parse(
+        await readJsonBody(req),
+      );
+      const config = getConfig();
+      if (!castOf(config).includes(id)) {
+        sendJson(res, 404, { error: `Character not found: ${id}` });
+        return;
+      }
+      if (id === systemConsole.face()) {
         sendJson(res, 400, {
           error:
             "They're the console operator. Pick someone else for that first.",
         });
         return;
       }
-    }
-    const before = await deps.player.playing();
-    await deps.play(deps.player.operator.id, characterId ?? undefined);
-    const after = await deps.player.playing();
-    for (const id of new Set([before?.id, after?.id]))
-      if (id) await broadcastStatus(id);
-    sendJson(res, 200, { player: after ?? null } satisfies PlayResponse);
-  });
-
-  route("character/create", "POST", async (req, res) => {
-    const { id, name } = CharacterCreatePayloadSchema.parse(
-      await readJsonBody(req),
-    );
-    const config = getConfig();
-    const cast = listAgentIds(config);
-    const wikiDir = worldWikiDir(api);
-    // Characters, places and concepts share one namespace of ids.
-    const taken = cast.includes(id) || wikiPageIds(wikiDir).has(id);
-    // The console's workspace is apart from everyone's.
-    const anchorAgent = castOf(config)[0];
-    const workspaces = anchorAgent
-      ? path.dirname(
-          api.runtime.agent.resolveAgentWorkspaceDir(config, anchorAgent),
-        )
-      : path.resolve("workspaces");
-    const workspace = path.join(workspaces, id);
-    if (taken || existsSync(workspace)) {
-      sendJson(res, 409, {
-        error: `There is already a page or character called ${id}.`,
-      });
-      return;
-    }
-    const page = characterFile(wikiDir, id);
-    mkdirSync(path.dirname(page), { recursive: true });
-    writeFileSync(
-      page,
-      `---\nname: ${JSON.stringify(name)}\n---\n\n# ${name}\n`,
-      { flag: "wx" },
-    );
-    mkdirSync(path.join(workspace, "wiki"), { recursive: true });
-    writeFileSync(path.join(workspace, "MEMORY.md"), `# ${name}\n`, {
-      flag: "wx",
-    });
-    const like = anchorAgent
-      ? config.agents?.entries?.[anchorAgent]
-      : undefined;
-    try {
-      // Offstage until someone brings them on: a new character costs nothing yet.
+      if ((await deps.stage.lookup(id))?.playedBy) {
+        sendJson(res, 400, {
+          error: "They're being played. Whoever plays them has to stop first.",
+        });
+        return;
+      }
+      const workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, id);
+      // Once their page is gone so are they: what can't be cleared is logged.
+      const failed = (error: unknown) =>
+        api.logger.warn(`Could not delete all of ${id}: ${String(error)}`);
+      const erase = () => {
+        try {
+          rmSync(workspace, { recursive: true, force: true, maxRetries: 3 });
+        } catch (error) {
+          failed(error);
+        }
+      };
+      // Stopped first: nothing they were doing goes on half done.
       await deps.setOnstage(id, false, [id]);
-      editCast((entries) => {
-        entries[id] = {
-          // Beside the rest of the cast's, written the way theirs are.
-          workspace: `${
-            typeof like?.workspace === "string"
-              ? path.posix.dirname(like.workspace)
-              : "./workspaces"
-          }/${id}`,
-          // The same tools as the rest of the cast.
-          ...(like?.tools ? { tools: structuredClone(like.tools) } : {}),
-        };
-      });
-    } catch (error) {
-      // Nothing half made: the page and workspace go again.
-      rmSync(page, { force: true });
-      rmSync(workspace, { recursive: true, force: true });
-      throw error;
-    }
-    await castReloaded(getConfig, (ids) => ids.includes(id));
-    sendJson(res, 200, { id } satisfies CharacterCreateResponse);
-  });
-
-  route("character/delete", "POST", async (req, res) => {
-    const { id } = CharacterDeletePayloadSchema.parse(await readJsonBody(req));
-    const config = getConfig();
-    if (!castOf(config).includes(id)) {
-      sendJson(res, 404, { error: `Character not found: ${id}` });
-      return;
-    }
-    if (id === systemConsole.face()) {
-      sendJson(res, 400, {
-        error:
-          "They're the console operator. Pick someone else for that first.",
-      });
-      return;
-    }
-    const workspace = api.runtime.agent.resolveAgentWorkspaceDir(config, id);
-    // Stopped first: nothing they were doing goes on half done.
-    await deps.setOnstage(id, false, [id]);
-    editCast((entries) => {
-      delete entries[id];
-    });
-    await castReloaded(getConfig, (ids) => !ids.includes(id));
-    // Gone for good: their page and their workspace.
-    rmSync(characterFile(worldWikiDir(api), id), { force: true });
-    rmSync(workspace, { recursive: true, force: true });
-    sendJson(res, 200, { id } satisfies CharacterCreateResponse);
-  });
+      deps.stopTurn(id);
+      const settle = await deps.messaging.leaveGroups(id);
+      let changed: readonly string[] | undefined;
+      try {
+        let entry: Record<string, unknown> = {};
+        editCast((entries) => {
+          entry = entries[id];
+          delete entries[id];
+        });
+        try {
+          changed = deps.removePage(id);
+        } catch (error) {
+          editCast((entries) => {
+            entries[id] = entry;
+          });
+          throw error;
+        }
+        erase();
+        await castReloaded(getConfig, (ids) => !ids.includes(id));
+      } finally {
+        await settle(changed !== undefined);
+      }
+      // Again, for a last write of theirs from before the cast was read.
+      erase();
+      await deps.forget(id).catch(failed);
+      sendJson(res, 200, {
+        id,
+        changed: [...changed],
+        relocated: [],
+      } satisfies WikiEditResult);
+    }),
+  );
 
   route("character", "GET", async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -441,6 +572,7 @@ export function registerCharactersHttp(
     const character: CharacterDetail = {
       id,
       name: data.name,
+      shortName: data.shortName,
       kind: "agent",
       avatarUrl: data.avatarUrl,
       portraitUrl: data.portraitUrl,

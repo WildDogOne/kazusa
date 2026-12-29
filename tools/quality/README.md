@@ -78,7 +78,8 @@ time is read as local.
   a run needs for measuring it later: `KAZUSA_RECORD=1 npm run dev`. It writes
   under `.state/recorder/` (or `KAZUSA_RECORD_DIR`) and changes nothing a
   character sees. OpenClaw's own trace keeps only the newest 10 MB per
-  character, so turn this on before a run you will measure.
+  character, and none in the Docker image unless started with
+  `-e OPENCLAW_TRAJECTORY=1`, so turn this on before a run you will measure.
   - `prompts/<day>.jsonl.gz`: every model input of every run (system prompt,
     history, prompt, tools, the turn's stimuli), with its sim time and purpose.
     Each distinct system prompt is in `prompts/system/<sha256>.txt.gz`.

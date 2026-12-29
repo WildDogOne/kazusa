@@ -14,7 +14,7 @@ import {
   sendJson,
 } from "../http/helpers.ts";
 import { backdropsOnWire } from "../scene/backdrops.ts";
-import { WatchingError, type Player } from "../player.ts";
+import { WatchingError, type Players } from "../player.ts";
 import type { LocationRecord } from "./location.ts";
 import { backdropOf } from "./map.ts";
 import { PlaceEditError } from "./map-edit.ts";
@@ -42,8 +42,8 @@ export function registerLocationHttp(
     readonly location: LocationService;
     /** The world's times of day (`scene.times`), sorted. */
     readonly times: readonly TimeOfDay[];
-    /** Who the person plays: the one who moves. */
-    readonly player: Player;
+    /** Who each person plays: the one who moves. */
+    readonly players: Players;
   },
 ): void {
   const route = createRouteRegistrar(api);
@@ -100,9 +100,9 @@ export function registerLocationHttp(
 
   // A played character has no activity, so they go straight there. Who moves
   // is whoever the person plays, never the request.
-  route("move", "POST", async (req, res) => {
+  route("move", "POST", async (req, res, viewer) => {
     const { placeId } = MovePayloadSchema.parse(await readJsonBody(req));
-    const actor = await deps.player.playing();
+    const actor = await deps.players.of(viewer).playing();
     if (!actor) throw new WatchingError();
     const record = await location.place(actor.id, placeId);
     sendJson(res, 200, {

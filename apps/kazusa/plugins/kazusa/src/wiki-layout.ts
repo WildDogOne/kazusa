@@ -40,3 +40,16 @@ export const newPlaceDir = (wikiRoot: string): string =>
   !existsSync(path.join(wikiRoot, "entities"))
     ? path.join(wikiRoot, "concepts")
     : path.join(wikiRoot, "entities", "places");
+
+/**
+ * In a character's folder: `MEMORY.md` and `wiki/` as they were before their
+ * first night (`memory/sleep.ts`). Publishing sends these, and nothing else
+ * reads them.
+ */
+export const START = ".start";
+
+/** A character's folder and that copy, for what a place's new name changes. */
+export const withStart = (workspace: string): string[] => [
+  workspace,
+  path.join(workspace, START),
+];

@@ -24,6 +24,7 @@ import {
   type VoiceResponse,
   type Role,
   type VoiceSettings,
+  type VoiceSpeakPayload,
 } from "@kazusa/client";
 import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
@@ -46,7 +47,7 @@ import { authProfileKeys, providerKeyConfigured } from "../providers/keys.ts";
 import { readPortraits } from "../scene/portraits.ts";
 import type { ChatKind } from "../messaging/conversations.ts";
 import type { MessagingEvent } from "../messaging/messaging.ts";
-import { pluginSkillText } from "../skill-text.ts";
+import { pluginSkillText, type SkillText } from "../skill-text.ts";
 import { resolveStateDir } from "../state-dir.ts";
 import {
   deleteRecording,
@@ -104,8 +105,16 @@ const DEFAULT_SAMPLE =
 /** One seed for every line: the same line is the same speech, and is kept. */
 const LINE_SEED = 1;
 const SERVER_READ_MS = 15_000;
+/** `plugins.entries.kazusa.config.voices`. */
+const VOICES_CONFIG = z.strictObject({
+  /** Who sends voice messages, by id; left out, everyone with a voice. */
+  messages: z.array(z.string().min(1)).optional(),
+});
+/** How long the model in force is taken as read, for who may send their voice. */
+const IN_FORCE_MS = 60_000;
 const VOICE_LIST_MS = 10 * 60_000;
 const SYNTHESIS_MS = 60_000;
+const TRANSLATION_MS = 60_000;
 
 const TOOL_PARAMS = z.object({
   action: z.enum(["show", "search", "describe", "pick", "style", "remove"]),
@@ -268,17 +277,83 @@ export function followLines(
 }
 
 /**
+ * What a voice model is told it can be directed with: the `voice-acting`
+ * section its name starts with, the longest (`eleven_v` for `eleven_v4_turbo`).
+ * None for a model no section names.
+ */
+export function actingDirections(
+  text: Pick<SkillText, "maybe">,
+  ref: string,
+): string | undefined {
+  const name = ref.slice(ref.lastIndexOf("/") + 1).toLowerCase();
+  for (let end = name.length; end > 0; end -= 1) {
+    const found = text.maybe(`voice-acting#${name.slice(0, end)}`);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * A line put into another language, or a voice message into the script it is
+ * performed from; nothing when the model says nothing. A failed call throws, so
+ * that line can be asked for again later.
+ */
+export async function reworkLine(
+  complete: OpenClawPluginApi["runtime"]["llm"]["complete"],
+  request: {
+    readonly line: string;
+    readonly model?: string;
+    readonly systemPrompt: string;
+  },
+): Promise<string | undefined> {
+  try {
+    const result = await complete({
+      ...(request.model ? { model: request.model } : {}),
+      systemPrompt: request.systemPrompt,
+      messages: [{ role: "user", content: request.line }],
+      purpose: "Prepare a character's line to be spoken",
+      maxTokens: 4_000,
+      // Without this, OpenClaw may load every plugin again for one line.
+      execution: {
+        mode: "isolated-agent-runtime",
+        timeoutMs: TRANSLATION_MS,
+      },
+    });
+    return result.text.trim() || undefined;
+  } catch (error) {
+    // This mode throws on an empty reply. Its code covers failed calls too, so
+    // only the message tells them apart.
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "LLM_COMPLETION_OUTPUT_REJECTED" &&
+      error.message.includes("empty output")
+    )
+      return undefined;
+    throw error;
+  }
+}
+
+/**
  * Characters' voices, heard in the scenes whoever plays watches, through
  * OpenClaw's speech providers: a hosted one with the key from Providers, or
  * speech.cpp, reached as OpenAI's speech API at its address. Kazusa starts no
  * server, and every call hands OpenClaw its settings, so nothing is written to
- * `openclaw.json`. A line may be translated first (`voice-translation`). Spoken
- * lines are kept under `.state` by what made them.
+ * `openclaw.json`. A line may be translated first (`voice-translation`), and a
+ * voice message is acted (`voice-acting`). Spoken lines are kept under `.state`
+ * by what made them.
  */
 export function registerVoices(
   api: OpenClawPluginApi,
   deps: { readonly selection: ModelSelectionStore },
-): { readonly follow: (lines: SpokenLines) => void } {
+): {
+  readonly follow: (lines: SpokenLines) => void;
+  /**
+   * Whether a character sends voice messages: they have a voice on the model in
+   * force, and the world leaves it to everyone or names them.
+   */
+  readonly voiced: (id: string) => Promise<boolean>;
+} {
   const route = createRouteRegistrar(api);
   const text = pluginSkillText(api);
   const log = (message: string) =>
@@ -325,11 +400,30 @@ export function registerVoices(
   const liveModels = keptFor<ListedSpeechModel[]>(VOICE_LIST_MS);
   const voiceLists = keptFor<VoiceOption[]>(VOICE_LIST_MS);
 
-  const hostedModels = async (): Promise<VoiceModel[]> =>
+  // OpenClaw loads its provider plugins anew on every lookup, on the main
+  // thread. A visitor's page and every voiced line ask who can speak, so the
+  // answer is kept: what a provider offers only changes with the plugins.
+  const providers = new Map<
+    string,
+    { at: number; provider: ReturnType<typeof getSpeechProvider> }
+  >();
+  const speechProvider = (id: string, fresh = false) => {
+    const known = providers.get(id);
+    if (!fresh && known && Date.now() - known.at < VOICE_LIST_MS)
+      return known.provider;
+    const provider = getSpeechProvider(id, currentConfig(api));
+    providers.set(id, { at: Date.now(), provider });
+    return provider;
+  };
+
+  const hostedModels = async (
+    fresh = false,
+    providers: readonly string[] = HOSTED,
+  ): Promise<VoiceModel[]> =>
     (
       await Promise.all(
-        HOSTED.map(async (id): Promise<VoiceModel[]> => {
-          const provider = getSpeechProvider(id, currentConfig(api));
+        providers.map(async (id): Promise<VoiceModel[]> => {
+          const provider = speechProvider(id, fresh);
           if (!provider) return [];
           const available = providerKeyConfigured(api, id);
           const key = await keyFor(id);
@@ -419,7 +513,10 @@ export function registerVoices(
 
   const allModels = async (fresh = false) => {
     const local = await speechModels(fresh);
-    return { ...local, models: [...local.models, ...(await hostedModels())] };
+    return {
+      ...local,
+      models: [...local.models, ...(await hostedModels(fresh))],
+    };
   };
 
   const pickedRef = async (): Promise<string | undefined> => {
@@ -431,7 +528,15 @@ export function registerVoices(
   const current = async (): Promise<VoiceModel | undefined> => {
     const picked = await pickedRef();
     if (!picked) return undefined;
-    const { models } = await allModels();
+    // Asked on characters' turns: only the picked model's provider is looked up.
+    const provider = picked.split("/", 1)[0];
+    const models =
+      provider === SPEECH_CPP
+        ? (await speechModels()).models
+        : await hostedModels(
+            false,
+            HOSTED.filter((id) => id === provider),
+          );
     return models.find(
       (model) => model.option.ref === picked && model.option.available,
     );
@@ -544,25 +649,20 @@ export function registerVoices(
     ).catch(() => []);
     return voices.length > 0
       ? voices
-      : (getSpeechProvider(provider)?.voices ?? []).map((id) => ({
+      : (speechProvider(provider)?.voices ?? []).map((id) => ({
           id,
           name: id,
         }));
   };
 
-  /** A line in `language`, by the translation model, else the world's. */
-  const translate = async (line: string, language: string) => {
+  /** A line reworked by the translation model, else the world's. */
+  const rework = async (line: string, systemPrompt: string) => {
     const { translation, model } = await deps.selection.read();
-    const result = await api.runtime.llm.complete({
-      ...((translation ?? model) ? { model: translation ?? model } : {}),
-      systemPrompt: text("voice-translation#prompt", {
-        language: LANGUAGES.of(language) ?? language,
-      }),
-      messages: [{ role: "user", content: line }],
-      purpose: "Translate a character's line before it is spoken",
-      maxTokens: 1_000,
+    return await reworkLine((call) => api.runtime.llm.complete(call), {
+      line,
+      model: translation ?? model,
+      systemPrompt,
     });
-    return result.text.trim() || line;
   };
 
   const synthesize = async (
@@ -640,8 +740,11 @@ export function registerVoices(
     id: string,
     workspace: string,
     line: string,
-    face: string | undefined,
-    asked?: string,
+    {
+      face,
+      mood: asked,
+      message = false,
+    }: Omit<VoiceSpeakPayload, "id" | "text"> = {},
   ): Promise<Clip | undefined> => {
     const model = await current();
     if (!model) return undefined;
@@ -662,6 +765,9 @@ export function registerVoices(
     const settings = await deps.selection.read();
     const language = spokenLanguage(settings, model.option);
     const into = settings.voiceLanguage;
+    const directions = message
+      ? actingDirections(text, model.option.ref)
+      : undefined;
     const key = createHash("sha256")
       .update(
         JSON.stringify([
@@ -670,6 +776,7 @@ export function registerVoices(
           input,
           cue ?? "",
           into ?? "",
+          ...(directions ? ["acted"] : []),
         ]),
       )
       .digest("hex");
@@ -682,8 +789,38 @@ export function registerVoices(
     const known = speaking.get(key);
     if (known) return await known;
     const work = (async () => {
-      const words = into ? await translate(input, into) : input;
-      const said = cue ? `${cue} ${words}` : words;
+      const opened = (words: string, how = cue) =>
+        how ? `${how} ${words}` : words;
+      const name = into && (LANGUAGES.of(into) ?? into);
+      // A voice message is acted, and translated by the same call.
+      const reworked = directions
+        ? await rework(
+            opened(input, speakingCue(undefined, voice, mood)),
+            [
+              text("voice-acting#prompt"),
+              name
+                ? text("voice-acting#into", { name })
+                : text("voice-acting#as-written"),
+              ...(voice.source === "preset" && profile.style
+                ? [text("voice-acting#always", { style: profile.style })]
+                : []),
+              text("voice-acting#directing"),
+              directions,
+              text("voice-acting#answer"),
+            ].join("\n\n"),
+          ).catch((error: unknown) => {
+            if (name) throw error;
+            return undefined;
+          })
+        : name &&
+          (await rework(
+            input,
+            text("voice-translation#prompt", { language: name }),
+          ));
+      if (message && name && !reworked)
+        throw new Error("The translation model said nothing.");
+      const said =
+        directions && reworked ? reworked : opened(reworked || input);
       const extras = {
         seed: LINE_SEED,
         // Only a language the model says it speaks: it refuses others.
@@ -706,6 +843,8 @@ export function registerVoices(
           return await synthesize(model, said, call, true);
         },
       );
+      // Heard unacted or untranslated for once: the next play asks again.
+      if ((directions || name) && !reworked) return clip;
       writeWhole(path.join(clipsDir(), `${key}.${clip.format}`), clip.audio);
       clipFormats?.set(key, clip.format);
       return clip;
@@ -1020,8 +1159,8 @@ export function registerVoices(
     return { may, auto: may && when !== "asked" };
   };
 
-  route("voice/cast", "GET", async (_req, res, role) => {
-    const { may, auto } = await hearing(role);
+  route("voice/cast", "GET", async (_req, res, viewer) => {
+    const { may, auto } = await hearing(viewer.role);
     if (!may) {
       sendJson(res, 200, { ids: [], auto: false } satisfies VoiceCastResponse);
       return;
@@ -1035,17 +1174,17 @@ export function registerVoices(
     sendJson(res, 200, { ids, auto } satisfies VoiceCastResponse);
   });
 
-  route("voice/speak", "POST", async (req, res, role) => {
-    if (!(await hearing(role)).may) {
+  route("voice/speak", "POST", async (req, res, viewer) => {
+    if (!(await hearing(viewer.role)).may) {
       sendJson(res, 403, { error: "Only players hear voices here." });
       return;
     }
-    const { id, text, face, mood } = VoiceSpeakPayloadSchema.parse(
+    const { id, text, ...how } = VoiceSpeakPayloadSchema.parse(
       await readJsonBody(req),
     );
     const workspace = pathOf(id, res);
     if (workspace === undefined) return;
-    const clip = await speak(id, workspace, text, face, mood);
+    const clip = await speak(id, workspace, text, how);
     if (!clip) {
       res.writeHead(204).end();
       return;
@@ -1132,7 +1271,21 @@ export function registerVoices(
     },
   });
 
+  // Asked on every character's turn, so not looked up at the providers each time.
+  const { messages } = VOICES_CONFIG.parse(api.pluginConfig?.voices ?? {});
+  const inForce = keptFor<VoiceModel | undefined>(IN_FORCE_MS);
+
   return {
+    async voiced(id) {
+      const workspace = workspaceOf(id);
+      const model = await inForce("", current).catch(() => undefined);
+      return (
+        workspace !== undefined &&
+        model !== undefined &&
+        (messages?.includes(id) ?? true) &&
+        voiceOn(model, readVoiceProfile(workspace), id) !== undefined
+      );
+    },
     /**
      * With `always`, every line said face to face is made into its voice as it
      * is said, one at a time, so whoever looks later hears it at once.
@@ -1144,7 +1297,9 @@ export function registerVoices(
         async (line) => {
           const workspace = workspaceOf(line.sender);
           if (workspace !== undefined)
-            await speak(line.sender, workspace, line.text, line.face);
+            await speak(line.sender, workspace, line.text, {
+              face: line.face,
+            });
         },
         (error) => log(`Couldn't make a line's voice: ${String(error)}`),
       );

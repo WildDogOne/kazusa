@@ -8,6 +8,8 @@ export interface Turn {
   lookups: Record<string, number>;
   /** The call that chose this run's activity, once one has. */
   activity?: string;
+  /** Groups they were asked about leaving, and are still in. */
+  leaving?: Set<string>;
 }
 
 const CELL = Symbol.for("kazusa.turn");
@@ -49,8 +51,8 @@ export const LOOKUP_NAMES: ReadonlySet<string> = new Set([
  * Records the run's choice of activity: the first `start_task` or `delay_task`
  * of a run is what they do now, and the run ends there. A second choice in the
  * same run was the model reading "until about 05:09" as "it is now 05:09" and
- * playing the hours out (v6 run: of runs that chose, 30% chose again, and
- * those held 54% of all activities). The same call may reach this hook through
+ * playing the hours out (v6 run: of runs that chose, 30% chose again, and those
+ * held 54% of all activities). The same call may reach this hook through
  * several registrations.
  */
 export function chooseActivity(
@@ -78,4 +80,19 @@ export function rejectActivityChoice(
  */
 export function reopenActivityChoice(agentId: string): void {
   delete turnOf(agentId).activity;
+}
+
+/**
+ * Whether leaving this group is meant: the second call in a run is, the first
+ * is only asked about. Characters who were done sometimes called `leave`
+ * instead of ending the run, and nobody gets back into a private group alone
+ * (seven left their friends that way in a week). Replayed, 96 of 98 such slips
+ * stayed, and everyone who meant it called again.
+ */
+export function meansToLeave(agentId: string, chatId: string): boolean {
+  const turn = turnOf(agentId);
+  turn.leaving ??= new Set();
+  if (turn.leaving.delete(chatId)) return true;
+  turn.leaving.add(chatId);
+  return false;
 }

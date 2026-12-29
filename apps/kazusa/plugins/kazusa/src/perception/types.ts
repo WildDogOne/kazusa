@@ -85,7 +85,7 @@ export const PERCEPTION_CONFIG = z.object({
   maxBatchSize: z.number().int().min(1).max(100).default(16),
   maxBatchChars: z.number().int().min(32_000).max(256_000).default(48_000),
   /** Up to a minute, the decision runtime's own limit (`decisions/direct.ts`). */
-  decisionTimeoutMs: z.number().int().min(1).max(60_000).default(10_000),
+  decisionTimeoutMs: z.number().int().min(1).max(60_000).default(30_000),
   /**
    * Sim time after which an unread line of an in-person conversation is moot:
    * the talk has moved on, as it would for anyone who wasn't listening. The
@@ -191,7 +191,18 @@ export interface DecisionTrace {
   readonly choice?: string;
   /** The model's response-latency score, mapped to `delayMs`. */
   readonly latencyScore?: number;
-  /** Why the fallback was taken. */
+  /** A private chat let go, unless its sender is still typing there. */
+  readonly rests?: boolean;
+  /**
+   * A chat let go: for how long in sim time, and how many sends of their other
+   * turns are held back there.
+   */
+  readonly closes?: { readonly ms: number; readonly holds: number };
+  /** A person, or anyone with a real need, is waiting on this chat. */
+  readonly owed?: boolean;
+  /** Sim time to look at an unanswered text of theirs again, when not yet. */
+  readonly lookAt?: number;
+  /** Why the fallback was taken, or a private text's scores. */
   readonly note?: string;
   /**
    * The conversation in person (its address) they stopped following: its lines

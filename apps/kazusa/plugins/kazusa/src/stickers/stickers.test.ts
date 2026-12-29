@@ -62,7 +62,7 @@ describe("sticker sets", () => {
       look: "shy",
       outfit: "a maid dress",
     });
-    // Only the stickers of what is worn can be sent.
+    // Offered: the stickers of what is worn.
     const set = { stickers, outfits };
     expect(wornStickers(set, undefined).map(({ name }) => name)).toEqual([
       "eyes-closed",
@@ -71,7 +71,11 @@ describe("sticker sets", () => {
     expect(wornStickers(set, "maid").map(({ name }) => name)).toEqual([
       "maid-shy",
     ]);
-    expect(wornStickers(set, "swimsuit")).toEqual([]);
+    // Or where that outfit has none, the ones that name no outfit.
+    expect(wornStickers(set, "swimsuit").map(({ name }) => name)).toEqual([
+      "eyes-closed",
+      "laughing",
+    ]);
     // An outfit no sticker shows isn't offered.
     expect([...outfits]).toEqual([["maid", "a maid dress"]]);
     expect(stickerText("Aris", stickers.get("maid-shy")!)).toBe(
@@ -128,6 +132,32 @@ describe("sticker sets", () => {
     const after = readStickers(workspace).stickers;
     expect(after.get("happy")?.version).not.toBe(before);
     expect([...after.keys()]).toEqual(["happy", "smug"]);
+  });
+
+  it("cuts stickers from portraits as the manifest says, where no file wins", async () => {
+    const cut = (portrait: string) => ({
+      cut: { portrait, square: [4, -2, 40] },
+    });
+    const workspace = await workspaceWith(["shy.webp"], {
+      stickers: {
+        "waving-hello": { look: "waving", ...cut("calm") },
+        shy: cut("calm"),
+        gone: cut("no-such-look"),
+        hidden: { hidden: true, ...cut("calm") },
+        "Bad Name": cut("calm"),
+        broken: { cut: { portrait: "calm", square: [0, 0, 0] } },
+      },
+    });
+    await mkdir(path.join(workspace, "portraits"));
+    await writeFile(path.join(workspace, "portraits", "calm.webp"), "calm");
+    const { stickers } = readStickers(workspace);
+    expect([...stickers.keys()]).toEqual(["shy", "waving-hello"]);
+    expect(stickers.get("shy")).not.toHaveProperty("cut");
+    expect(stickers.get("waving-hello")).toMatchObject({
+      look: "waving",
+      cut: [4, -2, 40],
+      contentType: "image/webp",
+    });
   });
 
   it("serves a roster character's sticker and nothing else", async () => {

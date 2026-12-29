@@ -3,6 +3,7 @@
 import { TextButton } from "@/ui/button";
 import { CircleXIcon, TriangleAlertIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
+import { useTranslations } from "use-intl";
 import { useWikiLint } from "@/hooks/use-wiki";
 import { Tooltip } from "@/ui/tooltip";
 import { wikiPatch } from "../../wiki/open";
@@ -22,19 +23,24 @@ export function useProblems() {
   };
 }
 
+export function useProblemsSummary(errors: number, warnings: number): string {
+  const t = useTranslations("shell.status.problems");
+  const errorText = errors ? t("errors", { count: errors }) : "";
+  const warningText = warnings ? t("warnings", { count: warnings }) : "";
+  if (errorText && warningText)
+    return t("both", { errors: errorText, warnings: warningText });
+  return errorText || warningText;
+}
+
 export function ProblemsItem() {
+  const t = useTranslations("shell.status.problems");
   const { errors, warnings, open } = useProblems();
+  const words = useProblemsSummary(errors, warnings);
   if (errors + warnings === 0) return null;
-  const words = [
-    errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : null,
-    warnings ? `${warnings} ${warnings === 1 ? "warning" : "warnings"}` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
   return (
-    <Tooltip label="Problems in the wiki">
+    <Tooltip label={t("title")}>
       <TextButton
-        aria-label={`Problems in the wiki: ${words}`}
+        aria-label={t("ariaLabel", { summary: words })}
         className={`${errors ? STATUS_DANGER : STATUS_LINK} gap-2`}
         onClick={open}
       >

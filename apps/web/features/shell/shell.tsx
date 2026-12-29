@@ -2,6 +2,7 @@
 
 import { useQueryState } from "nuqs";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useSwitchResets } from "@/hooks/use-play";
 import { useSelection } from "@/hooks/use-selection";
@@ -9,16 +10,22 @@ import { RealtimeProvider } from "@/lib/live/realtime-provider";
 import { satisfies } from "@/lib/source/capabilities";
 import { SourcesProvider, useSources } from "@/lib/source/provider";
 import { syncPreferences } from "@/lib/state/preferences-store";
-import { requestInspector, setInspectorTab } from "@/lib/state/ui-store";
+import {
+  requestInspector,
+  setInspectorTab,
+  useUiStore,
+} from "@/lib/state/ui-store";
 import { Drawer, DrawerPanel } from "@/ui/drawer";
 import { cx } from "@/ui/cx";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { PaneNavProvider, type PaneNav } from "@/ui/pane-nav";
 import { Toasts } from "@/ui/toast";
 import { PlayAsDialog } from "../characters/play-as-dialog";
+import { CastDialog } from "../characters/stage-dialog";
 import { chatsParsers } from "../chats/search-params";
 import { UpdateSaveDialog } from "../settings/update-save-dialog";
 import { Unavailable } from "../settings/unavailable";
+import { WorldPageLinks } from "../wiki/links";
 import { wikiParsers } from "../wiki/search-params";
 import { CommandPalette } from "./command-palette";
 import { DetailsPanel } from "./details-panel";
@@ -43,7 +50,9 @@ export function Shell() {
   return (
     <SourcesProvider fallback={<Loading />}>
       <RealtimeProvider>
-        <Frame />
+        <WorldPageLinks>
+          <Frame />
+        </WorldPageLinks>
       </RealtimeProvider>
     </SourcesProvider>
   );
@@ -66,6 +75,10 @@ function Frame() {
   const scene = talk ?? watch;
   const { resolved } = useSources();
   const active = useActiveSection();
+  const t = useTranslations("sections");
+  const tShell = useTranslations("shell");
+  const label = t(`${active.id}.label`);
+  const listLabel = t(`${active.id}.list`);
   const docked = useMediaQuery("(min-width: 1024px)");
   const wide = useMediaQuery("(min-width: 1280px)");
   const tablet = useMediaQuery("(min-width: 768px)");
@@ -125,6 +138,16 @@ function Frame() {
     );
   }
 
+  // Asked for from anywhere, it's in the settings, not in their list.
+  const toThinkingLimit =
+    useUiStore((state) => state.thinkingLimitRequested) &&
+    active.id === "settings";
+  const [wentToLimit, setWentToLimit] = useState(false);
+  if (wentToLimit !== toThinkingLimit) {
+    setWentToLimit(toThinkingLimit);
+    if (toThinkingLimit) setPane("stage");
+  }
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -146,7 +169,6 @@ function Frame() {
         : pane;
   const showList = Boolean(Sidebar) && (docked || shownPane === "list");
   const showStage = !split || shownPane === "stage";
-  const [listLabel, stageLabel] = active.panes ?? ["List", active.label];
   const paneNav: PaneNav =
     narrow === "pane"
       ? {
@@ -203,19 +225,21 @@ function Frame() {
       <div className="col-start-2 row-start-2 flex min-h-0 min-w-0 gap-4 pe-4 pb-3 max-lg:flex-col max-lg:gap-3 max-md:col-start-1 max-md:gap-2 max-md:overflow-x-clip max-md:p-0">
         {narrow === "tabs" && !scene ? (
           <Segmented<Pane>
-            aria-label={`${active.label} view`}
+            aria-label={t("viewOf", { section: label })}
             stretch
             value={pane}
             onValueChange={(value) => value && setPane(value)}
             className="max-md:mx-3 max-md:w-auto [&_button]:h-7"
           >
             <SegmentedItem value="list">{listLabel}</SegmentedItem>
-            <SegmentedItem value="stage">{stageLabel}</SegmentedItem>
+            <SegmentedItem value="stage">
+              {t(`${active.id}.stage`)}
+            </SegmentedItem>
           </Segmented>
         ) : null}
         {showList && Sidebar ? (
           <aside
-            aria-label={`${active.label} list`}
+            aria-label={t("listOf", { section: label })}
             className={cx(
               "flex min-h-0 w-76 shrink-0 flex-col max-lg:w-auto max-lg:flex-1 max-md:px-3",
               split && "[view-transition-name:pane]",
@@ -253,7 +277,7 @@ function Frame() {
         ) : null}
         {showDocked ? (
           <aside
-            aria-label="Details"
+            aria-label={tShell("details.title")}
             className="flex min-h-0 w-92 min-w-0 shrink-0 flex-col overflow-hidden rounded-3xl ui-raised *:min-h-0 *:flex-1"
           >
             <DetailsPanel docked />
@@ -272,7 +296,11 @@ function Frame() {
           <DrawerPanel
             title={listLabel}
             heading={tablet}
-            handle={tablet ? undefined : `Resize ${listLabel.toLowerCase()}`}
+            handle={
+              tablet
+                ? undefined
+                : tShell("resizePane", { label: listLabel.toLowerCase() })
+            }
           >
             <div className="flex min-h-0 flex-col px-3 pt-3">
               <Sidebar key={active.id} />
@@ -292,8 +320,8 @@ function Frame() {
           snapPoints={tablet ? undefined : [0.6, 1]}
         >
           <DrawerPanel
-            title="Details"
-            handle={tablet ? undefined : "Resize details"}
+            title={tShell("details.title")}
+            handle={tablet ? undefined : tShell("details.resize")}
           >
             {selection ? <DetailsPanel docked={false} /> : null}
           </DrawerPanel>
@@ -309,6 +337,7 @@ function Frame() {
       <WorldUpdateNotice />
       <UpdateSaveDialog />
       <PlayAsDialog />
+      <CastDialog />
       <SavesDialog />
       <VisitorWelcome />
       <Toasts />
@@ -317,6 +346,7 @@ function Frame() {
 }
 
 function Loading() {
+  const t = useTranslations("shell");
   return (
     <div
       className="grid h-dvh place-content-center justify-items-center gap-4 text-ui-soft"
@@ -329,7 +359,7 @@ function Loading() {
         width={48}
         height={48}
       />
-      <p>Connecting…</p>
+      <p>{t("connecting")}</p>
     </div>
   );
 }

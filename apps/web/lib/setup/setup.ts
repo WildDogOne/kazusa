@@ -9,7 +9,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -20,6 +20,11 @@ import {
 } from "@kazusa/client";
 import { z } from "zod";
 import { mergeWorldPlugins } from "./world-plugins.ts";
+import { readFrontmatter } from "../../../kazusa/plugins/kazusa/src/markdown/frontmatter.ts";
+import {
+  includesOf,
+  type Included,
+} from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
 import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
@@ -207,6 +212,7 @@ export interface WorldCharacter {
   readonly id: string;
   readonly name: string;
   readonly summary?: string;
+  readonly shortName?: string;
   readonly aliases?: readonly string[];
   readonly avatarUrl?: string;
   readonly groups?: readonly string[];
@@ -218,10 +224,15 @@ export interface WorldOption {
   readonly downloaded: boolean;
   /** Included right inside the app, needing no download (`"starter"`). */
   readonly bundled?: boolean;
+  /** Empty for one known only by its address so far. */
   readonly title: string;
   readonly description: string;
   /** Cover art: the picture its `package.json`'s `kazusa.cover` names. */
   readonly cover?: string;
+  /** What it brings that acts on its own, as far as is known by now. */
+  readonly includes: readonly Included[];
+  /** The Kazusa it was made with, when it's newer than this one. */
+  readonly newerKazusa?: string | null;
   /** Who the console is in its chat: who it wears, or itself. */
   readonly systemAgent: string;
   /** The cast; none means there's no cast to choose. */
@@ -239,37 +250,6 @@ export interface WorldOption {
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
-export type ListedWorld =
-  | {
-      readonly id: string;
-      readonly downloaded: boolean;
-      readonly bundled?: boolean;
-      readonly cover?: string;
-      readonly package: unknown;
-    }
-  | { readonly id: string; readonly error: string };
-
-/**
- * Which worlds there are and how to get one. `scripts/world.mjs` peeks at each
- * source's `package.json` and clones only the one picked, at its newest
- * release, straight into `world/` (`clone`), replacing another pick that wasn't
- * set up.
- */
-export interface Catalog {
-  readonly list: () => Promise<readonly ListedWorld[]>;
-  /** Resolves to the id the world is listed by (a pasted URL may be one). */
-  readonly download: (
-    id: string,
-    onProgress?: (progress: ScriptProgress) => void,
-    signal?: AbortSignal,
-  ) => Promise<string | void>;
-  /** Fetches a listed world into `library/` ahead of the pick. */
-  readonly prefetch?: (
-    id: string,
-    onProgress?: (progress: ScriptProgress) => void,
-  ) => Promise<void>;
-}
-
 const ListedSchema = z.object({
   worlds: z.array(
     z.union([
@@ -278,6 +258,9 @@ const ListedSchema = z.object({
         downloaded: z.boolean(),
         bundled: z.boolean().optional(),
         cover: z.string().optional(),
+        includes: z.array(z.enum(["code", "skills"])).optional(),
+        newerKazusa: z.string().optional(),
+        given: z.boolean().optional(),
         package: z.unknown(),
       }),
       z.object({ id: z.string(), error: z.string() }),
@@ -285,10 +268,43 @@ const ListedSchema = z.object({
   ),
 });
 
+export type ListedWorld = z.infer<typeof ListedSchema>["worlds"][number];
+
+/**
+ * Which worlds there are and how to get one. `scripts/world.mjs` peeks at each
+ * source's `package.json` and clones only the one picked, at its newest
+ * release, straight into `world/` (`clone`), replacing another pick that wasn't
+ * set up.
+ */
+export interface Catalog {
+  /** Marks the world `given` names, by its id or an address, as `given`. */
+  readonly list: (given: string | null) => Promise<readonly ListedWorld[]>;
+  /**
+   * Resolves to the id the world is listed by (a pasted URL may be one), the
+   * Kazusa it was made with when that's newer than this one, and its cover.
+   */
+  readonly download: (
+    id: string,
+    onProgress?: (progress: ScriptProgress) => void,
+    signal?: AbortSignal,
+  ) => Promise<DownloadedWorld | void>;
+}
+
+const DownloadedSchema = z.object({
+  id: z.string(),
+  newerKazusa: z.string().nullable(),
+  cover: z.string().optional(),
+});
+type DownloadedWorld = z.infer<typeof DownloadedSchema>;
+
 /** Peeks take about a second each, all at once; a clone, as long as it takes. */
 export const scriptCatalog: Catalog = {
-  list: async () => {
-    const result = await runScript("world.mjs", ["list"], 60_000);
+  list: async (given) => {
+    const result = await runScript(
+      "world.mjs",
+      ["list", ...(given ? [given] : [])],
+      60_000,
+    );
     if (!result.ok) throw new Error(result.error);
     return ListedSchema.parse(result.value).worlds;
   },
@@ -301,16 +317,7 @@ export const scriptCatalog: Catalog = {
       signal,
     );
     if (!result.ok) throw new Error(result.error);
-    return z.object({ id: z.string() }).parse(result.value).id;
-  },
-  prefetch: async (id, onProgress) => {
-    const result = await runScript(
-      "world.mjs",
-      ["prefetch", id],
-      0,
-      onProgress,
-    );
-    if (!result.ok) throw new Error(result.error);
+    return DownloadedSchema.parse(result.value);
   },
 };
 
@@ -322,10 +329,11 @@ export interface SetupStatus {
   /** Whose key an earlier, unfinished run saved. */
   readonly savedKey: SetupProvider | null;
   /**
-   * The world picked before the guide (`KAZUSA_WORLD`, a listed id or a git
-   * URL), such as on the page that started a container: the guide opens on it.
-   * Only until a world is downloaded: after that the pick is the player's, and
-   * opening the guide again must not download this one over theirs.
+   * The world picked before the guide (`KAZUSA_WORLD`, a listed id or an
+   * address), such as on the page that started a container: the guide opens on
+   * it alone. As it was given, and once downloaded, the id it's listed by. Null
+   * once another world is downloaded: that pick is the player's, and opening
+   * the guide again must not download this one over theirs.
    */
   readonly preset: string | null;
 }
@@ -381,6 +389,17 @@ async function readCard(wiki: string, id: string): Promise<string | undefined> {
     (await readIfPresent(path.join(wiki, "entities/characters", `${id}.md`)))
   );
 }
+
+const CardNamesSchema = z
+  .object({
+    name: z
+      .union([z.string(), z.number()])
+      .transform(String)
+      .optional()
+      .catch(undefined),
+    short_name: z.string().trim().optional().catch(undefined),
+  })
+  .catch({});
 
 const frontmatterField = (text: string, field: string): string | undefined =>
   new RegExp(`^${field}:\\s*["']?(.+?)["']?\\s*$`, "m").exec(text)?.[1];
@@ -566,10 +585,16 @@ export function createSetup(
         const identity = card
           ? undefined
           : await readIfPresent(path.join(workspaces, agent, "IDENTITY.md"));
+        const names = card
+          ? readFrontmatter(card, CardNamesSchema).data
+          : undefined;
+        // Keep recovering the full name from older cards with missing or broken YAML.
         const name =
+          names?.name ??
           (card && frontmatterField(card, "name")) ??
           (identity && frontmatterField(identity, "name")) ??
           agent;
+        const shortName = names?.short_name;
         const rawSummary = card
           ? (frontmatterField(card, "summary") ?? openingParagraph(card))
           : undefined;
@@ -589,6 +614,7 @@ export function createSetup(
         return {
           id: agent,
           name,
+          ...(shortName ? { shortName } : {}),
           ...(summary ? { summary } : {}),
           ...(aliases.length ? { aliases } : {}),
           ...(avatarUrl ? { avatarUrl } : {}),
@@ -625,11 +651,28 @@ export function createSetup(
     if (systemAgent && !defaultCast.includes(systemAgent))
       defaultCast.push(systemAgent);
     const playAs = world.kazusa.defaultUserCharacter?.trim();
+    const files = await Promise.all(
+      ["shared", "workspaces"].map(async (folder) =>
+        (
+          await readdir(path.join(dir, folder), {
+            recursive: true,
+            withFileTypes: true,
+          }).catch(() => [])
+        )
+          .filter((entry) => !entry.isDirectory())
+          .map(({ parentPath, name }) =>
+            path
+              .relative(dir, path.join(parentPath, name))
+              .replaceAll(path.sep, "/"),
+          ),
+      ),
+    );
     return {
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
+      includes: includesOf(files.flat(), world),
       systemAgent: systemAgent ?? CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
@@ -655,18 +698,22 @@ export function createSetup(
       console.warn(`Couldn't list the ${listed.id} world: ${listed.error}`);
       return undefined;
     }
-    const cover = listed.cover ? { cover: listed.cover } : {};
+    const known = {
+      ...(listed.cover ? { cover: listed.cover } : {}),
+      ...(listed.newerKazusa ? { newerKazusa: listed.newerKazusa } : {}),
+    };
     if (listed.downloaded && !listed.bundled)
-      return { ...(await worldOption(listed.id)), ...cover };
+      return { ...(await worldOption(listed.id)), ...known };
     const world = WorldPackageSchema.safeParse(listed.package).data;
     if (!world) return undefined;
     return {
       id: listed.id,
       downloaded: listed.downloaded,
       ...(listed.bundled ? { bundled: true } : {}),
-      ...cover,
+      ...known,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
+      includes: listed.includes ?? includesOf([], world),
       systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
       characters: [],
       groups: [],
@@ -678,67 +725,15 @@ export function createSetup(
     | {
         readonly id: string;
         readonly controller: AbortController;
-        readonly done: Promise<string | void>;
+        readonly done: Promise<DownloadedWorld | void>;
       }
     | undefined;
   let progress: WorldDownload | undefined;
 
-  /**
-   * The first listed world, fetched into `library/` from the moment setup is
-   * first shown: most players pick it, and the rest leave it for the system
-   * agent to learn from. Picking it waits on this instead of starting again.
-   */
-  type Ahead = {
-    readonly id: string;
-    done: Promise<void>;
-    progress?: WorldDownload;
-  };
-  let ahead: Ahead | undefined;
-  /** Picks waiting on `ahead`, each stoppable without stopping the fetch. */
-  const waitingOnAhead = new Set<AbortController>();
-
-  /** Off when the installer was told not to (`install.json`), else on. */
-  function fetchingAhead(): boolean {
-    try {
-      const choices = JSON.parse(
-        readFileSync(path.join(appDir, "install.json"), "utf8"),
-      ) as { fetchAhead?: unknown };
-      return choices.fetchAhead !== false;
-    } catch {
-      return true;
-    }
-  }
-
-  function fetchAhead(listed: readonly ListedWorld[]): void {
-    if (ahead || !catalog.prefetch || existsSync(configFile)) return;
-    if (!fetchingAhead()) return;
-    const first = listed.find(
-      (world) => !("error" in world) && !world.downloaded && !world.bundled,
-    );
-    if (!first) return;
-    const running: Ahead = {
-      id: first.id,
-      done: Promise.resolve(),
-    };
-    running.done = catalog
-      .prefetch(
-        first.id,
-        tracking((download) => {
-          running.progress = download;
-        }),
-      )
-      .catch((error: unknown) => {
-        console.warn(
-          `Couldn't fetch ${first.id} ahead: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        // A later visit tries again.
-        if (ahead === running) ahead = undefined;
-      });
-    ahead = running;
-  }
+  /** The world picked before the guide, as a container is given one. */
+  const givenWorld = () => process.env.KAZUSA_WORLD?.trim() || null;
 
   async function cancelDownload(): Promise<void> {
-    for (const wait of waitingOnAhead) wait.abort();
     const running = active;
     if (!running) return;
     running.controller.abort();
@@ -749,31 +744,8 @@ export function createSetup(
    * Downloads the world the player picked straight into `world/`, for its cast:
    * a clone of its newest release, git's progress kept for the guide.
    */
-  async function prepare(
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<WorldOption> {
+  async function prepare(id: string): Promise<WorldOption> {
     if (active && active.id !== id) await cancelDownload();
-    if (ahead?.id === id) {
-      // Already on its way: its progress is this download's. Stopping the wait
-      // leaves the fetch running.
-      const wait = new AbortController();
-      const stop = () => wait.abort();
-      signal?.addEventListener("abort", stop, { once: true });
-      waitingOnAhead.add(wait);
-      try {
-        await Promise.race([
-          ahead.done,
-          new Promise((resolve) =>
-            wait.signal.addEventListener("abort", resolve, { once: true }),
-          ),
-        ]);
-      } finally {
-        waitingOnAhead.delete(wait);
-        signal?.removeEventListener("abort", stop);
-      }
-      wait.signal.throwIfAborted();
-    }
     let current = active;
     if (!current || current.id !== id || current.controller.signal.aborted) {
       const controller = new AbortController();
@@ -797,16 +769,38 @@ export function createSetup(
     // A request cut off goes on downloading: a proxy in front (a tunnel, a
     // router) drops one after a minute or two, and the guide asks again, which
     // waits on this same download. Switching worlds cancels it.
-    const listedAs = await current.done;
-    return worldOption(listedAs || id);
+    const downloaded = await current.done;
+    return {
+      ...(await worldOption(downloaded?.id ?? id)),
+      // Null too: what the list said may have been of another version.
+      newerKazusa: downloaded?.newerKazusa ?? null,
+      ...(downloaded?.cover ? { cover: downloaded.cover } : {}),
+    };
   }
 
   async function status(): Promise<SetupStatus> {
-    const listed = await catalog.list();
-    fetchAhead(listed);
-    const worlds = (await Promise.all(listed.map(listedOption))).filter(
-      (option) => option !== undefined,
+    const given = existsSync(configFile) ? null : givenWorld();
+    const listed = await catalog.list(given);
+    const isPicked = isClone(liveDir);
+    const preset = listed.find(
+      (one): one is Extract<ListedWorld, { downloaded: boolean }> =>
+        !("error" in one) &&
+        one.given === true &&
+        (!isPicked || (one.downloaded && !one.bundled)),
     );
+    const worlds = (
+      await Promise.all(
+        listed.map((one) =>
+          // Downloaded by the address it was given: a page's changes with its
+          // creator's handle, and a permanent one doesn't.
+          listedOption(
+            given && one === preset && !preset.downloaded
+              ? { ...preset, id: given }
+              : one,
+          ),
+        ),
+      )
+    ).filter((option) => option !== undefined);
     return {
       configured: existsSync(configFile),
       // Starting from scratch reads best as the last choice.
@@ -819,9 +813,7 @@ export function createSetup(
         : {
             providers: await offered(),
             savedKey: await savedKey(),
-            preset: isClone(liveDir)
-              ? null
-              : process.env.KAZUSA_WORLD?.trim() || null,
+            preset: preset?.downloaded ? preset.id : isPicked ? null : given,
           }),
     };
   }
@@ -966,7 +958,7 @@ export function createSetup(
 
   async function apply(request: SetupRequest): Promise<void> {
     if (existsSync(configFile)) return;
-    if (!(await catalog.list()).some(({ id }) => id === request.world))
+    if (!(await catalog.list(null)).some(({ id }) => id === request.world))
       throw new Error(`Unknown world: ${request.world}`);
     if (
       request.key &&
@@ -982,10 +974,7 @@ export function createSetup(
 
   /** How far the picked world's download has got, while one runs. */
   function downloads(): { readonly progress: WorldDownload | null } {
-    return {
-      progress:
-        progress ?? (waitingOnAhead.size ? ahead?.progress : undefined) ?? null,
-    };
+    return { progress: progress ?? null };
   }
 
   /**
@@ -1084,7 +1073,7 @@ export function createSetup(
 // Untraced: Turbopack would otherwise watch everything under the live world,
 // whose state the Gateway writes all the time, and reload every open page.
 // One per process: Next loads this module apart for the page and for each
-// route, and a pick has to see the fetch ahead the page started, or both
+// route, and a pick has to see a download another request started, or both
 // download the world.
 const SETUP = Symbol.for("kazusa.setup");
 export const setup: Setup = ((globalThis as { [SETUP]?: Setup })[SETUP] ??=

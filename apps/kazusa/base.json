@@ -23,6 +23,7 @@
         "speak",
         "create_group",
         "manage_chat",
+        "manage_friend",
         "change_state"
       ],
       "exec": {
@@ -176,7 +177,7 @@
               "coalesceWindowMs": 10000,
               "maxBatchSize": 16,
               "maxBatchChars": 48000,
-              "decisionTimeoutMs": 10000
+              "decisionTimeoutMs": 30000
             }
           }
         },
@@ -413,6 +414,7 @@
         "speak",
         "list_chats",
         "manage_chat",
+        "manage_friend",
         "recall",
         "remember",
         "reflect",
@@ -454,6 +456,11 @@
             "enabled": false
           }
         }
+      }
+    },
+    "models": {
+      "catalogRefresh": {
+        "enabled": false
       }
     },
     "worktreeAcceleration": false,

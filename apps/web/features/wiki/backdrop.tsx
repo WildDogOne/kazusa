@@ -1,7 +1,9 @@
 "use client";
 
+import { BACKDROPS, WikiLink } from "@kazusa/pages";
 import { ImagePlusIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { usePlaces } from "@/hooks/use-location";
 import { useWikiBackdrops, useWikiForm } from "@/hooks/use-wiki-editor";
@@ -19,7 +21,6 @@ import { Note } from "@/ui/note";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
 import { failureText } from "./failure";
 import { useLeaveGuard } from "./leave-guard";
-import { WikiLink } from "./links";
 import { DropTile, PictureTile } from "./pictures";
 import { useRefreshWiki } from "./refresh";
 
@@ -76,13 +77,12 @@ function BackdropSet({
   draft?: Draft | undefined;
   onDraft?: ((draft: Draft) => void) | undefined;
 }) {
+  const t = useTranslations("wiki");
   const { data, error, isLoading } = useWikiBackdrops();
   const previews = usePreviews(draft?.puts ?? {});
   if (isLoading) return null;
   if (error || !data)
-    return (
-      <Note>{error ? failureText(error) : "Couldn't read the backdrops."}</Note>
-    );
+    return <Note>{error ? failureText(error) : t("backdrop.loadError")}</Note>;
   const set = data.sets.find((one) => one.name === name);
   const states = [undefined, ...Object.keys(set?.states ?? {})];
   const editing = Boolean(draft && onDraft);
@@ -116,7 +116,7 @@ function BackdropSet({
         <PictureTile
           url={url}
           name={label}
-          what={`the ${picture} backdrop`}
+          what={t("backdrop.slotWhat", { picture })}
           aspect="aspect-video"
           fit="face"
           editable={editing}
@@ -127,13 +127,13 @@ function BackdropSet({
       );
     return editing ? (
       <DropTile
-        label={`Add ${label}`}
+        label={t("backdrop.addSlot", { label })}
         aspect="aspect-video"
         onFile={async (file) => put(picture, file)}
       />
     ) : (
       <div className="flex aspect-video items-center justify-center rounded-2xl bg-ui-ground text-[0.8125rem] font-bold text-ui-soft capitalize">
-        {`No ${label}`}
+        {t("backdrop.emptySlot", { label })}
       </div>
     );
   };
@@ -142,19 +142,21 @@ function BackdropSet({
     <div className="flex flex-col gap-8">
       {elsewhere.length ? (
         <p className="text-[0.8125rem] text-ui-soft">
-          {"Also behind "}
-          {elsewhere.map((place, index) => (
-            <span key={place.id}>
-              {index ? ", " : null}
-              <WikiLink id={place.id} />
-            </span>
-          ))}
+          {t.rich("backdrop.alsoBehind", {
+            places: () =>
+              elsewhere.map((place, index) => (
+                <span key={place.id}>
+                  {index ? ", " : null}
+                  <WikiLink id={place.id} />
+                </span>
+              )),
+          })}
         </p>
       ) : null}
       {states.map((state) => (
         <section
           key={state ?? ""}
-          aria-label={state ?? "Usual"}
+          aria-label={state ?? t("backdrop.usualState")}
           className="flex flex-col gap-3"
         >
           {state ? (
@@ -167,7 +169,7 @@ function BackdropSet({
               </p>
             </div>
           ) : null}
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+          <ul className={BACKDROPS}>
             {data.times.map((time) => {
               const picture = state ? `${state}-${time}` : time;
               const file = set?.files.find(
@@ -179,9 +181,14 @@ function BackdropSet({
         </section>
       ))}
       {others.length ? (
-        <section aria-label="Other pictures" className="flex flex-col gap-3">
-          <h3 className="text-[0.9375rem] font-extrabold">Other pictures</h3>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+        <section
+          aria-label={t("backdrop.otherPictures")}
+          className="flex flex-col gap-3"
+        >
+          <h3 className="text-[0.9375rem] font-extrabold">
+            {t("backdrop.otherPictures")}
+          </h3>
+          <ul className={BACKDROPS}>
             {others.map((file) => (
               <li key={file.name}>{slot(file.name, file.name, file.url)}</li>
             ))}
@@ -206,6 +213,7 @@ export function BackdropPanel({
   editing: boolean;
   onDone: () => void;
 }) {
+  const t = useTranslations("wiki");
   const places = usePlaces();
   const form = useWikiForm(editing ? id : undefined);
   const { data: library, mutate } = useWikiBackdrops();
@@ -224,7 +232,9 @@ export function BackdropPanel({
     Object.keys(draft.puts).length > 0 ||
     draft.removes.length > 0;
   const guard = useLeaveGuard(editing && dirty);
-  const areaLabel = area ? `Same as ${area.name}` : "None";
+  const areaLabel = area
+    ? t("backdrop.sameAsArea", { area: area.name })
+    : t("backdrop.noAreaSet");
 
   const save = async () => {
     const opened = form.data;
@@ -258,10 +268,10 @@ export function BackdropPanel({
       }
       await Promise.all([mutate(), refresh()]);
       setDraft(NONE);
-      toast.success("Saved the backdrop");
+      toast.success(t("backdrop.savedToast"));
       onDone();
     } catch (failure) {
-      toast.error("Couldn't save the backdrop", {
+      toast.error(t("backdrop.saveErrorToast"), {
         description: failureText(failure),
       });
     } finally {
@@ -290,7 +300,7 @@ export function BackdropPanel({
             }
           >
             <SelectTrigger
-              aria-label="Backdrop set"
+              aria-label={t("backdrop.setSelectLabel")}
               className="w-72 max-sm:w-full"
             />
             <SelectContent>
@@ -309,18 +319,17 @@ export function BackdropPanel({
             disabled={saving}
             onClick={() => setMaking(true)}
           >
-            New set
+            {t("backdrop.newSetButton")}
           </Button>
         </div>
       ) : shown ? (
         <p className="text-[0.8125rem] font-bold text-ui-soft">
-          {setLabel(shown)}
-          {!own && area ? (
-            <>
-              {" · from "}
-              <WikiLink id={area.id} />
-            </>
-          ) : null}
+          {!own && area
+            ? t.rich("backdrop.setFromArea", {
+                set: setLabel(shown),
+                area: () => <WikiLink id={area.id} />,
+              })
+            : setLabel(shown)}
         </p>
       ) : null}
       {shown ? (
@@ -331,12 +340,12 @@ export function BackdropPanel({
           onDraft={editing && !saving ? setDraft : undefined}
         />
       ) : (
-        <Note>No backdrop.</Note>
+        <Note>{t("backdrop.empty")}</Note>
       )}
       {editing ? (
         <div
           role="region"
-          aria-label="Saving"
+          aria-label={t("editor.savingRegion")}
           className="sticky bottom-3 z-20 mt-2 flex flex-wrap items-center gap-2 rounded-[1.25rem] ui-raised px-3 py-2 motion-safe:animate-ui-rise"
         >
           <p
@@ -345,7 +354,7 @@ export function BackdropPanel({
               "min-w-0 flex-1 px-1 text-[0.8125rem] font-semibold text-ui-soft",
             )}
           >
-            {dirty ? "Unsaved changes" : "No changes yet"}
+            {dirty ? t("editor.unsavedChanges") : t("editor.noChangesYet")}
           </p>
           <Button
             tone="ghost"
@@ -356,7 +365,7 @@ export function BackdropPanel({
               onDone();
             }}
           >
-            Cancel
+            {t("actions.cancel")}
           </Button>
           <Button
             tone="primary"
@@ -365,7 +374,7 @@ export function BackdropPanel({
             disabled={!dirty}
             onClick={() => void save()}
           >
-            Save
+            {t("actions.save")}
           </Button>
         </div>
       ) : null}
@@ -394,14 +403,15 @@ function NewSetDialog({
   taken: ReadonlySet<string>;
   onCreate: (name: string) => void;
 }) {
+  const t = useTranslations("wiki");
   const [words, setWords] = useState("");
   const name = toPictureName(words);
   const clash = taken.has(name);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPanel
-        title="New backdrop set"
-        description="One picture per time of day. Places can share a set."
+        title={t("backdrop.newSetDialog.title")}
+        description={t("backdrop.newSetDialog.description")}
       >
         <form
           noValidate
@@ -414,18 +424,24 @@ function NewSetDialog({
           }}
         >
           <TextField
-            label="Name"
+            label={t("backdrop.newSetDialog.nameLabel")}
             value={words}
             autoFocus
-            placeholder="Rooftop garden"
-            error={clash ? `There is a set called ${name} already.` : undefined}
-            description={name ? `Saved as ${name}` : undefined}
+            placeholder={t("backdrop.newSetDialog.namePlaceholder")}
+            error={
+              clash ? t("backdrop.newSetDialog.nameTaken", { name }) : undefined
+            }
+            description={
+              name ? t("backdrop.newSetDialog.savedAs", { name }) : undefined
+            }
             onChange={(event) => setWords(event.target.value)}
           />
           <DialogFoot>
-            <DialogClose render={<Button tone="ghost" />}>Cancel</DialogClose>
+            <DialogClose render={<Button tone="ghost" />}>
+              {t("actions.cancel")}
+            </DialogClose>
             <Button type="submit" tone="primary" disabled={!name || clash}>
-              Make set
+              {t("backdrop.newSetDialog.submit")}
             </Button>
           </DialogFoot>
         </form>

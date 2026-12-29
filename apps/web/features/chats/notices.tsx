@@ -1,9 +1,10 @@
 "use client";
 
 import type { RunFailure } from "@kazusa/client";
+import { useTranslations } from "use-intl";
 import { useShallow } from "zustand/react/shallow";
 import { useCharacters } from "@/hooks/use-characters";
-import { firstName } from "@/lib/format";
+import { shortName } from "@/lib/format";
 import { useLiveStore } from "@/lib/live/state";
 import type { Chat } from "@/lib/source/chats/types";
 import { dismissFailures, useUiStore } from "@/lib/state/ui-store";
@@ -11,10 +12,7 @@ import { cx } from "@/ui/cx";
 import { EmptySeats } from "@/ui/empty-seats";
 import { FailureCard } from "../shell/status/failure-card";
 import { useFailureText } from "../shell/status/failure-text";
-import { AddPeople, aloneCopy } from "./chat-controls";
-
-const others = (n: number): string =>
-  n === 0 ? "" : ` and ${n} ${n === 1 ? "other" : "others"}`;
+import { AddPeople, useAloneCopy } from "./chat-controls";
 
 // The failure's time, so the same text failing again shows again.
 const keyOf = (id: string, at: number): string => `${id}\n${at}`;
@@ -34,6 +32,7 @@ export function ChatFailure({
   own?: { readonly id: string; readonly failure?: RunFailure };
   onScene?: boolean;
 }) {
+  const t = useTranslations("chats.notices.failure");
   const closed = useUiStore((state) => state.dismissedFailures);
   const { byId } = useCharacters();
   const statusFailures = useLiveStore(
@@ -61,14 +60,18 @@ export function ChatFailure({
   const first =
     failing.find(([, failure]) => describe(failure).fix) ?? failing[0];
   if (!first) return null;
-  const name = firstName(byId.get(first[0])?.name ?? first[0]);
+  const name = shortName(byId.get(first[0]) ?? first[0]);
   return (
     <FailureCard
       // Named, since the reason under it is theirs.
-      title={`${name}${others(failing.length - 1)} couldn't respond`}
+      title={
+        failing.length > 1
+          ? t("couldNotRespondMany", { name, others: failing.length - 1 })
+          : t("couldNotRespondOne", { name })
+      }
       failure={first[1]}
       // The console answers when it's spoken to, not on a turn of its own.
-      again={own ? "Send another message to try again." : undefined}
+      again={own ? t("consoleRetry") : undefined}
       onDismiss={() =>
         dismissFailures(failing.map(([id, failure]) => keyOf(id, failure.at)))
       }
@@ -97,10 +100,11 @@ export function ChatAlone({
   placeName?: string;
   onScene?: boolean;
 }) {
-  const copy = aloneCopy(chat, canAdd);
+  const t = useTranslations("chats.notices.alone");
+  const copy = useAloneCopy(chat, canAdd);
   return (
     <aside
-      aria-label="No one else here"
+      aria-label={t("label")}
       className={cx(
         "motion-safe:animate-ui-enter",
         onScene
@@ -123,13 +127,14 @@ export function ChatAlone({
 
 /** A talk you're watching that everyone has left. */
 export function EmptyRoom({ slim = false }: { slim?: boolean }) {
+  const t = useTranslations("chats.notices.emptyRoom");
   return (
     <aside
-      aria-label="No one here"
+      aria-label={t("label")}
       className={slim ? "rounded-[1.125rem] bg-ui-surface/88" : "m-auto"}
     >
-      <EmptySeats slim={slim} title="The room is empty">
-        Everyone has left. Wait for someone to wander in.
+      <EmptySeats slim={slim} title={t("title")}>
+        {t("body")}
       </EmptySeats>
     </aside>
   );

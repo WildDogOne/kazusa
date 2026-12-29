@@ -708,6 +708,11 @@ describe("location registration", () => {
       card("kurimura-airi", "club"),
       "---\nplace_id: club\n---\n\nWhere we bake.\n",
     );
+    // As they knew it before their first night, for publishing.
+    const start = (id: string) =>
+      card("kurimura-airi", id).replace("/wiki/", "/.start/wiki/");
+    mkdirSync(path.dirname(start("club")), { recursive: true });
+    writeFileSync(start("club"), "---\nplace_id: club\n---\n");
 
     await location.pages.rename("club", "sweets_club");
     expect(await location.record("kurimura-airi")).toMatchObject({
@@ -722,6 +727,7 @@ describe("location registration", () => {
     );
     expect(existsSync(card("kurimura-airi", "sweets_club"))).toBe(true);
     expect(existsSync(card("kurimura-airi", "club"))).toBe(false);
+    expect(readFileSync(start("sweets_club"), "utf8")).toContain("sweets_club");
     await expect(location.pages.rename("library", "dorm")).rejects.toThrow(
       "already a place",
     );
@@ -955,6 +961,16 @@ describe("location registration", () => {
     expect(await location.whereabouts("kazusa", minutes(14), "")).toContain(
       "With you: `kurimura-airi` (talking); `yutori-natsu` (talking)",
     );
+    // Recognition is handed the place too; company is people only.
+    expect(await location.company("kazusa", minutes(14))).toEqual([
+      "kurimura-airi",
+      "yutori-natsu",
+    ]);
+    expect(await location.presence("kazusa", minutes(14))).toEqual([
+      "kurimura-airi",
+      "yutori-natsu",
+      "club",
+    ]);
 
     // Where she came from goes with her, so nobody has to guess it.
     expect((await location.confirm("kurimura-airi", comesAiri))?.text).toBe(

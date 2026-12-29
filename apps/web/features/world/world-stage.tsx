@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useChatActions, useChats } from "@/hooks/use-chats";
 import { usePlaces, usePlayer } from "@/hooks/use-location";
@@ -45,6 +46,7 @@ const SETTLE =
  * where you left it.
  */
 export function WorldStage() {
+  const t = useTranslations("world");
   const [params, setParams] = useQueryStates({
     ...conversationParsers,
     "world.in": worldParsers["world.in"],
@@ -112,7 +114,7 @@ export function WorldStage() {
 
   return (
     <section
-      aria-label="World"
+      aria-label={t("stage.label")}
       className="relative flex min-h-0 flex-1 flex-col"
     >
       <div
@@ -244,6 +246,7 @@ function useFollowTalk(talk: ChatInfo | null, watchId: string | null) {
  * them (and whoever they're talking with) into it.
  */
 function useTalkWith() {
+  const t = useTranslations("world");
   const [params, setParams] = useQueryStates(conversationParsers);
   const target = params["world.with"];
   const { chats } = useChats();
@@ -290,7 +293,7 @@ function useTalkWith() {
       type: "huddle",
       name:
         (position.placeId && places?.byId.get(position.placeId)?.name) ??
-        "In person",
+        t("stage.inPerson"),
       members: [target],
       ...(position.placeId ? { placeId: position.placeId } : {}),
     });
@@ -309,20 +312,19 @@ function useTalkWith() {
     canPlay,
     isLoading,
     ready,
+    t,
   ]);
 }
 
 function NoMap() {
+  const t = useTranslations("world.noMap");
   return (
     <div className="grid flex-1 place-content-center justify-items-center gap-3 p-8 text-center">
       <span className="grid size-14 place-items-center rounded-[1.25rem] bg-ui-tint text-ui-primary [&_svg]:size-6">
         <MapIcon aria-hidden />
       </span>
-      <h2 className="text-lg font-extrabold">No map yet</h2>
-      <p className="max-w-xs text-sm text-ui-soft">
-        Places added to this world appear here, with every active character
-        where they are.
-      </p>
+      <h2 className="text-lg font-extrabold">{t("title")}</h2>
+      <p className="max-w-xs text-sm text-ui-soft">{t("description")}</p>
     </div>
   );
 }

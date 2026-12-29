@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isGuest, isOutsider, isUser } from "../identity.ts";
 import { inBackground } from "../background.ts";
 import { bundledSkillText, type SkillText } from "../skill-text.ts";
@@ -33,6 +34,12 @@ import {
   type Medium,
 } from "./composing.ts";
 import { callsOut } from "../names.ts";
+import {
+  NotFriends,
+  type FriendChange,
+  type FriendList,
+  type Friends,
+} from "./friends.ts";
 import { Floors, type SpeechFacts, type SpeechJudgment } from "./floor.ts";
 import {
   DELIVERY,
@@ -42,6 +49,7 @@ import {
   heardAs,
   readAs,
   MANAGE_CHAT,
+  MANAGE_FRIEND,
   PARTICIPANT_ID,
   chatSummary,
   conversationId,
@@ -54,6 +62,7 @@ import {
   type ChatKind,
   type ChatSummary,
   type ManageChatParams,
+  type ManageFriendParams,
   type FaceRef,
   type PictureRef,
   type SendMessageParams,
@@ -261,6 +270,45 @@ export interface ChatFacts {
   readonly unansweredBy?: Readonly<Record<string, number>>;
 }
 
+/** Bubbles of one message come closer together than this. */
+const BURST_MS = 90_000;
+/** A private chat quiet for longer than this starts a new exchange. */
+const EXCHANGE_GAP_MS = 20 * 60_000;
+
+/** A private chat older than this isn't one they have open. */
+const OPEN_CHAT_MS = 60 * 60_000;
+
+/** How busy a group chat has been, for one of its members. */
+export interface GroupTraffic {
+  /** Lines they received there in the last hour, their own included. */
+  readonly lines: number;
+  /** Their own lines there in the last ten minutes. */
+  readonly mine: number;
+}
+
+const OWN_LINES_MS = 10 * 60_000;
+
+/** One of their private chats, as their phone shows it. */
+export interface OpenChat {
+  readonly sessionKey: string;
+  readonly with: string;
+  /** Messages since it was last quiet. */
+  readonly messages: number;
+  readonly bothWrote: boolean;
+  readonly lastFromThem: boolean;
+  readonly lastAt: number;
+  readonly newest: string;
+}
+
+/**
+ * How much of a conversation in person reaches a slowed character as it is said
+ * (`perception/pace.ts`): enough to greet and answer someone who walks up.
+ */
+const OPENING_LINES = 10;
+
+/** Sim time after a private text of theirs before its silence is noticed. */
+const SILENCE_MS = 3 * 60_000;
+
 interface Speech {
   readonly planId: string;
   readonly controller: AbortController;
@@ -344,6 +392,9 @@ export function clientMessage(
           picture: { url: sentPictureUrl(delivery.params.picture) },
         }
       : {}),
+    ...(delivery.params.type === "voice" && delivery.params.voice
+      ? { type: "voice", voice: delivery.params.voice }
+      : {}),
     ...(delivery.params.face
       ? { face: { name: delivery.params.face.name } }
       : {}),
@@ -418,6 +469,8 @@ export interface MessagingDeps {
   >;
   /** A participant's display name, for membership lines; defaults to the id. */
   readonly nameOf?: (participantId: string) => Promise<string>;
+  /** They sent a private text: its silence, to be noticed later if it lasts. */
+  readonly awaiting?: (agentId: string, silence: Stimulus) => Promise<void>;
   /**
    * Who they saw go from where they stand just now
    * (`LocationService.justLeft`): a line to one of them is told it came too
@@ -435,6 +488,10 @@ export interface MessagingDeps {
    * with anyone.
    */
   readonly consoleMember?: () => string | undefined;
+  /** Who can text whom. Absent: everyone can text everyone. */
+  readonly friends?: Friends;
+  /** Something changed between these two: a request, an answer, an ending. */
+  readonly friendsChanged?: (pair: readonly string[]) => void;
   /** Shared by every instance in the process; each test gets its own. */
   readonly state?: MessagingState;
   /**
@@ -470,6 +527,8 @@ export interface MessagingState {
   readonly deliveries: Map<string, MessageDelivery>;
   readonly chats: Map<string, ChatConversation>;
   readonly notifying: Set<string>;
+  /** Who is being deleted: nobody can bring them into a chat. */
+  readonly leaving: Set<string>;
   readonly flushing: Set<string>;
   /**
    * What each character is saying, in order: the first is being said, and sends
@@ -505,6 +564,7 @@ export function createMessagingState(): MessagingState {
     deliveries: new Map(),
     chats: new Map(),
     notifying: new Set(),
+    leaving: new Set(),
     flushing: new Set(),
     speeches: new Map(),
     typing: new Map(),
@@ -534,6 +594,12 @@ function deliveryParams(
   }
   return params;
 }
+
+/**
+ * Who is in the world, read when it is checked: someone may be deleted while a
+ * message waits its turn.
+ */
+export type Roster = () => ReadonlySet<string>;
 
 /**
  * Owns canonical messages and conversation membership. Native transcripts are
@@ -674,6 +740,8 @@ export class Messaging {
      * nothing tells the server when they walk away.
      */
     lapses?: boolean,
+    /** What they are composing in a chat is a voice message. */
+    recording?: boolean,
   ): Promise<void> {
     await this.serial.enqueue("messages", async () => {
       await this.init();
@@ -688,6 +756,7 @@ export class Messaging {
         isTyping: composing !== false,
         mode: composing || "typing",
         ...(composing && lapses ? { expiresAt: Date.now() + 8000 } : {}),
+        ...(composing === "typing" && recording ? { recording: true } : {}),
         ...(composing === "speaking" && speech ? { speech } : {}),
       };
       if (composing) this.typing.set(key, event);
@@ -847,10 +916,10 @@ export class Messaging {
     );
   }
 
-  /** Reject unknown members against the runtime roster captured by the tool. */
+  /** Reject unknown members, against who is in the world right now. */
   private validateMembers(
     members: readonly string[],
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** Who is asking, for a refusal in their words. */
     actor?: string,
   ): void {
@@ -865,9 +934,12 @@ export class Messaging {
           ? this.refusal("guest-unreachable", actor, { who: guest })
           : `${guest} can't be in this chat.`,
       );
-    if (configuredAgents) {
+    const gone = members.find((member) => this.shared.leaving.has(member));
+    if (gone) throw new Error(`Unknown character agent: ${gone}.`);
+    const known = configuredAgents?.();
+    if (known) {
       for (const member of members) {
-        if (!isUser(member) && !configuredAgents.has(member))
+        if (!isUser(member) && !known.has(member))
           throw new Error(`Unknown character agent: ${member}.`);
       }
     }
@@ -896,7 +968,7 @@ export class Messaging {
     sender: string,
     params: SendMessageParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation> {
     if (params.sessionKey) {
       const { kind, peerOrGroupId: peer } = parseChatSession(params.sessionKey);
@@ -906,6 +978,7 @@ export class Messaging {
       if (existing) {
         if (!existing.members.includes(sender))
           throw new Error(this.notMember(sender, existing));
+        if (kind === "direct") await this.requireFriends(sender, [peer]);
         return existing;
       }
       if (kind === "direct") {
@@ -915,6 +988,7 @@ export class Messaging {
           );
         const members = [sender, peer].sort();
         this.validateMembers(members, configuredAgents, sender);
+        await this.requireFriends(sender, [peer]);
         const chat: ChatConversation = {
           id: chatId,
           kind: "direct",
@@ -939,13 +1013,123 @@ export class Messaging {
     );
   }
 
+  /** Texting someone, or bringing them into a group, takes being friends. */
+  private async requireFriends(
+    sender: string,
+    others: readonly string[],
+  ): Promise<void> {
+    const { friends } = this.deps;
+    if (!friends) return;
+    for (const other of others) {
+      if (await friends.canText(sender, other)) continue;
+      const { asked, endedBy } = await friends.between(sender, other);
+      throw new NotFriends(
+        this.refusal(
+          asked?.by === sender
+            ? "friend-waiting"
+            : asked && !asked.declined
+              ? "friend-unanswered"
+              : endedBy && endedBy !== sender
+                ? "friend-gone"
+                : "friend-needed",
+          sender,
+          { who: await this.nameOf(other), id: other },
+        ),
+      );
+    }
+  }
+
+  /**
+   * Add someone as a friend or delete them (`Friends`). A request and a yes are
+   * told in the two's direct chat; a no or a goodbye is only in the actor's own
+   * copy of it, so the other learns of it by a text that doesn't go.
+   */
+  async manageFriend(
+    agentId: string,
+    input: ManageFriendParams,
+    assertInvocationCurrent?: () => void,
+    configuredAgents?: Roster,
+  ): Promise<FriendChange> {
+    PARTICIPANT_ID.parse(agentId);
+    const { action, who, message } = MANAGE_FRIEND.parse(input);
+    const { friends } = this.deps;
+    if (!friends) throw new Error("This world has no friend lists.");
+    const change = await this.serial.enqueue("messages", async () => {
+      await this.init();
+      this.assertCurrent();
+      assertInvocationCurrent?.();
+      if (who === agentId) throw new Error("That's you.");
+      const members = [agentId, who].sort();
+      this.validateMembers(members, configuredAgents, agentId);
+      const name = await this.nameOf(who);
+      const words = message?.replace(/\s+/g, " ").replace(/"/g, "'");
+      const saying = words ? `: "${words}"` : "";
+      const told: Partial<Record<FriendChange, string>> = {
+        asked: `sends a friend request${saying}`,
+        accepted: `accepts the friend request${saying}`,
+        deleted: `deletes ${name} as a friend`,
+        declined: `turns down ${name}'s friend request`,
+        withdrawn: `takes back the friend request to ${name}`,
+      };
+      const tell = async (change: FriendChange): Promise<void> => {
+        const text = told[change];
+        if (!text) return;
+        const shared = change === "asked" || change === "accepted";
+        const id = `direct:${messagingId(members)}`;
+        let chat = this.chats.get(id);
+        if (!chat) {
+          // A new, empty chat in the other's list would give it away.
+          if (!shared) return;
+          chat = {
+            id,
+            kind: "direct",
+            members,
+            title: null,
+            needsProjection: true,
+          };
+          await this.saveChat(chat);
+        }
+        await this.tell(
+          chat,
+          agentId,
+          // Its own each time: a paused clock can't tell two requests apart.
+          ["friend", randomUUID()],
+          text,
+          shared ? undefined : [agentId],
+        );
+      };
+      const change =
+        action === "add"
+          ? await friends.add(agentId, who, tell)
+          : await friends.remove(agentId, who, tell);
+      await this.projectChats();
+      await this.flushLedgers();
+      return change;
+    });
+    this.notify();
+    this.scheduleRetry();
+    this.deps.friendsChanged?.([agentId, who]);
+    return change;
+  }
+
+  /** `id`'s friends and open requests, among `others`. */
+  async friendsOf(id: string, others: readonly string[]): Promise<FriendList> {
+    return (
+      (await this.deps.friends?.listOf(id, others)) ?? {
+        friends: others.filter((other) => other !== id),
+        incoming: [],
+        outgoing: [],
+      }
+    );
+  }
+
   /** A text chat with others: a group, or with one other your direct chat. */
   private async textChat(
     sender: string,
     others: readonly string[],
     title: string | null,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation> {
     if (others.includes(sender))
       throw new Error(
@@ -953,6 +1137,7 @@ export class Messaging {
       );
     const members = [sender, ...others].sort();
     this.validateMembers(members, configuredAgents, sender);
+    await this.requireFriends(sender, others);
     // A group of two is a direct chat with a name: one other person is always
     // the direct chat, whatever the title.
     const kind = others.length === 1 ? "direct" : "group";
@@ -987,7 +1172,7 @@ export class Messaging {
     others: readonly string[],
     title: string | null,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatSummary> {
     PARTICIPANT_ID.parse(agentId);
     return await this.openChat(agentId, assertInvocationCurrent, () =>
@@ -1279,6 +1464,12 @@ export class Messaging {
     this.notify();
   }
 
+  /** The chat at this address, for someone in it. */
+  async chatOf(agentId: string, sessionKey: string): Promise<ChatConversation> {
+    await this.ready();
+    return this.requireChat(agentId, sessionKey);
+  }
+
   /**
    * Let any current member edit a group's title or membership, or anyone join a
    * joinable group by its address. Changes affect future sends only: retained
@@ -1289,7 +1480,7 @@ export class Messaging {
     agentId: string,
     input: ManageChatParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatSummary> {
     PARTICIPANT_ID.parse(agentId);
     const params = MANAGE_CHAT.parse(input);
@@ -1344,6 +1535,7 @@ export class Messaging {
       if (params.action === "add_members") {
         this.validateMembers(params.members, configuredAgents, agentId);
         const added = params.members.filter((id) => !members.includes(id));
+        await this.requireFriends(agentId, added);
         members = [...new Set([...members, ...params.members])].sort();
         if (added.length)
           change = {
@@ -1393,6 +1585,79 @@ export class Messaging {
     this.notify();
     this.scheduleRetry();
     return result;
+  }
+
+  /**
+   * Takes someone being deleted out of every group, since a group with someone
+   * unknown in it takes no messages. Nobody can add them to another until what
+   * it returns is called: with `true` once they are out of the cast, or `false`
+   * if they weren't deleted, which puts them back.
+   */
+  async leaveGroups(who: string): Promise<(deleted: boolean) => Promise<void>> {
+    PARTICIPANT_ID.parse(who);
+    const left: string[] = [];
+    const settle = async (deleted: boolean) => {
+      this.shared.leaving.delete(who);
+      if (deleted || !left.length) return;
+      await this.serial.enqueue("messages", async () => {
+        const joined: ChatConversation[] = [];
+        for (const id of left) {
+          const chat = this.chats.get(id);
+          if (!chat || chat.members.includes(who)) continue;
+          const back: ChatConversation = {
+            ...chat,
+            members: [...chat.members, who].sort(),
+            needsProjection: true,
+          };
+          await this.saveChat(back);
+          joined.push(back);
+        }
+        // Told once they are back in all of them, in case telling fails.
+        for (const chat of joined)
+          await this.announce(chat, who, [randomUUID()], "joins the chat");
+        await this.projectChats();
+        await this.flushLedgers();
+      });
+      this.notify();
+    };
+    try {
+      await this.serial.enqueue("messages", async () => {
+        await this.init();
+        this.shared.leaving.add(who);
+        for (const chat of [...this.chats.values()]) {
+          if (chat.kind !== "group" || !chat.members.includes(who)) continue;
+          // Said while they are in it.
+          await this.announce(chat, who, [randomUUID()], "leaves the chat");
+          left.push(chat.id);
+          await this.saveChat({
+            ...chat,
+            members: chat.members.filter((member) => member !== who),
+            needsProjection: true,
+          });
+        }
+        await this.projectChats();
+        await this.flushLedgers();
+      });
+    } catch (error) {
+      // What made it fail may stop this too; the first failure is the one told.
+      await settle(false).catch(() => {});
+      throw error;
+    }
+    this.notify();
+    this.scheduleRetry();
+    return settle;
+  }
+
+  /** Everyone who has been in a conversation with them. */
+  async everMet(id: string): Promise<string[]> {
+    await this.ready();
+    return this.deps.store.companyOf(id);
+  }
+
+  /** The name they last spoke under, if they ever did. */
+  async lastName(id: string): Promise<string | undefined> {
+    await this.ready();
+    return this.deps.store.lastName(id);
   }
 
   /**
@@ -1603,12 +1868,12 @@ export class Messaging {
 
   private goneRefusal(sender: string, gone: Departed): string {
     const other = gone.id;
-    return this.refusal("aloud-gone", sender, {
-      who: other,
-      toward: gone.toward
-        ? this.refusal("aloud-gone-toward", sender, { place: gone.toward })
-        : "",
-    });
+    return gone.toward
+      ? this.refusal("aloud-gone-toward", sender, {
+          who: other,
+          place: gone.toward,
+        })
+      : this.refusal("aloud-gone", sender, { who: other });
   }
 
   /** Members by when they joined, with `joining` joining now. */
@@ -1707,11 +1972,17 @@ export class Messaging {
     });
   }
 
-  /** The huddles going on at a place, for sightings and `With you`. */
-  async huddlesAt(placeId: string): Promise<Huddle[]> {
-    return await this.serial.enqueue("messages", async () => {
-      await this.init();
-      return [...this.chats.values()]
+  /**
+   * The huddles going on at a place, for sightings and `With you`: as they are
+   * once the writes queued ahead are done, or `asTheyStand`, as other reads
+   * are, for one that can't wait that long.
+   */
+  async huddlesAt(
+    placeId: string,
+    { asTheyStand = false } = {},
+  ): Promise<Huddle[]> {
+    const read = (): Huddle[] =>
+      [...this.chats.values()]
         .filter(
           (chat) =>
             chat.kind === "huddle" &&
@@ -1722,6 +1993,13 @@ export class Messaging {
           address: huddleAddress(chat.id),
           members: [...chat.members],
         }));
+    if (asTheyStand) {
+      await this.ready();
+      return read();
+    }
+    return await this.serial.enqueue("messages", async () => {
+      await this.init();
+      return read();
     });
   }
 
@@ -1834,12 +2112,20 @@ export class Messaging {
     params: SendMessageParams,
     assertInvocationCurrent?: () => void,
     byPlayer?: boolean,
+    /** Who hears it, when not everyone in the chat. */
+    only?: readonly string[],
   ): Promise<MessageDelivery> {
     const timestamp = this.deps.clock.time();
     const owners = [
       sender,
-      ...chat.members.filter((member) => member !== sender),
-      ...(await this.calledAcross(sender, chat, params)),
+      // Who hears it: as asked (`only`), or the chat and anyone in the same
+      // place it calls out to.
+      ...(
+        only ?? [
+          ...chat.members,
+          ...(await this.calledAcross(sender, chat, params)),
+        ]
+      ).filter((member) => member !== sender),
     ];
     const copies: MessageCopy[] = owners
       .filter((agentId) => !isOutsider(agentId))
@@ -1894,17 +2180,37 @@ export class Messaging {
     // may be reading (a linked Discord channel).
     if (!chat.members.includes(actor)) return;
     if (chat.members.length < 2 && !chat.joinable) return;
+    await this.tell(chat, actor, key, text);
+  }
+
+  /** A line of what the actor did, to the whole chat or to `only` some of it. */
+  private async tell(
+    chat: ChatConversation,
+    actor: string,
+    key: readonly string[],
+    text: string,
+    only?: readonly string[],
+  ): Promise<void> {
     const requestId = messagingId(["notice", ...key]);
     const id = messagingId([actor, requestId]);
     if (this.deliveries.has(id) || (await this.deps.store.lookup(id))) return;
     // Something the actor does, not says: told as an action.
-    await this.accept(actor, await this.nameOf(actor), chat, id, {
-      sessionKey: chatSummary(chat, actor).sessionKey,
-      text,
-      type: "action",
-      requestId,
-      title: null,
-    });
+    await this.accept(
+      actor,
+      await this.nameOf(actor),
+      chat,
+      id,
+      {
+        sessionKey: chatSummary(chat, actor).sessionKey,
+        text,
+        type: "action",
+        requestId,
+        title: null,
+      },
+      undefined,
+      undefined,
+      only,
+    );
   }
 
   /** "Natsu", "Airi and Natsu", "Airi, Natsu and Yoshimi". */
@@ -1957,7 +2263,7 @@ export class Messaging {
     senderName: string,
     input: SendMessageParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** A person typed it, as the sender they play (`byPlayer`). */
     byPlayer?: boolean,
   ): Promise<SendMessageResult> {
@@ -2079,7 +2385,7 @@ export class Messaging {
     senderName: string,
     input: SpeechParams,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     /** The console's: outside the world's time, sent at once. */
     unpaced = false,
     abortSignal?: AbortSignal,
@@ -2110,7 +2416,7 @@ export class Messaging {
     plan: OutboxPlan,
     live: boolean,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
     unpaced = false,
     abortSignal?: AbortSignal,
   ): Promise<SpeechResult> {
@@ -2131,9 +2437,11 @@ export class Messaging {
       const pieces =
         typed.type === "sticker" && inPlace
           ? []
-          : typed.type === "action" && !inPlace
-            ? [{ ...kept, text: readAs(typed), type: "speech" as const }]
-            : [kept];
+          : typed.type === "voice" && inPlace
+            ? [{ text: typed.text, type: "speech" as const }]
+            : typed.type === "action" && !inPlace
+              ? [{ ...kept, text: readAs(typed), type: "speech" as const }]
+              : [kept];
       // The type was settled when the bubble was written (`written`); nothing
       // inside a line is read as Markdown here.
       return pieces.map((piece, part) => ({
@@ -2224,7 +2532,7 @@ export class Messaging {
        * its chat. Resolving a target again could open a second new group.
        */
       let address: typeof target = target;
-      for (const { index, text, type, sticker, face } of bubbles) {
+      for (const { index, text, type, sticker, voice, face } of bubbles) {
         // Between lines, what was just said to them is taken in first.
         if (sent.length && live) {
           await this.heldBack(sender, signal);
@@ -2236,6 +2544,7 @@ export class Messaging {
           text,
           ...(type === "speech" ? {} : { type }),
           ...(sticker ? { sticker } : {}),
+          ...(voice ? { voice } : {}),
           ...(face ? { face } : {}),
           requestId: messagingId([requestId, index]),
         });
@@ -2311,7 +2620,8 @@ export class Messaging {
           }
           const ms = composingMs(
             sticker ? undefined : text,
-            medium,
+            // Recording one takes as long as saying it.
+            voice ? "speaking" : medium,
             this.rates,
           );
           saying = {
@@ -2341,6 +2651,8 @@ export class Messaging {
                   until: saying.startedAt + saying.ms,
                 }
               : undefined,
+            false,
+            Boolean(voice),
           );
           // A paused world holds the bubble; a stopping Gateway lets the rest
           // go at once rather than wait on a frozen clock. It ends when the
@@ -2366,7 +2678,12 @@ export class Messaging {
           ),
         );
         speech.said.push(
-          readAs({ text, type, ...(sticker ? { sticker } : {}) }),
+          readAs({
+            text,
+            type,
+            ...(sticker ? { sticker } : {}),
+            ...(voice ? { voice } : {}),
+          }),
         );
         speech.sessionKey = sent[0].sessionKey;
         address = { sessionKey: sent[0].sessionKey };
@@ -2489,7 +2806,7 @@ export class Messaging {
     bubble: SendMessageParams,
     first: SendMessageResult | undefined,
     assertInvocationCurrent?: () => void,
-    configuredAgents?: ReadonlySet<string>,
+    configuredAgents?: Roster,
   ): Promise<ChatConversation | undefined> {
     if (first) {
       const chat = this.liveChat(first.chatId);
@@ -3054,6 +3371,25 @@ export class Messaging {
       .map((chat) => chatSummary(chat, agentId).sessionKey);
   }
 
+  /** When they sent voice messages, from a sim time on. */
+  async voicedAt(agentId: string, since: number): Promise<number[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    return this.deps.store.voicedAt(agentId, since);
+  }
+
+  /** Their text chats with one person since `since` (sim time), latest first. */
+  async textedWith(agentId: string, since: number): Promise<string[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    return this.deps.store
+      .sharedSince(agentId, since, "direct:")
+      .flatMap((chatId) => {
+        const chat = this.chats.get(chatId);
+        return chat ? [chatSummary(chat, agentId).sessionKey] : [];
+      });
+  }
+
   /**
    * The conversations in person, over or not, in which they and someone else
    * said or were sent a line since `since` (sim time), by their address, the
@@ -3190,6 +3526,132 @@ export class Messaging {
           unansweredBy,
         },
       ];
+    });
+  }
+
+  /** How busy the group at `sessionKey` has been (`reply-score.ts`). */
+  async traffic(
+    agentId: string,
+    sessionKey: string,
+    simTime: number,
+  ): Promise<GroupTraffic | undefined> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    const chat = this.chats.get(conversationId(agentId, sessionKey));
+    if (chat?.kind !== "group" || !chat.members.includes(agentId))
+      return undefined;
+    const lines = this.deps.store
+      .page(chat.id, { participant: agentId, limit: 100 })
+      .messages.filter(
+        ({ value }) => simTime - value.timestamp <= OPEN_CHAT_MS,
+      );
+    return {
+      lines: lines.length,
+      // Counted apart: a busy room pushes their own lines off the page.
+      mine: this.deps.store.sentSince(agentId, chat.id, simTime - OWN_LINES_MS),
+    };
+  }
+
+  /** Their private chats of the last hour, the latest first. */
+  async phone(agentId: string, simTime: number): Promise<OpenChat[]> {
+    PARTICIPANT_ID.parse(agentId);
+    await this.ready();
+    return [...this.chats.values()]
+      .flatMap((chat): OpenChat[] => {
+        if (chat.kind !== "direct" || !chat.members.includes(agentId))
+          return [];
+        const other = chat.members.find((member) => member !== agentId);
+        // A person's own chat is the console's, never a character's.
+        if (!other || isUser(other)) return [];
+        const latest = this.deps.store.latest(chat.id, agentId)?.value;
+        if (!latest || simTime - latest.timestamp > OPEN_CHAT_MS) return [];
+        const mine = this.deps.store.exchange(
+          agentId,
+          chat.id,
+          EXCHANGE_GAP_MS,
+        );
+        return [
+          {
+            sessionKey: chatSummary(chat, agentId).sessionKey,
+            with: other,
+            messages: mine?.messages ?? 1,
+            bothWrote: Boolean(mine?.answered && mine.heard),
+            lastFromThem: latest.sender === other,
+            lastAt: latest.timestamp,
+            newest: heardAs(latest.params),
+          },
+        ];
+      })
+      .sort((a, b) => b.lastAt - a.lastAt);
+  }
+
+  /**
+   * When they sent the private text whose silence this is, if it is still the
+   * last word: nobody has written there since, and they haven't talked in
+   * person with whoever it went to.
+   */
+  async stillSilent(
+    agentId: string,
+    item: Stimulus,
+  ): Promise<number | undefined> {
+    PARTICIPANT_ID.parse(agentId);
+    if (!item.silence) return undefined;
+    await this.ready();
+    const chat = this.chats.get(conversationId(agentId, item.sessionKey));
+    if (!chat?.members.includes(agentId)) return undefined;
+    const latest = this.deps.store.latest(chat.id, agentId)?.value;
+    if (latest?.id !== item.silence.messageId) return undefined;
+    const met = this.deps.store
+      .sharedSince(agentId, latest.timestamp, "huddle:")
+      .some((huddle) =>
+        this.deps.store.together(
+          [agentId, item.sender],
+          huddle,
+          latest.timestamp,
+        ),
+      );
+    return met ? undefined : latest.timestamp;
+  }
+
+  /**
+   * They sent a private text: a while on, if nothing came, they may look at the
+   * phone again. How often they already wrote without an answer counts as
+   * looks, so nobody goes on for ever.
+   */
+  private async awaitAnswer(
+    delivery: MessageDelivery,
+    copy: MessageCopy,
+  ): Promise<void> {
+    const chat = this.chats.get(delivery.chatId);
+    const other = chat?.members.find((member) => member !== copy.agentId);
+    if (
+      !this.deps.awaiting ||
+      chat?.kind !== "direct" ||
+      !other ||
+      isUser(other) ||
+      isOutsider(copy.agentId) ||
+      delivery.byPlayer ||
+      // A line only they can see, such as one about a friendship, is no text.
+      !delivery.audience.includes(other)
+    )
+      return;
+    const looks = Math.max(
+      0,
+      this.deps.store.unansweredBursts(copy.agentId, chat.id, BURST_MS) - 1,
+    );
+    await this.deps.awaiting(copy.agentId, {
+      id: `silence:${delivery.id}:${looks}`,
+      sessionKey: copy.sessionKey,
+      sender: other,
+      senderName: await this.nameOf(other),
+      text: "nothing new",
+      timestamp: delivery.timestamp + SILENCE_MS,
+      foreseen: true,
+      silence: {
+        messageId: delivery.id,
+        looks,
+        since: delivery.timestamp,
+      },
     });
   }
 
@@ -3370,6 +3832,7 @@ export class Messaging {
       });
     }
     this.assertCurrent();
+    if (copy.role === "assistant") await this.awaitAnswer(delivery, copy);
     // A line they already read by opening the chat (`readChat`) is not news.
     if (copy.role === "user" && !copy.notified && copy.readAt !== undefined)
       await this.serial.enqueue("messages", async () => {
@@ -3390,6 +3853,11 @@ export class Messaging {
                 (id) => id === delivery.sender || id === copy.agentId,
               ),
             }
+          : {}),
+        ...(delivery.chatId.startsWith("huddle:") &&
+        this.deps.store.linesUpTo(delivery.chatId, delivery.sequence) <=
+          OPENING_LINES
+          ? { opening: true }
           : {}),
       });
       await this.serial.enqueue("messages", async () => {

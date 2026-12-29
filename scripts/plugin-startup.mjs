@@ -229,42 +229,50 @@ export function allowNewCharacterTools(root) {
 }
 
 /**
- * Two start-up jobs a Kazusa world never needs. `base.json` turns both off for
- * new worlds; older worlds lack the settings, so this adds them. Worktree
+ * Three jobs a Kazusa world never needs. `base.json` turns them off for new
+ * worlds; older worlds lack the settings, so this adds them. Worktree
  * templates: a world is a git clone, so OpenClaw takes every character's
  * workspace for a repository and runs some 250 git commands, a fetch among
  * them. The webhook listener check is for Telegram, Feishu, Teams and Nextcloud
  * Talk; unmarked, it makes OpenClaw read and validate the whole config a second
- * time, about 2 s. A world that already recorded webhook pins keeps them.
+ * time, about 2 s. A world that already recorded webhook pins keeps them. The
+ * model list OpenClaw downloads every six hours: each provider is asked for its
+ * own models and prices, and every new list rebuilt all characters' models and
+ * loaded a second copy of this plugin. A world that chose it keeps it.
  */
 export function skipUnusedStartupWork(root) {
   const configFile = path.join(root, "apps/kazusa/world/openclaw.json");
   if (!existsSync(configFile)) return [];
   const config = JSON.parse(readFileSync(configFile, "utf8"));
   const migrations = ((config.meta ??= {}).migrations ??= {});
+  const modelList = ((config.models ??= {}).catalogRefresh ??= {});
   if (
     config.worktreeAcceleration === false &&
-    migrations.webhookListeners !== undefined
+    migrations.webhookListeners !== undefined &&
+    modelList.enabled !== undefined
   )
     return [];
   config.worktreeAcceleration = false;
   migrations.webhookListeners ??= true;
+  modelList.enabled ??= false;
   writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
-  return [
-    "This world now skips start-up work only other OpenClaw setups need.",
-  ];
+  return ["This world now skips work only other OpenClaw setups need."];
 }
 
 /**
  * Attention decisions once took 8,000 tokens and cut a character's page to
  * 1,600, losing the personality and inner voice at its end now that a character
- * is one page. A world still on exactly those old `base.json` numbers gets the
- * new ones; a number its owner changed stays.
+ * is one page. They also gave up after 10 seconds, less than a decision model
+ * on the player's own computer can need. A world still on exactly those old
+ * `base.json` numbers gets the new ones; a number its owner changed stays.
  */
 export const OLD_DECISION_LIMITS = {
-  decisionMaxTokens: 8000,
-  decisionIdentityMaxTokens: 600,
-  decisionSoulMaxTokens: 1000,
+  contextEngine: {
+    decisionMaxTokens: 8000,
+    decisionIdentityMaxTokens: 600,
+    decisionSoulMaxTokens: 1000,
+  },
+  perception: { decisionTimeoutMs: 10_000 },
 };
 
 export function raiseDecisionLimits(root) {
@@ -273,24 +281,28 @@ export function raiseDecisionLimits(root) {
   const base = JSON.parse(
     readFileSync(path.join(root, "apps/kazusa/base.json"), "utf8"),
   );
-  const wanted = base.config?.plugins?.entries?.kazusa?.config?.contextEngine;
+  const wanted = base.config?.plugins?.entries?.kazusa?.config;
   const config = JSON.parse(readFileSync(configFile, "utf8"));
-  const engine = config.plugins?.entries?.kazusa?.config?.contextEngine;
-  if (!wanted || !engine) return [];
-  let raised = false;
-  for (const [key, old] of Object.entries(OLD_DECISION_LIMITS))
-    if (
-      engine[key] === old &&
-      typeof wanted[key] === "number" &&
-      wanted[key] > old
-    ) {
-      engine[key] = wanted[key];
-      raised = true;
-    }
-  if (!raised) return [];
+  const own = config.plugins?.entries?.kazusa?.config;
+  if (!wanted || !own) return [];
+  const raised = new Set();
+  for (const [section, limits] of Object.entries(OLD_DECISION_LIMITS))
+    for (const [key, old] of Object.entries(limits))
+      if (own[section]?.[key] === old && wanted[section]?.[key] > old) {
+        own[section][key] = wanted[section][key];
+        raised.add(section);
+      }
+  if (!raised.size) return [];
   writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
   return [
-    "Attention decisions now read a character's whole page, inner voice included.",
+    ...(raised.has("contextEngine")
+      ? [
+          "Attention decisions now read a character's whole page, inner voice included.",
+        ]
+      : []),
+    ...(raised.has("perception")
+      ? ["Attention decisions now have 30 seconds instead of 10."]
+      : []),
   ];
 }
 

@@ -1,5 +1,6 @@
 import { castOf, createConsole } from "../console.ts";
 import { existsSync, readFileSync } from "node:fs";
+import type { Acquaintance } from "../voices/moment.ts";
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -33,6 +34,7 @@ import {
   createRouteRegistrar,
   readJsonBody,
   TEXT_BODY_BYTES,
+  refuseSystemAgent,
   sendJson,
 } from "../http/helpers.ts";
 import type { Clock } from "../clock/clock.ts";
@@ -65,10 +67,16 @@ import {
   registerEmbeddingModels,
 } from "./embedding-models.ts";
 import { MemoryIndex } from "./index.ts";
+import { DEPTHS } from "./knowledge.ts";
 import { ledgerRenderer } from "../context-engine/context-engine.ts";
 import type { Episode, EpisodeQuery } from "../messaging/episodes.ts";
 import { lintMap } from "../location/world.ts";
-import { renameCards, renamedText } from "../location/pages.ts";
+import {
+  renameCards,
+  renamedText,
+  orRestore,
+  unlinkPage,
+} from "../location/pages.ts";
 import type { PlaceEdits } from "../location/register.ts";
 import { readFrontmatter } from "../markdown/frontmatter.ts";
 import {
@@ -81,6 +89,7 @@ import { lintPersonal, lintWorld, type LintFinding } from "./lint.ts";
 import { composePage, splitPage, withMembership } from "./form.ts";
 import {
   pageKind,
+  parsePage,
   plainLinks,
   type Certainty,
   type HistoryLine,
@@ -122,6 +131,9 @@ import {
   type FamiliarityRecord,
   type FamiliarityService,
 } from "./familiarity.ts";
+import { spokenByCharacters } from "../world/language.ts";
+import { START, withStart } from "../wiki-layout.ts";
+import { wentOverADay } from "../world/saves.ts";
 
 export interface MemoryPrefetch {
   /** `On your mind`, empty when nothing came up. */
@@ -138,6 +150,13 @@ export interface RememberedPlace {
   readonly byName: boolean;
 }
 
+/** `learned` of a page they have had since before the world began. */
+const ALWAYS_KNOWN = "always known";
+/**
+ * How long who someone has always known is kept. Reading their pages walks the
+ * folder, and a friends list asks about the whole cast (v8: up to 470 ms).
+ */
+const ALWAYS_KNOWN_TTL_MS = 60_000;
 /** How long a started query embedding waits to be used. */
 const QUERY_VECTOR_TTL_MS = 120_000;
 /** At most this many recent query embeddings are kept. */
@@ -284,8 +303,20 @@ export interface EpisodeWithin {
 export type ChunkEmbedder = Embedder & { readonly vectors: string };
 
 export interface MemoryService {
+  /**
+   * Deletes a page of the world's wiki, and the links to it in every wiki.
+   * Returns the other pages that changed.
+   */
+  readonly removePage: (id: string) => readonly string[];
+  /** Whether `agentId`'s own wiki has a page on `other`. */
+  readonly hasPageOn: (agentId: string, other: string) => boolean;
   /** Public display name for a wiki link; never returns page contents. */
   readonly pageName: (reference: string) => string | undefined;
+  /**
+   * Two people as one of them knows the other: both world pages in brief, and
+   * their own page about them. For judging how close they are.
+   */
+  readonly acquaintance: (agentId: string, otherId: string) => Acquaintance;
   /**
    * Starts the embedding `prefetch` will want for this request, without
    * waiting: Perception calls it as it hands a brain its messages, so the
@@ -320,6 +351,8 @@ export interface MemoryService {
     agentId: string,
     now: number,
   ) => Promise<ReadonlyMap<string, number>>;
+  /** Whether `agentId` has always known `other`: their page on them says so. */
+  readonly alwaysKnew: (agentId: string, other: string) => boolean;
   /** World events at this place since they last saw it, in the world's words. */
   readonly placeChanges: (
     agentId: string,
@@ -475,6 +508,10 @@ export function registerMemory(
   );
   const nameOf = (id: string): string | undefined =>
     index.world().pages.get(id)?.name;
+  const alwaysKnown = new Map<
+    string,
+    { readonly ids: ReadonlySet<string>; readonly until: number }
+  >();
   const familiarity = createFamiliarity(
     api.runtime.state.openKeyedStore<FamiliarityRecord>({
       namespace: "familiarity",
@@ -624,9 +661,9 @@ export function registerMemory(
     const world = index.world();
     const personal = index.personal(agentId);
     const id =
-      mentionsIn(about, personal.values())[0] ??
+      mentionsIn(about, personal.values(), "write")[0] ??
       world.resolve(about) ??
-      mentionsIn(about, world.pages.values())[0] ??
+      mentionsIn(about, world.pages.values(), "write")[0] ??
       SLUG(about);
     if (!id) throw new Error("about needs a name.");
     const page = personal.get(id);
@@ -692,11 +729,13 @@ export function registerMemory(
         namespace: "memory",
         retention: "retained",
       }),
+      wentOver: (agentId) => wentOverADay(process.cwd(), agentId),
       touched: familiarity.since,
       subject: subjectOf,
       similar: similarTo,
       text: (ref, values, agentId) =>
         text(ref, values, { agentId, workspaceDir: workspaceOf(agentId) }),
+      language: () => spokenByCharacters(),
       ...(deps.states ? { states: deps.states } : {}),
       ...(deps.room ? { room: deps.room } : {}),
       deliver: async (agentId, message) => {
@@ -784,7 +823,53 @@ export function registerMemory(
       }
     };
 
+  /** Deletes a page of the world's wiki, or of a character's own. */
+  /** Nobody sees the pages kept as someone started (`START`). */
+  const isShown = (file: string) => !file.includes(`/${START}/`);
+  const removePage = (input: {
+    readonly id: string;
+    readonly agent?: string;
+    readonly base?: string | null;
+  }): string[] => {
+    const personal = input.agent
+      ? path.join(workspaceOf(input.agent), "wiki")
+      : undefined;
+    const root = personal ?? worldDir;
+    const gone = deleteSource(root, input);
+    alwaysKnown.clear();
+    try {
+      return orRestore(path.join(root, gone.path), gone.text, () => {
+        index.invalidateWorld();
+        // Their links to a page the world has too lead there now.
+        if (personal && index.world().pages.has(input.id)) return [];
+        return unlinkPage({
+          world: worldDir,
+          wikis: personal
+            ? [personal]
+            : [
+                worldDir,
+                // Not in a deleted character's own, which goes with them.
+                ...listAgentIds(currentConfig(api))
+                  .filter((agent) => agent !== input.id)
+                  .flatMap((agent) => withStart(workspaceOf(agent)))
+                  .map((folder) => path.join(folder, "wiki")),
+              ],
+          page: parsePage(gone.text, gone.path),
+          cwd: process.cwd(),
+        })
+          .map((edit) => edit.path)
+          .filter(isShown);
+      });
+    } finally {
+      index.invalidateWorld();
+    }
+  };
+
   const service: MemoryService = {
+    removePage: (id) =>
+      readSource(worldDir, id).exists ? removePage({ id }) : [],
+    hasPageOn: (agentId, other) =>
+      readSource(path.join(workspaceOf(agentId), "wiki"), other).exists,
     sleep,
     world: () => index.world(),
     warm: (request) => {
@@ -875,10 +960,43 @@ export function registerMemory(
       const id = world.resolve(reference);
       return id ? world.pages.get(id)?.name : undefined;
     },
+    acquaintance: (agentId, otherId) => {
+      const brief = (id: string, page: Page | undefined, about = true) => ({
+        name: page?.name ?? id,
+        ...(page?.summary ? { summary: page.summary } : {}),
+        ...(page?.relation ? { relation: page.relation } : {}),
+        ...(page?.in.length ? { groups: page.in.map(({ ref }) => ref) } : {}),
+        ...(about && page?.lead ? { about: page.lead.slice(0, 500) } : {}),
+      });
+      const world = index.world();
+      const yours = index.personal(agentId).get(otherId);
+      const { depth } = world.depth(agentId, otherId, Boolean(yours));
+      // Of someone only heard of, the summary, as in the prompt (`render.ts`).
+      const familiar = DEPTHS.indexOf(depth) >= DEPTHS.indexOf("familiar");
+      return {
+        you: brief(agentId, world.pages.get(agentId)),
+        them: brief(otherId, world.pages.get(otherId), familiar),
+        ...(yours ? { yours: brief(otherId, yours) } : {}),
+      };
+    },
     embedder: currentEmbedder,
     fillIn: () => embedInBackground(),
     use: familiarity.use,
     familiarity: familiarTo,
+    alwaysKnew: (agentId, other) => {
+      const kept = alwaysKnown.get(agentId);
+      if (kept && Date.now() < kept.until) return kept.ids.has(other);
+      const ids = new Set(
+        [...index.personal(agentId).values()]
+          .filter((page) => page.learned === ALWAYS_KNOWN)
+          .map((page) => page.id),
+      );
+      alwaysKnown.set(agentId, {
+        ids,
+        until: Date.now() + ALWAYS_KNOWN_TTL_MS,
+      });
+      return ids.has(other);
+    },
     placeChanges: (agentId, placeId, now) =>
       changesSince(agentId, placeId, now).map((line) => line.text),
     visited: (agentId, placeId, now) => {
@@ -1031,17 +1149,16 @@ export function registerMemory(
               ...episodes.map((episode) => render(episode.lines)),
             ]
           : []),
-        ...found.map((entity) =>
-          said(entity.personal ? "recall-yours" : "recall-everyone", {
-            entry: recallEntry(entity, nameOf, query, (words) =>
-              text.maybe(
-                "kazusa-deliveries#mind-entry-more",
-                { words, name: entityName(entity) },
-                { agentId },
-              ),
+        ...found.map((entity) => {
+          const entry = recallEntry(entity, nameOf, query, (words) =>
+            text.maybe(
+              "kazusa-deliveries#mind-entry-more",
+              { words, name: entityName(entity) },
+              { agentId },
             ),
-          }),
-        ),
+          );
+          return `${said(entity.personal ? "recall-yours" : "recall-everyone")} ${entry}`;
+        }),
       ];
       return plain(parts.length ? parts.join("\n") : said("recall-nothing"));
     },
@@ -1301,6 +1418,7 @@ export function registerMemory(
     id: page.id,
     kind: page.kind,
     name: page.name,
+    ...(page.shortName ? { shortName: page.shortName } : {}),
     aliases: [...page.aliases],
     summary: page.summary,
     ...(page.parent ? { parent: page.parent } : {}),
@@ -1359,8 +1477,9 @@ export function registerMemory(
     group: page.group,
     ...(page.seen ? { seen: page.seen } : {}),
   });
-  route("wiki", "GET", async (req, res) => {
+  route("wiki", "GET", async (req, res, viewer) => {
     const agent = params(req).get("agent");
+    refuseSystemAgent(currentConfig(api), viewer, agent);
     const pages = agent
       ? index.personal(agent).values()
       : index.world().pages.values();
@@ -1369,7 +1488,7 @@ export function registerMemory(
       upgraded: index.world().upgraded,
     } satisfies WikiListResponse);
   });
-  route("wiki/page", "GET", async (req, res) => {
+  route("wiki/page", "GET", async (req, res, viewer) => {
     const query = params(req);
     const id = query.get("id");
     if (!id) {
@@ -1377,6 +1496,7 @@ export function registerMemory(
       return;
     }
     const agent = query.get("agent");
+    refuseSystemAgent(currentConfig(api), viewer, agent);
     const world = index.world().pages.get(id);
     const personal = agent ? index.personal(agent).get(id) : undefined;
     sendJson(res, 200, {
@@ -1482,13 +1602,14 @@ export function registerMemory(
     return path.join(workspaceOf(agent), "wiki");
   };
   // Editing by hand: the Markdown is the page, so the next turn reads it.
-  route("wiki/source", "GET", async (req, res) => {
+  route("wiki/source", "GET", async (req, res, viewer) => {
     const query = params(req);
     const id = WikiSavePayloadSchema.shape.id.parse(query.get("id"));
     const kind = WikiKindSchema.optional().parse(
       query.get("kind") ?? undefined,
     );
     const agent = query.get("agent");
+    refuseSystemAgent(currentConfig(api), viewer, agent);
     // A new page of theirs goes where the world keeps the same thing.
     const fallback = kind ?? index.world().pages.get(id)?.kind;
     sendJson(res, 200, readSource(wikiRoot(agent), id, fallback));
@@ -1552,6 +1673,7 @@ export function registerMemory(
         ...(payload.base !== undefined ? { base: payload.base } : {}),
       });
       index.invalidateWorld();
+      alwaysKnown.clear();
       return saved;
     }
   };
@@ -1667,7 +1789,9 @@ export function registerMemory(
         name !== nameIn(source.text)
       ) {
         renameCards({
-          workspaces: listAgentIds(currentConfig(api)).map(workspaceOf),
+          workspaces: listAgentIds(currentConfig(api))
+            .map(workspaceOf)
+            .flatMap(withStart),
           id: placeIdIn(after.text)!,
           name,
           cwd: process.cwd(),
@@ -1697,7 +1821,7 @@ export function registerMemory(
         listAgentIds(currentConfig(api)).includes(payload.id)
       ) {
         sendJson(res, 400, {
-          error: `${payload.id} is a character in this world; their card can't be deleted while they are.`,
+          error: `${page.name} is a character in this world. Delete the character, not only their page.`,
         });
         return;
       }
@@ -1712,16 +1836,14 @@ export function registerMemory(
         index.invalidateWorld();
         sendJson(res, 200, {
           id: payload.id,
-          changed: [...changed],
+          changed: changed.filter(isShown),
           relocated: [...relocated],
         } satisfies WikiEditResult);
         return;
       }
-      deleteSource(root, payload);
-      index.invalidateWorld();
       sendJson(res, 200, {
         id: payload.id,
-        changed: [],
+        changed: removePage(payload),
         relocated: [],
       } satisfies WikiEditResult);
     } catch (error) {
@@ -1736,8 +1858,9 @@ export function registerMemory(
     await sleep.consolidate(agent);
     sendJson(res, 200, { asked: agent });
   });
-  route("memory/runs", "GET", async (req, res) => {
+  route("memory/runs", "GET", async (req, res, viewer) => {
     const agent = params(req).get("agent");
+    refuseSystemAgent(currentConfig(api), viewer, agent);
     if (!agent) {
       sendJson(res, 400, { error: "Missing required agent query parameter." });
       return;

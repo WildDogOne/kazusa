@@ -3,6 +3,7 @@
 import type { CharacterSummary } from "@kazusa/client";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Note } from "@/ui/note";
@@ -24,6 +25,7 @@ const LEGACY_TAB_PART: Readonly<Record<string, PagePart | null>> = {
 
 /** The cast, or one of them: their card opens their page. */
 export function CharactersStage() {
+  const t = useTranslations("characters.stage");
   const [{ character: id, "chars.tab": legacyTab }, setParams] = useQueryStates(
     {
       ...charactersParsers,
@@ -83,7 +85,7 @@ export function CharactersStage() {
   if (!character)
     return (
       <Note inset="panel">
-        {isLoading ? "Finding them…" : `No one called “${shownId}” was found.`}
+        {isLoading ? t("loading") : t("notFound", { id: shownId })}
       </Note>
     );
   return <CharacterPage character={character} onBack={leaveCharacter} />;

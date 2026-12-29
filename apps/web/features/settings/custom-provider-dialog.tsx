@@ -11,6 +11,7 @@ import {
 } from "@kazusa/client";
 import { ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { useTranslations } from "use-intl";
 import { Button, IconButton } from "@/ui/button";
 import {
   Collapsible,
@@ -25,11 +26,13 @@ import { SelectField } from "@/ui/select";
 import { SwitchRow } from "@/ui/switch";
 import { failureText, formatContext } from "./model-labels";
 
-const USES: readonly { value: CustomModel["use"]; label: string }[] = [
-  { value: "chat", label: "Chat" },
-  { value: "memory", label: "Memory search" },
-  { value: "decision", label: "Decisions" },
+const USE_VALUES: readonly CustomModel["use"][] = [
+  "chat",
+  "memory",
+  "decision",
 ];
+
+const DEFAULT_CUSTOM_ADDRESS = "http://localhost:8000/v1";
 
 /** A server with this many models or fewer has them all added at once. */
 const ADD_ALL_UP_TO = 12;
@@ -45,13 +48,21 @@ export function hostOf(address: string): string {
     .slice(0, NAME_MAX);
 }
 
+export interface ModelFactsLabels {
+  readonly seesPictures: string;
+  readonly reasons: string;
+}
+
 /** What a model's closed row says of it, past its name. */
-export function modelFacts(model: CustomModel): string {
+export function modelFacts(
+  model: CustomModel,
+  labels: ModelFactsLabels,
+): string {
   return [
     model.name === model.id ? undefined : model.id,
     model.contextWindow ? formatContext(model.contextWindow) : undefined,
-    model.pictures ? "sees pictures" : undefined,
-    model.reasoning ? "reasons" : undefined,
+    model.pictures ? labels.seesPictures : undefined,
+    model.reasoning ? labels.reasons : undefined,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -72,13 +83,21 @@ function ModelRow({
   onChange: (model: CustomModel) => void;
   onRemove: () => void;
 }) {
-  const facts = modelFacts(model);
+  const t = useTranslations("settingsPages.providers.customDialog");
+  const uses = USE_VALUES.map((value) => ({
+    value,
+    label: t(`use.${value}`),
+  }));
+  const facts = modelFacts(model, {
+    seesPictures: t("factsSeesPictures"),
+    reasons: t("factsReasons"),
+  });
   return (
     <li>
       <Collapsible className="flex flex-col">
         <div className="flex items-center gap-1 ps-1 pe-2">
           <CollapsibleTrigger
-            aria-label={`Details of ${model.id}`}
+            aria-label={t("detailsAriaLabel", { id: model.id })}
             className="group flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2 text-start outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
           >
             <ChevronDownIcon
@@ -94,12 +113,12 @@ function ModelRow({
               ) : null}
             </span>
             <span className="shrink-0 text-xs font-semibold text-ui-soft">
-              {USES.find(({ value }) => value === model.use)?.label}
+              {t(`use.${model.use}`)}
             </span>
           </CollapsibleTrigger>
           <IconButton
             type="button"
-            label={`Remove ${model.id}`}
+            label={t("removeAriaLabel", { id: model.id })}
             size="sm"
             disabled={disabled}
             onClick={onRemove}
@@ -113,7 +132,7 @@ function ModelRow({
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField
-              label="Model name"
+              label={t("modelNameLabel")}
               value={model.name}
               maxLength={100}
               disabled={disabled}
@@ -122,9 +141,9 @@ function ModelRow({
               }
             />
             <SelectField
-              label="Used for"
+              label={t("usedForLabel")}
               value={model.use}
-              options={USES}
+              options={uses}
               disabled={disabled}
               onValueChange={(use) => onChange({ ...model, use })}
             />
@@ -132,9 +151,9 @@ function ModelRow({
           {model.use === "chat" ? (
             <>
               <NumberField
-                label="Context length"
-                description="How much it reads at once. Counted as 128K when empty, so set it if your server allows less."
-                unit="tokens"
+                label={t("contextLengthLabel")}
+                description={t("contextLengthDescription")}
+                unit={t("tokensUnit")}
                 value={model.contextWindow ?? null}
                 min={1}
                 step={1024}
@@ -145,14 +164,14 @@ function ModelRow({
                 }}
               />
               <SwitchRow
-                label="Sees pictures"
+                label={t("seesPictures")}
                 checked={model.pictures === true}
                 disabled={disabled}
                 onCheckedChange={(pictures) => onChange({ ...model, pictures })}
               />
               <SwitchRow
-                label="Reasons before it answers"
-                hint="Adds a reasoning setting. The server must accept reasoning_effort."
+                label={t("reasonsLabel")}
+                hint={t("reasonsHint")}
                 checked={model.reasoning === true}
                 disabled={disabled}
                 onCheckedChange={(reasoning) =>
@@ -180,6 +199,8 @@ function CustomProviderForm({
   onSave: (payload: CustomProviderPayload) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const t = useTranslations("settingsPages.providers.customDialog");
+  const ui = useTranslations("ui");
   const modelsId = useId();
   const [label, setLabel] = useState(provider?.label ?? "");
   const [address, setAddress] = useState(provider?.address ?? "");
@@ -255,12 +276,12 @@ function CustomProviderForm({
       <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 py-0.5">
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
-            label="Server address"
+            label={t("addressLabel")}
             className="sm:col-span-2"
-            description="The base URL of its OpenAI-compatible API."
+            description={t("addressDescription")}
             mono
             autoFocus={!provider}
-            placeholder="http://localhost:8000/v1"
+            placeholder={DEFAULT_CUSTOM_ADDRESS}
             value={address}
             disabled={busy}
             onChange={(event) => {
@@ -269,8 +290,10 @@ function CustomProviderForm({
             }}
           />
           <PasswordField
-            label="Server API key"
-            placeholder={keyed ? "Keep the key it has" : "Optional"}
+            label={t("apiKeyLabel")}
+            placeholder={
+              keyed ? t("keepKeyPlaceholder") : t("optionalPlaceholder")
+            }
             value={key}
             disabled={busy}
             onValueChange={(next) => {
@@ -279,8 +302,8 @@ function CustomProviderForm({
             }}
           />
           <TextField
-            label="Provider name"
-            placeholder="My server"
+            label={t("nameLabel")}
+            placeholder={t("namePlaceholder")}
             maxLength={NAME_MAX}
             value={label}
             disabled={busy}
@@ -291,7 +314,7 @@ function CustomProviderForm({
         <section aria-labelledby={modelsId} className="flex flex-col gap-2.5">
           <div className="flex min-h-8 items-center justify-between gap-2">
             <h3 id={modelsId} className="text-sm font-bold text-ui-ink">
-              Models
+              {t("modelsHeading")}
             </h3>
             <Button
               // Enter presses a form's first submit button, and only if enabled.
@@ -303,7 +326,7 @@ function CustomProviderForm({
               disabled={!target.address || saving}
               onClick={ready ? () => void lookUp() : undefined}
             >
-              Find models
+              {t("findModels")}
             </Button>
           </div>
           {models.length ? (
@@ -327,22 +350,21 @@ function CustomProviderForm({
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <AddPicker
-              label="Add a model"
+              label={t("addModelLabel")}
               disabled={saving || room <= 0}
-              placeholder="Add a model by its id"
+              placeholder={t("addModelPlaceholder")}
               className="w-full max-w-none sm:w-80"
               options={more.map((model) => ({
                 value: model.id,
                 label: model.id,
               }))}
-              createLabel={(query) => `Add “${query}”`}
+              createLabel={(query) => t("createModelLabel", { query })}
               onAdd={(id) => {
                 const model = more.find((one) => one.id === id);
                 if (model) setModels((all) => [...all, model]);
               }}
               onCreate={async (typed) => {
-                if (/\s/.test(typed))
-                  throw new Error("A model id has no spaces.");
+                if (/\s/.test(typed)) throw new Error(t("modelIdNoSpaces"));
                 if (!added.has(typed))
                   setModels((all) => [...all, customModel(typed)]);
               }}
@@ -355,20 +377,15 @@ function CustomProviderForm({
                 disabled={saving}
                 onClick={() => setModels((all) => [...all, ...more])}
               >
-                {`Add all ${more.length}`}
+                {t("addAll", { count: more.length })}
               </Button>
             ) : null}
           </div>
           {more.length > room || room <= 0 ? (
-            <Note>
-              {`A provider holds up to ${CUSTOM_MODELS_MAX} models. Add the ones you'll use.`}
-            </Note>
+            <Note>{t("maxModelsNote", { max: CUSTOM_MODELS_MAX })}</Note>
           ) : null}
           {found && !found.models.length ? (
-            <Note>
-              The server answered but doesn&apos;t list its models. Add them by
-              id.
-            </Note>
+            <Note>{t("noModelsListedNote")}</Note>
           ) : null}
         </section>
       </div>
@@ -380,7 +397,7 @@ function CustomProviderForm({
       ) : null}
       <DialogFoot>
         <Button type="button" tone="soft" disabled={saving} onClick={onClose}>
-          Cancel
+          {ui("cancel")}
         </Button>
         <Button
           type={ready ? "submit" : "button"}
@@ -388,7 +405,7 @@ function CustomProviderForm({
           pending={saving}
           disabled={!ready || looking}
         >
-          Confirm
+          {ui("confirm")}
         </Button>
       </DialogFoot>
     </form>
@@ -409,18 +426,17 @@ export function CustomProviderDialog({
   onLookUp: (payload: CustomModelsPayload) => Promise<CustomModelsResponse>;
   onSave: (payload: CustomProviderPayload) => Promise<unknown>;
 }) {
+  const t = useTranslations("settingsPages.providers.customDialog");
   const [saving, setSaving] = useState(false);
   return (
     <Dialog open={open} dismissible={!saving} onOpenChange={onOpenChange}>
       <DialogPanel
         size="lg"
         full
-        title={provider ? `Edit ${provider.label}` : "Add your own provider"}
-        description={
-          provider
-            ? undefined
-            : "Any server with an OpenAI-compatible API, on this computer or online."
+        title={
+          provider ? t("editTitle", { label: provider.label }) : t("addTitle")
         }
+        description={provider ? undefined : t("addDescription")}
       >
         <CustomProviderForm
           key={provider?.id ?? "new"}

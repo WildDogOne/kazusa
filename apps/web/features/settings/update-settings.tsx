@@ -1,29 +1,30 @@
 "use client";
 
-import { formatDistanceToNowStrict } from "date-fns";
 import {
   ArrowUpRightIcon,
   CheckIcon,
   CircleAlertIcon,
   RefreshCwIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "@/ui/toast";
+import { useFormatter, useTranslations } from "use-intl";
 import { useUpdate, type UpdatePhase } from "@/hooks/use-update";
 import {
   offered,
   reasonOf,
+  useNewerKazusa,
   useWorldCheck,
   useWorldUpdate,
   versionLabel,
 } from "@/hooks/use-world-update";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, shortVersion } from "@/lib/format";
 import type { WorldDownload } from "@/lib/run-script";
 import { useSources } from "@/lib/source/provider";
 import { openUpdateSaveDialog } from "@/lib/state/ui-store";
-import type { UpdateChannel, UpdateTarget } from "@/lib/update/update";
 import { skipUpdate, useSkippedUpdateVersion } from "@/lib/update/skipped";
-import { Button } from "@/ui/button";
+import type { UpdateChannel, UpdateTarget } from "@/lib/update/update";
+import { Button, buttonClass } from "@/ui/button";
 import { Note } from "@/ui/note";
 import { ProgressBar } from "@/ui/progress";
 import {
@@ -33,9 +34,11 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/ui/settings";
+import { toast } from "@/ui/toast";
 
-function ago(date: string) {
-  return formatDistanceToNowStrict(new Date(date), { addSuffix: true });
+function Ago({ date }: { date: string }) {
+  const format = useFormatter();
+  return <>{format.relativeTime(new Date(date), new Date())}</>;
 }
 
 function Dot() {
@@ -43,6 +46,7 @@ function Dot() {
 }
 
 function NotesLink({ url }: { url: string | null | undefined }) {
+  const t = useTranslations("settingsPages.updates");
   if (!url) return null;
   return (
     <>
@@ -53,7 +57,7 @@ function NotesLink({ url }: { url: string | null | undefined }) {
         rel="noreferrer"
         className="inline-flex shrink-0 items-center gap-0.5 text-xs text-ui-soft underline-offset-4 hover:text-ui-ink hover:underline"
       >
-        Release notes
+        {t("releaseNotes")}
         <ArrowUpRightIcon aria-hidden className="size-3" />
       </a>
     </>
@@ -65,7 +69,9 @@ function CommitDate({ date }: { date: string | null | undefined }) {
   return (
     <>
       <Dot />
-      <span>{ago(date)}</span>
+      <span>
+        <Ago date={date} />
+      </span>
     </>
   );
 }
@@ -75,14 +81,17 @@ function VersionRow({
   version,
   details,
   note,
+  warning,
   action,
 }: {
   label: string;
   version: string | null;
   details?: React.ReactNode;
   note?: string;
+  warning?: string;
   action?: React.ReactNode;
 }) {
+  const t = useTranslations("settingsPages.updates");
   return (
     <SettingsRow
       title={label}
@@ -96,7 +105,7 @@ function VersionRow({
                   : "text-ui-soft"
               }
             >
-              {version ?? "None yet"}
+              {version ?? t("noneYet")}
             </span>
             {details}
           </span>
@@ -104,36 +113,48 @@ function VersionRow({
         </div>
       }
       action={action}
-    />
+    >
+      {warning ? (
+        <p className="flex items-start gap-1.5 text-xs text-ui-ink">
+          <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+          {warning}
+        </p>
+      ) : null}
+    </SettingsRow>
   );
 }
 
 function TargetAction({
   target,
+  hostUrl,
   primary,
   disabled,
   onUpdate,
 }: {
   target: UpdateTarget;
+  hostUrl?: string | null;
   primary: boolean;
   disabled: boolean;
   onUpdate: () => void;
 }) {
+  const t = useTranslations("settingsPages.updates.target");
   if (target.status === "current") {
     return (
       <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-ui-soft">
         <CheckIcon aria-hidden className="size-3.5" />
-        Installed
+        {t("installed")}
       </span>
     );
   }
   if (target.status === "older") {
     return (
-      <span className="shrink-0 text-xs text-ui-soft">Yours is newer</span>
+      <span className="shrink-0 text-xs text-ui-soft">{t("yoursIsNewer")}</span>
     );
   }
   if (!target.installable && target.build === "building") {
-    return <span className="shrink-0 text-xs text-ui-soft">Building…</span>;
+    return (
+      <span className="shrink-0 text-xs text-ui-soft">{t("building")}</span>
+    );
   }
   if (!target.installable && target.build === "failed") return null;
   if (!target.installable) {
@@ -144,8 +165,21 @@ function TargetAction({
         rel="noreferrer"
         className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold text-ui-primary underline-offset-4 hover:underline"
       >
-        Get the installer
+        {t("getInstaller")}
         <ArrowUpRightIcon aria-hidden className="size-3" />
+      </a>
+    );
+  }
+  if (hostUrl) {
+    return (
+      <a
+        href={hostUrl}
+        target="_blank"
+        rel="noreferrer"
+        className={buttonClass({ size: "sm", tone: "primary" })}
+      >
+        {t("update")}
+        <ArrowUpRightIcon aria-hidden />
       </a>
     );
   }
@@ -156,33 +190,9 @@ function TargetAction({
       disabled={disabled}
       onClick={onUpdate}
     >
-      Update
+      {t("update")}
     </Button>
   );
-}
-
-function releaseNote(release: UpdateTarget | null | undefined) {
-  if (!release || release.installable || release.status !== "newer") {
-    return undefined;
-  }
-  if (release.build === "building") {
-    return "Its downloads are still being built, which takes about half an hour. Kazusa lets you know when it’s ready.";
-  }
-  if (release.build === "failed") {
-    return "Its downloads failed to build, so it can’t be installed yet.";
-  }
-  return undefined;
-}
-
-function remaining(download: WorldDownload): string | null {
-  if (download.percent < 5 || download.percent >= 100) return null;
-  const elapsed = download.updatedAt - download.startedAt;
-  const left = (elapsed / download.percent) * (100 - download.percent);
-  const minutes = Math.round(left / 60_000);
-  if (minutes < 1) return "less than a minute left";
-  return minutes === 1
-    ? "about a minute left"
-    : `about ${minutes} minutes left`;
 }
 
 function WorldDownloadBar({
@@ -192,18 +202,29 @@ function WorldDownloadBar({
   title: string;
   download: WorldDownload | undefined;
 }) {
+  const t = useTranslations("settingsPages.updates.download");
   const percent = download?.percent ?? 0;
+
+  const remaining = (entry: WorldDownload): string | null => {
+    if (entry.percent < 5 || entry.percent >= 100) return null;
+    const elapsed = entry.updatedAt - entry.startedAt;
+    const left = (elapsed / entry.percent) * (100 - entry.percent);
+    const minutes = Math.round(left / 60_000);
+    if (minutes < 1) return t("lessThanMinute");
+    return t("minutesLeft", { minutes });
+  };
+
   const status = !download
-    ? "Starting…"
+    ? t("starting")
     : download.stage === "preparing"
-      ? "Getting ready…"
+      ? t("preparing")
       : download.stage === "updating" || download.stage === "checking"
-        ? "Unpacking…"
+        ? t("unpacking")
         : [`${percent}%`, remaining(download)].filter(Boolean).join(" · ");
 
   return (
     <ProgressBar
-      label={`Downloading ${title}`}
+      label={t("barLabel", { title })}
       value={download ? percent : null}
       statusText={status}
     />
@@ -211,25 +232,30 @@ function WorldDownloadBar({
 }
 
 function ProgressNotice({ phase }: { phase: UpdatePhase }) {
+  const t = useTranslations("settingsPages.updates.progress");
   return (
     <Callout
       title={
         phase.step === "downloading"
-          ? `Downloading${phase.version ? ` ${phase.version}` : " the update"}…`
-          : `Restarting into ${phase.version}…`
+          ? phase.version
+            ? t("downloadingVersion", { version: phase.version })
+            : t("downloadingUpdate")
+          : t("restarting", { version: phase.version })
       }
     >
-      {phase.step === "restarting"
-        ? "Characters finish what they’re doing first, so this can take a few minutes. Kazusa’s terminal window shows how it’s going."
-        : "Your world stays open while the update downloads."}
+      {phase.step === "restarting" ? t("restartingBody") : t("downloadingBody")}
     </Callout>
   );
 }
 
 function WorldVersion() {
+  const t = useTranslations("settingsPages.updates.world");
+  const tUpdates = useTranslations("settingsPages.updates");
+  const unknownVersion = tUpdates("kazusa.unknownVersion");
   const { world, worldResource } = useSources();
   const { update, admin, canAsk, asking } = useWorldUpdate();
   const checker = useWorldCheck();
+  const newer = useNewerKazusa();
   const [starting, setStarting] = useState(false);
   const credit = world?.package;
   const check = checker.result;
@@ -244,7 +270,7 @@ function WorldVersion() {
     try {
       await checker.check();
     } catch (failure) {
-      toast.error("Couldn't check for a new version", {
+      toast.error(t("checkFailedToast"), {
         description: failure instanceof Error ? failure.message : undefined,
       });
     }
@@ -255,7 +281,7 @@ function WorldVersion() {
     try {
       await checker.download();
     } catch (failure) {
-      toast.error("Couldn't download it", {
+      toast.error(t("downloadFailedToast"), {
         description: failure instanceof Error ? failure.message : undefined,
       });
     } finally {
@@ -268,11 +294,12 @@ function WorldVersion() {
   const available = !update && offered(check);
   const failed = check?.lastDownload?.error;
   const yourNote = checker.error ? checker.error.message : undefined;
+  const reason = update ? reasonOf(update) : undefined;
 
   return (
     <SettingsSection
-      title="World"
-      description={`Kazusa checks for new versions of ${credit.name} every hour and asks before downloading. ${admin} brings updates into your world while keeping everything that happened.`}
+      title={t("title")}
+      description={t("description", { name: credit.name, admin })}
       action={
         checker.enabled ? (
           <Button
@@ -283,36 +310,41 @@ function WorldVersion() {
             icon={<RefreshCwIcon aria-hidden />}
             onClick={() => void handleCheck()}
           >
-            Check world
+            {t("checkWorld")}
           </Button>
         ) : null
       }
     >
       <SettingsGroup>
         <VersionRow
-          label="Your world"
+          label={t("yourWorld")}
           version={
             check?.current
-              ? versionLabel({
-                  ...check.current,
-                  version: check.current.version ?? credit.version,
-                })
-              : (credit.version ?? null)
+              ? versionLabel(
+                  {
+                    ...check.current,
+                    version: check.current.version ?? credit.version,
+                  },
+                  unknownVersion,
+                )
+              : credit.version
+                ? shortVersion(credit.version)
+                : null
           }
           note={yourNote}
           action={
             update || available || downloading || checker.error ? null : (
               <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-ui-soft">
                 <CheckIcon aria-hidden className="size-3.5" />
-                Up to date
+                {t("upToDate")}
               </span>
             )
           }
         />
         {available && check?.latest ? (
           <VersionRow
-            label="New version"
-            version={versionLabel(check.latest)}
+            label={t("newVersion")}
+            version={versionLabel(check.latest, unknownVersion)}
             details={
               <>
                 {check.size ? (
@@ -326,18 +358,21 @@ function WorldVersion() {
             }
             note={
               failed
-                ? `The download failed: ${failed}`
-                : "Your world plays as usual while it downloads."
+                ? t("downloadFailedNote", { error: failed })
+                : t("downloadingPlaysNote")
+            }
+            warning={
+              newer ? t("newerKazusaNote", { version: newer }) : undefined
             }
             action={
               downloading ? null : (
                 <Button
-                  tone="primary"
+                  tone={newer ? "soft" : "primary"}
                   size="sm"
                   pending={starting}
                   onClick={() => void handleDownload()}
                 >
-                  Download
+                  {t("downloadButton")}
                 </Button>
               )
             }
@@ -345,8 +380,8 @@ function WorldVersion() {
         ) : null}
         {update ? (
           <VersionRow
-            label="New version"
-            version={versionLabel(update)}
+            label={t("newVersion")}
+            version={versionLabel(update, unknownVersion)}
             details={
               <>
                 <CommitDate date={update.date} />
@@ -355,18 +390,23 @@ function WorldVersion() {
             }
             note={
               canAsk
-                ? `Downloaded${reasonOf(update) ? `: ${reasonOf(update)}` : "."} ${admin} will ask a few questions first.`
-                : `Ask the world's owner to have ${admin} update it.`
+                ? reason
+                  ? t("downloadedReadyWithReason", { reason, admin })
+                  : t("downloadedReady", { admin })
+                : t("askOwnerNote", { admin })
+            }
+            warning={
+              newer ? t("newerKazusaNote", { version: newer }) : undefined
             }
             action={
               canAsk ? (
                 <Button
-                  tone="primary"
+                  tone={newer ? "soft" : "primary"}
                   size="sm"
                   pending={asking}
                   onClick={openUpdateSaveDialog}
                 >
-                  Ask {admin}
+                  {t("askAdminButton", { admin })}
                 </Button>
               ) : null
             }
@@ -381,8 +421,7 @@ function WorldVersion() {
             download={download}
           />
           <p className="text-xs text-ui-soft">
-            {admin} can update your world once it’s done. Your world plays as
-            usual meanwhile.
+            {t("downloadingAdminNote", { admin })}
           </p>
         </div>
       ) : null}
@@ -391,6 +430,7 @@ function WorldVersion() {
 }
 
 function KazusaVersion() {
+  const t = useTranslations("settingsPages.updates");
   const { status, error, checking, phase, check, update } = useUpdate();
   const busy = phase !== null || !!status?.blocked;
 
@@ -398,7 +438,7 @@ function KazusaVersion() {
     try {
       await update(to);
     } catch (failure) {
-      toast.error("Couldn't update", {
+      toast.error(t("kazusa.updateFailedToast"), {
         description: failure instanceof Error ? failure.message : undefined,
       });
     }
@@ -409,13 +449,22 @@ function KazusaVersion() {
   const release = status?.release;
   const newChanges =
     development?.status === "newer" && development.changes
-      ? `${development.changes} new change${development.changes === 1 ? "" : "s"}`
+      ? t("kazusa.newChanges", { count: development.changes })
       : null;
+
+  const releaseNoteText = (target: UpdateTarget | null | undefined) => {
+    if (!target || target.installable || target.status !== "newer") {
+      return undefined;
+    }
+    if (target.build === "building") return t("releaseNote.building");
+    if (target.build === "failed") return t("releaseNote.failed");
+    return undefined;
+  };
 
   return (
     <SettingsSection
-      title="Kazusa"
-      description="Updating restarts Kazusa. Your world stays as it is."
+      title={t("kazusa.title")}
+      description={t("kazusa.description")}
       action={
         <Button
           tone="ghost"
@@ -425,7 +474,7 @@ function KazusaVersion() {
           icon={<RefreshCwIcon aria-hidden />}
           onClick={() => void check()}
         >
-          Check again
+          {t("kazusa.checkAgain")}
         </Button>
       }
     >
@@ -433,22 +482,26 @@ function KazusaVersion() {
         <Callout
           tone="danger"
           icon={<CircleAlertIcon />}
-          title={`Couldn’t update to ${status.failed.version}`}
+          title={t("kazusa.updateFailedTitle", {
+            version: status.failed.version,
+          })}
         >
-          {status.failed.error} This copy and your world are as they were.
+          {t("kazusa.updateFailedBody", { error: status.failed.error })}
         </Callout>
       ) : null}
 
       {status ? (
         <SettingsGroup>
           <VersionRow
-            label="This copy"
-            version={status.current.version ?? "Unknown"}
+            label={t("kazusa.thisCopy")}
+            version={status.current.version ?? t("kazusa.unknownVersion")}
             details={
               status.current.branch && status.current.branch !== "main" ? (
                 <>
                   <Dot />
-                  <span className="truncate">on {status.current.branch}</span>
+                  <span className="truncate">
+                    {t("kazusa.onBranch", { branch: status.current.branch })}
+                  </span>
                 </>
               ) : null
             }
@@ -456,21 +509,23 @@ function KazusaVersion() {
           {status.error ? null : (
             <>
               <VersionRow
-                label="Latest release"
+                label={t("kazusa.latestRelease")}
                 version={release?.version ?? null}
                 details={
                   release ? (
                     <>
                       <Dot />
-                      <span>{ago(release.date)}</span>
+                      <span>
+                        <Ago date={release.date} />
+                      </span>
                       <NotesLink url={release.url} />
                     </>
                   ) : null
                 }
                 note={
                   release?.version === skipped
-                    ? "You skipped this update. You can still install it here."
-                    : releaseNote(release)
+                    ? t("kazusa.skippedNote")
+                    : releaseNoteText(release)
                 }
                 action={
                   release ? (
@@ -483,11 +538,12 @@ function KazusaVersion() {
                           disabled={busy}
                           onClick={() => skipUpdate(release.version)}
                         >
-                          Skip this update
+                          {t("kazusa.skipButton")}
                         </Button>
                       ) : null}
                       <TargetAction
                         target={release}
+                        hostUrl={status.updateUrl}
                         primary
                         disabled={busy}
                         onUpdate={() => void handleUpdate("release")}
@@ -496,47 +552,52 @@ function KazusaVersion() {
                   ) : null
                 }
               />
-              <VersionRow
-                label="Development"
-                version={development?.version ?? null}
-                details={
-                  development ? (
-                    <>
-                      <Dot />
-                      <span>{ago(development.date)}</span>
-                      {newChanges ? (
-                        <>
-                          <Dot />
-                          <span>{newChanges}</span>
-                        </>
-                      ) : null}
-                    </>
-                  ) : null
-                }
-                note={
-                  development?.installable === false
-                    ? "Unreleased. Installing it needs a copy set up with git and Node.js."
-                    : "Unreleased. The newest changes, and the least tested."
-                }
-                action={
-                  development &&
-                  (development.installable ||
-                    development.status === "current" ||
-                    development.status === "older") ? (
-                    <TargetAction
-                      target={development}
-                      primary={false}
-                      disabled={busy}
-                      onUpdate={() => void handleUpdate("development")}
-                    />
-                  ) : null
-                }
-              />
+              {/* A host only offers releases. */}
+              {status.updateUrl ? null : (
+                <VersionRow
+                  label={t("kazusa.development")}
+                  version={development?.version ?? null}
+                  details={
+                    development ? (
+                      <>
+                        <Dot />
+                        <span>
+                          <Ago date={development.date} />
+                        </span>
+                        {newChanges ? (
+                          <>
+                            <Dot />
+                            <span>{newChanges}</span>
+                          </>
+                        ) : null}
+                      </>
+                    ) : null
+                  }
+                  note={
+                    development?.installable === false
+                      ? t("kazusa.devNotInstallableNote")
+                      : t("kazusa.devInstallableNote")
+                  }
+                  action={
+                    development &&
+                    (development.installable ||
+                      development.status === "current" ||
+                      development.status === "older") ? (
+                      <TargetAction
+                        target={development}
+                        primary={false}
+                        disabled={busy}
+                        onUpdate={() => void handleUpdate("development")}
+                      />
+                    ) : null
+                  }
+                />
+              )}
             </>
           )}
         </SettingsGroup>
       ) : error ? null : (
-        <Note>Checking for updates…</Note>
+        <Note>{t("kazusa.checking")}</Note>
       )}
 
       {phase ? (
@@ -544,18 +605,22 @@ function KazusaVersion() {
       ) : status?.error || error ? (
         <Callout tone="danger">{status?.error ?? error?.message}</Callout>
       ) : status?.blocked ? (
-        <Note>{status.blocked}</Note>
+        <Note>
+          {status.blockedCode === "container" ||
+          status.blockedCode === "dirty" ||
+          status.blockedCode === "unsupervised"
+            ? t(`kazusa.blocked.${status.blockedCode}`)
+            : status.blocked}
+        </Note>
       ) : null}
     </SettingsSection>
   );
 }
 
 export function UpdateSettings() {
+  const t = useTranslations("settingsPages.updates");
   return (
-    <SettingsPage
-      title="Updates"
-      description="Keep Kazusa and your world up to date."
-    >
+    <SettingsPage title={t("title")} description={t("description")}>
       <KazusaVersion />
       <WorldVersion />
     </SettingsPage>

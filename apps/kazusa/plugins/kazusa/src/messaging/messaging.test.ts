@@ -752,6 +752,95 @@ describe("conversation routing and management", () => {
     ]);
   });
 
+  it("takes someone being deleted out of their groups, and keeps every chat", async () => {
+    let cast = new Set(["alice", "bob", "carol"]);
+    const h = setup();
+    const group = await h.send({ members: ["bob", "carol"] });
+    await h.send({ requestId: "direct", members: ["bob"] });
+    const leaving = h.messaging.leaveGroups("bob");
+    // Asked while they go, nobody can bring them back in.
+    const bring = () =>
+      h.messaging.manageChat(
+        "alice",
+        {
+          action: "add_members",
+          sessionKey: group.sessionKey,
+          members: ["bob"],
+        },
+        undefined,
+        () => cast,
+      );
+    await expect(bring()).rejects.toThrow("Unknown character agent: bob.");
+    const settle = await leaving;
+    // Asked before they are out of the cast, and reached only after.
+    const register = h.register.getMockImplementation()!;
+    let free = () => {};
+    const busy = new Promise<void>((resolve) => (free = resolve));
+    h.register.mockImplementationOnce(async (...args) => {
+      await busy;
+      await register(...args);
+    });
+    const said = h.messaging.send("alice", "Alice", {
+      requestId: "busy",
+      text: "Hi",
+      sessionKey: group.sessionKey,
+    });
+    const answer = bring().catch(String);
+    cast = new Set(["alice", "carol"]);
+    await settle(true);
+    free();
+    await said;
+    expect(await answer).toContain("Unknown character agent: bob.");
+    await expect(bring()).rejects.toThrow("Unknown character agent: bob.");
+    expect(
+      (await h.messaging.listChats("alice")).map(({ members }) => members),
+    ).toEqual([
+      ["alice", "carol"],
+      ["alice", "bob"],
+    ]);
+    const later = await h.messaging.send(
+      "alice",
+      "Alice",
+      { requestId: "later", text: "Hi", sessionKey: group.sessionKey },
+      undefined,
+      () => cast,
+    );
+    expect(later.recipients).toEqual(["carol"]);
+    expect(
+      [...h.retained.values()]
+        .filter((message) => message.params.type === "action")
+        .map((message) => message.params.text),
+    ).toEqual(["leaves the chat"]);
+    expect(await h.messaging.everMet("bob")).toEqual(
+      expect.arrayContaining(["alice", "carol"]),
+    );
+  });
+
+  it("puts someone back in their groups when they aren't deleted after all", async () => {
+    const h = setup();
+    for (const title of ["Tea", "Lunch", "Choir"])
+      await h.send({ requestId: title, title, members: ["bob", "carol"] });
+    const groups = async () =>
+      (await h.messaging.listChats("carol")).map(({ members }) => members);
+    const everyone = ["alice", "bob", "carol"];
+
+    const settle = await h.messaging.leaveGroups("bob");
+    expect(await groups()).toEqual(Array(3).fill(["alice", "carol"]));
+    await settle(false);
+    expect(await groups()).toEqual(Array(3).fill(everyone));
+
+    // Failing at the third group brings back the others, told or not.
+    const register = h.register.getMockImplementation()!;
+    let told = 0;
+    h.register.mockImplementation(async (key, value, options) => {
+      // Earlier ones are saved again as they reach each ledger.
+      if (!h.retained.has(key) && ++told >= 3) throw new Error("disk full");
+      await register(key, value, options);
+    });
+    await expect(h.messaging.leaveGroups("bob")).rejects.toThrow("disk full");
+    expect(await groups()).toEqual(Array(3).fill(everyone));
+  });
+
   it("rejects foreign keys, outsiders, removed members and edits to direct chats", async () => {
     const h = setup();
     const group = await h.send({ members: ["bob", "carol"] });
@@ -1545,6 +1634,35 @@ describe("paced speech", () => {
     [...retained.values()]
       .sort((a, b) => a.sequence - b.sequence)
       .map((delivery) => delivery.params.text);
+
+  it("records a voice message for as long as saying it takes, shown as recording", async () => {
+    const h = setup();
+    h.setSpeed(1_000_000);
+    const text = "He sat down, and the cake was on that chair.";
+    const events: TypingStreamEvent[] = [];
+    const sent: unknown[] = [];
+    h.messaging.onEvent((event) => {
+      if (event.type === "typing" && event.typing.isTyping)
+        events.push(event.typing);
+      if (event.type === "message") sent.push(clientMessage(event.delivery));
+    });
+    const result = await h.messaging.speak("alice", "ALICE", {
+      requestId: "voice",
+      members: ["bob"],
+      messages: ["omg", { text, type: "voice", voice: { sound: "giggling" } }],
+    });
+    expect(result.said).toEqual(["omg", `[voice=giggling] ${text}`]);
+    expect(events).toHaveLength(2);
+    expect(events[0]).not.toHaveProperty("recording");
+    expect(events[1]).toMatchObject({ mode: "typing", recording: true });
+    // Nobody is told the words early.
+    expect(events[1]).not.toHaveProperty("speech");
+    expect(sent.at(-1)).toMatchObject({
+      text,
+      type: "voice",
+      voice: { sound: "giggling" },
+    });
+  });
 
   it("types every bubble on the simulation clock and sends each as its own message", async () => {
     const h = setup();
@@ -2636,6 +2754,76 @@ describe("chats awaiting a reply", () => {
     ]);
   });
 
+  it("notices the silence after a private text, until someone breaks it", async () => {
+    const awaiting = vi.fn<NonNullable<MessagingDeps["awaiting"]>>(
+      async () => {},
+    );
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { awaiting, nameOf: async (id) => id.toUpperCase() },
+    );
+    const latest = () => {
+      const call = awaiting.mock.lastCall;
+      if (!call) throw new Error("Nobody is waiting.");
+      return { who: call[0], silence: call[1] };
+    };
+    await h.send();
+    await vi.waitFor(() => expect(awaiting).toHaveBeenCalledTimes(1));
+    const first = latest();
+    expect(first.who).toBe("alice");
+    expect(first.silence).toMatchObject({
+      sessionKey: "agent:alice:chat:direct:bob",
+      sender: "bob",
+      senderName: "BOB",
+      foreseen: true,
+      timestamp: NOW + 3 * 60_000,
+      silence: { looks: 0, since: NOW },
+    });
+    expect(await h.messaging.stillSilent("alice", first.silence)).toBe(NOW);
+
+    // Writing again without an answer counts as a look.
+    h.setNow(NOW + 4 * 60_000);
+    await h.send({
+      requestId: "again",
+      sessionKey: "chat:direct:bob",
+      text: "Hello??",
+    });
+    await vi.waitFor(() => expect(awaiting).toHaveBeenCalledTimes(2));
+    const second = latest();
+    expect(second.silence.silence?.looks).toBe(1);
+    expect(
+      await h.messaging.stillSilent("alice", first.silence),
+    ).toBeUndefined();
+
+    h.setNow(NOW + 5 * 60_000);
+    await h.send(
+      { requestId: "reply", sessionKey: "chat:direct:alice", text: "Hi!" },
+      "bob",
+    );
+    expect(
+      await h.messaging.stillSilent("alice", second.silence),
+    ).toBeUndefined();
+    await vi.waitFor(() => expect(latest().who).toBe("bob"));
+    expect(latest().silence.silence?.looks).toBe(0);
+    expect(await h.messaging.phone("alice", NOW + 6 * 60_000)).toEqual([
+      {
+        sessionKey: "agent:alice:chat:direct:bob",
+        with: "bob",
+        messages: 3,
+        bothWrote: true,
+        lastFromThem: true,
+        lastAt: NOW + 5 * 60_000,
+        newest: "Hi!",
+      },
+    ]);
+  });
+
   it("answers from what has committed, without waiting behind a send", async () => {
     const h = setup();
     await h.send();
@@ -2686,6 +2874,38 @@ describe("chats awaiting a reply", () => {
     expect(lookups).not.toHaveBeenCalled();
     expect(await h.messaging.huddles("bob")).toEqual([as("bob")]);
     expect(await h.messaging.huddles("carol")).toEqual([]);
+  });
+
+  it("marks the first ten lines said face to face, both sides counted", async () => {
+    const h = setup();
+    h.places.set("alice", "club").set("bob", "club");
+    for (let line = 1; line <= 12; line++) {
+      const [from, to] = line % 2 ? ["alice", "bob"] : ["bob", "alice"];
+      await h.messaging.send(from, from.toUpperCase(), {
+        text: `Line ${line}`,
+        requestId: `aloud-${line}`,
+        members: [to],
+        aloud: true,
+      });
+      await vi.waitFor(() => expect(h.receive).toHaveBeenCalledTimes(line));
+    }
+    expect(h.receive.mock.calls.map(([, { opening }]) => opening)).toEqual([
+      ...Array.from({ length: 10 }, () => true),
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("counts their own lines in a group however busy it is", async () => {
+    const h = setup();
+    const { sessionKey } = await h.send({ members: ["bob", "carol"] });
+    const here = { sessionKey: sessionKey.replace("agent:alice:", "") };
+    for (let i = 0; i < 101; i += 1)
+      await h.send({ ...here, requestId: `line-${i}`, text: "lol" }, "bob");
+    expect(await h.messaging.traffic("alice", sessionKey, NOW)).toEqual({
+      lines: 100,
+      mine: 1,
+    });
   });
 
   it("lists a conversation in person they spoke in after it is over", async () => {
@@ -3230,6 +3450,26 @@ describe("huddles", () => {
     expect(both.unheard).toContain("dave");
     expect(await h.messaging.huddlesAt("club")).toHaveLength(2);
 
+    // A turn waiting to start doesn't stand behind what is being written.
+    const { serial } = h.messaging as unknown as {
+      serial: {
+        enqueue: (key: string, task: () => Promise<void>) => Promise<void>;
+      };
+    };
+    let written: () => void = () => {};
+    let held: Promise<void> | undefined;
+    await new Promise<void>((writing) => {
+      held = serial.enqueue("messages", () => {
+        writing();
+        return new Promise<void>((resolve) => (written = resolve));
+      });
+    });
+    expect(
+      await h.messaging.huddlesAt("club", { asTheyStand: true }),
+    ).toHaveLength(2);
+    written();
+    await held;
+
     await h.messaging.leavePlace("bob", "BOB", "club", {
       toward: "Main Gate",
       at: NOW,
@@ -3306,6 +3546,44 @@ describe("huddles", () => {
         "late",
       ),
     ).rejects.toThrow("That conversation is over");
+  });
+
+  it("still waits for someone who left the conversation before the text", async () => {
+    const awaiting = vi.fn<NonNullable<MessagingDeps["awaiting"]>>(
+      async () => {},
+    );
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { awaiting },
+    );
+    for (const who of ["alice", "bob", "carol"]) h.places.set(who, "club");
+    const table = await aloud(
+      h,
+      "alice",
+      { members: ["bob", "carol"], aloud: true },
+      "all",
+    );
+    const sessionKey = `chat:huddle:${table.chatId.slice("huddle:".length)}`;
+    h.places.set("bob", "gate");
+    await h.messaging.leavePlace("bob", "BOB", "club", { at: NOW });
+    h.setNow(NOW + 60_000);
+    await h.send({ requestId: "text" });
+    await vi.waitFor(() => expect(awaiting).toHaveBeenCalledTimes(1));
+    const silence = awaiting.mock.calls[0][1];
+    h.setNow(NOW + 120_000);
+    await aloud(h, "alice", { sessionKey }, "on");
+    expect(await h.messaging.stillSilent("alice", silence)).toBe(NOW + 60_000);
+
+    // Meeting after it is an answer.
+    h.places.set("bob", "club");
+    await aloud(h, "bob", { sessionKey }, "back");
+    expect(await h.messaging.stillSilent("alice", silence)).toBeUndefined();
   });
 
   it("talks to themselves on the way, but not to anyone else, and stops on arriving", async () => {

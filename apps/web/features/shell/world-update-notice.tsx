@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useTranslations } from "use-intl";
 import {
   offered,
   reasonOf,
@@ -8,7 +9,7 @@ import {
   useWorldUpdate,
   versionLabel,
 } from "@/hooks/use-world-update";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, shortVersion } from "@/lib/format";
 import { useSources } from "@/lib/source/provider";
 import { openUpdateSaveDialog } from "@/lib/state/ui-store";
 import { toast } from "@/ui/toast";
@@ -39,11 +40,12 @@ function markSeen(what: string) {
  * system agent can bring it in, with a button that asks them.
  */
 export function WorldUpdateNotice() {
+  const t = useTranslations("shell.worldUpdate");
   const { world } = useSources();
   const { update, admin, known, canAsk } = useWorldUpdate();
   const { enabled, result } = useWorldCheck();
   const openSettings = useOpenSettings();
-  const name = world?.package?.name ?? "Your world";
+  const name = world?.package?.name ?? t("yourWorld");
   const out = enabled && offered(result) ? result?.latest?.commit : undefined;
   const ready = canAsk && known ? update?.commit : undefined;
 
@@ -55,19 +57,19 @@ export function WorldUpdateNotice() {
     const reason = latest ? reasonOf(latest) : null;
     toast.info(
       latest?.version
-        ? `${name} ${latest.version} is out`
-        : `A new version of ${name} is out`,
+        ? t("versionOut", { name, version: shortVersion(latest.version) })
+        : t("newVersionOut", { name }),
       {
         description: [
           reason,
-          size ? `${formatBytes(size)} to download.` : null,
-          `${admin} can bring it into your world once it's downloaded, keeping everything that happened in it.`,
+          size ? t("downloadSize", { size: formatBytes(size) }) : null,
+          t("canBringInAfterDownload", { admin }),
         ]
           .filter(Boolean)
           .join(" "),
         duration: 20_000,
         action: {
-          label: "View update",
+          label: t("viewUpdate"),
           onAction: () => openSettings("updates"),
         },
       },
@@ -78,16 +80,25 @@ export function WorldUpdateNotice() {
   useEffect(() => {
     if (!ready || seen() === `ready:${ready}`) return;
     markSeen(`ready:${ready}`);
-    toast.info(`${name} ${update ? versionLabel(update) : ""} is downloaded`, {
-      description: [
-        update ? reasonOf(update) : null,
-        `${admin} can bring it into your world, keeping everything that happened in it.`,
-      ]
-        .filter(Boolean)
-        .join(" "),
-      duration: 20_000,
-      action: { label: `Ask ${admin}`, onAction: openUpdateSaveDialog },
-    });
+    const version = update ? versionLabel(update, t("unknownVersion")) : "";
+    toast.info(
+      version
+        ? t("versionDownloaded", { name, version })
+        : t("downloaded", { name }),
+      {
+        description: [
+          update ? reasonOf(update) : null,
+          t("canBringIn", { admin }),
+        ]
+          .filter(Boolean)
+          .join(" "),
+        duration: 20_000,
+        action: {
+          label: t("askAdmin", { admin }),
+          onAction: openUpdateSaveDialog,
+        },
+      },
+    );
   }, [ready]);
 
   return null;

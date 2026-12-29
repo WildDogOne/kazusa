@@ -129,6 +129,13 @@ an ordinary call: mock `next/cache`.
   `__openclaw.runId`, each assistant message is one LLM call with the `usage`,
   `model` and `provider` the host recorded. Only the current session; text is
   clipped at 8000 characters. A tool call with no result may still have run.
+  `run` on the latest turn is what it's doing now and since when: `waiting`
+  (handed over, queued in the host), `working` (gathering context, running a
+  tool) or `thinking` (a model call under way). A turn without one is over. The
+  host mostly drops a call that made no tool call, so `perception/closings.ts`
+  keeps each character's last 40 at `agent_end` and the trace puts them back;
+  `closing` says if that text was a `note` to themselves, a tool call `typed` as
+  text, or `silent`.
 - `GET /kazusa/usage?days=<1-3650>` → `UsageResponse`, projected from
   `sessions.usage` with `agentScope: "all"`, called through `callGatewayFromCli`
   (`openclaw/plugin-sdk/gateway-runtime`). `partial` means OpenClaw's cost cache
@@ -137,6 +144,20 @@ an ordinary call: mock `next/cache`.
 - Coverage: both read session transcripts. Decision-provider calls
   (`perception.*`) and `subagent.complete` (memory sleep) have no transcript of
   their own, so neither surface shows them unless the host records them.
+
+### Built: how much of its machine the world uses
+
+- `GET /kazusa/machine` → `MachineResponse` (owner only): how much of its
+  memory, storage and processor the world uses, and whether each is low.
+  `src/machine/` reads the container's own limits and use from `/sys/fs/cgroup`
+  every 30 seconds, and the disk the world is on.
+- Memory and processor are low at 90% on average over half an hour, never a
+  peak: most worlds use all their memory for a moment as they start. Storage is
+  low at 80%, unless 10 GB is still free.
+- A container without a limit is measured against the whole machine. Outside a
+  container there's only the disk: the rest isn't the world's use alone.
+- `cpu.max` is the most a container may use, not what its host promises it, so a
+  host that promises less can warn of a busy processor before Kazusa does.
 
 ### Built: desires
 
@@ -183,13 +204,14 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
 
 - `GET /kazusa/general` returns the world's `package.json` as Settings → General
   edits it: `displayName`, `description`, `version` (read-only), `systemAgent`
-  (who the console wears, `null` for nobody), `defaultUserCharacter`,
-  `defaultGroups` (`defaultGroup` and `defaultGroups` together, as written: a
-  group's page id or name) and `defaultCharacters`. `POST /kazusa/general/save`
-  takes any of them but `version` and returns the same (`manage`); saving groups
-  writes `defaultGroups` alone. It refuses the played character as the system
-  agent, and the other way round. General picks the system agent and who new
-  games play with the Play as chooser (`character-chooser.tsx`).
+  (who the console wears, `null` for nobody), `language` (what characters speak,
+  a code, `null` for none picked), `defaultUserCharacter`, `defaultGroups`
+  (`defaultGroup` and `defaultGroups` together, as written: a group's page id or
+  name) and `defaultCharacters`. `POST /kazusa/general/save` takes any of them
+  but `version` and returns the same (`manage`); saving groups writes
+  `defaultGroups` alone. It refuses the played character as the system agent,
+  and the other way round. General picks the system agent and who new games play
+  with the Play as chooser (`character-chooser.tsx`).
 - `pictures` in the same answer gives the version of the world's cover and
   display picture (`kazusa.cover`, `kazusa.avatar`) when they name one inside
   the world. `GET /kazusa/general/picture?kind=cover|avatar&v=` serves it.
@@ -211,6 +233,13 @@ pushed as SSE `desires`. The timeline route skips reading chat ledgers when
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `GET /kazusa/context/settings`       | `?agentId=` optional → `ContextSettingsResponse` (`inherited`, `overrides`, `effective`, and for a character `modelContextTokens` from their brain session)               | Retained `"contextSettings"` store (`world`, `agent:<id>`) over the plugin config |
 | `POST /kazusa/context/settings/save` | `ContextSettingsSavePayload` (`agentId?`, `overrides`: the scope's whole set; a field left out inherits) → `ContextSettingsResponse`; 400 out of range, 404 unknown agent | Same store; the next brain turn reads it. No SSE: the writer refetches            |
+
+### Built: simulation settings
+
+| Route                                   | Request / response                                                                                                                       | Backed by                                                              |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `GET /kazusa/simulation/settings`       | → `SimulationSettingsResponse` (`inherited`, `overrides`, `effective`)                                                                   | Retained `"simulationSettings"` store (`world`) over the plugin config |
+| `POST /kazusa/simulation/settings/save` | `SimulationSettingsSavePayload` (`overrides`: the whole set; a field left out inherits) → `SimulationSettingsResponse`; 400 out of range | Same store; applies at once. No SSE: the writer refetches              |
 
 ### Built: models
 

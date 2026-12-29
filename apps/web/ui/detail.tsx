@@ -5,6 +5,7 @@ import type { ReactNode, Ref } from "react";
 import { IconButton } from "./button";
 import { ClampText } from "./clamp-text";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 import { Picture } from "./picture";
 
 /**
@@ -70,6 +71,7 @@ export function DetailHeader({
   subtitle?: ReactNode;
   onClose?: () => void;
 }) {
+  const labels = useUiLabels();
   const titleClass =
     "text-[1.0625rem] leading-tight font-extrabold text-balance";
   return (
@@ -89,7 +91,11 @@ export function DetailHeader({
         ) : null}
       </div>
       {onClose ? (
-        <IconButton label="Close" className="self-start" onClick={onClose}>
+        <IconButton
+          label={labels.close}
+          className="self-start"
+          onClick={onClose}
+        >
           <XIcon aria-hidden />
         </IconButton>
       ) : null}

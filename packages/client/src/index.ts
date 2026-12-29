@@ -8,6 +8,7 @@ import {
   WikiKindSchema,
 } from "./wiki-editor.ts";
 export * from "./custom-model.ts";
+export * from "./picture-names.ts";
 export * from "./saves.ts";
 export * from "./speech.ts";
 export * from "./stats.ts";
@@ -47,13 +48,19 @@ export const ChatMessageSchema = z.object({
   /**
    * Absent: speech. An action is done where the sender is, in third person. A
    * sticker is a picture from a character's own set, shown without a bubble. A
-   * picture is one a person sent (`POST /kazusa/sent-picture/send`).
+   * picture is one a person sent (`POST /kazusa/sent-picture/send`). A voice
+   * message is one a character said into their phone: `text` is what they say.
    */
-  type: z.enum(["speech", "action", "sticker", "picture"]).optional(),
+  type: z.enum(["speech", "action", "sticker", "picture", "voice"]).optional(),
   /** Stickers only: its name in the sender's set and where to load it. */
   sticker: z.object({ name: z.string(), url: z.string() }).optional(),
   /** Pictures only: where to load it. */
   picture: z.object({ url: z.string() }).optional(),
+  /**
+   * Voice messages only: how it sounds, in the sender's words. Its audio is
+   * made when it is played (`POST /kazusa/voice/speak`, `sound` as the mood).
+   */
+  voice: z.object({ sound: z.string().optional() }).optional(),
   /**
    * Face to face only: the face the line was said or done with, a picture's
    * name in the sender's portrait set (`[<outfit>-]<mood>`), frozen when it was
@@ -85,6 +92,8 @@ export const ChatSchema = z.object({
   type: ChatTypeSchema,
   name: z.string(),
   members: z.array(z.string()),
+  /** Members who were deleted, by id, with the name they last spoke under. */
+  gone: z.record(z.string(), z.string()).optional(),
   /** Huddles only: the place where the conversation is happening. */
   placeId: z.string().optional(),
   /** Groups only: anyone can join it by its address, as the owner set. */
@@ -118,8 +127,9 @@ export const ActorSchema = z.object({ id: z.string(), name: z.string() });
 export type Actor = z.infer<typeof ActorSchema>;
 
 /**
- * GET /kazusa/chats: the operator's own (their console with the system agent)
- * and those of the character they play, each from its owner's side.
+ * GET /kazusa/chats: those of the character the person plays, and for the
+ * world's owner their console with the system agent, each from its owner's
+ * side.
  */
 export const ChatsResponseSchema = z.object({
   /** The person at the keyboard, outside the world. */
@@ -288,6 +298,41 @@ export type OpenGroupPayload = z.infer<typeof OpenGroupPayloadSchema>;
 export const OpenGroupResponseSchema = z.object({ chatId: z.string() });
 export type OpenGroupResponse = z.infer<typeof OpenGroupResponseSchema>;
 
+/** GET /kazusa/friends: who a character can text, and requests not answered. */
+export const FriendsQuerySchema = z.object({ character: z.string().min(1) });
+export const FriendsResponseSchema = z.object({
+  friends: z.array(z.string()),
+  /** Asked them. */
+  incoming: z.array(z.string()),
+  /** They asked. */
+  outgoing: z.array(z.string()),
+});
+export type FriendsResponse = z.infer<typeof FriendsResponseSchema>;
+
+/**
+ * POST /kazusa/friends/manage, as whoever is played: `add` asks, or says yes to
+ * someone who asked; `delete` ends it, or turns a request down.
+ */
+export const ManageFriendPayloadSchema = z.object({
+  action: z.enum(["add", "delete"]),
+  who: z.string().min(1),
+  message: z.string().trim().max(200).optional(),
+});
+export type ManageFriendPayload = z.infer<typeof ManageFriendPayloadSchema>;
+export const ManageFriendResponseSchema = z.object({
+  change: z.enum([
+    "asked",
+    "accepted",
+    "already-friends",
+    "already-asked",
+    "deleted",
+    "declined",
+    "withdrawn",
+    "not-friends",
+  ]),
+});
+export type ManageFriendResponse = z.infer<typeof ManageFriendResponseSchema>;
+
 /** POST /kazusa/chats/settings: the owner's settings for a group. */
 export const ChatSettingsPayloadSchema = z.object({
   chatId: z.string().min(1),
@@ -384,6 +429,8 @@ export const TypingStreamEventSchema = z.object({
   isTyping: z.boolean(),
   /** Typed into a chat, or said aloud face to face. */
   mode: z.enum(["typing", "speaking"]),
+  /** What they are composing in a chat is a voice message. */
+  recording: z.boolean().optional(),
   /** A person's own signal lapses unless renewed; a character's is cleared. */
   expiresAt: z.number().optional(),
   /**
@@ -469,6 +516,7 @@ export const DomainSchema = z.enum([
   "brain",
   "usage",
   "context",
+  "simulation",
   "scene",
   "stats",
 ]);
@@ -553,6 +601,10 @@ export const WorldMetaSchema = z.object({
       notes: z.string().optional(),
       /** Where to read about it: the release's page. */
       url: z.string().optional(),
+      /** Whether it changes code or skills the world brings. */
+      changes: z.array(z.enum(["code", "skills"])).optional(),
+      /** The Kazusa it was published with, when it says. */
+      madeWith: z.string().optional(),
     })
     .optional(),
   /**
@@ -567,6 +619,8 @@ export const WorldMetaSchema = z.object({
       agent: z.string(),
     })
     .optional(),
+  /** The character the console wears, whom nobody can play. */
+  consoleFace: z.string().optional(),
 });
 export type WorldMeta = z.infer<typeof WorldMetaSchema>;
 
@@ -631,6 +685,8 @@ export const WorldPackageSchema = z.looseObject({
     avatar: z.string().optional(),
     /** Who the system agent appears as: a character's id; absent, nobody. */
     systemAgent: z.string().optional(),
+    /** What characters speak and write, as a code (`zh-Hans`). */
+    language: z.string().trim().min(1).optional().catch(undefined),
     /**
      * The group picked to start with: one its characters' pages name in
      * `groups`.
@@ -647,6 +703,11 @@ export const WorldPackageSchema = z.looseObject({
     defaultUserCharacter: z.string().optional(),
     /** Place ids the creator renamed, `{ "old_id": "new_id" }`, for updates. */
     renames: z.record(z.string(), z.string()).optional(),
+    /**
+     * The world's page at a registry, in the last release of one whose creator
+     * moved it there from a repository of their own: updates come from it.
+     */
+    movedTo: z.string().optional(),
     /** Native plugin entries and world-relative load paths, merged at setup. */
     plugins: WorldPluginsSchema.optional(),
     /** Merged into the plugin's config when the world is set up. */
@@ -665,10 +726,17 @@ export function authorName(author: WorldPackage["author"]): string | undefined {
 
 /** GET /kazusa/world. Missing capability keys mean "unavailable". */
 export const WorldResponseSchema = z.object({
-  /** The person at the keyboard, outside the world. */
+  /**
+   * The person at the keyboard, outside the world: whoever is asking, or its
+   * owner for a visitor.
+   */
   operator: ActorSchema,
   /** The character they play, or `null` while watching. */
   player: ActorSchema.nullable(),
+  /** Everyone playing now, and whom. Absent for a visitor. */
+  players: z
+    .array(z.object({ person: ActorSchema, character: z.string() }))
+    .optional(),
   serverNow: z.number(),
   clock: ClockStateSchema,
   capabilities: z.partialRecord(DomainSchema, CapabilitySchema),
@@ -718,6 +786,30 @@ export const MilestonesResponseSchema = z.object(
   ) as Record<Milestone, z.ZodNullable<z.ZodISODateTime>>,
 );
 export type MilestonesResponse = z.infer<typeof MilestonesResponseSchema>;
+
+/* ========================================================================== */
+/* Read model: machine (GET /kazusa/machine)                                  */
+/* ========================================================================== */
+
+/**
+ * How much of one resource the world's machine uses. Memory and storage are in
+ * bytes, the processor in cores; memory and processor are averages over up to
+ * the last half hour.
+ */
+export const MachineResourceSchema = z.object({
+  resource: z.enum(["memory", "storage", "processor"]),
+  used: z.number().nonnegative(),
+  limit: z.number().positive(),
+  /** Whether it's running short, which takes half an hour to tell. */
+  isLow: z.boolean(),
+});
+export type MachineResource = z.infer<typeof MachineResourceSchema>;
+
+/** The worst to run out of first, without what can't be measured. */
+export const MachineResponseSchema = z.object({
+  resources: z.array(MachineResourceSchema),
+});
+export type MachineResponse = z.infer<typeof MachineResponseSchema>;
 
 /* ========================================================================== */
 /* Read model: models (GET /kazusa/models, POST /kazusa/model|thinking)       */
@@ -1440,6 +1532,8 @@ export const VoiceSpeakPayloadSchema = z.object({
   face: z.string().optional(),
   /** A mood to say it with, without a face: `shy`. */
   mood: z.string().max(40).optional(),
+  /** It is a voice message, so it is acted (the `voice-acting` skill). */
+  message: z.boolean().optional(),
 });
 export type VoiceSpeakPayload = z.infer<typeof VoiceSpeakPayloadSchema>;
 
@@ -1504,6 +1598,8 @@ export const GeneralSettingsSchema = z.object({
   version: z.string().optional(),
   /** Who the system agent appears as; `null`, nobody. Never the one played. */
   systemAgent: z.string().nullable(),
+  /** What characters speak and write, as a code (`zh-Hans`). */
+  language: z.string().nullable(),
   /** Who a new game plays at first; `null`, nobody. */
   defaultUserCharacter: z.string().nullable(),
   /**
@@ -1540,6 +1636,7 @@ export const GeneralSettingsSavePayloadSchema = GeneralSettingsSchema.omit({
   .extend({
     displayName: z.string().trim().min(1).max(120),
     description: z.string().max(2_000),
+    language: z.string().trim().min(1).max(40).nullable(),
     defaultGroups: z.array(z.string().trim().min(1)),
   })
   .partial();
@@ -1665,6 +1762,43 @@ export type ContextSettingsSavePayload = z.infer<
   typeof ContextSettingsSavePayloadSchema
 >;
 
+/** How the whole world's characters are simulated. */
+export const SimulationSettingsSchema = z.object({
+  /**
+   * Hours of world time without hearing from a player before a character slows
+   * down; `"never"` keeps everyone at full pace.
+   */
+  slowAfterHours: z.union([z.number().min(1).max(720), z.literal("never")]),
+  /** World minutes between a slowed character's turns, at the least. */
+  slowTurnMinutes: z.number().int().min(10).max(720),
+  /** The shortest activity anyone can start, in world minutes. */
+  minActivityMinutes: z.number().min(1),
+});
+export type SimulationSettings = z.infer<typeof SimulationSettingsSchema>;
+
+/** The world's own choices; absent fields inherit. */
+export const SimulationOverridesSchema = SimulationSettingsSchema.partial();
+export type SimulationOverrides = z.infer<typeof SimulationOverridesSchema>;
+
+export const SimulationSettingsResponseSchema = z.object({
+  /** The plugin config's. */
+  inherited: SimulationSettingsSchema,
+  overrides: SimulationOverridesSchema,
+  /** What the world runs on: `inherited` with `overrides` on top. */
+  effective: SimulationSettingsSchema,
+});
+export type SimulationSettingsResponse = z.infer<
+  typeof SimulationSettingsResponseSchema
+>;
+
+/** Replaces the world's overrides. */
+export const SimulationSettingsSavePayloadSchema = z.object({
+  overrides: SimulationOverridesSchema,
+});
+export type SimulationSettingsSavePayload = z.infer<
+  typeof SimulationSettingsSavePayloadSchema
+>;
+
 /* ========================================================================== */
 /* Read model: characters (PROPOSED — replaces GET /kazusa/agents)            */
 /* ========================================================================== */
@@ -1753,8 +1887,28 @@ export const BrainCallSchema = z.object({
   error: z.string().optional(),
   usage: BrainUsageSchema.optional(),
   steps: z.array(BrainStepSchema),
+  /**
+   * What the text a run ended on was, when it called no tool: a line to
+   * themselves, a tool call typed out as text (so what they meant to say or do
+   * never happened), or the choice to do nothing.
+   */
+  closing: z.enum(["note", "typed", "silent"]).optional(),
 });
 export type BrainCall = z.infer<typeof BrainCallSchema>;
+
+/**
+ * A run now: `waiting` was handed to the host and hasn't begun, `thinking` has
+ * a model call under way, and `working` is anything between (gathering its
+ * context, running a tool). Times are real time.
+ */
+export const BrainRunSchema = z.object({
+  phase: z.enum(["waiting", "working", "thinking"]),
+  /** When this phase began; absent when the Gateway restarted since. */
+  since: z.number().optional(),
+  /** The model being called, while `thinking`. */
+  model: z.string().optional(),
+});
+export type BrainRun = z.infer<typeof BrainRunSchema>;
 
 /** One run of the brain: what woke it, then every LLM call of the chain. */
 export const BrainTurnSchema = z.object({
@@ -1763,6 +1917,8 @@ export const BrainTurnSchema = z.object({
   prompts: z.array(z.string()),
   calls: z.array(BrainCallSchema),
   usage: BrainUsageSchema.optional(),
+  /** What its run is doing now. Absent once it's over. */
+  run: BrainRunSchema.optional(),
   /** Why the run failed, when no LLM call recorded it. */
   error: z.string().optional(),
   /** Why the run failed, whatever recorded it, when it's the latest failure. */
@@ -1844,12 +2000,19 @@ export const CharacterStatusSchema = z.object({
   playedBy: z.string().optional(),
   /** Why the latest run failed, until one gets through. */
   failure: RunFailureSchema.optional(),
+  /**
+   * Why their latest decision failed, until one gets through: they carry on
+   * without it. Its own reasons beside a run's: `unreachable`, `bad_answer`.
+   */
+  decisionFailure: RunFailureSchema.optional(),
 });
 export type CharacterStatus = z.infer<typeof CharacterStatusSchema>;
 
 export const CharacterSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** How to refer to this character in passing, independent of name order. */
+  shortName: z.string().optional(),
   kind: CharacterKindSchema,
   avatarUrl: z.string().optional(),
   /**
@@ -1917,6 +2080,12 @@ export const PlayResponseSchema = z.object({
 });
 export type PlayResponse = z.infer<typeof PlayResponseSchema>;
 
+/** POST /kazusa/player/release. Ends whoever's play of this character. */
+export const ReleasePayloadSchema = z.object({
+  characterId: z.string().min(1),
+});
+export type ReleasePayload = z.infer<typeof ReleasePayloadSchema>;
+
 /** A character's id: a page id, like `airi-kurimura`. */
 export const CharacterIdSchema = WikiIdSchema;
 
@@ -1933,13 +2102,26 @@ export type CharacterCreatePayload = z.infer<
 >;
 
 /**
- * POST /kazusa/character/delete. Takes a character out of the cast: offstage,
- * out of `openclaw.json`, their page and workspace deleted for good.
+ * POST /kazusa/character/delete. Deletes a character for good: out of
+ * `openclaw.json` and their group chats, their page, workspace and sessions
+ * gone. What others heard them say and remember of them stays, as do their
+ * chats. Answers with a `WikiEditResult`, as deleting any page does.
  */
 export const CharacterDeletePayloadSchema = z.object({ id: CharacterIdSchema });
 export type CharacterDeletePayload = z.infer<
   typeof CharacterDeletePayloadSchema
 >;
+
+/** GET /kazusa/character/past?id=: what a character, or an id, leaves behind. */
+export const CharacterPastResponseSchema = z.object({
+  /** Characters who have talked with them, or have a page on them. */
+  knownBy: z.array(z.string()),
+  /** Someone has this id, or had it: they are known, or have chats. */
+  used: z.boolean(),
+  /** The name they last spoke under, if they ever did. */
+  name: z.string().optional(),
+});
+export type CharacterPastResponse = z.infer<typeof CharacterPastResponseSchema>;
 
 export const CharacterCreateResponseSchema = z.object({ id: z.string() });
 export type CharacterCreateResponse = z.infer<
@@ -2650,12 +2832,16 @@ export type PlacesStreamEvent = z.infer<typeof PlacesStreamEventSchema>;
 export const WorldStreamEventSchema = z.object({ type: z.literal("world") });
 export type WorldStreamEvent = z.infer<typeof WorldStreamEventSchema>;
 
-/** The person switched who they play: refetch the world and the chats. */
-export const PlayerStreamEventSchema = z.object({
-  type: z.literal("player"),
-  player: ActorSchema.nullable(),
-});
+/** Someone switched who they play: refetch the world and the cast. */
+export const PlayerStreamEventSchema = z.object({ type: z.literal("player") });
 export type PlayerStreamEvent = z.infer<typeof PlayerStreamEventSchema>;
+
+/** Something changed between two characters' friends lists. */
+export const FriendsStreamEventSchema = z.object({
+  type: z.literal("friends"),
+  pair: z.array(z.string()),
+});
+export type FriendsStreamEvent = z.infer<typeof FriendsStreamEventSchema>;
 
 /**
  * What happens in chats the player isn't in, wrapped so it is never applied as
@@ -2690,6 +2876,7 @@ export const StreamEventSchema = z.discriminatedUnion("type", [
   StatusStreamEventSchema,
   JournalStreamEventSchema,
   ClockStreamEventSchema,
+  FriendsStreamEventSchema,
   DesiresStreamEventSchema,
   StatsStreamEventSchema,
   LocationStreamEventSchema,
@@ -2740,6 +2927,7 @@ export const WikiListItemSchema = z.object({
   id: z.string(),
   kind: WikiKindSchema,
   name: z.string(),
+  shortName: z.string().optional(),
   /** Other names it goes by, so a search finds it by any of them. */
   aliases: z.array(z.string()),
   summary: z.string(),
@@ -2848,8 +3036,8 @@ export type WikiSavePayload = z.infer<typeof WikiSavePayloadSchema>;
 /**
  * POST /kazusa/wiki/delete. The page is deleted for good. A World Wiki place
  * takes the map with it: what was in it moves up to its area, connections to it
- * go, homes and people there go to its area. With `base`, only the version that
- * was read; 409 as for a save.
+ * go, homes and people there go to its area. Links to any deleted page become
+ * plain text. With `base`, only the version that was read; 409 as for a save.
  */
 export const WikiDeletePayloadSchema = WikiSavePayloadSchema.pick({
   id: true,

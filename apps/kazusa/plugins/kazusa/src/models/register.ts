@@ -25,6 +25,7 @@ import {
   splitModelRef,
   type ModelSelectionStore,
 } from "./selection.ts";
+import { ensureInOwnCatalog } from "./own-catalog.ts";
 import { createStartingModel, startingModel } from "./starting.ts";
 
 /**
@@ -41,7 +42,8 @@ const START_RETRY_MS = [0, 1000, 2000, 4000, 8000];
 export interface Models extends ModelSelectionStore {
   /**
    * The chat model a character runs: picked, else (unless it has its own in
-   * `openclaw.json`) the starting model. Undefined leaves it to OpenClaw.
+   * `openclaw.json`) the starting model. Undefined leaves it to OpenClaw. For a
+   * turn about to start: it waits for the character's own catalog to have it.
    */
   readonly model: (agentId: string) => Promise<string | undefined>;
   /** The world's chat model: picked, else the starting model. */
@@ -192,7 +194,17 @@ export function registerModels(
   registerModelsHttp(api, { selection, starting, consoleStarting });
   return {
     ...selection,
-    model,
+    model: async (agentId) => {
+      const picked = await model(agentId);
+      if (picked)
+        // The turn runs either way, and says itself what's wrong.
+        await ensureInOwnCatalog(agentId, picked).catch((error: unknown) => {
+          api.logger.warn(
+            `Couldn't refresh the models of ${agentId} for ${picked}: ${String(error)}`,
+          );
+        });
+      return picked;
+    },
     instead,
     worldModel: async () =>
       (await selection.read()).model ??

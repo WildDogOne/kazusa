@@ -43,7 +43,9 @@ the command to start it), and the spoken language and translation.
   `apps/kazusa/shared/skills`). Naming the model needs
   `plugins.entries.kazusa.llm.allowModelOverride`, which `base.json` sets and
   `allowKazusaModelCalls` (start-up) adds to older worlds. What is read stays as
-  written. speech.cpp is sent `language` only when its model lists it.
+  written. When the model answers with nothing, the line is said as written for
+  that play only, and the next play asks again. speech.cpp is sent `language`
+  only when its model lists it.
 
 ## Models
 
@@ -54,18 +56,18 @@ the command to start it), and the spoken language and translation.
   ElevenLabs is a speech-only provider (`speech: true`): its key is saved
   unchecked, since no chat catalog lists it. Each call sets both `voice`/`model`
   and `voiceId`/`modelId`, as providers read one or the other.
-- **ElevenLabs** (`elevenlabs.ts`), one of two providers Kazusa asks itself, since
-  speech providers share no API for this: its models come live from `/v1/models`
-  (OpenClaw's plugin lists a fixed few, without `eleven_v4`), and its voices are
-  any of its Voice Library's. Kazusa builds no voice browser: the Voice tab
-  links to the library (`library`), where people search and preview for free
-  with a free account, and takes a pasted voice id or link (resolved through the
-  account's voices, else `/v1/shared-voices?search=<id>`, since an unused
-  library voice isn't found by id). Speaking with a library voice adds it to the
-  account and uses no custom-voice slot. The system agent searches one page of
-  the library at a time (`character_voice` `search`: `search`, `language`, most
-  used first). Premade and library voices only: no cloning on hosted models.
-  OpenRP forwards the same library search (openrp-ai/openrp#734).
+- **ElevenLabs** (`elevenlabs.ts`), one of two providers Kazusa asks itself,
+  since speech providers share no API for this: its models come live from
+  `/v1/models` (OpenClaw's plugin lists a fixed few, without `eleven_v4`), and
+  its voices are any of its Voice Library's. Kazusa builds no voice browser: the
+  Voice tab links to the library (`library`), where people search and preview
+  for free with a free account, and takes a pasted voice id or link (resolved
+  through the account's voices, else `/v1/shared-voices?search=<id>`, since an
+  unused library voice isn't found by id). Speaking with a library voice adds it
+  to the account and uses no custom-voice slot. The system agent searches one
+  page of the library at a time (`character_voice` `search`: `search`,
+  `language`, most used first). Premade and library voices only: no cloning on
+  hosted models. OpenRP forwards the same library search (openrp-ai/openrp#734).
 - **OpenRP** (`openrp.ts`): its OpenClaw plugin (`@openrp-ai/openclaw-provider`)
   registers speech provider `openrp`, OpenAI's `/audio/speech` at
   `openrp.ai/api/v1`, with the models OpenRP lists now and each model's own
@@ -77,12 +79,12 @@ the command to start it), and the spoken language and translation.
   link (ElevenLabs' 20-character ids, Fish Audio's 32-hex ids or
   `fish.audio/m/<id>` links) is named through OpenRP's `/audio/voices/<id>`
   where it knows it (ElevenLabs'), else taken as is; the provider refuses a
-  wrong one when it speaks.
-  Library search is ElevenLabs' own models only. A model clones when the
-  listing says it takes audio in (`input_modalities` has `audio`, from
-  LiteLLM's `supports_audio_input`, as Drama 3): its `clone` is set, and the
-  character's recording goes with every new line as `inputReferences`, which
-  the plugin sends as `input_references`, in place of a voice.
+  wrong one when it speaks. Library search is ElevenLabs' own models only. A
+  model clones when the listing says it takes audio in (`input_modalities` has
+  `audio`, from LiteLLM's `supports_audio_input`, as Drama 3): its `clone` is
+  set, and the character's recording goes with every new line as
+  `inputReferences`, which the plugin sends as `input_references`, in place of a
+  voice.
 - **speech.cpp** (`speech-cpp.ts`, provider `speechcpp`): connected under
   Providers with an address (default `127.0.0.1:8080`, kept in the selection's
   `addresses`) and an optional key (sent as a bearer token). One `speech serve`
@@ -105,18 +107,18 @@ the command to start it), and the spoken language and translation.
   and voice checks; the SSRF guard allows the configured host), with
   `responseFormat: wav` and a fixed seed where its model takes one.
 - **Moods:** a cue that opens the line, `[style, mood]` (`speakingCue`:
-  `[cheerful, shy] べ、別に…`), added after any translation. The style goes only
-  with a provider's voice, which it steers. A recording or a designed voice
-  already sounds like them and opens with the mood alone: words about the voice
-  (`low`) fight the recording, and can turn a short line into someone else's.
-  Expressive models read a short English cue in square brackets and don't say
-  it (ElevenLabs v3 and v4, Irodori v5, Fish); Gemini's cues are in angle
-  brackets, the one exception (`gemini` in the model ref). ElevenLabs
-  multilingual v2 and older say it aloud, and OpenAI's speech models take only
-  `instructions` and shut down 6 January 2027: both are let go. The mood is the
-  face's portrait's (`swimsuit-shy` is `shy`), looked up by the face's name,
-  never read from it; an unknown face gives no mood. Nothing is sent as
-  `instructions`.
+  `[cheerful, shy] べ、別に…`), added after any translation (a voice message on
+  a model with directions is acted instead, below). The style goes only with a
+  provider's voice, which it steers. A recording or a designed voice already
+  sounds like them and opens with the mood alone: words about the voice (`low`)
+  fight the recording, and can turn a short line into someone else's. Expressive
+  models read a short English cue in square brackets and don't say it
+  (ElevenLabs v3 and v4, Irodori v5, Fish); Gemini's cues are in angle brackets,
+  the one exception (`gemini` in the model ref). ElevenLabs multilingual v2 and
+  older say it aloud, and OpenAI's speech models take only `instructions` and
+  shut down 6 January 2027: both are let go. The mood is the face's portrait's
+  (`swimsuit-shy` is `shy`), looked up by the face's name, never read from it;
+  an unknown face gives no mood. Nothing is sent as `instructions`.
 
 ## Profiles
 
@@ -147,9 +149,10 @@ can't speak), `models/voice/select` (`MODEL_OFF` for none), `voice/settings` and
 a model that clones their recording); `voice/speak` (`play`, audio or 204; a
 `face` is said with its portrait's mood, a `mood` alone, as the Voice tab's test
 does, with that). Clips are kept in `.state/kazusa/voice-clips/` by model,
-voice, text, style and the language it was translated into. The system agent's
-`character_voice` tool does `show`, `search`, `pick`, `describe`, `style` and
-`remove`; the how-to is in `world-building`.
+voice, text, style, the language it was translated into and whether it was
+acted; editing a skill remakes none. The system agent's `character_voice` tool
+does `show`, `search`, `pick`, `describe`, `style` and `remove`; the how-to is
+in `world-building`.
 
 The character Voice tab, top to bottom: their voice (hear it; a menu removes it,
 after asking), one field that finds one of the model's voices or takes a pasted
@@ -157,6 +160,78 @@ library id or link, recording and words where the model takes them, then
 speaking style (its note says whether the voice in use takes it: a recording or
 a designed voice doesn't) and a test line with moods (their faces' moods, else a
 few defaults).
+
+## Voice messages
+
+A character texts with its voice by opening a `send_message` line with
+`[voice=<how it sounds>]` (`written`, `readAs` in `messaging/conversations.ts`).
+It is stored as a message of type `voice`: its words, and `voice.sound`. No
+audio exists until a viewer presses play; then it is `voice/speak` with the
+sound as its `mood` and `message: true`, kept like any clip.
+
+- **Who sends them:** characters with a voice on the model in force (`voiced` in
+  `voices/register.ts`, read at most once a minute), or only those the plugin
+  config's `voices.messages` names by id: in life some people send them and some
+  never do. For the others nothing mentions it, and a tag they copied from a
+  chat goes as a text. Face to face the tag is only left out.
+- **When:** their choice, on a turn that was offered one. People send them to 3
+  to 6 close people, almost half while moving or between two things, a median of
+  17.5 seconds, about 3 a day by avid users, and not to a superior (Haas et al.,
+  MobileHCI 2020: 1,003 surveyed, 438 messages followed). A character's model
+  asked to weigh all that in one paragraph sent one for almost any line typed on
+  the move (26 in 147 replayed answers), so it isn't asked to
+  (`voices/moment.ts`).
+  - **Which turns:** any new turn, for up to three people: those whose texts it
+    answers, then those they lately texted with. Someone in the same place is
+    left out, and so are groups and people who aren't characters.
+  - **Code:** they are not asleep (a `sleeping` task still running), and their
+    last one (from the message database, in world time) is more than an hour
+    old, not of the trip they are on, and not the fourth in 24 hours. From one
+    hour to four it holds the score down.
+  - **Jev:** one call, each question a choice of named levels
+    (`shared/skills/voice-judgment`): who each person is to them, what they have
+    to say, how easily they can type, and who around would mind. Classes and
+    meetings are only free text in an activity's description, so the last
+    question covers them.
+  - **Score:** person and surroundings multiply, so a clear no to either sinks
+    it; something to say and the bother of typing add up, half each. The weights
+    and the limit are in the rubric's frontmatter, read from disk each time: the
+    character's own copy, then the world's. A copy that can't be read means no
+    offer and no call. Characters hardly ever text a whole story (a median of 12
+    words a burst), so asking for one offered nothing. A character's own habit
+    of using voice has a place there (`habit`), and is 1 for everyone.
+  - **Offer:** only when it passes, the turn gets `voice-message`
+    (`kazusa-deliveries`) after `voice-anchor` and the `voice` sentence after
+    `send_message.text`, both naming whom it may go to. The offer is that
+    turn's: it goes when the turn ends or never starts. One voice line goes out,
+    to one of them; any other tag goes as a text. Code never turns a text into a
+    voice message. Emoji and stage directions between asterisks are left out of
+    one (`spokenWords`).
+  - **Failure:** Jev unavailable, unusable or slower than the world's Jev limit
+    (`perception.decisionTimeoutMs`, its reads included) means no offer. These
+    failures don't count toward Jev's breaker (`optional`,
+    `decisions/direct.ts`), so they never stop attention being judged. The turn
+    waits for it between its reservation and its dispatch.
+  - **Tuning:** every judgment is kept in `decisions.sqlite` (`voice_moments`:
+    answers, scores, passed, spacing, milliseconds), so a new limit can be tried
+    on real moments without asking again.
+- **Acting:** on a model that takes directions inside a line, the `voice-acting`
+  skill (in `apps/kazusa/shared/skills`) turns the words into a script with
+  breaths, laughs and changes of feeling, in the same model call that translates
+  them (one more call when nothing is translated). Each section named after a
+  model holds the directions it understands, and is found by the longest name
+  the model's starts with (`actingDirections`: `eleven_v` for
+  `eleven_v4_turbo`): a new model's directions are a new section, no code. A
+  model with no section gets the one opening cue. So does a message whose call
+  fails or comes back empty, for that play only; one that had to be translated
+  fails instead, and can be played again. The script goes to the voice alone.
+  Lines in scenes keep the one cue, since they are heard as they are said. On
+  Irodori v5, `[grinning]` could turn a short line into a man's voice;
+  descriptions common in its training data (`tags.csv` in its docs) held in the
+  same test.
+- **Pace:** it takes as long as saying it, shown as `recording` on the typing
+  event.
+- **Bridges** post its words after a 🎤.
 
 ## Provider addresses
 

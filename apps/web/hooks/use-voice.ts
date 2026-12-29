@@ -2,16 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
+import { useTranslations } from "use-intl";
 import {
   fetchVoiceCast,
   speakLine,
   VOICE_CAST_KEY,
   type VoiceCast,
 } from "@/lib/source/voice/http";
-import { playVoice } from "@/lib/voice/player";
+import { allowVoice, playVoice } from "@/lib/voice/player";
 import { toast } from "@/ui/toast";
 
 const NOBODY: VoiceCast = { ids: new Set(), auto: false };
+
+const useCast = () => useSWR([VOICE_CAST_KEY] as const, () => fetchVoiceCast());
+
+/** Whether this viewer can hear someone; undefined until the server says. */
+export function useCanHear(id: string): boolean | undefined {
+  const cast = useCast();
+  if (cast.data) return cast.data.ids.has(id);
+  return cast.error === undefined ? undefined : false;
+}
 
 /**
  * Who this viewer can hear on the voice model in force, and whether new lines
@@ -19,8 +29,7 @@ const NOBODY: VoiceCast = { ids: new Set(), auto: false };
  * Read again when the window comes back, as voices change elsewhere.
  */
 export function useVoiceCast(): VoiceCast {
-  const { data } = useSWR([VOICE_CAST_KEY] as const, () => fetchVoiceCast());
-  return data ?? NOBODY;
+  return useCast().data ?? NOBODY;
 }
 
 export interface HeardLine {
@@ -38,6 +47,7 @@ export function useHearLine(): {
   readonly hearing: string | undefined;
   readonly hear: (key: string, line: HeardLine) => Promise<void>;
 } {
+  const t = useTranslations("hooks.voice");
   const cast = useVoiceCast();
   const [hearing, setHearing] = useState<string | undefined>(undefined);
   // Only the last line asked for plays: one made sooner never cuts it off.
@@ -51,6 +61,7 @@ export function useHearLine(): {
   const hear = async (key: string, line: HeardLine) => {
     const asked = ++latest.current;
     setHearing(key);
+    allowVoice();
     try {
       const clip = await speakLine({
         id: line.speakerId,
@@ -59,10 +70,10 @@ export function useHearLine(): {
       });
       if (asked !== latest.current) return;
       if (clip) await playVoice(clip);
-      else toast.error("This line has no voice to be heard in.");
+      else toast.error(t("noVoice"));
     } catch (failure) {
       if (asked !== latest.current) return;
-      toast.error("Couldn't play the line", {
+      toast.error(t("playError"), {
         description:
           failure instanceof Error ? failure.message : String(failure),
       });

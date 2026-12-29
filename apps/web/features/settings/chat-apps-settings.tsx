@@ -3,9 +3,8 @@
 import type { BridgeStatus } from "@kazusa/client";
 import { HashIcon, KeyRoundIcon, UserRoundIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "@/ui/toast";
+import { useTranslations } from "use-intl";
 import { useChatTitle } from "@/features/entities/chat-meta";
-import { useAccess } from "@/hooks/use-access";
 import { useBridgeAccount } from "@/hooks/use-bridge-account";
 import { useBridges } from "@/hooks/use-bridges";
 import { useObservedChats } from "@/hooks/use-observed-chats";
@@ -24,6 +23,7 @@ import {
   StatusPill,
   type StatusTone,
 } from "@/ui/settings";
+import { toast } from "@/ui/toast";
 
 function failed(what: string, error: unknown) {
   toast.error(what, {
@@ -43,15 +43,9 @@ function RowBadge({ icon }: { icon: React.ReactNode }) {
 }
 
 function BotState({ status }: { status: BridgeStatus | "unknown" }) {
+  const t = useTranslations("settingsPages.chatApps.botState");
   const state = status === "unknown" ? "off" : status.state;
-  const label =
-    state === "connected"
-      ? "Connected"
-      : state === "connecting"
-        ? "Connecting"
-        : state === "failed"
-          ? "Couldn't connect"
-          : "Not connected";
+  const label = t(state);
   const tone: StatusTone =
     state === "connected"
       ? "ok"
@@ -63,7 +57,15 @@ function BotState({ status }: { status: BridgeStatus | "unknown" }) {
   return <StatusPill tone={tone} label={label} />;
 }
 
-function AccountRow({ bot }: { bot: string | null }) {
+function AccountRow({
+  bot,
+  isOwner,
+}: {
+  bot: string | null;
+  isOwner: boolean;
+}) {
+  const t = useTranslations("settingsPages.chatApps.account");
+  const ui = useTranslations("ui");
   const [code, setCode] = useState<{ code: string; until: number } | null>(
     null,
   );
@@ -74,8 +76,8 @@ function AccountRow({ bot }: { bot: string | null }) {
   useEffect(() => {
     if (!code || !linked || linked.linkedAt < code.until - 10 * 60_000) return;
     setCode(null);
-    toast.success(`Linked to ${linked.name}`);
-  }, [code, linked]);
+    toast.success(t("linkedToast", { name: linked.name }));
+  }, [code, linked, t]);
 
   useEffect(() => {
     if (!code) return;
@@ -86,17 +88,17 @@ function AccountRow({ bot }: { bot: string | null }) {
     }
     const timer = setTimeout(() => {
       setCode(null);
-      toast("The code ran out. Make a new one to link.");
+      toast(t("codeExpiredToast"));
     }, left);
     return () => clearTimeout(timer);
-  }, [code]);
+  }, [code, t]);
 
   async function start() {
     setBusy(true);
     try {
       setCode(await makeLinkCode());
     } catch (error) {
-      failed("Couldn't make a code", error);
+      failed(t("codeFailedToast"), error);
     } finally {
       setBusy(false);
     }
@@ -106,9 +108,9 @@ function AccountRow({ bot }: { bot: string | null }) {
     setBusy(true);
     try {
       await mutate(await unlinkAccount(), { revalidate: false });
-      toast.success("Unlinked");
+      toast.success(t("unlinkedToast"));
     } catch (error) {
-      failed("Couldn't unlink", error);
+      failed(t("unlinkFailedToast"), error);
     } finally {
       setBusy(false);
     }
@@ -117,17 +119,22 @@ function AccountRow({ bot }: { bot: string | null }) {
   return (
     <SettingsRow
       icon={<RowBadge icon={<UserRoundIcon />} />}
-      title={linked ? linked.name : "Your account"}
+      title={linked ? linked.name : t("titleFallback")}
       detail={
-        linked
-          ? "Your account, so the bot knows which Discord user is you."
-          : bot
-            ? "Link your account so the bot knows which Discord user is you."
-            : "Linking needs a connected bot."
+        // The owner sees their bot's state beside this.
+        !data
+          ? undefined
+          : !bot && !isOwner
+            ? t("detailOwnersBotOff")
+            : linked
+              ? t("detailLinked")
+              : bot
+                ? t("detailReady")
+                : t("detailNeedsBot")
       }
       action={
         error && !data ? null : !data ? (
-          <span className="text-xs text-ui-soft">Loading…</span>
+          <span className="text-xs text-ui-soft">{t("loading")}</span>
         ) : linked ? (
           <Button
             tone="ghost"
@@ -135,11 +142,11 @@ function AccountRow({ bot }: { bot: string | null }) {
             pending={busy}
             onClick={() => void unlink()}
           >
-            Unlink
+            {t("unlink")}
           </Button>
         ) : code ? (
           <Button tone="ghost" size="sm" onClick={() => setCode(null)}>
-            Cancel
+            {ui("cancel")}
           </Button>
         ) : (
           <Button
@@ -149,7 +156,7 @@ function AccountRow({ bot }: { bot: string | null }) {
             disabled={!bot}
             onClick={() => void start()}
           >
-            Link
+            {t("link")}
           </Button>
         )
       }
@@ -157,20 +164,22 @@ function AccountRow({ bot }: { bot: string | null }) {
       {code && !linked ? (
         <div className="flex flex-col gap-1.5 rounded-[0.875rem] bg-ui-tint px-3.5 py-2.5">
           <span
-            aria-label="Link code"
+            aria-label={t("codeAriaLabel")}
             className="font-[ui-monospace,monospace] text-lg font-extrabold tracking-[0.25em] text-ui-ink select-all"
           >
             {code.code}
           </span>
           <span className="text-xs text-pretty text-ui-soft">
-            Send it to {bot} in a direct message, or type{" "}
-            <code className="font-[ui-monospace,monospace]">
-              /link {code.code}
-            </code>{" "}
-            in its server. Works once for ten minutes.
+            {t.rich("codeInstructions", {
+              bot: bot ?? "",
+              code: code.code,
+              cmd: (chunks) => (
+                <code className="font-[ui-monospace,monospace]">{chunks}</code>
+              ),
+            })}
           </span>
           <span className="text-xs font-semibold text-ui-soft">
-            Waiting for Discord…
+            {t("waitingForDiscord")}
           </span>
         </div>
       ) : null}
@@ -187,6 +196,8 @@ function BotRow({
   hasToken: boolean;
   onSave: (token: string | null) => Promise<void>;
 }) {
+  const t = useTranslations("settingsPages.chatApps.bot");
+  const ui = useTranslations("ui");
   const [editing, setEditing] = useState(false);
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState<"save" | "remove" | null>(null);
@@ -201,7 +212,7 @@ function BotRow({
       setEditing(false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
-      failed("Couldn't save the token", failure);
+      failed(t("saveFailedToast"), failure);
     } finally {
       setBusy(null);
     }
@@ -210,18 +221,18 @@ function BotRow({
   return (
     <SettingsRow
       icon={<RowBadge icon={<KeyRoundIcon />} />}
-      title={status.state === "connected" ? status.name : "Bot"}
+      title={status.state === "connected" ? status.name : t("titleFallback")}
       detail={
         status.state === "failed" ? (
           <span className="text-ui-danger">
             {status.error.replace(/^Error: /, "")}
           </span>
         ) : status.state === "connected" ? (
-          "The bot that delivers messages between Kazusa and Discord."
+          t("detailConnected")
         ) : hasToken ? (
-          "A token is saved."
+          t("detailTokenSaved")
         ) : (
-          "No bot yet. Set one up below, then add its token."
+          t("detailNoBot")
         )
       }
       action={
@@ -234,7 +245,7 @@ function BotRow({
               setEditing(true);
             }}
           >
-            {hasToken ? "Change token" : "Add token"}
+            {hasToken ? t("changeToken") : t("addToken")}
           </Button>
         )
       }
@@ -249,9 +260,9 @@ function BotRow({
           }}
         >
           <PasswordField
-            label="Bot token"
+            label={t("tokenLabel")}
             autoFocus
-            placeholder="Paste the bot's token"
+            placeholder={t("tokenPlaceholder")}
             value={token}
             disabled={busy !== null}
             error={error}
@@ -259,7 +270,7 @@ function BotRow({
               setToken(next);
               setError(undefined);
             }}
-            description="Kept on this computer with your provider keys, and never shown again."
+            description={t("tokenDescription")}
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -269,7 +280,7 @@ function BotRow({
               pending={busy === "save"}
               disabled={!token.trim() || busy === "remove"}
             >
-              Connect
+              {t("connect")}
             </Button>
             <Button
               type="button"
@@ -282,7 +293,7 @@ function BotRow({
                 setEditing(false);
               }}
             >
-              Cancel
+              {ui("cancel")}
             </Button>
             {hasToken ? (
               <Button
@@ -294,7 +305,7 @@ function BotRow({
                 disabled={busy === "save"}
                 onClick={() => void save(null)}
               >
-                Remove token
+                {t("removeToken")}
               </Button>
             ) : null}
           </div>
@@ -317,18 +328,24 @@ function ChannelRow({
   server?: string;
   problem?: string;
 }) {
+  const t = useTranslations("settingsPages.chatApps.channels");
   const { title } = useChatTitle(chatId);
   return (
     <SettingsRow
       icon={<RowBadge icon={<HashIcon />} />}
       title={
         channelName ? (
-          <>
-            {channelName}
-            {server ? (
-              <span className="font-normal text-ui-soft">{` in ${server}`}</span>
-            ) : null}
-          </>
+          server ? (
+            t.rich("inServer", {
+              channel: channelName,
+              server,
+              muted: (chunks) => (
+                <span className="font-normal text-ui-soft">{chunks}</span>
+              ),
+            })
+          ) : (
+            channelName
+          )
         ) : (
           <span className="font-[ui-monospace,monospace] text-xs">
             {channelId}
@@ -341,7 +358,7 @@ function ChannelRow({
             {problem}
           </span>
         ) : (
-          `Linked to ${title}`
+          t("linkedTo", { title })
         )
       }
     />
@@ -355,6 +372,7 @@ function NewChannelGroup({
   disabled?: boolean;
   link: (chatId: string, channelId: string | null) => Promise<void>;
 }) {
+  const t = useTranslations("settingsPages.chatApps.newGroup");
   const { reload } = useObservedChats();
   const [title, setTitle] = useState("");
   const [channel, setChannel] = useState("");
@@ -368,7 +386,7 @@ function NewChannelGroup({
     event.preventDefault();
     if (disabled || !named || !channelId || saving) return;
     if (!/^\d+$/.test(channelId)) {
-      setChannelError("Enter a numeric Discord channel ID.");
+      setChannelError(t("invalidChannelId"));
       return;
     }
     setChannelError(undefined);
@@ -384,9 +402,9 @@ function NewChannelGroup({
       created.current = null;
       setTitle("");
       setChannel("");
-      toast.success(`Made ${named} for that channel`);
+      toast.success(t("createdToast", { name: named }));
     } catch (error) {
-      failed("Couldn't make the group", error);
+      failed(t("createFailedToast"), error);
     } finally {
       setSaving(false);
     }
@@ -398,21 +416,18 @@ function NewChannelGroup({
       className="flex flex-col gap-3 rounded-2xl bg-ui-ground p-4 inset-ring inset-ring-ui-line"
       noValidate
     >
-      <p className="text-xs leading-normal text-ui-soft">
-        Make a new open group linked to a Discord channel so characters and
-        guests can join.
-      </p>
+      <p className="text-xs leading-normal text-ui-soft">{t("description")}</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField
-          label="Group name"
-          placeholder="Lounge"
+          label={t("nameLabel")}
+          placeholder={t("namePlaceholder")}
           value={title}
           maxLength={160}
           disabled={disabled || saving}
           onValueChange={setTitle}
         />
         <TextField
-          label="Channel ID"
+          label={t("channelIdLabel")}
           placeholder="123456789012345678"
           inputMode="numeric"
           mono
@@ -433,16 +448,18 @@ function NewChannelGroup({
           pending={saving}
           disabled={disabled || !named || !channelId}
         >
-          Make group
+          {t("submit")}
         </Button>
       </div>
     </form>
   );
 }
 
+/** Someone invited sees only their own account: the rest is the owner's. */
 export function ChatAppsSettings() {
-  const { canManage } = useAccess();
+  const t = useTranslations("settingsPages.chatApps");
   const bridges = useBridges();
+  const isOwner = bridges.enabled;
   const account = useBridgeAccount();
   const status: BridgeStatus | "unknown" =
     bridges.data?.discord.status ??
@@ -456,21 +473,21 @@ export function ChatAppsSettings() {
   const links = bridges.data?.links ?? [];
 
   return (
-    <SettingsPage title="Chat apps" description="Connect external chat apps.">
+    <SettingsPage title={t("title")}>
       <SettingsSection
-        title="Discord"
-        description="Send and receive messages directly in Discord."
-        action={<BotState status={status} />}
+        title={t("discord.title")}
+        description={t("discord.description")}
+        action={isOwner ? <BotState status={status} /> : undefined}
       >
         {bridges.error || account.error ? (
-          <Callout tone="danger" title="Couldn't load Discord connection">
+          <Callout tone="danger" title={t("discord.loadErrorTitle")}>
             {(bridges.error ?? account.error)?.message}
           </Callout>
         ) : null}
 
         <SettingsGroup>
-          <AccountRow bot={bot} />
-          {canManage && bridges.data ? (
+          <AccountRow bot={bot} isOwner={isOwner} />
+          {bridges.data ? (
             <BotRow
               status={bridges.data.discord.status}
               hasToken={bridges.data.discord.hasToken}
@@ -479,67 +496,64 @@ export function ChatAppsSettings() {
           ) : null}
         </SettingsGroup>
 
-        {canManage ? (
-          <div className="flex flex-col gap-3 pt-1">
-            <h3 className="text-xs font-extrabold text-ui-soft">
-              Linked channels
-            </h3>
-            {links.length ? (
-              <SettingsGroup>
-                {links.map((link) => (
-                  <ChannelRow key={link.chatId} {...link} />
-                ))}
-              </SettingsGroup>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-ui-line p-4">
-                <Note>
-                  No channel yet. Link one from a chat&apos;s details, or make a
-                  group for one below.
-                </Note>
-              </div>
-            )}
-            <NewChannelGroup disabled={!bot} link={bridges.link} />
-          </div>
-        ) : null}
+        {isOwner ? (
+          <>
+            <div className="flex flex-col gap-3 pt-1">
+              <h3 className="text-xs font-extrabold text-ui-soft">
+                {t("channels.heading")}
+              </h3>
+              {links.length ? (
+                <SettingsGroup>
+                  {links.map((link) => (
+                    <ChannelRow key={link.chatId} {...link} />
+                  ))}
+                </SettingsGroup>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-ui-line p-4">
+                  <Note>{t("channels.emptyNote")}</Note>
+                </div>
+              )}
+              <NewChannelGroup disabled={!bot} link={bridges.link} />
+            </div>
 
-        {canManage ? (
-          <Folds>
-            <Fold value="bot-setup" title="Setting up a Discord bot">
-              <ol className="ms-5 flex list-decimal flex-col gap-1.5 pt-1 leading-relaxed text-ui-soft">
-                <li>
-                  In the{" "}
-                  <a
-                    href="https://discord.com/developers/applications"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-4 hover:text-ui-ink"
-                  >
-                    Discord Developer Portal
-                  </a>
-                  , create an application. Its Bot page holds the token.
-                </li>
-                <li>On the Bot page, switch on Message Content intent.</li>
-                <li>
-                  Under OAuth2 → URL Generator, tick{" "}
-                  <code className="font-[ui-monospace,monospace] text-xs">
-                    bot
-                  </code>{" "}
-                  and{" "}
-                  <code className="font-[ui-monospace,monospace] text-xs">
-                    applications.commands
-                  </code>
-                  , plus View Channels, Send Messages, Read Message History,
-                  Manage Webhooks, Manage Messages, and Add Reactions. Open the
-                  generated URL to add the bot to your server.
-                </li>
-                <li>Paste the bot token above and click Connect.</li>
-                <li>
-                  Copy a channel ID in Discord (with Developer Mode enabled) and
-                  link it to a chat or create a new group above.
-                </li>
-              </ol>
-            </Fold>
-          </Folds>
+            <Folds>
+              <Fold value="bot-setup" title={t("setupGuide.title")}>
+                <ol className="ms-5 flex list-decimal flex-col gap-1.5 pt-1 leading-relaxed text-ui-soft">
+                  <li>
+                    {t.rich("setupGuide.step1", {
+                      portal: (chunks) => (
+                        <a
+                          href="https://discord.com/developers/applications"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline underline-offset-4 hover:text-ui-ink"
+                        >
+                          {chunks}
+                        </a>
+                      ),
+                    })}
+                  </li>
+                  <li>{t("setupGuide.step2")}</li>
+                  <li>
+                    {t.rich("setupGuide.step3", {
+                      bot: (chunks) => (
+                        <code className="font-[ui-monospace,monospace] text-xs">
+                          {chunks}
+                        </code>
+                      ),
+                      commands: (chunks) => (
+                        <code className="font-[ui-monospace,monospace] text-xs">
+                          {chunks}
+                        </code>
+                      ),
+                    })}
+                  </li>
+                  <li>{t("setupGuide.step4")}</li>
+                  <li>{t("setupGuide.step5")}</li>
+                </ol>
+              </Fold>
+            </Folds>
+          </>
         ) : null}
       </SettingsSection>
     </SettingsPage>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "use-intl";
 import {
   useDecisionModels,
   useEmbeddingModels,
@@ -27,29 +28,43 @@ export function usesByProvider(uses: Uses): ReadonlyMap<string, string[]> {
   return byProvider;
 }
 
-const list = new Intl.ListFormat("en", { type: "conjunction" });
+export interface RunsLineFormatter {
+  readonly runs: (uses: string) => string;
+  readonly notUsedYet: string;
+  readonly list: (uses: readonly string[]) => string;
+}
 
 /** "Runs characters, console and decisions". */
-export function runsLine(uses: readonly string[] | undefined): string {
-  return uses?.length ? `Runs ${list.format(uses)}` : "Not used yet";
+export function runsLine(
+  uses: readonly string[] | undefined,
+  format: RunsLineFormatter,
+): string {
+  return uses?.length ? format.runs(format.list(uses)) : format.notUsedYet;
+}
+
+export interface RemovalNoteFormatter {
+  readonly removalRuns: (uses: string) => string;
+  readonly removalRunsOwn: (uses: string) => string;
+  readonly removalUnused: string;
+  readonly removalUnusedOwn: string;
+  readonly list: (uses: readonly string[]) => string;
 }
 
 /** What removing a provider does, naming what it runs. */
 export function removalNote(
   uses: readonly string[] | undefined,
   own: boolean,
+  format: RemovalNoteFormatter,
 ): string {
-  return [
-    uses?.length
-      ? `It runs ${list.format(uses)}, which will need another model. So will any character set to one of its models.`
-      : "Any character set to one of its models will need another.",
-    own ? "Its address and model list are forgotten." : undefined,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  if (uses?.length) {
+    const named = format.list(uses);
+    return own ? format.removalRunsOwn(named) : format.removalRuns(named);
+  }
+  return own ? format.removalUnusedOwn : format.removalUnused;
 }
 
 export function useProviderUses(): ReadonlyMap<string, string[]> {
+  const t = useTranslations("settingsPages.providers.uses");
   const consoleAgent = useSources().world?.console?.agent;
   const chat = useModels().data?.current;
   const console = useModels(consoleAgent).data?.current;
@@ -61,13 +76,13 @@ export function useProviderUses(): ReadonlyMap<string, string[]> {
   return useMemo(
     () =>
       usesByProvider([
-        ["characters", chat],
-        ["console", consoleAgent ? console : undefined],
-        ["decisions", decision],
-        ["memory search", memory],
-        ["pictures", picture],
-        ["voices", voice],
-        ["translation", translation || undefined],
+        [t("characters"), chat],
+        [t("console"), consoleAgent ? console : undefined],
+        [t("decisions"), decision],
+        [t("memorySearch"), memory],
+        [t("pictures"), picture],
+        [t("voices"), voice],
+        [t("translation"), translation || undefined],
       ]),
     [
       chat,
@@ -76,6 +91,7 @@ export function useProviderUses(): ReadonlyMap<string, string[]> {
       decision,
       memory,
       picture,
+      t,
       translation,
       voice,
     ],

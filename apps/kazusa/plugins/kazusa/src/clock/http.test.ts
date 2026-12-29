@@ -1,3 +1,5 @@
+import { writePerson } from "@kazusa/client";
+import { fakePlayers } from "../player-fake.ts";
 import { Socket } from "node:net";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
@@ -122,15 +124,13 @@ describe("registerClockHttp", () => {
     await clock.init();
     const played = { id: "alice", name: "Alice" };
     registerClockHttp(api, clock, {
-      player: {
-        operator: { id: "user:test", name: "Tester" },
-        playing: async () => played,
-        playingNow: () => played.id,
-        actorIn: async () => played,
-        owns: () => true,
-      },
+      players: fakePlayers(
+        { "user:test": "alice", "user:friend": "bob" },
+        { id: "user:test", name: "Tester" },
+      ),
+      console: () => ({ member: "face", agent: "console" }),
     });
-    const playerSeenBy = async (role?: string): Promise<unknown> => {
+    const seenBy = async (role?: string): Promise<Record<string, unknown>> => {
       let json: string | undefined;
       await routes["/kazusa/world"]?.(
         {
@@ -139,6 +139,14 @@ describe("registerClockHttp", () => {
           headers: {
             authorization: "Bearer test-service-token",
             ...(role ? { "x-kazusa-role": role } : {}),
+            ...(role === "collaborator"
+              ? {
+                  "x-kazusa-person": writePerson({
+                    id: "user:friend",
+                    name: "Ichika",
+                  }),
+                }
+              : {}),
           },
         },
         {
@@ -149,12 +157,25 @@ describe("registerClockHttp", () => {
           },
         },
       );
-      return (JSON.parse(json ?? "{}") as { player: unknown }).player;
+      return JSON.parse(json ?? "{}") as Record<string, unknown>;
     };
+    const playerSeenBy = async (role?: string) => (await seenBy(role)).player;
     expect(await playerSeenBy()).toEqual(played);
     expect(await playerSeenBy("owner")).toEqual(played);
-    // A visitor watches: nobody is "you" to them.
-    expect(await playerSeenBy("visitor")).toBeNull();
+    // A visitor watches: nobody is "you" to them, nor told who plays whom.
+    const visitor = await seenBy("visitor");
+    expect(visitor.player).toBeNull();
+    expect(visitor).not.toHaveProperty("players");
+    expect(visitor.world).not.toHaveProperty("consoleFace");
+    // Someone invited is themselves, and the console isn't theirs.
+    const friend = await seenBy("collaborator");
+    expect(friend.operator).toEqual({ id: "user:friend", name: "Ichika" });
+    expect(friend.player).toEqual({ id: "bob", name: "Bob" });
+    expect(friend.world).not.toHaveProperty("console");
+    expect(friend.world).toMatchObject({ consoleFace: "face" });
+    expect((await seenBy()).world).toMatchObject({
+      console: { member: "face", agent: "console" },
+    });
 
     // Nor why the world paused itself.
     await clock.hold({ provider: "openrp", problem: "credit", at: 1 });

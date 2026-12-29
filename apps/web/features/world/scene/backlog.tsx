@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { Drawer, DrawerPanel } from "@/ui/drawer";
 
 /** Keyboard Lock, where the browser has it (Chromium, in full screen). */
@@ -25,6 +26,7 @@ export function Backlog({
   /** The talk's transcript. */
   children: ReactNode;
 }) {
+  const t = useTranslations("world.scene");
   useEffect(() => {
     if (!open) return;
     const keyboard = (navigator as Navigator & { keyboard?: KeyboardLock })
@@ -44,7 +46,7 @@ export function Backlog({
       }}
       side="right"
     >
-      <DrawerPanel title="Transcript" heading size="lg">
+      <DrawerPanel title={t("transcriptTitle")} heading size="lg">
         {open ? children : null}
       </DrawerPanel>
     </Drawer>

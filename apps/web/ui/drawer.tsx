@@ -11,6 +11,7 @@ import {
 import { XIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 import { BACKDROP } from "./overlay";
 
 export { DrawerTrigger } from "@ui-sdk/react/drawer";
@@ -45,6 +46,7 @@ export function DrawerPanel({
   fit?: boolean;
   children: ReactNode;
 }) {
+  const labels = useUiLabels();
   return (
     <>
       <DrawerBackdrop className={BACKDROP} />
@@ -68,7 +70,7 @@ export function DrawerPanel({
               {title}
             </DrawerTitle>
             <DrawerClose
-              aria-label={`Close ${title.toLowerCase()}`}
+              aria-label={labels.closeNamed(title)}
               className="grid size-9 place-items-center rounded-full text-ui-soft hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary [&_svg]:size-4"
             >
               <XIcon aria-hidden />

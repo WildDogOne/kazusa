@@ -12,7 +12,11 @@ import {
  * Wording a character reads, kept in skills rather than code, so a world, a
  * character or a translation can change it. A reference names one `## section`
  * of a skill, `kazusa-results#aloud-not-here`; code says only which, and fills
- * its `{placeholders}`.
+ * its `{placeholders}` with data: a name, a time, what someone wrote. Never
+ * with another section: whoever rewords a section would have to know to keep
+ * the place for it, and nothing says when it is gone (a world that reworded
+ * `voice-anchor` lost voice messages, 2026-12-26). Sections that belong
+ * together are put one after another by code.
  *
  * Each section resolves on its own across the three places a Kazusa skill can
  * be (`createSkillLoader`), so an override (a character's
@@ -203,13 +207,15 @@ const VALIDATION_ONLY = ["$schema", "pattern", "minLength", "maxLength"];
  * A tool as `kazusa-tools` words it: its description from `## <name>`, and each
  * field's from `## <name>.<field>` (nested fields `<name>.<field>.<field>`),
  * where a skill has one. What code put in a field's description becomes
- * `{data}`. Validation-only keywords are left out of what the model reads.
+ * `{data}`, and what goes with a field for now follows its words (`after`, by
+ * field). Validation-only keywords are left out of what the model reads.
  */
 export function describeTool<T extends { name: string; parameters?: unknown }>(
   text: SkillText,
   tool: T,
   values: Readonly<Record<string, string | number>> = {},
   context?: SkillResolutionContext,
+  after: Readonly<Record<string, string>> = {},
 ): T & { description: string } {
   const describe = (schema: unknown, at: string): unknown => {
     if (!schema || typeof schema !== "object" || Array.isArray(schema))
@@ -234,8 +240,12 @@ export function describeTool<T extends { name: string; parameters?: unknown }>(
             },
             context,
           );
+          const more = after[ref.slice(tool.name.length + 1)];
           if (own !== undefined)
-            return [key, { ...described, description: own }];
+            return [
+              key,
+              { ...described, description: more ? `${own} ${more}` : own },
+            ];
           const { description: _unworded, ...bare } = described;
           return [key, bare];
         }),

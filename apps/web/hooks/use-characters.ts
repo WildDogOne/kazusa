@@ -62,17 +62,25 @@ export function useCharacterStatus(
 }
 
 /**
- * Makes or deletes a character, then has the roster and the wiki read again,
- * keeping what they show meanwhile.
+ * Makes or deletes a character, then has everything they may show in read
+ * again, keeping what it shows meanwhile: also when it fails, as it may have
+ * stopped them. Done once the cast is there, to go to someone new. Not a page's
+ * source: someone may be editing it.
  */
 export function useCastChange() {
   const { mutate } = useSWRConfig();
   return useCallback(
     async <T>(change: () => Promise<T>): Promise<T> => {
-      const result = await change();
-      void mutate(CHARACTERS_KEY);
-      void mutate((key) => Array.isArray(key) && key[0] === WIKI_KEY);
-      return result;
+      try {
+        return await change();
+      } finally {
+        void mutate(
+          (key) =>
+            key !== CHARACTERS_KEY &&
+            !(Array.isArray(key) && key[0] === WIKI_KEY && key[1] === "source"),
+        );
+        await mutate(CHARACTERS_KEY);
+      }
     },
     [mutate],
   );

@@ -1,16 +1,24 @@
 import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 import { HOUR, MINUTE } from "@/lib/time/sim";
+import en from "@/messages/en.json";
 import {
-  formatSkip,
+  formatSkipDuration,
+  formatSpeedCaution,
+  formatSpeedLine,
   isLargeSkip,
   landingOf,
   minutesTo,
   nextEvent,
-  speedCaution,
-  speedLine,
   wakersBetween,
 } from "./skip";
+
+const t = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "shell.clock",
+});
 
 const NOON = Date.UTC(2026, 10, 20, 12, 0);
 
@@ -74,9 +82,9 @@ describe("skipping ahead", () => {
 
   it("counts whole minutes and says them short", () => {
     expect(minutesTo(NOON + 90_500, NOON)).toBe(2);
-    expect(formatSkip(45)).toBe("45 min");
-    expect(formatSkip(60)).toBe("1 hour");
-    expect(formatSkip(150)).toBe("2 h 30 min");
+    expect(formatSkipDuration(45, t)).toBe("45 min");
+    expect(formatSkipDuration(60, t)).toBe("1 hour");
+    expect(formatSkipDuration(150, t)).toBe("2 h 30 min");
   });
 
   it("asks first when it's long or wakes many", () => {
@@ -88,14 +96,14 @@ describe("skipping ahead", () => {
 
 describe("speeds in plain words", () => {
   it("says how long an hour takes", () => {
-    expect(speedLine(0)).toMatch(/stands still/);
-    expect(speedLine(1)).toMatch(/an hour here takes an hour/);
-    expect(speedLine(10)).toBe("An hour here takes 6 minutes.");
-    expect(speedLine(60)).toBe("An hour here takes 1 minute.");
+    expect(formatSpeedLine(0, t)).toMatch(/stands still/);
+    expect(formatSpeedLine(1, t)).toMatch(/an hour here takes an hour/);
+    expect(formatSpeedLine(10, t)).toBe("An hour here takes 6 minutes.");
+    expect(formatSpeedLine(60, t)).toBe("An hour here takes 1 minute.");
   });
 
   it("warns that thinking takes their time at high speeds", () => {
-    expect(speedCaution(5)).toBeNull();
-    expect(speedCaution(60)).toMatch(/30 minutes of their day/);
+    expect(formatSpeedCaution(5, t)).toBeNull();
+    expect(formatSpeedCaution(60, t)).toMatch(/30 minutes of their day/);
   });
 });

@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { useTranslations } from "use-intl";
 import { usePlace } from "@/hooks/use-location";
 import { useSceneSession, type SceneCast } from "@/hooks/use-scene";
 import { useSceneVoice } from "@/hooks/use-scene-voice";
@@ -166,14 +167,15 @@ export function SceneView({
     onAdvance();
   };
 
+  const t = useTranslations("world.scene");
   const placeId = useScenePlace(chatId) ?? chat.placeId;
-  const placeName = usePlace(placeId)?.name ?? (chat.name || "In person");
+  const placeName = usePlace(placeId)?.name ?? (chat.name || t("inPerson"));
 
   return (
     <div
       ref={ref}
       role="region"
-      aria-label={`Scene at ${placeName}`}
+      aria-label={t("regionLabel", { place: placeName })}
       data-slots={slots}
       data-mode={reading ? "reading" : "live"}
       className={cx(

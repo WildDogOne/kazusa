@@ -135,7 +135,7 @@ describe("desktop-only routes", () => {
       expect(
         (await call(handler, path, method, { "x-kazusa-role": "owner" }))
           .status,
-      ).toBe(403);
+      ).toBe(401);
     for (const effect of Object.values(effects))
       expect(effect).not.toHaveBeenCalled();
 

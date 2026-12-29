@@ -1,22 +1,31 @@
 // @vitest-environment jsdom
-import type { VisitorNote } from "@kazusa/client";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import type { Person, VisitorNote } from "@kazusa/client";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { render } from "@/lib/i18n/testing";
+import { AiNoticeProvider } from "../chats/ai-notice";
 import { VisitorWelcome } from "./visitor-welcome";
 
 const mocks = vi.hoisted(() => ({
   visitor: true,
+  person: undefined as Person | undefined,
   note: undefined as VisitorNote | undefined,
 }));
 
 vi.mock("@/hooks/use-access", () => ({
-  useAccess: () => ({ isReadOnly: mocks.visitor, isLoading: false }),
+  useAccess: () => ({
+    access: { person: mocks.person },
+    isReadOnly: mocks.visitor,
+    isLoading: false,
+  }),
 }));
 
 vi.mock("@/lib/source/provider", () => ({
   useSources: () => ({
     world: { title: "Kivotos", visitorNote: mocks.note },
+    operator: { id: "user:you" },
+    worldResource: { data: {} },
   }),
 }));
 
@@ -44,10 +53,17 @@ afterEach(() => {
   cleanup();
   window.localStorage.clear();
   mocks.visitor = true;
+  mocks.person = undefined;
   mocks.note = undefined;
 });
 
 describe("the visitor welcome", () => {
+  it("doesn't greet someone the owner let in as a stranger", () => {
+    mocks.person = { id: "user:invited-1", name: "Ren" };
+    render(createElement(VisitorWelcome));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("is this install's own note: its title, text and link", async () => {
     mocks.note = {
       title: "Talk to them on Discord",
@@ -63,6 +79,20 @@ describe("the visitor welcome", () => {
     ).toBeDefined();
     const link = within(dialog).getByRole("link", { name: "Join the Discord" });
     expect(link.getAttribute("href")).toBe("https://discord.gg/abc");
+    expect(within(dialog).queryByText(/written by AI/)).toBeNull();
+  });
+
+  it("says that AI writes the characters in a world that shows it", async () => {
+    render(
+      createElement(AiNoticeProvider, {
+        shown: true,
+        children: createElement(VisitorWelcome),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(/^Characters are written by AI/),
+    ).toBeDefined();
   });
 
   it("says only what every world says without one", async () => {
@@ -88,6 +118,32 @@ describe("the visitor welcome", () => {
       cleanup();
       window.localStorage.clear();
     }
+  });
+
+  it("comes back for a new note, but not for one already closed", async () => {
+    const visit = () => render(createElement(VisitorWelcome));
+    const explore = async () => {
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Explore" }));
+      cleanup();
+    };
+    visit();
+    await explore();
+    visit();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+
+    mocks.note = { text: "Time is paused until morning." };
+    visit();
+    await screen.findByText("Time is paused until morning.");
+    await explore();
+    visit();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+
+    mocks.note = undefined;
+    visit();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("is never shown to someone who can play", () => {

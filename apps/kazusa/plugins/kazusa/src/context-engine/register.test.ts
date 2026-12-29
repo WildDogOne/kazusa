@@ -1,7 +1,10 @@
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import {
+  delegateCompactionToRuntime,
+  type OpenClawPluginApi,
+} from "openclaw/plugin-sdk/core";
 import { readSessionTranscriptCatalogPage } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cachedStore, resetStateCaches } from "../state.ts";
@@ -17,6 +20,7 @@ vi.mock("openclaw/plugin-sdk/core", () => ({
   buildMemorySystemPromptAddition: vi.fn(
     () => "Use memory_search for older memories.",
   ),
+  delegateCompactionToRuntime: vi.fn(),
 }));
 
 vi.mock("openclaw/plugin-sdk/session-transcript-runtime", () => ({
@@ -181,19 +185,6 @@ describe("Native context-engine registration", () => {
       "alice",
       "bob",
     ]);
-    const policy = (sessionKey: string) =>
-      engine.getSystemPromptPolicy?.({ sessionId: "brain", sessionKey });
-
-    expect(policy("agent:alice:brain")).toEqual({
-      mode: "owned",
-      suppressWallClock: true,
-    });
-    expect(policy("agent:bob:brain")).toEqual({ suppressWallClock: true });
-    expect(policy("agent:console:brain")).toEqual({
-      mode: "owned",
-      suppressWallClock: true,
-    });
-    expect(policy("agent:alice:chat:direct:bob")).toBeUndefined();
     const console = await engine.assemble({
       sessionId: "console-brain",
       sessionKey: "agent:console:brain",
@@ -271,6 +262,59 @@ describe("Native context-engine registration", () => {
       expect(lookupTask).not.toHaveBeenCalled();
     },
   );
+
+  it("leaves only a console run that outgrew its window to OpenClaw's compaction", async () => {
+    const { engine } = await setup({}, undefined, undefined, {}, "console", [
+      "alice",
+    ]);
+    const compact = (agentId: string, trigger: string) =>
+      engine.compact({
+        sessionId: "brain",
+        sessionKey: `agent:${agentId}:brain`,
+        runtimeContext: { trigger },
+      });
+    const summarized = { ok: true, compacted: true };
+    vi.mocked(delegateCompactionToRuntime).mockResolvedValue(summarized);
+    expect(await compact("console", "overflow")).toEqual(summarized);
+    expect(await compact("console", "timeout_recovery")).toEqual(summarized);
+    expect(delegateCompactionToRuntime).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        customInstructions: expect.stringContaining("exact next step"),
+      }),
+    );
+    vi.mocked(delegateCompactionToRuntime).mockClear();
+    for (const [agentId, trigger] of [
+      ["console", "manual"],
+      ["console", "budget"],
+      ["alice", "overflow"],
+    ] as const)
+      expect(await compact(agentId, trigger)).toMatchObject({
+        compacted: false,
+      });
+    expect(delegateCompactionToRuntime).not.toHaveBeenCalled();
+  });
+
+  it("lets the console's work outgrow the cap on a character's turn", async () => {
+    const { engine } = await setup(
+      { maxContextTokens: 16_000 },
+      undefined,
+      undefined,
+      { runOf: () => "run-1" },
+      "console",
+      ["alice"],
+    );
+    // What the host leaves of a million once 100k of tool calls are in.
+    const build = (agentId: string) =>
+      engine.assemble({
+        sessionId: "brain",
+        sessionKey: `agent:${agentId}:brain`,
+        messages: [],
+        prompt: "build it",
+        tokenBudget: 880_000,
+      });
+    await expect(build("console")).resolves.toBeDefined();
+    await expect(build("alice")).rejects.toThrow("cannot fit");
+  });
 
   it("asks memory with the pending stimulus and who is here, into the situation", async () => {
     const memory = vi.fn(async () => ({

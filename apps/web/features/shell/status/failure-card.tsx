@@ -3,11 +3,12 @@
 import type { RunFailure } from "@kazusa/client";
 import { ChevronDownIcon, CircleAlertIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { Button, IconButton } from "@/ui/button";
 import { cx } from "@/ui/cx";
 import { useOpenSettings } from "../../settings/search-params";
-import { TRY_AGAIN, useFailureText, type FailureText } from "./failure-text";
+import { useFailureText, type FailureText } from "./failure-text";
 
 /*
   Two tones, so red keeps meaning "you have to act": a failure with a fix under
@@ -24,7 +25,7 @@ export const failureTone = (text: FailureText) =>
  */
 export function FailureReason({
   text,
-  again = TRY_AGAIN,
+  again,
   onOpen,
 }: {
   text: FailureText;
@@ -33,9 +34,12 @@ export function FailureReason({
   /** Called as the link opens Models, so a popup around it can close. */
   onOpen?: () => void;
 }) {
+  const t = useTranslations("shell.status.failures");
   const { hasPermission } = useAccess();
   const openSettings = useOpenSettings();
-  if (!text.fix) return <>{`${text.cause} ${again}`}</>;
+  const nextStep = again ?? t("tryAgain");
+  if (!text.fix)
+    return <>{text.decision ? text.cause : `${text.cause} ${nextStep}`}</>;
   if (!hasPermission("manage")) return <>{text.cause}</>;
   return (
     <>
@@ -49,7 +53,7 @@ export function FailureReason({
           openSettings("models");
         }}
       >
-        Open Models
+        {t("openModels")}
       </Button>
     </>
   );
@@ -75,6 +79,8 @@ export function FailureCard({
   details?: boolean;
   className?: string;
 }) {
+  const t = useTranslations("shell.status.failures");
+  const tUi = useTranslations("ui");
   const [open, setOpen] = useState(false);
   const text = useFailureText()(failure);
   const tone = failureTone(text);
@@ -101,7 +107,7 @@ export function FailureCard({
         {title}
       </span>
       {onDismiss ? (
-        <IconButton label="Dismiss" size="sm" onClick={onDismiss}>
+        <IconButton label={tUi("dismiss")} size="sm" onClick={onDismiss}>
           <XIcon aria-hidden />
         </IconButton>
       ) : more ? (
@@ -112,7 +118,7 @@ export function FailureCard({
           className="text-ui-soft"
           onClick={() => setOpen((v) => !v)}
         >
-          Details
+          {t("details")}
           <ChevronDownIcon
             aria-hidden
             className={cx(

@@ -34,7 +34,7 @@ Kazusa 是一个多智能体世界模拟器。可以把它想象成模拟人生�
 
 每个角色都有自己的需求、目标、承诺和记忆。他们会安排自己的一天，到处走动，碰见彼此，并记住发生过的事。你可以在一旁看着，也可以随时化身成其中任何一个角色。带上你自己的角色卡，或者让内置管理员 ARONA 用一句话帮你搭出一整个世界。
 
-Kazusa 适用于任何设定。这里的截图都来自一个示例世界：[基沃托斯（Kivotos）](https://github.com/f1yingbanana/kazusa-cute-and-funny-world-of-kivotos)，一个蔚蓝档案的世界。
+Kazusa 适用于任何设定。这里的截图都来自一个示例世界：[基沃托斯（Kivotos）](https://github.com/openrp-worlds/kazusa-cute-and-funny-world-of-kivotos)，一个蔚蓝档案的世界。
 
 <picture>
   <img src=".github/assets/scene-full.jpg" alt="示例世界里的一幕：杏山和纱说 Huh?! No showdown! Can't you see I'm eating a tart?!" />
@@ -167,6 +167,9 @@ git clone https://github.com/f1yingbanana/kazusa.git && cd kazusa && npm run dev
    31B）。也可以先跳过，之后在设置里连接其他供应商，包括你自己电脑上的 Ollama 或 LM
    Studio。
 
+如果你电脑上的其他程序已经占用了 3000 端口，可以换一个：`npm run dev -- --port 4000`。安装版则把环境变量
+`KAZUSA_PORT` 设为想用的端口。
+
 语音是可选的。在自己电脑上用 speech.cpp 跑 Irodori，然后在 Settings >
 Models 的 Providers 里添加它（或者在那里填一个 ElevenLabs 密钥），再在同一页把它选为语音模型（Voice
 model）。每个角色的声音在他们的 Voice 标签页里设置。
@@ -179,8 +182,11 @@ C 停止 Kazusa，删掉那个文件夹，再运行一次 `npm run dev`。
 Updates。Kazusa 会下载最新版本并重启，你的世界会保留。世界的作者发布新版本时，同一页面也会提示，由 ARONA 把新版本并入你的世界，世界里发生过的一切都会保留。（在世界改为直接从作者处下载之前创建的旧世界无法再运行。Kazusa 会提示你开始一个新世界，并把旧世界保存在
 `apps/kazusa/old-worlds/` 里。）
 
-想让别人围观你的世界，可以用 `npm run public`
-配合隧道（比如 Cloudflare 的）对外开放。所有人都能围观，你用 Gateway 令牌登录后可以从任何地方管理它，手机也行。
+### 和朋友一起玩
+
+用 `npm run public`
+配合隧道（比如 Cloudflare 的）就能从外面打开你的世界。你用 Gateway 令牌登录后可以从任何地方管理它，手机也行。世界默认是私密的：在 Settings >
+Access 里给每位朋友创建一个链接，并选择对方可以扮演自己的角色，还是只能观看。打开 Public，知道地址的任何人就都能观看。
 
 ### 与 ARONA 对话
 
@@ -202,6 +208,9 @@ Build me the world of Touhou Project: Gensokyo and its main residents, with thei
 ## 参与贡献
 
 一起来塑造一个你也想沉浸其中的世界吧。原创角色示例、小型设定，或是能暴露出角色反应不自然的场景，都和代码一样有价值。欢迎[提交 Issue](https://github.com/f1yingbanana/kazusa/issues)，写下发生了什么以及你期望的结果。特别欢迎反馈角色 OOC（不符合人设）的情况，这样才能把它修好。
+
+想提交改动，请看 [CONTRIBUTING.md](CONTRIBUTING.md)。第一次提交 Pull
+Request 时，需要签署一份简短的[贡献者协议](CLA.md)。
 
 欢迎给仓库点个 Star 关注进展，也可以[加入 Discord](https://discord.gg/wbNyB85V4X)
 一起讨论。关于任何数字的问题，也欢迎去那里问！🐱

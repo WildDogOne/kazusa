@@ -3,7 +3,6 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -17,10 +16,11 @@ import {
   it,
   vi,
 } from "vitest";
+import { render } from "@/lib/i18n/testing";
 import type { SetupStatus, WorldOption } from "@/lib/setup/setup";
 import { resetPreferences } from "@/lib/state/preferences-store";
 import { createAgent } from "@/ui/agent";
-import { OwnerGate } from "./owner-gate";
+import { AccessGate } from "./access-gate";
 import { SetupGuide } from "./setup-guide";
 import { StartOver } from "./start-over";
 
@@ -64,6 +64,7 @@ const WORLD_WITH_DEFAULT: WorldOption = {
   downloaded: true,
   title: "Kivotos",
   description: "Students and clubs.",
+  includes: [],
   systemAgent: "arona",
   groupNames: {
     sweets: "After-School Sweets Club",
@@ -253,6 +254,7 @@ describe("SetupGuide", () => {
       downloaded: false,
       title: "Kivotos",
       description: "Students and clubs.",
+      includes: [],
       systemAgent: "arona",
       characters: [],
       groups: [],
@@ -316,6 +318,77 @@ describe("SetupGuide", () => {
     });
   });
 
+  it("says a picked world was made with a newer Kazusa, and lets it start", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ progress: null })),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            { ...WORLD_WITH_DEFAULT, id: "Harbor", title: "Harbor" },
+            {
+              ...WORLD_WITH_DEFAULT,
+              id: "Inland",
+              title: "Inland",
+              newerKazusa: "0.13.0",
+            },
+          ],
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Harbor/ }));
+    expect(screen.queryByText(/^Made with Kazusa/)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
+    expect(screen.getByText("Made with Kazusa 0.13.0")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Update Kazusa" }).getAttribute("href"),
+    ).toMatch(/releases\/latest$/);
+    expect(
+      screen.getByRole("button", { name: /Continue/ }).hasAttribute("disabled"),
+    ).toBe(false);
+  });
+
+  it("warns of a world with code or skills of its own once it's picked", () => {
+    const world = (id: string, includes: WorldOption["includes"]) => ({
+      ...WORLD_WITH_DEFAULT,
+      id,
+      title: id,
+      includes,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ progress: null })),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            world("Harbor", ["code", "skills"]),
+            world("Inland", ["skills"]),
+            world("Plain", []),
+          ],
+        }),
+      }),
+    );
+    const trust = "Only start it if you trust its creator.";
+    expect(screen.queryByText(trust)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Harbor/ }));
+    expect(screen.getByText("Runs code on your computer")).toBeTruthy();
+    expect(screen.getByText(trust)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
+    expect(screen.getByText("Uses its creator's AI skills")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Plain/ }));
+    expect(screen.queryByText(trust)).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+  });
+
   it("opens on a world picked before the guide and downloads it unasked", async () => {
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, _init?: RequestInit) => {
@@ -360,6 +433,228 @@ describe("SetupGuide", () => {
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
   });
 
+  /** Setup's server: `download` answers each world asked for, by its id. */
+  function serve(
+    download: (id: string) => Response | Promise<Response>,
+    progress: () => unknown = () => null,
+  ) {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (urlOf(input) !== "/setup/world" || init?.method !== "POST")
+          return Response.json({ progress: progress() });
+        const { id } = bodyJson<{ id: string }>(init);
+        asked.push(id);
+        return download(id);
+      }),
+    );
+    return asked;
+  }
+  const continues = () =>
+    waitFor(() =>
+      expect(
+        screen
+          .getByRole("button", { name: "Continue" })
+          .hasAttribute("disabled"),
+      ).toBe(false),
+    );
+  const HARBOR = "https://registry.example/me/harbor";
+
+  it("shows the world it was given alone, by its name, and asks for no other", async () => {
+    const other = { ...WORLD_WITH_DEFAULT, id: "other", title: "Other" };
+    const asked = serve(() => Response.json(WORLD_WITH_DEFAULT));
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            other,
+            {
+              ...WORLD_WITH_DEFAULT,
+              downloaded: false,
+              characters: [],
+              cover: "https://registry.example/cover.webp",
+            },
+          ],
+          preset: WORLD_WITH_DEFAULT.id,
+        }),
+      }),
+    );
+    screen.getByRole("heading", { name: "Start exploring from Kivotos" });
+    expect(screen.queryByRole("radio")).toBeNull();
+    await continues();
+    // Its cover stays once it's downloaded, for the step that follows.
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(
+      "https://registry.example/cover.webp",
+    );
+    expect(asked).toEqual([WORLD_WITH_DEFAULT.id]);
+  });
+
+  it("names a world given by an address as soon as it's known", async () => {
+    let finish = (_: Response) => {};
+    const asked = serve(
+      () => new Promise((resolve) => (finish = resolve)),
+      () => ({
+        stage: "preparing",
+        percent: 0,
+        startedAt: 0,
+        updatedAt: 0,
+        world: {
+          id: HARBOR,
+          page: HARBOR,
+          title: "Harbor",
+          description: "By the sea.",
+        },
+      }),
+    );
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ preset: HARBOR }),
+      }),
+    );
+    screen.getByRole("heading", { name: "Start exploring from a world" });
+    screen.getByText("Downloading");
+    expect(container.textContent).not.toContain("https://");
+    await screen.findByRole("heading", { name: "Start exploring from Harbor" });
+    finish(Response.json({ ...WORLD_WITH_DEFAULT, id: "harbor" }));
+    await continues();
+    expect(asked).toEqual([HARBOR]);
+    screen.getByRole("heading", { name: "Start exploring from Kivotos" });
+  });
+
+  it("tries the world it was given again, or offers the others", async () => {
+    const gone = "https://registry.example/me/gone";
+    const asked = serve((id) =>
+      id === gone
+        ? Response.json({ error: "That world is gone." }, { status: 502 })
+        : Response.json(WORLD_WITH_DEFAULT),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [{ ...WORLD_WITH_DEFAULT, downloaded: false }],
+          preset: gone,
+        }),
+      }),
+    );
+    await screen.findByText("That world is gone.");
+    screen.getByRole("heading", { name: "Couldn't download your world" });
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(asked).toEqual([gone, gone]));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pick another world" }),
+    );
+    expect(screen.queryByText("That world is gone.")).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("radio", { name: "Kivotos" }));
+    await continues();
+    expect(asked).toEqual([gone, gone, WORLD_WITH_DEFAULT.id]);
+  });
+
+  it("offers a world once after its download fails, though it's listed too", async () => {
+    const link = "https://registry.example/start/3";
+    const page = "https://registry.example/me/lore";
+    let finish = (_: Response) => {};
+    serve(
+      () => new Promise((resolve) => (finish = resolve)),
+      () => ({
+        stage: "preparing",
+        percent: 0,
+        startedAt: 0,
+        updatedAt: 0,
+        world: { id: link, page, title: "Kivotos", description: "" },
+      }),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [{ ...WORLD_WITH_DEFAULT, id: page, downloaded: false }],
+          preset: link,
+        }),
+      }),
+    );
+    await screen.findByRole("heading", {
+      name: "Start exploring from Kivotos",
+    });
+    finish(Response.json({ error: "Lost it." }, { status: 502 }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pick another world" }),
+    );
+    expect(screen.getAllByRole("radio", { name: "Kivotos" })).toHaveLength(1);
+  });
+
+  it("never names a world by the git URL it's downloaded from", async () => {
+    const url = "https://git.example/me/harbor.git";
+    let finish = (_: Response) => {};
+    serve(() => new Promise((resolve) => (finish = resolve)));
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [] }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "From a link" }));
+    fireEvent.input(screen.getByRole("textbox", { name: "Address" }), {
+      target: { value: url },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    await screen.findByRole("radio", { name: /^Your link/ });
+    screen.getByText("Downloading");
+    screen.getByRole("heading", { name: "Start exploring from a link" });
+    expect(container.textContent).not.toContain(url);
+    finish(Response.json({ ...WORLD_WITH_DEFAULT, id: url }));
+    await screen.findByRole("radio", { name: /^Kivotos/ });
+    expect(screen.queryByRole("radio", { name: /^Your link/ })).toBeNull();
+  });
+
+  it("shows a listed world once when it's pasted as a link", async () => {
+    const link = "https://registry.example/start/2";
+    const listed = { ...WORLD_WITH_DEFAULT, id: "https://registry.example/a" };
+    serve(
+      () => new Promise(() => {}),
+      () => ({
+        stage: "preparing",
+        percent: 0,
+        startedAt: 0,
+        updatedAt: 0,
+        world: { id: link, page: listed.id, title: "Kivotos", description: "" },
+      }),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [{ ...listed, downloaded: false }] }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "From a link" }));
+    fireEvent.input(screen.getByRole("textbox", { name: "Address" }), {
+      target: { value: link },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    await screen.findByRole("heading", {
+      name: "Start exploring from Kivotos",
+    });
+    expect(screen.getAllByRole("radio", { name: "Kivotos" })).toHaveLength(1);
+  });
+
+  it("draws a pattern where a cover won't load", () => {
+    const cover = "https://harbor.example/cover.webp";
+    const { container } = render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [{ ...WORLD_WITH_DEFAULT, cover }] }),
+      }),
+    );
+    fireEvent.error(container.querySelector(`img[src="${cover}"]`)!);
+    expect(container.querySelector(`img[src="${cover}"]`)).toBeNull();
+    expect(screen.getByRole("radio", { name: "Kivotos" })).toBeTruthy();
+  });
+
   it("says why Start failed when a key saved already leaves no key step", async () => {
     vi.stubGlobal(
       "fetch",
@@ -390,8 +685,8 @@ describe("SetupGuide", () => {
   it("asks again when a proxy in front cuts the download off", async () => {
     let asked = 0;
     const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, _init?: RequestInit) => {
-        if (urlOf(input) === "/setup/world") {
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (urlOf(input) === "/setup/world" && init?.method === "POST") {
           asked += 1;
           // The tunnel's own page, not Kazusa's JSON.
           return asked === 1
@@ -463,7 +758,7 @@ describe("SetupGuide", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("3 characters selected")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByText("1 characters selected")).toBeTruthy();
+    expect(screen.getByText("1 character selected")).toBeTruthy();
     if (!screen.queryByRole("button", { name: "ARONA" }))
       fireEvent.click(
         screen.getByRole("button", { name: "Show people in schale" }),
@@ -474,7 +769,7 @@ describe("SetupGuide", () => {
     });
     expect(fixed.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(fixed);
-    expect(screen.getByText("1 characters selected")).toBeTruthy();
+    expect(screen.getByText("1 character selected")).toBeTruthy();
   });
 
   it("lets an agent inspect and operate SetupGuide controls", async () => {
@@ -542,7 +837,7 @@ describe("SetupGuide", () => {
     ).toBe("sk-or-test");
   });
 
-  it("renders StartOver and OwnerGate with accessible controls", async () => {
+  it("renders StartOver and AccessGate with accessible controls", async () => {
     const agent = createAgent();
     render(createElement(StartOver));
     expect(
@@ -550,13 +845,13 @@ describe("SetupGuide", () => {
     ).toBeTruthy();
     cleanup();
 
-    render(createElement(OwnerGate));
+    render(createElement(AccessGate, { setup: true }));
     const labels = agent
       .snapshot()
       .filter((entry) => !entry.offPage && entry.component !== "more")
       .map((entry) => entry.label);
     expect(labels).toContain("Gateway token");
-    expect(labels).toContain("Sign in");
+    expect(labels).toContain("Enter");
 
     await act(async () => {
       const res = await agent.act({
@@ -597,6 +892,7 @@ describe("SetupGuide", () => {
       downloaded: true,
       title: "Start from scratch",
       description: "Empty starter world.",
+      includes: [],
       systemAgent: "arona",
       characters: [],
       groups: [],
@@ -607,6 +903,7 @@ describe("SetupGuide", () => {
       downloaded: false,
       title: "Kivotos",
       description: "Students and clubs.",
+      includes: [],
       systemAgent: "arona",
       characters: [],
       groups: [],

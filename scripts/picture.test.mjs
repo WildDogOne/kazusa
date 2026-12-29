@@ -1,10 +1,10 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { avatar, get } from "./picture.mjs";
+import { avatar, get, pack } from "./picture.mjs";
 
 /** A 300x600 picture: red above y = 300, blue below. */
 const tall = () =>
@@ -115,5 +115,21 @@ describe("avatar", () => {
     await expect(avatar(file, path.join(dir, "a.png"), "face")).rejects.toThrow(
       "left,top,size",
     );
+  });
+});
+
+describe("pack", () => {
+  it("packs each workspace with portraits, and says what it saved", async () => {
+    const dir = scratch();
+    const ami = path.join(dir, "ami");
+    mkdirSync(path.join(ami, "portraits"), { recursive: true });
+    const picture = await tall();
+    for (const name of ["calm", "happy"])
+      writeFileSync(path.join(ami, "portraits", `${name}.png`), picture);
+    expect(await pack([ami, path.join(dir, "nobody")])).toMatch(
+      /^2 portraits packed, 0 left whole, 0 sticker files dropped: /,
+    );
+    expect(existsSync(path.join(ami, "portraits/happy.png"))).toBe(false);
+    expect(existsSync(path.join(ami, "portraits/bodies/calm.png"))).toBe(true);
   });
 });

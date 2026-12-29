@@ -4,6 +4,7 @@ import { Button as BaseButton } from "@ui-sdk/react/button";
 import type { ComponentProps, ReactNode } from "react";
 import { Button } from "./button";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 import { PaneBackButton } from "./pane-nav";
 
 export function SettingsPage({
@@ -23,7 +24,8 @@ export function SettingsPage({
           {title}
         </h1>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-6 max-sm:px-4">
+      {/* Holds the hidden inputs in it, which else make the whole page scroll. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto p-6 max-sm:px-4">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-7">
           {description ? (
             <p className="-mb-2 text-sm leading-relaxed text-pretty text-ui-soft">
@@ -60,7 +62,13 @@ export function SettingsSection({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div
+          className={cx(
+            "flex min-w-0 flex-1 flex-col gap-1",
+            // Beside a wide action on a phone, it's too narrow to read.
+            description ? "basis-40" : undefined,
+          )}
+        >
           <h2 className="text-[0.9375rem] font-extrabold text-ui-ink">
             {title}
           </h2>
@@ -87,7 +95,8 @@ export function SettingsGroup({
   return (
     <ul
       className={cx(
-        "flex flex-col divide-y divide-ui-line overflow-hidden rounded-[1rem] bg-ui-ground inset-ring inset-ring-ui-line",
+        // The line is drawn over the rows, so one with its own background keeps it.
+        "relative flex flex-col divide-y divide-ui-line overflow-hidden rounded-[1rem] bg-ui-ground after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-ui-line",
         className,
       )}
     >
@@ -114,13 +123,13 @@ export function SettingsRow({
   return (
     <li
       className={cx(
-        "flex flex-col gap-3 px-4 py-3 transition-colors duration-1000 motion-reduce:transition-none",
+        "flex flex-col gap-3 px-4 py-3 transition-[background-color] duration-1000 motion-reduce:transition-none",
         fresh && "bg-ui-accent-tint duration-0",
       )}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {icon}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-40 flex-1 flex-col gap-0.5">
           <div className="truncate text-sm font-bold text-ui-ink">{title}</div>
           {detail ? (
             <div className="text-xs leading-normal text-pretty text-ui-soft">
@@ -244,8 +253,8 @@ export function SaveBar({
   dirty,
   saving,
   onDiscard,
-  saveLabel = "Save changes",
-  discardLabel = "Discard",
+  saveLabel,
+  discardLabel,
 }: {
   dirty: boolean;
   saving: boolean;
@@ -253,11 +262,12 @@ export function SaveBar({
   saveLabel?: string;
   discardLabel?: string;
 }) {
+  const labels = useUiLabels();
   if (!dirty) return null;
   return (
     <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 rounded-2xl ui-raised px-4 py-2.5">
       <span className="text-sm font-semibold text-ui-soft">
-        Unsaved changes
+        {labels.unsavedChanges}
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -267,10 +277,10 @@ export function SaveBar({
           disabled={saving}
           onClick={onDiscard}
         >
-          {discardLabel}
+          {discardLabel ?? labels.discard}
         </Button>
         <Button type="submit" tone="primary" size="sm" pending={saving}>
-          {saveLabel}
+          {saveLabel ?? labels.saveChanges}
         </Button>
       </div>
     </div>

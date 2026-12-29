@@ -1,13 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { PlacesResponse } from "@kazusa/client";
+import { splitPictureName } from "@kazusa/client";
 import { z } from "zod";
 import {
   fileMtime,
   PICTURE_NAME,
   pictureVersion,
   readPictures,
-  splitPictureName,
+  type PictureSource,
 } from "../pictures.ts";
 
 /** `<set>/backdrops.json`: what the file names can't say. */
@@ -16,11 +17,9 @@ const MANIFEST = z.object({
   states: z.record(z.string(), z.string().trim().min(1)).optional(),
 });
 
-export interface BackdropFile {
+export interface BackdropFile extends PictureSource {
   /** `[<state>-]<time>`. */
   readonly name: string;
-  readonly file: string;
-  readonly contentType: string;
   /** The file's mtime in base 36: a new file is a new URL. */
   readonly version: string;
   /** The state's word, when the set's `backdrops.json` declares it. */
@@ -74,15 +73,14 @@ function readSet(
   );
   const files = new Map<string, BackdropFile>();
   const states = new Map<string, string>();
-  for (const { name, file, contentType, modified } of pictures) {
+  for (const picture of pictures) {
+    const { name, modified } = picture;
     const { prefix, rest } = splitPictureName(name, declared);
     const meaning = prefix === undefined ? undefined : declared.get(prefix);
     if (prefix !== undefined && meaning !== undefined)
       states.set(prefix, meaning);
     files.set(name, {
-      name,
-      file,
-      contentType,
+      ...picture,
       version: pictureVersion(modified),
       ...(prefix === undefined ? {} : { state: prefix }),
       time: rest,

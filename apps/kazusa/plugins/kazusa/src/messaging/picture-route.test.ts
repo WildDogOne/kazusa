@@ -1,5 +1,6 @@
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
+import { writePerson } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SendMessageParams } from "./conversations.ts";
@@ -44,12 +45,11 @@ function setup(earlier?: SendMessageParams, onSent?: () => Promise<void>) {
     vi.fn(),
     {
       operator: { id: "operator", name: "Sensei" },
-      playing,
-      actorIn: vi.fn(),
+      of: () => ({ playing }),
     } as never,
     { pictures: { describe }, ...(onSent ? { onSent } : {}) },
   );
-  const post = async (body: unknown) => {
+  const post = async (body: unknown, headers: Record<string, string> = {}) => {
     const route = routes.get("/kazusa/sent-picture/send");
     if (!route) throw new Error("No route.");
     const req = new IncomingMessage(new Socket());
@@ -59,6 +59,7 @@ function setup(earlier?: SendMessageParams, onSent?: () => Promise<void>) {
       authorization: "Bearer token",
       "x-kazusa-role": "owner",
       "content-type": "application/json",
+      ...headers,
     };
     req.push(JSON.stringify(body));
     req.push(null);
@@ -111,6 +112,20 @@ describe("sent-picture/send", () => {
       message: { id: "r1" },
       caption: { id: "r1:caption", text: "my cat" },
     });
+  });
+
+  it("sends nothing as someone a friend stopped playing while it was described", async () => {
+    const h = setup();
+    const { status } = await h.post(
+      { requestId: "r1", picture: PICTURE, members: ["shiroko"] },
+      {
+        "x-kazusa-role": "collaborator",
+        "x-kazusa-person": writePerson({ id: "user:mina", name: "Mina" }),
+      },
+    );
+    expect(status).toBe(409);
+    expect(h.describe).toHaveBeenCalledOnce();
+    expect(h.send).not.toHaveBeenCalled();
   });
 
   it("counts the picture as sent even when its words fail", async () => {

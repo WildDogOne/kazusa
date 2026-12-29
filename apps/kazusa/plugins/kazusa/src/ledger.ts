@@ -1,9 +1,16 @@
+import { rmSync } from "node:fs";
+import path from "node:path";
 import {
   generateSecureUuid,
   type OpenClawPluginApi,
 } from "openclaw/plugin-sdk/core";
+import {
+  deleteSessionEntry,
+  listSessionEntries,
+  resolveStorePath,
+} from "openclaw/plugin-sdk/session-store-runtime";
 import { publishSessionTranscriptUpdateByIdentity } from "openclaw/plugin-sdk/session-transcript-runtime";
-import { appendToLedger } from "./ledger-reads.ts";
+import { appendToLedger, ledgerChanged } from "./ledger-reads.ts";
 import { recordLedgerRows, type LedgerJournalRow } from "./realtime.ts";
 
 /**
@@ -83,4 +90,41 @@ export async function appendLedgerEntry(
     recordLedgerRows(agentId, [
       { simTime: timestamp, kind: journal.kind, payload: journal.payload },
     ]);
+}
+
+/** A run just stopped holds its session for a moment longer. */
+const FORGET_TRIES = 5;
+
+/**
+ * Deletes every session of someone deleted: what they thought, did and read.
+ * What they said is kept with everyone's messages.
+ */
+export async function forgetSessions(agentId: string): Promise<void> {
+  const failures: unknown[] = [];
+  for (const { sessionKey } of listSessionEntries({ agentId })) {
+    for (let tries = 1; ; tries++)
+      try {
+        // Otherwise the transcript stays where it was. OpenClaw still keeps a
+        // packed copy in the agent's own database, which nothing reads.
+        await deleteSessionEntry({
+          agentId,
+          sessionKey,
+          archiveTranscript: true,
+        });
+        break;
+      } catch (error) {
+        if (tries === FORGET_TRIES) {
+          failures.push(error);
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+      }
+    ledgerChanged(agentId, sessionKey);
+  }
+  // Where the archives went, and nothing else.
+  rmSync(path.dirname(resolveStorePath(undefined, { agentId })), {
+    recursive: true,
+    force: true,
+  });
+  if (failures.length) throw failures[0];
 }

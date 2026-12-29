@@ -5,7 +5,7 @@ Status (2026-11-05): built and unit-tested (`messaging/floor.ts`,
 run live. Designed in the order set by the kazusa skill's design method:
 simulation, then player, then prompt. Builds on huddles ([location](location.md)
 §4.6) and paced speech ([messaging](messaging.md), [perception](perception.md)
-§12.4).
+§12.5).
 
 Goal: a huddle sounds like people talking. Usually one at a time; in a heated
 moment, over each other, because someone chose to.

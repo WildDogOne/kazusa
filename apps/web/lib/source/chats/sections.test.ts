@@ -1,6 +1,20 @@
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
+import en from "@/messages/en.json";
 import { chatSections, liveliestChat } from "./sections";
 import type { ChatInfo } from "./types";
+
+const t = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "chats.sections",
+});
+
+const sectionLabels = {
+  "in-person": t("inPerson"),
+  messages: t("messages"),
+  earlier: t("earlier"),
+};
 
 const chat = (id: string, type: ChatInfo["type"], ended = false): ChatInfo => ({
   id,
@@ -12,13 +26,16 @@ const chat = (id: string, type: ChatInfo["type"], ended = false): ChatInfo => ({
 
 describe("chatSections", () => {
   it("puts talking in person first, then texts, then talks that are over", () => {
-    const sections = chatSections([
-      chat("dm-1", "direct"),
-      chat("old-talk", "huddle", true),
-      chat("talk-1", "huddle"),
-      chat("group-1", "group"),
-      chat("talk-2", "huddle"),
-    ]);
+    const sections = chatSections(
+      [
+        chat("dm-1", "direct"),
+        chat("old-talk", "huddle", true),
+        chat("talk-1", "huddle"),
+        chat("group-1", "group"),
+        chat("talk-2", "huddle"),
+      ],
+      sectionLabels,
+    );
     expect(
       sections.map((section) => [
         section.label,
@@ -32,10 +49,10 @@ describe("chatSections", () => {
   });
 
   it("leaves out a section with nothing in it", () => {
-    expect(chatSections([chat("dm-1", "direct")]).map(({ id }) => id)).toEqual([
-      "messages",
-    ]);
-    expect(chatSections([])).toEqual([]);
+    expect(
+      chatSections([chat("dm-1", "direct")], sectionLabels).map(({ id }) => id),
+    ).toEqual(["messages"]);
+    expect(chatSections([], sectionLabels)).toEqual([]);
   });
 });
 

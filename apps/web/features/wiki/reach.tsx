@@ -1,13 +1,16 @@
 "use client";
 
-import type { WikiGroup, WikiPage, WikiReachResponse } from "@kazusa/client";
+import type {
+  WikiGroup,
+  WikiLevel,
+  WikiPage,
+  WikiReachResponse,
+} from "@kazusa/client";
+import { type Layer, RAIL, WikiLink } from "@kazusa/pages";
 import { ChevronDownIcon } from "lucide-react";
-import {
-  exclusiveReadersOf,
-  readerWords,
-  readersOf,
-  type Layer,
-} from "@/lib/wiki/layers";
+import { useCallback } from "react";
+import { useTranslations } from "use-intl";
+import { exclusiveReadersOf, readersOf } from "@/lib/wiki/layers";
 import { cx } from "@/ui/cx";
 import {
   Popover,
@@ -15,20 +18,25 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/ui/popover";
-import { LAYER_NAME, RAIL } from "./article";
-import { WikiLink } from "./links";
+import { useReaderWords } from "./article";
 
-export const LEVEL_WORD = {
-  "heard of": "Heard of",
-  knows: "Knows",
-  close: "Knows well",
-} as const;
+export function useLevelWord() {
+  const t = useTranslations("pages");
+  return useCallback(
+    (level: WikiLevel) =>
+      level === "heard of" ? t("knowing.heardOf") : t(`knowing.${level}`),
+    [t],
+  );
+}
 
-export const MEMBERSHIP_WORD = {
-  "heard of": "Associate",
-  knows: "Member",
-  close: "Close member",
-} as const;
+export function useMembershipWord() {
+  const t = useTranslations("pages");
+  return useCallback(
+    (level: WikiLevel) =>
+      level === "heard of" ? t("membership.heardOf") : t(`membership.${level}`),
+    [t],
+  );
+}
 
 /** A few people as links, then how many more. */
 export function Names({
@@ -38,19 +46,42 @@ export function Names({
   people: readonly { id: string; name: string }[];
   max?: number;
 }) {
+  const t = useTranslations("wiki");
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
+  if (shown.length === 0) return null;
+  if (rest > 0) {
+    return (
+      <>
+        {t.rich("reach.namesAndOthers", {
+          count: rest,
+          names: () =>
+            shown.map(({ id }, at) => (
+              <span key={id}>
+                {at ? ", " : ""}
+                <WikiLink id={id} />
+              </span>
+            )),
+          others: (chunks) => <span className="text-ui-soft">{chunks}</span>,
+        })}
+      </>
+    );
+  }
+  if (shown.length === 1) return <WikiLink id={shown[0].id} />;
+  const initial = shown.slice(0, -1);
+  const last = shown[shown.length - 1];
   return (
     <>
-      {shown.map(({ id }, at) => (
-        <span key={id}>
-          {at ? (at === shown.length - 1 && !rest ? " and " : ", ") : ""}
-          <WikiLink id={id} />
-        </span>
-      ))}
-      {rest ? (
-        <span className="text-ui-soft">{` and ${rest} other${rest === 1 ? "" : "s"}`}</span>
-      ) : null}
+      {t.rich("reach.namesPair", {
+        initial: () =>
+          initial.map(({ id }, at) => (
+            <span key={id}>
+              {at ? ", " : ""}
+              <WikiLink id={id} />
+            </span>
+          )),
+        last: () => <WikiLink id={last.id} />,
+      })}
     </>
   );
 }
@@ -79,8 +110,10 @@ export function ReachLine({
   /** The page has a part only its subject reads. */
   hasOwn: boolean;
 }) {
+  const t = useTranslations("wiki");
+  const tPages = useTranslations("pages");
+  const formatReaders = useReaderWords();
   const person = page.kind === "person";
-  const them = person ? "them" : "it";
   const knowing = reach.well.length + reach.knows.length;
   const heard = reach.heard.length;
   const total = knowing + heard + reach.none;
@@ -94,10 +127,20 @@ export function ReachLine({
     },
   ];
   const line = knowing
-    ? `${knowing} ${knowing === 1 ? "knows" : "know"} ${them}${heard ? ` · ${heard} heard of ${them}` : ""}`
+    ? heard
+      ? person
+        ? t("reach.summaryKnowingAndHeardPerson", { knowing, heard })
+        : t("reach.summaryKnowingAndHeardThing", { knowing, heard })
+      : person
+        ? t("reach.summaryKnowingPerson", { knowing })
+        : t("reach.summaryKnowingThing", { knowing })
     : heard
-      ? `${heard} ${heard === 1 ? "has" : "have"} heard of ${them}`
-      : `Nobody knows ${them}`;
+      ? person
+        ? t("reach.summaryHeardPerson", { heard })
+        : t("reach.summaryHeardThing", { heard })
+      : person
+        ? t("reach.summaryNonePerson")
+        : t("reach.summaryNoneThing");
   const layers: Layer[] = [
     "summary",
     "opening",
@@ -142,7 +185,7 @@ export function ReachLine({
         align="start"
         className="w-[min(24rem,calc(100vw-2rem))] gap-4"
       >
-        <PopoverTitle>Who reads what</PopoverTitle>
+        <PopoverTitle>{t("reach.popoverTitle")}</PopoverTitle>
         <ul className="flex flex-col gap-2.5">
           {layers.map((layer) => {
             const readers = readersOf(layer, reach);
@@ -157,9 +200,9 @@ export function ReachLine({
                   className={cx("row-span-2 rounded-full", RAIL[layer])}
                 />
                 <span className="flex items-baseline justify-between gap-3 text-sm font-bold">
-                  {LAYER_NAME[layer]}
+                  {tPages(`layers.${layer}`)}
                   <span className="text-xs font-semibold text-ui-soft">
-                    {readerWords(layer, readers.length, page.name)}
+                    {formatReaders(layer, readers.length, page.name)}
                   </span>
                 </span>
                 {layer !== "self" && names.length ? (

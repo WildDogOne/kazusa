@@ -14,6 +14,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import {
   useDecisionModels,
   useEmbeddingModels,
@@ -21,6 +22,7 @@ import {
 } from "@/hooks/use-model-roles";
 import { useModels } from "@/hooks/use-models";
 import { useProviders } from "@/hooks/use-providers";
+import { useFormatters } from "@/lib/i18n/format";
 import { lookUpModels } from "@/lib/source/models/http";
 import { Button, IconButton } from "@/ui/button";
 import { CommandDialog, CommandGroup, CommandItem } from "@/ui/command";
@@ -51,33 +53,42 @@ interface Row {
   readonly status: Status | undefined;
 }
 
-/** What's wrong with a provider, in a word or two and in full. */
-export function providerProblem({
-  provider,
-  models,
-  status,
-}: Row): readonly [label: string, detail: string] | undefined {
-  const at = provider.address ? ` at ${shortAddress(provider.address)}` : "";
-  if (status === "auth-rejected")
-    return ["Key rejected", "Replace its key to use its models again."];
-  if (status === "unavailable")
-    return ["Can't reach it", `It didn't answer${at}.`];
-  if (models > 0) return undefined;
-  return [
-    "No models",
-    provider.local
-      ? `Is ${provider.label} running${at}?`
-      : "It lists no models for this key.",
-  ];
+export interface ProviderProblemMessages {
+  readonly authRejectedLabel: string;
+  readonly authRejectedDetail: string;
+  readonly unavailableLabel: string;
+  readonly unavailableDetail: string;
+  readonly unavailableDetailAt: (address: string) => string;
+  readonly noModelsLabel: string;
+  readonly noModelsLocal: (label: string) => string;
+  readonly noModelsLocalAt: (label: string, address: string) => string;
+  readonly noModelsRemote: string;
 }
 
-/** Where a provider's key comes from, when that isn't a key saved here. */
-function origin(provider: ProviderSummary): string | undefined {
-  if (provider.key === "env") return "key from the environment";
-  if (provider.key === "config") return "set in the OpenClaw settings file";
-  if (provider.key === "none") return "signed in through OpenClaw";
-  const address = provider.address && shortAddress(provider.address);
-  return address?.startsWith(provider.label) ? undefined : address;
+/** What's wrong with a provider, in a word or two and in full. */
+export function providerProblem(
+  { provider, models, status }: Row,
+  messages: ProviderProblemMessages,
+): readonly [label: string, detail: string] | undefined {
+  const address = provider.address ? shortAddress(provider.address) : undefined;
+  if (status === "auth-rejected")
+    return [messages.authRejectedLabel, messages.authRejectedDetail];
+  if (status === "unavailable")
+    return [
+      messages.unavailableLabel,
+      address
+        ? messages.unavailableDetailAt(address)
+        : messages.unavailableDetail,
+    ];
+  if (models > 0) return undefined;
+  return [
+    messages.noModelsLabel,
+    provider.local
+      ? address
+        ? messages.noModelsLocalAt(provider.label, address)
+        : messages.noModelsLocal(provider.label)
+      : messages.noModelsRemote,
+  ];
 }
 
 function ConnectedRow({
@@ -93,8 +104,37 @@ function ConnectedRow({
   onEdit: () => void;
   onRemove: () => void;
 }) {
+  const t = useTranslations("settingsPages.providers");
+  const { list } = useFormatters();
   const { provider, models } = row;
-  const problem = providerProblem(row);
+  const problem = providerProblem(row, {
+    authRejectedLabel: t("problem.authRejectedLabel"),
+    authRejectedDetail: t("problem.authRejectedDetail"),
+    unavailableLabel: t("problem.unavailableLabel"),
+    unavailableDetail: t("problem.unavailableDetail"),
+    unavailableDetailAt: (address) =>
+      t("problem.unavailableDetailAt", { address }),
+    noModelsLabel: t("problem.noModelsLabel"),
+    noModelsLocal: (label) => t("problem.noModelsLocal", { label }),
+    noModelsLocalAt: (label, address) =>
+      t("problem.noModelsLocalAt", { label, address }),
+    noModelsRemote: t("problem.noModelsRemote"),
+  });
+
+  const originText = (() => {
+    if (provider.key === "env") return t("row.originEnv");
+    if (provider.key === "config") return t("row.originConfig");
+    if (provider.key === "none") return t("row.originNone");
+    const address = provider.address && shortAddress(provider.address);
+    return address?.startsWith(provider.label) ? undefined : address;
+  })();
+
+  const runs = runsLine(uses, {
+    runs: (names) => t("uses.runs", { uses: names }),
+    notUsedYet: t("uses.notUsedYet"),
+    list,
+  });
+
   return (
     <SettingsRow
       fresh={fresh}
@@ -104,10 +144,7 @@ function ConnectedRow({
         </span>
       }
       title={provider.label}
-      detail={
-        problem?.[1] ??
-        [runsLine(uses), origin(provider)].filter(Boolean).join(" · ")
-      }
+      detail={problem?.[1] ?? [runs, originText].filter(Boolean).join(" · ")}
       action={
         <>
           {problem ? (
@@ -116,28 +153,31 @@ function ConnectedRow({
             </span>
           ) : (
             <span className="text-xs text-ui-soft tabular-nums">
-              {`${models} ${models === 1 ? "model" : "models"}`}
+              {t("row.modelsCount", { count: models })}
             </span>
           )}
           {provider.key === "profile" ? (
             <Menu>
               <MenuTrigger
                 render={
-                  <IconButton label={`${provider.label} options`} size="sm" />
+                  <IconButton
+                    label={t("row.optionsAriaLabel", { label: provider.label })}
+                    size="sm"
+                  />
                 }
               >
                 <EllipsisIcon aria-hidden />
               </MenuTrigger>
               <MenuContent align="end">
                 <MenuItem icon={<PencilIcon aria-hidden />} onSelect={onEdit}>
-                  Edit
+                  {t("row.edit")}
                 </MenuItem>
                 <MenuItem
                   danger
                   icon={<Trash2Icon aria-hidden />}
                   onSelect={onRemove}
                 >
-                  Remove
+                  {t("row.remove")}
                 </MenuItem>
               </MenuContent>
             </Menu>
@@ -163,20 +203,21 @@ function AddProviderDialog({
   /** Absent when there is no room for another. */
   onCustom: (() => void) | undefined;
 }) {
+  const t = useTranslations("settingsPages.providers.addDialog");
   const groups = [
-    ["On your computer", providers.filter((provider) => provider.local)],
-    ["Online", providers.filter((provider) => !provider.local)],
+    [t("groupLocal"), providers.filter((provider) => provider.local)],
+    [t("groupOnline"), providers.filter((provider) => !provider.local)],
   ] as const;
   return (
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Add a provider"
-      label="Search providers"
-      placeholder="Search providers…"
+      title={t("title")}
+      label={t("searchLabel")}
+      placeholder={t("searchPlaceholder")}
       empty={
         <span className="flex flex-col items-center gap-3">
-          No provider by that name.
+          {t("empty")}
           {onCustom ? (
             <Button
               type="button"
@@ -185,17 +226,17 @@ function AddProviderDialog({
               icon={<ServerIcon aria-hidden />}
               onClick={onCustom}
             >
-              Add it by its address
+              {t("addByAddress")}
             </Button>
           ) : null}
         </span>
       }
     >
       {onCustom ? (
-        <CommandGroup label="Your own">
+        <CommandGroup label={t("groupOwn")}>
           <CommandItem
             value="custom"
-            label="OpenAI-compatible provider"
+            label={t("customLabel")}
             keywords={[
               "custom",
               "own",
@@ -208,11 +249,11 @@ function AddProviderDialog({
               "endpoint",
               "proxy",
             ]}
-            hint="Any address, with the models you choose"
+            hint={t("customHint")}
             icon={<ServerIcon aria-hidden />}
             onSelect={onCustom}
           >
-            OpenAI-compatible provider
+            {t("customLabel")}
           </CommandItem>
         </CommandGroup>
       ) : null}
@@ -225,7 +266,7 @@ function AddProviderDialog({
                 value={provider.id}
                 label={provider.label}
                 keywords={[provider.id]}
-                hint={provider.speech ? "Voices" : undefined}
+                hint={provider.speech ? t("voicesHint") : undefined}
                 icon={
                   <ProviderMark
                     provider={provider.id}
@@ -300,6 +341,8 @@ export function useProviderRows() {
 }
 
 export function ProviderSettings() {
+  const t = useTranslations("settingsPages.providers");
+  const { list } = useFormatters();
   const providers = useProviders();
   const { refreshing, refresh } = useModels();
   const { rows, connected, phase } = useProviderRows();
@@ -330,7 +373,7 @@ export function ProviderSettings() {
     try {
       await providers.removeKey(gone.id);
     } catch (error) {
-      toast.error(`Couldn't remove ${gone.label}`, {
+      toast.error(t("removeFailed", { label: gone.label }), {
         description: failureText(error),
       });
     }
@@ -343,19 +386,19 @@ export function ProviderSettings() {
       icon={<PlusIcon aria-hidden />}
       onClick={() => setShown({ dialog: "add" })}
     >
-      Add provider
+      {t("addButton")}
     </Button>
   );
 
   return (
     <SettingsSection
-      title="Providers"
-      description="Where your models run, in the cloud or on your own computer."
+      title={t("title")}
+      description={t("description")}
       action={
         connected.length ? (
           <div className="flex items-center gap-1.5">
             <IconButton
-              label="Refresh models"
+              label={t("refreshModels")}
               size="sm"
               pending={refreshing}
               onClick={() => void refresh()}
@@ -368,11 +411,11 @@ export function ProviderSettings() {
       }
     >
       {providers.error && !providers.data ? (
-        <Callout tone="danger" title="Couldn't load providers">
+        <Callout tone="danger" title={t("loadErrorTitle")}>
           {providers.error.message}
         </Callout>
       ) : !providers.data || phase === "loading" ? (
-        <Note>Loading providers…</Note>
+        <Note>{t("loading")}</Note>
       ) : connected.length ? (
         <SettingsGroup>
           {connected.map((row) => (
@@ -395,8 +438,8 @@ export function ProviderSettings() {
           <li>
             <SwitchRow
               grouped
-              label="Pause when a provider stops"
-              hint="If one runs out of credit or rejects its key, time stops until you resume, so nobody's turns fail."
+              label={t("pauseOnProblem.label")}
+              hint={t("pauseOnProblem.hint")}
               checked={providers.data.pauseOnProblem}
               // One write at a time, so the last press is the one that stays.
               disabled={pausing}
@@ -405,7 +448,7 @@ export function ProviderSettings() {
                 void providers
                   .setPause(enabled)
                   .catch((error: unknown) =>
-                    toast.error("Couldn't change this", {
+                    toast.error(t("pauseOnProblem.error"), {
                       description: failureText(error),
                     }),
                   )
@@ -417,9 +460,7 @@ export function ProviderSettings() {
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-ui-line px-4 py-8 text-center">
           <p className="text-sm text-balance text-ui-soft">
-            {phase === "none"
-              ? "Characters need a model to think with. Add a provider to pick one."
-              : "Your models come from openclaw.json. Add a provider here for more."}
+            {phase === "none" ? t("emptyNone") : t("emptyByHand")}
           </p>
           {addButton}
         </div>
@@ -454,19 +495,32 @@ export function ProviderSettings() {
       <AlertDialog open={shown?.dialog === "remove"} onOpenChange={close}>
         <AlertPanel
           danger
-          title={provider ? `Remove ${provider.label}?` : "Remove provider?"}
+          title={
+            provider
+              ? t("removeDialog.title", { label: provider.label })
+              : t("removeDialog.titleFallback")
+          }
           description={
             provider
               ? removalNote(
                   uses.get(provider.id),
                   provider.custom !== undefined,
+                  {
+                    removalRuns: (names) =>
+                      t("uses.removalRuns", { uses: names }),
+                    removalRunsOwn: (names) =>
+                      t("uses.removalRunsOwn", { uses: names }),
+                    removalUnused: t("uses.removalUnused"),
+                    removalUnusedOwn: t("uses.removalUnusedOwn"),
+                    list,
+                  },
                 )
               : ""
           }
           agentConfirm={
             provider
-              ? `Forgets ${provider.label} and its key`
-              : "Forgets the provider and its key"
+              ? t("removeDialog.agentConfirm", { label: provider.label })
+              : t("removeDialog.agentConfirmFallback")
           }
           onConfirm={() => provider && void remove(provider)}
         />

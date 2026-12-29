@@ -31,7 +31,7 @@ describe("apps/kazusa/base.json", () => {
   it("allows every provider in the catalog and references no keys", () => {
     for (const entry of PROVIDERS)
       expect(base.config.plugins.allow).toContain(entry.plugin);
-    expect(base.config.models).toBeUndefined();
+    expect(base.config.models).toEqual({ catalogRefresh: { enabled: false } });
     expect(
       base.config.plugins.entries.kazusa?.config?.decisions,
     ).toBeUndefined();

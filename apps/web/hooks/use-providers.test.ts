@@ -3,7 +3,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ProviderSummary } from "@kazusa/client";
 import { createElement, type ReactNode } from "react";
 import { SWRConfig } from "swr";
+import { IntlProvider } from "use-intl";
 import { expect, it, vi } from "vitest";
+import { messagesFor } from "@/lib/i18n/messages";
 import { useModels } from "./use-models";
 import { useProviders, withProvider } from "./use-providers";
 
@@ -58,11 +60,16 @@ it("adds a new provider, replaces a known one and drops a removed own one", () =
 
 it("shows the console the model a first provider brings", async () => {
   const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(
-      SWRConfig,
-      { value: { provider: () => new Map(), dedupingInterval: 0 } },
-      children,
-    );
+    createElement(IntlProvider, {
+      locale: "en",
+      messages: messagesFor("en"),
+      timeZone: "UTC",
+      children: createElement(
+        SWRConfig,
+        { value: { provider: () => new Map(), dedupingInterval: 0 } },
+        children,
+      ),
+    });
   const { result } = renderHook(
     () => ({ providers: useProviders(), console: useModels("console") }),
     { wrapper },

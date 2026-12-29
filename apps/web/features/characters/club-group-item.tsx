@@ -9,7 +9,8 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { firstName } from "@/lib/format";
+import { useTranslations } from "use-intl";
+import { shortName } from "@/lib/format";
 import type { Group } from "@/lib/state/grouping";
 import { avatarCountClass, AvatarStack } from "@/ui/avatar";
 import { IconButton } from "@/ui/button";
@@ -67,6 +68,7 @@ export function ClubGroupItem({
   renderAvatar: (member: CharacterSummary, size: "xs" | "sm") => ReactNode;
   currentStyle?: "primary" | "tint";
 }) {
+  const t = useTranslations("characters.clubGroup");
   const rootRef = useRef<HTMLDivElement>(null);
   const stripAvatarRefs = useRef(new Map<string, HTMLSpanElement>());
   const stripOverflowRef = useRef<HTMLSpanElement>(null);
@@ -77,7 +79,7 @@ export function ClubGroupItem({
     overflowRect?: DOMRect;
   } | null>(null);
 
-  const memberPreview = group.members.map((m) => firstName(m.name)).join(", ");
+  const memberPreview = group.members.map(shortName).join(", ");
   const overflow = group.members.length >= 5 ? group.members.length - 3 : 0;
   const stripMembers = overflow > 0 ? group.members.slice(0, 3) : group.members;
 
@@ -334,7 +336,7 @@ export function ClubGroupItem({
           {onPressGroup ? (
             <>
               <CollapsibleTrigger
-                aria-label={`Show people in ${group.label}`}
+                aria-label={t("showPeopleIn", { group: group.label })}
                 className="group/club grid size-7 shrink-0 place-items-center rounded-full text-ui-soft transition-colors duration-150 hover:bg-ui-surface hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
               >
                 <ChevronRightIcon
@@ -353,7 +355,7 @@ export function ClubGroupItem({
             </>
           ) : (
             <CollapsibleTrigger
-              aria-label={`Show people in ${group.label}`}
+              aria-label={t("showPeopleIn", { group: group.label })}
               className="group/club flex min-w-0 flex-1 items-center gap-2 rounded-[0.875rem] px-1 py-2.5 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary"
             >
               <ChevronRightIcon

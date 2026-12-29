@@ -15,12 +15,21 @@ interface UiState {
   /** The Play as dialog. */
   /** `pick`: who the dialog starts on, instead of whoever is played now. */
   readonly playDialog: { readonly open: boolean; readonly pick?: string };
+  /** Who of the whole cast is active. */
+  readonly castDialog: { readonly open: boolean };
+  /** Context settings go to how many think at once, once they show. */
+  readonly thinkingLimitRequested: boolean;
   /** What a visitor is told on arriving, and can open again. */
   readonly visitorWelcome: { readonly open: boolean };
   /** Asking whether to save before the system agent updates the world. */
   readonly updateSaveDialog: { readonly open: boolean };
   /** Saving the game and loading a save. */
   readonly savesDialog: { readonly open: boolean };
+  /** The access code last sent, until the page loads again for whoever's it is. */
+  readonly entry: {
+    readonly code: string;
+    readonly state: "entering" | "refused" | "unreachable";
+  } | null;
   readonly quietKey: string | null;
   readonly dismissedFailures: ReadonlySet<string>;
 }
@@ -35,12 +44,19 @@ export const useUiStore = create<UiState>()(() => ({
   inspectorTabs: {},
   inspectorTab: "character",
   playDialog: { open: false },
+  castDialog: { open: false },
+  thinkingLimitRequested: false,
   visitorWelcome: { open: false },
   updateSaveDialog: { open: false },
   savesDialog: { open: false },
+  entry: null,
   quietKey: null,
   dismissedFailures: new Set(),
 }));
+
+export function setEntry(entry: UiState["entry"]): void {
+  useUiStore.setState({ entry });
+}
 
 export function setSidebarOpen(sidebarOpen: boolean): void {
   useUiStore.setState({ sidebarOpen });
@@ -90,6 +106,22 @@ export function openPlayDialog(pick?: string): void {
 
 export function closePlayDialog(): void {
   useUiStore.setState({ playDialog: { open: false } });
+}
+
+export function openCastDialog(): void {
+  useUiStore.setState({ castDialog: { open: true } });
+}
+
+export function closeCastDialog(): void {
+  useUiStore.setState({ castDialog: { open: false } });
+}
+
+export function requestThinkingLimit(): void {
+  useUiStore.setState({ thinkingLimitRequested: true });
+}
+
+export function clearThinkingLimitRequest(): void {
+  useUiStore.setState({ thinkingLimitRequested: false });
 }
 
 export function openVisitorWelcome(): void {

@@ -6,6 +6,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { fakePlayer } from "../player-fake.ts";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -44,6 +45,12 @@ describe("applyGeneral", () => {
       displayName: "Kivotos Nights",
       kazusa: { ...RAW.kazusa, systemAgent: "hoshino" },
     });
+  });
+
+  it("sets the language characters speak, and drops it again", () => {
+    const next = applyGeneral(RAW, { language: "zh-Hans" }, { cast: CAST });
+    expect(next.kazusa).toEqual({ ...RAW.kazusa, language: "zh-Hans" });
+    expect(applyGeneral(next, { language: null }, { cast: CAST })).toEqual(RAW);
   });
 
   it("drops the field for nobody", () => {
@@ -114,6 +121,7 @@ describe("generalOf", () => {
       displayName: "kivotos",
       description: "",
       systemAgent: null,
+      language: null,
       defaultUserCharacter: null,
       defaultGroups: [],
       defaultCharacters: ["hoshino"],
@@ -200,7 +208,7 @@ function pictureRoutes(kazusa: Record<string, unknown> = {}) {
     runtime: { config: { current: () => ({}) } },
   } as unknown as OpenClawPluginApi;
   registerGeneral(api, {
-    playing: async () => undefined,
+    players: fakePlayer(),
     restartConsole: async () => {},
     worldDir: dir,
   });

@@ -6,6 +6,8 @@ export interface Typist {
   readonly senderId: string;
   readonly senderName: string;
   readonly mode: TypingStreamEvent["mode"];
+  /** It is a voice message they are composing. */
+  readonly recording?: boolean;
   readonly expiresAt?: number;
   /** The line being said aloud, and when (a scene opened mid-line shows it). */
   readonly speech?: TypingStreamEvent["speech"];
@@ -228,6 +230,7 @@ export function applyTyping(event: TypingStreamEvent): void {
           senderId: event.senderId,
           senderName: event.senderName,
           mode: event.mode,
+          ...(event.recording ? { recording: true } : {}),
           expiresAt: event.expiresAt,
           ...(event.speech ? { speech: event.speech } : {}),
         },

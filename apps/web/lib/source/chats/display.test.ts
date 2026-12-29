@@ -1,4 +1,6 @@
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
+import en from "@/messages/en.json";
 import {
   actionLine,
   chatSubject,
@@ -10,6 +12,41 @@ import {
   selfIn,
 } from "./display";
 import type { Chat } from "./types";
+
+const t = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "chats.display",
+});
+
+const titleLabels = {
+  justYou: t("justYou"),
+  talkingAt: (place: string) => t("talkingAt", { place }),
+  onTheWayTo: (place: string) => t("onTheWayTo", { place }),
+};
+
+const previewLabels = {
+  sticker: t("preview.sticker"),
+  picture: t("preview.picture"),
+  voice: t("preview.voice"),
+  you: (text: string) => t("preview.you", { text }),
+  sender: (name: string, text: string) => t("preview.sender", { name, text }),
+};
+
+const receiptLabels = {
+  sent: t("receipt.sent"),
+  notObservedYet: t("receipt.notObservedYet"),
+  readAt: (time: string) => t("receipt.readAt", { time }),
+  observedByAt: (names: string, time: string) =>
+    t("receipt.observedByAt", { names, time }),
+  readByEveryoneAt: (time: string) => t("receipt.readByEveryoneAt", { time }),
+  observedByEveryoneAt: (time: string) =>
+    t("receipt.observedByEveryoneAt", { time }),
+  readBySome: (names: string, read: number, total: number) =>
+    t("receipt.readBySome", { names, read, total }),
+  observedBySome: (names: string, read: number, total: number) =>
+    t("receipt.observedBySome", { names, read, total }),
+};
 
 const names: Record<string, string> = {
   "kurimura-airi": "Kurimura Airi",
@@ -45,7 +82,7 @@ describe("selfIn", () => {
 describe("chatTitle", () => {
   it("names a direct chat after the partner, not their id", () => {
     const dm = chat({ name: "kazusa", members: ["kazusa", "user:me"] });
-    expect(chatTitle(dm, "user:me", nameOf)).toBe("Kazusa");
+    expect(chatTitle(dm, "user:me", nameOf, titleLabels)).toBe("Kazusa");
   });
 
   it("points the inspector at a draft group, or the one person a draft is with", () => {
@@ -68,6 +105,13 @@ describe("chatTitle", () => {
       kind: "character",
       id: "kazusa",
     });
+    // Someone deleted has nothing to show but the chat.
+    const left = chat({
+      id: "d",
+      members: ["user:me", "kazusa"],
+      gone: { kazusa: "Kazusa" },
+    });
+    expect(chatSubject(left, "user:me")).toEqual({ kind: "chat", id: "d" });
   });
 
   it("opens a chat with its subject selected in the same change", () => {
@@ -90,10 +134,18 @@ describe("chatTitle", () => {
 
   it("names a direct chat between two others after both of them", () => {
     const dm = chat({ name: "", members: ["kazusa", "yutori-natsu"] });
-    expect(chatTitle(dm, "user:me", nameOf)).toBe("Kazusa & Yutori Natsu");
+    expect(chatTitle(dm, "user:me", nameOf, titleLabels)).toBe(
+      "Kazusa & Yutori Natsu",
+    );
     expect(chatSubject(dm, "user:me")).toEqual({ kind: "chat", id: "c" });
     expect(
-      messagePreview({ text: "hi", senderId: "kazusa" }, dm, "user:me", nameOf),
+      messagePreview(
+        { text: "hi", senderId: "kazusa" },
+        dm,
+        "user:me",
+        nameOf,
+        previewLabels,
+      ),
     ).toBe("Kazusa: hi");
   });
 
@@ -103,7 +155,7 @@ describe("chatTitle", () => {
       name: "kurimura-airi",
       members: ["kurimura-airi", "user:me", "yutori-natsu"],
     });
-    expect(chatTitle(huddle, "user:me", nameOf)).toBe(
+    expect(chatTitle(huddle, "user:me", nameOf, titleLabels)).toBe(
       "Kurimura Airi, Yutori Natsu",
     );
   });
@@ -114,7 +166,9 @@ describe("chatTitle", () => {
       name: "Sweets Club",
       members: ["kazusa", "user:me"],
     });
-    expect(chatTitle(group, "user:me", nameOf)).toBe("Sweets Club");
+    expect(chatTitle(group, "user:me", nameOf, titleLabels)).toBe(
+      "Sweets Club",
+    );
   });
 
   it("names an untitled group by the others in it", () => {
@@ -123,7 +177,9 @@ describe("chatTitle", () => {
       name: "",
       members: ["kazusa", "user:me", "yutori-natsu"],
     });
-    expect(chatTitle(group, "user:me", nameOf)).toBe("Kazusa, Yutori Natsu");
+    expect(chatTitle(group, "user:me", nameOf, titleLabels)).toBe(
+      "Kazusa, Yutori Natsu",
+    );
   });
 });
 
@@ -149,6 +205,21 @@ describe("actionLine", () => {
     );
   });
 
+  it("defaults to the short name but preserves a subject from the sender's name", () => {
+    const line = (text: string) =>
+      actionLine("Miyako", text, "Tsukiyuki Miyako");
+    expect(line("waves.")).toEqual({ subject: "Miyako", rest: " waves." });
+    expect(line("Tsukiyuki waves.")).toEqual({
+      subject: "Tsukiyuki",
+      rest: " waves.",
+    });
+    expect(line("Miyako waves.")).toEqual({
+      subject: "Miyako",
+      rest: " waves.",
+    });
+    expect(line("Tsukiyukiko waves.").subject).toBe("Miyako");
+  });
+
   it("does not mistake a longer word for the name", () => {
     expect(actionLine("Ann", "Announces the plan.").rest).toBe(
       " Announces the plan.",
@@ -172,7 +243,13 @@ describe("messagePreview", () => {
   it("attributes group lines and your own", () => {
     const base = { text: "hi", senderName: "x", type: undefined };
     expect(
-      messagePreview({ ...base, senderId: "kazusa" }, group, "user:me", nameOf),
+      messagePreview(
+        { ...base, senderId: "kazusa" },
+        group,
+        "user:me",
+        nameOf,
+        previewLabels,
+      ),
     ).toBe("Kazusa: hi");
     expect(
       messagePreview(
@@ -180,6 +257,7 @@ describe("messagePreview", () => {
         group,
         "user:me",
         nameOf,
+        previewLabels,
       ),
     ).toBe("You: hi");
   });
@@ -196,6 +274,7 @@ describe("messagePreview", () => {
         group,
         "user:me",
         nameOf,
+        previewLabels,
       ),
     ).toBe("Sensei waves.");
   });
@@ -206,17 +285,29 @@ describe("messagePreview", () => {
       senderId: "kazusa",
       type: "sticker" as const,
     };
-    expect(messagePreview(sticker, group, "user:me", nameOf)).toBe(
-      "Kazusa: Sticker",
-    );
+    expect(
+      messagePreview(sticker, group, "user:me", nameOf, previewLabels),
+    ).toBe("Kazusa: Sticker");
     expect(
       messagePreview(
         sticker,
         chat({ type: "direct", members: ["kazusa", "user:me"] }),
         "user:me",
         nameOf,
+        previewLabels,
       ),
     ).toBe("Sticker");
+  });
+
+  it("says a voice message is one, not what it says", () => {
+    const voice = {
+      text: "I ate your pudding.",
+      senderId: "kazusa",
+      type: "voice" as const,
+    };
+    expect(messagePreview(voice, group, "user:me", nameOf, previewLabels)).toBe(
+      "Kazusa: Voice message",
+    );
   });
 
   it("says a picture is one rather than describing it", () => {
@@ -225,9 +316,9 @@ describe("messagePreview", () => {
       senderId: "user:me",
       type: "picture" as const,
     };
-    expect(messagePreview(picture, group, "user:me", nameOf)).toBe(
-      "You: Picture",
-    );
+    expect(
+      messagePreview(picture, group, "user:me", nameOf, previewLabels),
+    ).toBe("You: Picture");
   });
 });
 
@@ -242,7 +333,9 @@ describe("messageReceipt", () => {
   it("is sent until the character reads it", () => {
     const sent = messageReceipt({ receipts: [{ id: "kazusa" }] });
     expect(sent).toEqual({ read: false, readers: [], total: 1 });
-    expect(sent && receiptLabel(sent, nameOf, time)).toBe("Sent");
+    expect(sent && receiptLabel(sent, nameOf, time, false, receiptLabels)).toBe(
+      "Sent",
+    );
     const read = messageReceipt({ receipts: [{ id: "kazusa", readAt: 5 }] });
     expect(read).toEqual({
       read: true,
@@ -250,22 +343,24 @@ describe("messageReceipt", () => {
       total: 1,
       readAt: 5,
     });
-    expect(read && receiptLabel(read, nameOf, time)).toBe("Read t5");
+    expect(read && receiptLabel(read, nameOf, time, false, receiptLabels)).toBe(
+      "Read t5",
+    );
   });
 
   it("face to face, says observed", () => {
     const heard = messageReceipt({ receipts: [{ id: "kazusa", readAt: 3 }] });
-    expect(heard && receiptLabel(heard, nameOf, time, true)).toBe(
-      "Observed by Kazusa t3",
-    );
+    expect(
+      heard && receiptLabel(heard, nameOf, time, true, receiptLabels),
+    ).toBe("Observed by Kazusa t3");
     const some = messageReceipt({
       receipts: [{ id: "kazusa", readAt: 3 }, { id: "yutori-natsu" }],
     });
-    expect(some && receiptLabel(some, nameOf, time, true)).toBe(
+    expect(some && receiptLabel(some, nameOf, time, true, receiptLabels)).toBe(
       "Observed by Kazusa · 1 of 2",
     );
     const none = messageReceipt({ receipts: [{ id: "kazusa" }] });
-    expect(none && receiptLabel(none, nameOf, time, true)).toBe(
+    expect(none && receiptLabel(none, nameOf, time, true, receiptLabels)).toBe(
       "Not observed yet",
     );
   });
@@ -275,7 +370,7 @@ describe("messageReceipt", () => {
       receipts: [{ id: "yutori-natsu" }, { id: "kurimura-airi", readAt: 9 }],
     });
     expect(some?.read).toBe(false);
-    expect(some && receiptLabel(some, nameOf, time)).toBe(
+    expect(some && receiptLabel(some, nameOf, time, false, receiptLabels)).toBe(
       "Read by Kurimura Airi · 1 of 2",
     );
     const all = messageReceipt({
@@ -289,6 +384,8 @@ describe("messageReceipt", () => {
       readers: ["kurimura-airi", "yutori-natsu"],
       readAt: 12,
     });
-    expect(all && receiptLabel(all, nameOf, time)).toBe("Read by everyone t12");
+    expect(all && receiptLabel(all, nameOf, time, false, receiptLabels)).toBe(
+      "Read by everyone t12",
+    );
   });
 });

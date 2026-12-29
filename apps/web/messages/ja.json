@@ -1,0 +1,3605 @@
+{
+  "entry": {
+    "openAtLocalhost": "localhostでKazusaを開いてください。",
+    "authMisconfigured": "Kazusaの認証設定が正しくありません。"
+  },
+  "ui": {
+    "newerKazusa": {
+      "title": "Kazusa {version}で作成",
+      "body": "先に<link>Kazusaをアップデート</link>しないと、正しく動かない場合があります。"
+    },
+    "cancel": "キャンセル",
+    "confirm": "確定",
+    "close": "閉じる",
+    "closeNamed": "{name}を閉じる",
+    "dismiss": "閉じる",
+    "notifications": "通知",
+    "actions": "操作",
+    "backTo": "{label}に戻る",
+    "saveChanges": "変更を保存",
+    "discard": "破棄",
+    "unsavedChanges": "未保存の変更があります",
+    "jumpToLatest": "最新へ移動",
+    "searchByName": "名前で検索",
+    "picked": "選択済み",
+    "removeItem": "{name}を削除",
+    "nobodyByThatName": "該当する人物はいません。",
+    "nothingByThatName": "該当する項目はありません。",
+    "nothingByThatNameYet": "該当する項目はまだありません。",
+    "typeToAddOne": "入力して追加してください。",
+    "newItem": "「{query}」を新規作成",
+    "clearField": "{label}をクリア",
+    "messageActions": "メッセージの操作",
+    "showAll": "すべて表示",
+    "showLess": "折りたたむ",
+    "moreCount": "ほか{count}件",
+    "looking": "確認中…",
+    "showField": "{label}を表示",
+    "decreaseField": "{label}を減らす",
+    "increaseField": "{label}を増やす"
+  },
+  "time": {
+    "today": "今日",
+    "yesterday": "昨日",
+    "paused": "一時停止中",
+    "phases": {
+      "morning": "朝",
+      "afternoon": "昼",
+      "evening": "夕方",
+      "night": "夜"
+    },
+    "duration": {
+      "minutes": "{minutes}分",
+      "hours": "{hours}時間",
+      "hoursMinutes": "{hours}時間{minutes}分",
+      "days": "{days}日",
+      "daysHours": "{days}日{hours}時間"
+    },
+    "typing": {
+      "one": "{name}が入力中",
+      "two": "{first}と{second}が入力中",
+      "many": "{name}とほか{others, plural, other {#人}}が入力中"
+    },
+    "speaking": {
+      "one": "{name}が発言中",
+      "two": "{first}と{second}が発言中",
+      "many": "{name}とほか{others, plural, other {#人}}が発言中"
+    },
+    "recording": {
+      "one": "{name}がボイスメッセージを録音中",
+      "two": "{first}と{second}がボイスメッセージを録音中",
+      "many": "{name}と他{others}人がボイスメッセージを録音中"
+    }
+  },
+  "sections": {
+    "nav": "セクション",
+    "viewOf": "{section}の表示",
+    "listOf": "{section}の一覧",
+    "world": {
+      "label": "ワールド",
+      "list": "みんなの居場所",
+      "stage": "マップ"
+    },
+    "chats": {
+      "label": "チャット",
+      "list": "会話一覧",
+      "stage": "メッセージ"
+    },
+    "timeline": {
+      "label": "タイムライン",
+      "list": "キャラクター",
+      "stage": "タイムライン"
+    },
+    "characters": {
+      "label": "キャラクター",
+      "list": "一覧",
+      "stage": "キャラクター"
+    },
+    "wiki": {
+      "label": "Wiki",
+      "list": "目次",
+      "stage": "ページ"
+    },
+    "settings": {
+      "label": "設定",
+      "list": "設定",
+      "stage": "設定"
+    }
+  },
+  "settings": {
+    "groups": {
+      "app": "アプリ",
+      "world": "ワールド",
+      "system": "システム"
+    },
+    "tabs": {
+      "connection": {
+        "label": "接続",
+        "description": "サーバーの状態とGatewayの接続先"
+      },
+      "appearance": {
+        "label": "外観",
+        "description": "言語、ライト/ダーク、配色"
+      },
+      "general": {
+        "label": "一般",
+        "description": "名前、コンソール、新しいゲーム"
+      },
+      "access": {
+        "label": "アクセス",
+        "description": "このワールドを開ける人"
+      },
+      "publishing": {
+        "label": "公開",
+        "description": "ほかの人が自分用に始められます"
+      },
+      "models": {
+        "label": "モデル",
+        "description": "チャット、判断、記憶のモデル"
+      },
+      "voice": {
+        "label": "音声",
+        "description": "音声モデルと話す言語"
+      },
+      "context": {
+        "label": "コンテキスト",
+        "description": "記憶の範囲とプロンプトの上限"
+      },
+      "simulation": {
+        "label": "シミュレーション",
+        "description": "キャラクターが考える頻度"
+      },
+      "states": {
+        "label": "ステート",
+        "description": "キャラクターとワールドの変数"
+      },
+      "chat-apps": {
+        "label": "チャットアプリ",
+        "description": "Discordボットと連携チャンネル"
+      },
+      "usage": {
+        "label": "使用量",
+        "description": "システムリソースと LLM の費用"
+      },
+      "updates": {
+        "label": "アップデート",
+        "description": "Kazusaとワールドのバージョン"
+      }
+    },
+    "invited": {
+      "chat-apps": "あなたのDiscordアカウント"
+    }
+  },
+  "appearance": {
+    "title": "外観",
+    "description": "このブラウザーの言語、カラーモード、配色を設定します。",
+    "language": {
+      "title": "言語",
+      "description": "変わるのはアプリの表示だけで、キャラクターの話す言葉は変わりません。"
+    },
+    "mode": {
+      "title": "カラーモード",
+      "description": "端末の設定に合わせるか、ライトまたはダークに固定します。",
+      "system": "システム",
+      "light": "ライト",
+      "dark": "ダーク"
+    },
+    "palette": {
+      "title": "配色",
+      "description": "1色目は画面全体に、2色目はオンライン表示や強調に使われます。"
+    }
+  },
+  "palettes": {
+    "command": "配色：{palette}",
+    "sky": {
+      "label": "空と桜",
+      "hint": "スカイブルーとピンク"
+    },
+    "crimson": {
+      "label": "深紅と金",
+      "hint": "深い赤とゴールド"
+    },
+    "cyan": {
+      "label": "シアンとライム",
+      "hint": "シアンとライムグリーン"
+    },
+    "sand": {
+      "label": "砂とティール",
+      "hint": "暖かい砂色と青緑"
+    }
+  },
+  "hooks": {
+    "stage": {
+      "bringOnstageError": "アクティブにできませんでした",
+      "sendOffstageError": "非アクティブにできませんでした"
+    },
+    "models": {
+      "switchError": "モデルを切り替えられませんでした",
+      "reasoningError": "推論設定を変更できませんでした",
+      "refreshError": "モデル一覧を更新できませんでした",
+      "decisionError": "判断モデルを変更できませんでした",
+      "embeddingError": "記憶検索モデルを変更できませんでした",
+      "pictureError": "画像認識モデルを変更できませんでした",
+      "voiceError": "音声モデルを変更できませんでした",
+      "voiceSettingsError": "読み上げ設定を変更できませんでした"
+    },
+    "voice": {
+      "noVoice": "このセリフには再生できる音声がありません。",
+      "playError": "セリフを再生できませんでした"
+    },
+    "location": {
+      "moveError": "そこへ移動できませんでした"
+    },
+    "context": {
+      "saveError": "設定を保存できませんでした"
+    },
+    "simulation": {
+      "saveError": "設定を保存できませんでした"
+    },
+    "sceneReplay": {
+      "replayError": "会話をリプレイできませんでした"
+    },
+    "participants": {
+      "you": "あなた"
+    },
+    "composer": {
+      "placeholder": "メッセージ",
+      "actPlaceholder": "話すか、*行動*を入力"
+    },
+    "stats": {
+      "conflictReload": "ステートが別の場所で変更され、再読み込みできませんでした。ページを再読み込みしてから保存してください。",
+      "conflictUpdated": "ステートが別の場所で変更されました。最新の状態に更新したので、確認してもう一度保存してください。"
+    },
+    "saves": {
+      "listError": "セーブ一覧を取得できませんでした。",
+      "actionError": "処理に失敗しました。"
+    },
+    "worldUpdate": {
+      "fallbackAdmin": "管理者",
+      "checkError": "新しいバージョンを確認できませんでした。",
+      "downloadError": "ダウンロードを開始できませんでした。"
+    }
+  },
+  "shell": {
+    "connecting": "接続中…",
+    "resizePane": "{label}の幅を調整",
+    "details": {
+      "title": "詳細",
+      "resize": "詳細パネルの幅を調整",
+      "empty": "キャラクターや場所を選ぶとここに表示されます。",
+      "tabs": {
+        "you": "あなた",
+        "character": "キャラクター",
+        "place": "場所",
+        "chat": "チャット"
+      }
+    },
+    "logo": {
+      "brand": "Kazusa",
+      "meow": "にゃ〜",
+      "hiss": "シャー！"
+    },
+    "topBar": {
+      "search": "何でも検索"
+    },
+    "unread": {
+      "texts": "未読",
+      "talks": "未読"
+    },
+    "social": {
+      "navLabel": "コミュニティ",
+      "cloud": "Kazusa Cloud",
+      "runYourOwn": "{cloud}で自分のワールドを動かす",
+      "runYourOwnNewTab": "{cloud}で自分のワールドを動かす（新しいタブで開く）",
+      "opensInNewTab": "{name}（新しいタブで開く）",
+      "links": {
+        "github": "GitHub",
+        "discord": "Discord",
+        "x": "X",
+        "qq": "QQ"
+      }
+    },
+    "visitorWelcome": {
+      "watchingWorld": "{world}を観戦中",
+      "watchingLive": "ライブ中のワールドを観戦中",
+      "defaultDescription": "ここのキャラクターたちは自分の意思で暮らしています。すべての行動を見守れますが、誰からもあなたの姿は見えません。",
+      "runOnCloud": "{cloud}で動かす",
+      "explore": "見て回る"
+    },
+    "worldUpdate": {
+      "yourWorld": "このワールド",
+      "versionOut": "{name}のバージョン{version}が出ました",
+      "newVersionOut": "{name} の新しいバージョンが公開されました",
+      "downloadSize": "ダウンロードサイズ：{size}",
+      "canBringInAfterDownload": "ダウンロード後、これまでの出来事をすべて保ったまま{admin}がワールドに取り込めます。",
+      "viewUpdate": "詳細を見る",
+      "versionDownloaded": "{name}のバージョン{version}をダウンロードしました",
+      "downloaded": "{name} をダウンロード済み",
+      "canBringIn": "これまでの出来事をすべて保ったまま、{admin}がワールドに取り込めます。",
+      "askAdmin": "{admin}に頼む",
+      "unknownVersion": "不明"
+    },
+    "commandPalette": {
+      "title": "検索",
+      "label": "キャラクター、場所、チャット、操作を検索",
+      "placeholder": "何でも検索",
+      "empty": "該当する項目はありません。",
+      "groups": {
+        "character": "キャラクター",
+        "chat": "自分のチャット",
+        "place": "場所",
+        "group": "グループ",
+        "command": "移動・操作",
+        "page": "Wiki",
+        "observed": "ほかのチャット"
+      },
+      "suggestions": {
+        "chats": "自分のチャット",
+        "happeningNow": "いま進行中",
+        "watching": "観戦中",
+        "goTo": "移動・操作"
+      },
+      "actions": {
+        "message": "メッセージ",
+        "showOnMap": "{place}をマップで表示",
+        "theirChats": "この人のチャット",
+        "timeline": "タイムライン",
+        "wikiPage": "Wikiページ"
+      },
+      "details": {
+        "npc": "NPC",
+        "inactive": "非アクティブ",
+        "earlier": "過去の会話",
+        "notSimulated": "シミュレート対象外",
+        "place": "場所",
+        "clock": "時計"
+      },
+      "commands": {
+        "playAs": "キャラクターとして参加…",
+        "runAtSpeed": "{speed}倍速で進める",
+        "skipHour": "1時間進める",
+        "skipSixHours": "6時間進める"
+      },
+      "keywords": {
+        "switchCharacter": "キャラクター切り替え",
+        "observer": "オブザーバー",
+        "time": "時間",
+        "clock": "時計",
+        "theme": "テーマ",
+        "colour": "色",
+        "color": "カラー"
+      }
+    },
+    "saves": {
+      "button": "セーブ / ロード",
+      "buttonBusy": "セーブ・ロード中…",
+      "title": "セーブ",
+      "titleSaving": "セーブ中",
+      "titleLoading": "ロード中",
+      "description": "チャット、キャラクター、記憶など、現在のワールド全体を丸ごと保存します。",
+      "descriptionRunning": "実行中は全員の動きが一時停止します。少しお待ちください。",
+      "failedTitle": "処理に失敗しました",
+      "somethingWentWrong": "問題が発生しました。",
+      "requiresApp": "セーブとロードにはKazusaアプリ、または <code>npm run dev</code> が必要です。",
+      "namePlaceholder": "名前（任意）",
+      "nameLabel": "セーブ名",
+      "saveNow": "今すぐセーブ",
+      "loadingSaves": "セーブを読み込み中",
+      "empty": "セーブはまだありません。",
+      "autosave": "オートセーブ",
+      "defaultName": "セーブ",
+      "worldTime": "ワールド時刻 {time}",
+      "savedAt": "{time}に保存",
+      "factWorld": "ワールドのバージョン{version}",
+      "factBranch": "ブランチ {branch}",
+      "factKazusa": "Kazusa {version}",
+      "cautionKazusa": "Kazusa {version} で作成されたため、正しく読み込めない場合があります。",
+      "cautionWorld": "ワールドをバージョン {version} に戻します。",
+      "deleting": "削除中",
+      "delete": "削除",
+      "load": "ロード",
+      "confirmAction": "{action}を確定",
+      "loadedWithProblem": "問題がありましたがロードしました",
+      "savedNamed": "「{name}」をセーブしました",
+      "saved": "セーブしました",
+      "steps": {
+        "pausing": "一時停止中",
+        "stopping": "全員の区切りを待っています",
+        "saving": "セーブ中",
+        "resuming": "再開中",
+        "loading": "ロード中",
+        "resumingPaused": "一時停止のまま再開中"
+      }
+    },
+    "more": {
+      "trigger": "メニュー",
+      "triggerAttention": "メニュー（確認事項あり）",
+      "title": "メニュー",
+      "search": "検索",
+      "addToHomeScreen": "ホーム画面に追加",
+      "yourDetails": "自分の詳細",
+      "youWatching": "観戦中",
+      "youAre": "あなたは<highlight>{name}</highlight>",
+      "watchingSub": "誰からもあなたの姿は見えません。",
+      "atPlace": "現在地：<placeLink>{place}</placeLink>",
+      "somewhere": "ワールドのどこか",
+      "switch": "切り替え",
+      "iosInstall": {
+        "title": "Kazusaをホーム画面に追加",
+        "description": "アプリのように全画面で開き、すぐワールドに入れます。",
+        "gotIt": "わかりました",
+        "step1": "Safariのツールバーにある<share>共有</share>をタップします。",
+        "shareIconLabel": "（矢印の付いた四角いアイコン）",
+        "step2": "「ホーム画面に追加」を選び、「追加」をタップします。"
+      }
+    },
+    "clock": {
+      "unavailable": "時計を利用できません",
+      "ownerOnly": "時計を操作できるのはワールドのオーナーだけです。",
+      "resume": "時間を再開",
+      "pause": "時間を一時停止",
+      "speedBadge": "{speed}倍速",
+      "triggerLabelPaused": "{date}、一時停止中。時計の設定",
+      "triggerLabelRunning": "{date}、{speed}倍速。時計の設定",
+      "dateAndPhase": "{date} · {phase}",
+      "panelSubtitle": "{phase}。ワールド内の全員がこの時計に合わせて暮らしています。",
+      "speedHeading": "速度",
+      "speedAriaLabel": "シミュレーション速度",
+      "speedLinePaused": "時間は止まっています。誰も考えたり動いたりしません。",
+      "speedLineRealtime": "リアルタイム：ワールドの1時間が現実の1時間です。",
+      "speedLineMinutes": "ワールドの1時間が現実の{minutes, plural, other {#分}}で進みます。",
+      "speedLineSeconds": "ワールドの1時間が現実の{seconds, plural, other {#秒}}で進みます。",
+      "speedCautionHours": "キャラクターの思考は現実時間で行われるため、30秒考えるだけでワールド内では{hours, plural, other {#時間}}経過します。返信や待ち合わせが意図より遅れやすくなります。",
+      "speedCautionMinutes": "キャラクターの思考は現実時間で行われるため、30秒考えるだけでワールド内では{minutes, plural, other {#分}}経過します。返信や待ち合わせが意図より遅れやすくなります。",
+      "skipHeading": "時間を進める",
+      "skipAriaLabel": "進める時間",
+      "skipNext": "次の予定",
+      "presets": {
+        "10": "10分",
+        "60": "1時間",
+        "360": "6時間",
+        "1440": "24時間"
+      },
+      "skipTo": "指定時刻へ",
+      "dayToday": "今日",
+      "dayTomorrow": "明日",
+      "dayLater": "それ以降",
+      "nextSummary": "{name}が<task>{type}</task>を終えて次の行動を決めるときまで進めます。",
+      "nextSummaryWithMore": "{name}が<task>{type}</task>を終えて次の行動を決めるときまで進めます。ほか{more, plural, other {#人}}も同時に動き出します。",
+      "nobodyWakes": "それまでに予定が終わる人はいません。",
+      "someWake": "{count, plural, other {#人が今の予定を終えて、次の行動を決めます。}}",
+      "skipDurationMinutes": "{minutes}分",
+      "skipDurationHours": "{hours, plural, other {#時間}}",
+      "skipDurationHoursMinutes": "{hours}時間{minutes}分",
+      "skipButton": "{duration}進める",
+      "skipButtonEmpty": "進める",
+      "confirm": {
+        "title": "{duration}進めますか？",
+        "description": "ワールドは一気に {date} {time}（{phase}）へ進みます。",
+        "agentConfirm": "ワールドの時計を{duration}進めます（元に戻せません）",
+        "saveFirst": "先にセーブ",
+        "whoWakesMore": "{names} ほか{count}人",
+        "nothingBetweenLead": "その間は何も起きません。",
+        "nothingBetweenBody": "スキップした時間に会話や移動、メッセージは発生せず、誰にも通知されません。ただ時間が経った状態になります。",
+        "littleTokensLead": "トークン消費は少なめです。",
+        "littleTokensBody": "その時刻までに予定が終わる人がいないため、誰も途中で動き出しません。",
+        "burstTokensLead": "トークンが一気に消費されます。",
+        "burstTokensBody": "{count, plural, other {#人（{names}）が予定を終えて一斉に次の行動を決めます。各自がモデルを呼び出し、さらにやり取りが続きます。}}",
+        "feelHoursLead": "時間の経過は実感されます。",
+        "feelHoursBody": "空腹や疲労、誰かに会いたい気持ちなどの欲求は、その時間を過ごしたのと同じように変化します。",
+        "noUndoLead": "元に戻せません。",
+        "noUndoBody": "今の時点に戻したい可能性がある場合は、先にセーブしてください。"
+      }
+    },
+    "status": {
+      "connection": {
+        "open": "接続中",
+        "connecting": "再接続中…",
+        "error": "オフライン"
+      },
+      "activity": {
+        "title": "アクティビティ",
+        "triggerLabel": "アクティビティ：{count}件",
+        "empty": "現在、思考中・入力中・待機中の人はいません。",
+        "groupHeading": "{heading} · {count}",
+        "more": "ほか{count}人",
+        "waitingCount": "{count}件待機",
+        "waitingWithTask": "{count}件待機 · {task}",
+        "groups": {
+          "thinking": {
+            "heading": "思考中",
+            "about": "次に何をするか、何を話すか考えています。"
+          },
+          "composing": {
+            "heading": "発言・入力中",
+            "about": "メッセージを入力中、または声に出して話しています。"
+          },
+          "waiting": {
+            "heading": "順番待ち",
+            "about": "届いたメッセージや、誰かがやって来たことなど、気づくべき出来事があります。次のターンで処理します。"
+          }
+        }
+      },
+      "failures": {
+        "tryAgain": "次のターンで再試行します。",
+        "openModels": "モデル設定を開く",
+        "details": "詳細",
+        "clearAll": "すべて消去",
+        "count": "{count}件失敗",
+        "title": "直近の失敗",
+        "foldTitle": "失敗",
+        "more": "ほか{count}件",
+        "aiService": "AIサービス",
+        "decision": "判断：{cause}",
+        "reasons": {
+          "billingDiamonds": {
+            "cause": "{provider}のDiamondsが不足しています。"
+          },
+          "billingCredit": {
+            "cause": "{provider}のクレジットが不足しています。"
+          },
+          "billing": {
+            "fix": "残高を追加するか、別のモデルを選んでください。"
+          },
+          "auth": {
+            "cause": "{provider}でキーが拒否されました。",
+            "fix": "キーを確認してください。"
+          },
+          "sessionExpired": {
+            "cause": "{provider}からサインアウトされました。",
+            "fix": "元の場所でサインインし直すか、別のモデルを選んでください。"
+          },
+          "noKey": {
+            "cause": "{provider}のキーが保存されていません。",
+            "fix": "キーを追加するか、別のモデルを選んでください。"
+          },
+          "modelNotFound": {
+            "cause": "{provider}で指定されたモデルが見つかりませんでした。",
+            "fix": "再発する場合は別のモデルを選んでください。"
+          },
+          "contextOverflow": {
+            "cause": "このターンの入力がモデルの処理上限を超えました。",
+            "fix": "コンテキスト上限の大きいモデルを選んでください。"
+          },
+          "rateLimit": {
+            "cause": "{provider}のレート制限に達しています。"
+          },
+          "overloaded": {
+            "cause": "{provider}が混雑しています。"
+          },
+          "serverError": {
+            "cause": "{provider}側でエラーが発生しました。"
+          },
+          "timeout": {
+            "cause": "{provider}の応答がタイムアウトしたか、接続が切れました。"
+          },
+          "toolLoop": {
+            "cause": "ツールのエラーが続いたため、ターンを中断しました。"
+          },
+          "format": {
+            "cause": "{provider}がリクエスト形式エラーとして拒否しました。",
+            "fix": "再発する場合は別のモデルを選んでください。"
+          },
+          "emptyResponse": {
+            "cause": "{provider}から空の応答が返されました。"
+          },
+          "tlsCertificate": {
+            "cause": "{provider}に安全な接続を確立できませんでした。"
+          },
+          "generic": {
+            "cause": "{provider}がターンを完了できませんでした。"
+          },
+          "unreachable": {
+            "cause": "{provider}に接続できませんでした。",
+            "fix": "起動しているか確認してください。"
+          },
+          "badAnswer": {
+            "cause": "{provider}から使用できない応答が返されました。"
+          },
+          "decisionOverflow": {
+            "cause": "入力がモデルの処理上限を超えました。",
+            "fix": "実行元でコンテキスト長を増やすか、別のモデルを選んでください。"
+          }
+        }
+      },
+      "hold": {
+        "creditTitle": "{provider}のクレジットが不足しています",
+        "keyTitle": "{provider}のキーが拒否されました",
+        "whatToDo": {
+          "credit": "キャラクターのターンが失敗し続けないよう時間を一時停止しました。クレジットを追加するかキーの上限を上げてから、時間を再開してください。",
+          "key": "キャラクターのターンが失敗し続けないよう時間を一時停止しました。「モデル」設定でキーを確認してから、時間を再開してください。"
+        },
+        "openModels": "モデル設定を開く",
+        "badgeCredit": "クレジット不足",
+        "badgeKey": "キーが無効"
+      },
+      "machine": {
+        "badge": {
+          "memory": "メモリ残りわずか",
+          "storage": "ストレージ残りわずか",
+          "processor": "処理能力が不足",
+          "several": "リソース不足"
+        },
+        "title": {
+          "memory": "メモリの空きが残りわずかです",
+          "storage": "ストレージの空きが残りわずかです",
+          "processor": "処理能力が足りていません"
+        },
+        "description": {
+          "memory": "この30分間、ワールドが {limit, number, ::.#} GB 中およそ {used, number, ::.#} GB を使い続けています。使い切ると一部が再起動します。",
+          "storage": "{used, number, ::.#} / {limit, number, ::.#} GB 使用中です。いっぱいになると、新しいデータを保存できなくなります。",
+          "processor": "この30分間、ワールドが処理能力をほぼ使い切っているため、キャラクターの行動が遅くなることがあります。"
+        },
+        "help": {
+          "memory": "アクティブなキャラクターを減らすと、空きが増えます。",
+          "processor": "アクティブなキャラクターか、同時思考数を減らしてください。"
+        }
+      },
+      "problems": {
+        "title": "Wikiの問題",
+        "ariaLabel": "Wikiの問題：{summary}",
+        "errors": "{count, plural, other {エラー#件}}",
+        "warnings": "{count, plural, other {警告#件}}",
+        "both": "{errors}、{warnings}"
+      },
+      "update": {
+        "availableTitle": "Kazusa {version} が利用可能です",
+        "availableDescription": "アップデートするとKazusaが再起動します。ワールドはそのまま保たれます。",
+        "viewUpdate": "詳細を見る",
+        "button": "{version} に更新"
+      },
+      "youAre": {
+        "observer": "オブザーバー",
+        "switchVisitor": "ここでできること",
+        "switchWatching": "誰かとして参加",
+        "switchPlaying": "別のキャラクターに切り替え",
+        "withPlace": "あなたは<who>{name}</who>（<placeLink>{place}</placeLink>）",
+        "withoutPlace": "あなたは<who>{name}</who>"
+      }
+    }
+  },
+  "entities": {
+    "chatFallback": "チャット",
+    "activities": {
+      "sleeping": "睡眠",
+      "traveling": "移動",
+      "eating": "食事",
+      "studying": "勉強",
+      "working": "仕事",
+      "socializing": "交流",
+      "having_fun": "娯楽",
+      "miscellaneous": "その他"
+    }
+  },
+  "places": {
+    "loading": "場所を読み込み中…",
+    "notFound": "このマップに「{id}」という場所はありません。",
+    "breadcrumbLabel": "所属エリア",
+    "actionsFor": "{name}の操作",
+    "hereBadge": "現在地",
+    "goHere": "ここへ行く",
+    "onTheMap": "マップで表示",
+    "moreFor": "{name}のその他",
+    "more": "その他",
+    "wikiPage": "Wikiページ",
+    "nobodyHere": "ここには誰もいません。",
+    "arrivingIn": "あと{duration}",
+    "sections": {
+      "gettingAround": "移動ルート",
+      "hereNow": "今ここにいる人",
+      "inside": "この中の場所",
+      "onTheWay": "向かっている人"
+    },
+    "ways": {
+      "none": "どこにもつながっていません。",
+      "onFoot": "徒歩{minutes}分",
+      "byMode": "{mode}で{minutes}分",
+      "out": "外へ · {way}",
+      "in": "中へ · {way}"
+    }
+  },
+  "stats": {
+    "changeFailed": "{stat}を変更できませんでした",
+    "provenance": {
+      "character": "{time}にキャラクターが更新",
+      "reviewed": "{time}の睡眠時に振り返りで更新",
+      "user": "{time}にあなたが変更",
+      "system": "{time}にシステムエージェントが変更"
+    },
+    "world": {
+      "triggerLabel": "ワールドのステート",
+      "title": "ワールド",
+      "description": "いま全員に共通している状況です。キャラクターは毎ターンこれを参照します。"
+    }
+  },
+  "chats": {
+    "sections": {
+      "inPerson": "対面",
+      "messages": "メッセージ",
+      "earlier": "過去の対面会話"
+    },
+    "display": {
+      "justYou": "あなただけ",
+      "preview": {
+        "sticker": "スタンプ",
+        "picture": "画像",
+        "you": "あなた：{text}",
+        "sender": "{name}：{text}",
+        "voice": "ボイスメッセージ"
+      },
+      "receipt": {
+        "sent": "送信済み",
+        "notObservedYet": "まだ気づかれていません",
+        "readAt": "{time} 既読",
+        "observedByAt": "{names}が気づきました（{time}）",
+        "readByEveryoneAt": "全員が既読（{time}）",
+        "observedByEveryoneAt": "全員が気づきました（{time}）",
+        "readBySome": "{names}が既読 · {read}/{total}",
+        "observedBySome": "{names}が気づきました · {read}/{total}"
+      },
+      "talkingAt": "{place}で会話中",
+      "onTheWayTo": "{place}へ向かう途中"
+    },
+    "stage": {
+      "console": "コンソール",
+      "loadError": "会話を読み込めませんでした。",
+      "loading": "読み込み中…",
+      "sectionLabel": "チャット",
+      "pickConversation": "会話を選んでください"
+    },
+    "list": {
+      "searchLabel": "チャットを検索",
+      "searchMemberPlaceholder": "{name}のチャットを検索",
+      "console": "コンソール",
+      "newChat": "新規チャット",
+      "newChatDisabled": "チャットを始めるにはキャラクターとして参加してください",
+      "filterLabel": "チャットを絞り込み",
+      "memberFilter": "{name}のチャット",
+      "memberFilterClear": "すべてのチャットを再表示",
+      "filters": {
+        "all": {
+          "label": "すべて",
+          "searchPlaceholder": "すべてのチャットを検索"
+        },
+        "direct": {
+          "label": "DM",
+          "searchPlaceholder": "DMを検索"
+        },
+        "group": {
+          "label": "グループ",
+          "searchPlaceholder": "グループチャットを検索"
+        },
+        "favorites": {
+          "label": "お気に入り",
+          "searchPlaceholder": "お気に入りを検索"
+        }
+      },
+      "retry": "再試行",
+      "error": {
+        "partial": "一部のチャットを読み込めませんでした。",
+        "unreachable": "Kazusaサーバーに接続できないため、チャットを読み込めません。"
+      },
+      "empty": {
+        "noMatch": "「{query}」に一致するチャットはありません。",
+        "loading": "チャットを読み込み中…",
+        "memberEmpty": "まだ誰ともメッセージしていません。",
+        "noDirect": "DMはまだありません。",
+        "noGroups": "グループチャットはまだありません。",
+        "noTexts": "メッセージはまだありません。誰かがやり取りを始めるとここに表示されます。",
+        "favoritesTitle": "お気に入りのチャットなし",
+        "favoritesBody": "お気に入りのキャラクターはまだ誰ともメッセージしていません。",
+        "noFavoritesTitle": "お気に入りはまだありません",
+        "noFavoritesBody": "キャラクターの詳細メニューから「お気に入り」に登録すると、ここで追えるようになります。"
+      },
+      "loadingOlder": "過去のチャットを読み込み中…",
+      "showOlder": "過去のチャットを表示",
+      "noMessages": "メッセージはまだありません",
+      "adminBadge": "管理者",
+      "readingAlong": "観戦中",
+      "unread": "未読"
+    },
+    "header": {
+      "aboutCharacter": "{name}について",
+      "peopleIn": "{title}のメンバー",
+      "details": "詳細",
+      "typing": "入力中",
+      "speaking": "発言中",
+      "inPersonWith": "対面 · {names}",
+      "inPersonAlone": "対面 · あなただけ",
+      "wasInPersonWith": "過去の対面 · {names}",
+      "wasInPersonAlone": "過去の対面 · あなただけ",
+      "justYou": "あなただけ",
+      "noOneHere": "誰もいません",
+      "directMessage": "DM",
+      "timeLeft": "· 残り{duration}",
+      "talkInPerson": "対面で話す",
+      "recording": "録音中"
+    },
+    "conversation": {
+      "messagePlaceholder": "{name}へメッセージ",
+      "observingLabel": "{name}（観戦中）",
+      "observingEnded": "終了した会話を観戦中です。",
+      "observingReadOnly": "閲覧中（読み取り専用）。誰にも気づかれません。",
+      "observingCreateWorld": "自分のワールドで話しかける",
+      "pictureNotSent": "画像を送信できませんでした",
+      "messageNotDelivered": "メッセージを送信できませんでした"
+    },
+    "aiNotice": {
+      "written": "メッセージは人間ではなく、AI が書いています。",
+      "withPeople": "人が操作していないキャラクターは AI が書いています。"
+    },
+    "replyBox": {
+      "label": "メッセージ",
+      "messagePlaceholder": "メッセージ",
+      "actPlaceholder": "話すか、*行動*を入力",
+      "pictureCaptionPlaceholder": "メッセージを添える",
+      "sendPicture": "画像を送信",
+      "sendAction": "行動を送信",
+      "sendMessage": "メッセージを送信",
+      "attachPicture": "画像を添付",
+      "picturePreviewAlt": "送信する画像",
+      "removePicture": "画像を取り消す",
+      "pictureRejectedTitle": "この画像は送信できません",
+      "pictureRejectedDescription": "10 MB以下のWebP、PNG、JPEG、GIF、AVIF形式を使用してください。"
+    },
+    "transcript": {
+      "logLabel": "{name}のメッセージ",
+      "aboutCharacter": "{name}について",
+      "pictureCaptionTitle": "キャラクターに見えている内容",
+      "empty": {
+        "direct": {
+          "title": "{name}に話しかけてみましょう",
+          "body": "ここでのメッセージはあなたと相手だけのやり取りです。"
+        },
+        "group": {
+          "title": "{name}へようこそ",
+          "body": "このグループの全員がメッセージを見て返信できます。"
+        },
+        "huddle": {
+          "title": "まだ誰も話していません",
+          "body": "対面しています。ここにいる全員にあなたの声が届きます。"
+        },
+        "observed": {
+          "title": "まだ発言はありません",
+          "body": "メッセージが送られるとここに表示されます。"
+        }
+      },
+      "actions": {
+        "copy": "テキストをコピー",
+        "copied": "コピーしました",
+        "copyFailed": "コピーできませんでした。ブラウザーがクリップボードをブロックしています。",
+        "readAloud": "読み上げ",
+        "replay": "ここからリプレイ",
+        "screenshot": "スクリーンショット"
+      },
+      "status": {
+        "sending": "送信中…",
+        "notDelivered": "未送信",
+        "retry": "再試行"
+      }
+    },
+    "notices": {
+      "failure": {
+        "couldNotRespondOne": "{name}が応答できませんでした",
+        "couldNotRespondMany": "{name}とほか{others, plural, other {#人}}が応答できませんでした",
+        "consoleRetry": "もう一度メッセージを送って再試行してください。"
+      },
+      "alone": {
+        "label": "ほかに誰もいません"
+      },
+      "emptyRoom": {
+        "label": "誰もいません",
+        "title": "誰もいなくなりました",
+        "body": "全員が立ち去りました。誰かが来るのを待ちましょう。"
+      }
+    },
+    "controls": {
+      "alone": {
+        "inPersonTitle": "ほかに誰もいません",
+        "groupTitle": "今はあなただけです",
+        "inPersonCanAdd": "誰かを呼び寄せて会話を始めましょう。",
+        "groupCanAdd": "誰かが参加するまでメッセージは届きません。キャラクターを追加しましょう。",
+        "cannotAdd": "ここにはまだほかに誰もいません。"
+      },
+      "rename": {
+        "button": "グループ名を変更",
+        "inputLabel": "グループ名",
+        "save": "名前を保存",
+        "failed": "グループ名を変更できませんでした"
+      },
+      "candidates": {
+        "active": "アクティブ",
+        "inactive": "非アクティブ",
+        "inactiveHint": "非アクティブ：すぐには返信しません",
+        "here": "ここにいる",
+        "talkingWith": "{names}と会話中"
+      },
+      "addPeople": {
+        "callOverButton": "呼び寄せる",
+        "addButton": "メンバーを追加",
+        "callOverTitle": "キャラクターを呼び寄せる",
+        "addTitle": "キャラクターを追加",
+        "emptyAtPlace": "{place}にはほかに呼び寄せられる人がいません。",
+        "emptyHere": "ここにはほかに呼び寄せられる人がいません。",
+        "emptyGroup": "追加できる相手がいません。",
+        "listLabel": "キャラクター",
+        "searchHere": "ここにいる{count}人から検索",
+        "searchGroup": "{count}人から検索",
+        "callOverNote": "呼びかけが相手に届きます。",
+        "addNote": "追加以降のメッセージが見えるようになります。",
+        "callOverAction": "{names}を手招きして呼んだ",
+        "joinedToast": "{names}の会話に加わりました",
+        "calledOverToast": "{names}を呼び寄せました",
+        "addedToast": "{names}を追加しました",
+        "callOverFailed": "呼び寄せられませんでした",
+        "addFailed": "追加できませんでした"
+      },
+      "removeMember": {
+        "button": "{name}を外す",
+        "title": "{name}を外しますか？",
+        "description": "チャット内の全員に表示され、相手はこのチャットのメッセージを受け取らなくなります。",
+        "agentConfirm": "{name}をグループから外します",
+        "success": "{name}を外しました",
+        "failed": "{name}を外せませんでした"
+      },
+      "leave": {
+        "inPersonTitle": "会話から抜けますか？",
+        "groupTitle": "{title}から退出しますか？",
+        "inPersonDescriptionAtPlace": "あなたは{place}に残り、ほかの人たちは会話を続けます。また話しかければ加われます。",
+        "inPersonDescriptionHere": "あなたはその場に残り、ほかの人たちは会話を続けます。また話しかければ加われます。",
+        "openGroupDescription": "退出したことが全員に表示されます。公開グループなので、あとから再参加できます。",
+        "closedGroupDescription": "退出したことが全員に表示されます。閲覧は続けられますが、誰かに再追加されるまで書き込めません。",
+        "agentConfirm": "{title}から退出します",
+        "inPersonSuccess": "会話から抜けました",
+        "groupSuccess": "{title}から退出しました",
+        "inPersonFailed": "会話から抜けられませんでした",
+        "groupFailed": "グループから退出できませんでした"
+      },
+      "join": {
+        "button": "グループに参加",
+        "success": "{title}に参加しました",
+        "failed": "グループに参加できませんでした"
+      },
+      "openToJoin": {
+        "label": "自由に参加可能",
+        "hint": "サーバーのチャンネルのように、キャラクターやプレイヤーが自分で参加できます。",
+        "failed": "参加設定を変更できませんでした"
+      },
+      "discord": {
+        "label": "Discordチャンネル",
+        "placeholder": "チャンネルIDを貼り付け",
+        "link": "連携",
+        "unlink": "解除",
+        "linkedToast": "Discordと連携しました",
+        "unlinkedToast": "Discord連携を解除しました",
+        "failed": "Discord連携を変更できませんでした",
+        "linkedChannel": "<strong>#{channel}</strong> と連携中",
+        "linkedInServer": "{server} の <strong>#{channel}</strong> と連携中",
+        "hintDirect": "会話がDiscordにも表示され、連携済みアカウントから操作中のキャラクターとして発言できます。",
+        "hintGroup": "会話がDiscordにも表示され、そこで書き込んだ人はゲストとして参加します。",
+        "hintDisconnected": "先に「設定」→「チャットアプリ」でDiscordボットを接続してください。"
+      }
+    },
+    "detail": {
+      "type": {
+        "direct": "DM",
+        "group": "グループチャット",
+        "huddle": "対面"
+      },
+      "meta": {
+        "startsOnSend": "メッセージを送ると開始",
+        "ended": "終了",
+        "watching": "観戦中",
+        "justYou": "あなただけ",
+        "youAndNames": "あなたと{names}",
+        "youAndOthers": "あなたとほか{count, plural, other {#人}}"
+      },
+      "unavailable": "このチャットは閲覧できません。",
+      "actionsLabel": "{title}の操作",
+      "open": {
+        "joinTalk": "会話に加わる",
+        "listenIn": "聞き耳を立てる",
+        "openChat": "チャットを開く",
+        "readAlong": "観戦する"
+      },
+      "more": "その他",
+      "moreLabel": "{title}のその他",
+      "leave": "退出",
+      "characters": "キャラクター",
+      "empty": {
+        "title": "誰もいません",
+        "body": "全員が退出しました。"
+      },
+      "guest": "ゲスト",
+      "sharing": {
+        "title": "共有",
+        "openToJoin": "自由参加",
+        "onDiscord": "Discord連携中",
+        "private": "非公開"
+      },
+      "presence": {
+        "idle": "待機中",
+        "thinking": "思考中",
+        "composing": "入力中",
+        "offstage": "非アクティブ"
+      }
+    },
+    "newChat": {
+      "title": "新規チャット",
+      "description": "フレンドにメッセージを送るか、フレンド申請を送りましょう。",
+      "listLabel": "キャラクター",
+      "searchPlaceholder": "{count}人から検索",
+      "groupNameLabel": "グループ名",
+      "groupNamePlaceholder": "グループ名（任意）",
+      "hereWithYou": "今いっしょにいる",
+      "inactiveHint": "非アクティブ：すぐには返信しません",
+      "groupNeedsFriends": "グループに入れるのはフレンドだけです。{names}を外してください。",
+      "groups": {
+        "hereWithYou": "今いっしょにいる",
+        "friends": "フレンド",
+        "everyone": "全員",
+        "strangers": "フレンド以外",
+        "inactive": "非アクティブ"
+      }
+    },
+    "friends": {
+      "noneTitle": "{name}とはフレンドではありません",
+      "noneBody": "{name}が申請を承認すると、メッセージを送れます。",
+      "messageLabel": "申請に添えるメッセージ",
+      "messagePlaceholder": "メッセージ（任意）",
+      "add": "フレンド申請",
+      "outgoingTitle": "フレンド申請を送りました",
+      "takeBack": "申請を取り消す",
+      "incomingTitle": "{name}からフレンド申請が届いています",
+      "incomingBody": "承認すると、メッセージを送り合えます。",
+      "accept": "承認",
+      "acceptName": "{name}を承認",
+      "decline": "断る",
+      "declineName": "{name}の申請を断る",
+      "failed": "フレンドリストを更新できませんでした",
+      "deleteTitle": "{name}をフレンドから削除しますか？",
+      "deleteBody": "もう一度フレンドになるまで、メッセージを送り合えません。{name}に通知は届きません。",
+      "deleteAgentConfirm": "{name}をフレンドから削除します",
+      "deleted": "{name}をフレンドから削除しました"
+    },
+    "brain": {
+      "showEarlierCalls": "以前のモデル呼び出しを{count, plural, other {#件}}表示",
+      "thinking": "思考中",
+      "modelCall": "モデル呼び出し",
+      "tokens": "{count}トークン",
+      "noUsage": "使用量の記録なし",
+      "run": {
+        "waiting": "開始待ち",
+        "working": "準備中",
+        "thinking": "モデルの応答待ち",
+        "model": "{model}の応答待ち"
+      },
+      "elapsed": {
+        "seconds": "{seconds}秒",
+        "minutes": "{minutes}分{seconds}秒"
+      },
+      "closing": {
+        "typed": "未実行：ツール呼び出しが文章のまま",
+        "note": "自分用のメモ",
+        "silent": "何もしないことを選択",
+        "empty": "モデルの応答が空でした"
+      },
+      "thought": "思考",
+      "usage": {
+        "input": "入力 {count, number}",
+        "output": "出力 {count, number}",
+        "cached": "キャッシュ {count, number}",
+        "cacheWrite": "キャッシュ書込 {count, number}",
+        "reasoning": "推論 {count, number}"
+      },
+      "tool": {
+        "input": "入力",
+        "error": "エラー",
+        "result": "結果",
+        "noResult": "結果が記録されていません。呼び出し自体は実行された可能性があります。"
+      }
+    },
+    "screenshot": {
+      "byAuthor": "作：{author}",
+      "leftOut": "省略",
+      "topHandleLabel": "スクリーンショットの開始位置。矢印キーで1メッセージずつ移動します。",
+      "bottomHandleLabel": "スクリーンショットの終了位置。矢印キーで1メッセージずつ移動します。",
+      "selectUpToHere": "ここまで選択",
+      "toolbarLabel": "スクリーンショット",
+      "messageCount": "{count, plural, other {#件のメッセージ}}",
+      "hintPointer": "クリックで追加・除外",
+      "hintTouch": "タップで追加・除外",
+      "createImage": "画像を作成",
+      "title": "スクリーンショット",
+      "saveImage": "画像を保存",
+      "share": "共有",
+      "copyImage": "画像をコピー",
+      "previewAlt": "{count, plural, other {#件のメッセージ}}のスクリーンショット",
+      "makingImage": "画像を作成中",
+      "tooManyMessages": "1枚の画像に収めるにはメッセージが多すぎます。選択数を減らしてやり直してください。",
+      "failed": "画像を作成できませんでした。",
+      "copied": "画像をコピーしました",
+      "copyFailed": "コピーできませんでした。ブラウザーがクリップボードをブロックしています。代わりに保存してください。",
+      "saved": "画像を保存しました",
+      "shareFailed": "画像を共有できませんでした。代わりに保存してください。"
+    },
+    "voiceMessage": {
+      "play": "ボイスメッセージを再生",
+      "making": "音声を準備中…",
+      "stop": "停止",
+      "showWords": "文字で読む",
+      "position": "再生位置"
+    },
+    "gone": {
+      "title": "{name}は削除されました"
+    }
+  },
+  "world": {
+    "stage": {
+      "label": "ワールド",
+      "inPerson": "対面"
+    },
+    "noMap": {
+      "title": "マップはまだありません",
+      "description": "ワールドに追加された場所と、アクティブなキャラクターの居場所がここに表示されます。"
+    },
+    "whosWhere": {
+      "searchLabel": "キャラクター、場所、会話を検索",
+      "searchPlaceholder": "人や場所を検索",
+      "youAreHere": "現在地",
+      "loading": "居場所を読み込み中…",
+      "error": "居場所を読み込めませんでした。",
+      "groups": {
+        "traveling": "移動中",
+        "unplaced": "どこか"
+      },
+      "filter": {
+        "label": "表示",
+        "all": "すべて",
+        "talking": "会話中",
+        "favorites": "お気に入り"
+      },
+      "empty": {
+        "noMatches": "「{query}」に一致する項目はありません。",
+        "allQuietTitle": "今は静かです",
+        "allQuietDescription": "いま対面で話している人はいません。会話が始まるとここに表示されます。",
+        "seeEveryone": "全員を見る",
+        "noFavoritesAroundTitle": "お気に入りの人が活動していません",
+        "noFavoritesAroundDescription": "お気に入り登録したキャラクターは現在アクティブではありません。",
+        "noFavoritesYetTitle": "お気に入りはまだありません",
+        "noFavoritesYetDescription": "キャラクターの詳細メニューから「お気に入り」に登録すると、ここで追えるようになります。",
+        "nobodyActive": "アクティブなキャラクターはまだいません。"
+      }
+    },
+    "placePeople": {
+      "you": "あなた",
+      "quote": "「{text}」",
+      "said": "{name}：{text}",
+      "thinkingAloud": "{names}（ひとり言）",
+      "talking": "{names}（会話中）",
+      "joinTalk": "会話に加わる",
+      "listenIn": "聞き耳を立てる",
+      "watch": "{name}を見守る"
+    },
+    "watch": {
+      "label": "{name}を見守り中",
+      "onTheWay": "移動中",
+      "somewhere": "どこか",
+      "doing": "<person>{name}</person> · {doing}",
+      "alone": "<person>{name}</person>はひとりで過ごしています。",
+      "thought": "「{thought}」",
+      "footer": "見守り中：{name}が話したり、誰かに話しかけられたりするとここに表示されます。"
+    },
+    "talk": {
+      "readingMode": "読書モード",
+      "fullscreen": "全画面",
+      "replay": "リプレイ",
+      "stopReplay": "リプレイを停止",
+      "showAs": "表示形式",
+      "modeScene": "シーン",
+      "modeTranscript": "ログ",
+      "backToMap": "マップに戻る",
+      "showFailed": "表示",
+      "replayingNote": "リプレイ中。クリックで次のセリフへ進みます。",
+      "observingLabel": "{name}（観戦中）"
+    },
+    "scene": {
+      "inPerson": "対面",
+      "regionLabel": "{place}のシーン",
+      "behindJumpToLive": "<num>{count}</num>件遅れ · 最新へ",
+      "hearAgain": "もう一度聞く",
+      "dialogueLogLabel": "会話の内容",
+      "empty": "まだ誰も話していません。",
+      "speakerPrefix": "{name}：",
+      "transcriptTitle": "ログ",
+      "controlsLabel": "シーン",
+      "transcript": "ログ",
+      "readingHint": "読書モード：未読のセリフがある間はワールドが待機します。クリックまたはSpaceキーで次へ進みます。",
+      "exitFullscreen": "全画面を終了",
+      "figureAltMood": "{name}（{mood}）",
+      "reading": {
+        "speaking": "{name}が話しています",
+        "thinking": "{name}が考えています",
+        "waiting": "誰かが話し始めるのを待っています",
+        "ready": "次のセリフがあります。シーンをクリックするかSpaceキーを押してください。"
+      }
+    },
+    "map": {
+      "traveler": {
+        "label": "{name}（移動中）"
+      },
+      "personPeek": {
+        "youName": "{name}（あなた）",
+        "timeLeft": "残り{duration}",
+        "atPlace": "{place}に滞在中",
+        "onTheWayTo": "{place}へ移動中 · {duration}",
+        "presence": {
+          "thinking": "思考中",
+          "composing": "入力中",
+          "offstage": "非アクティブ"
+        }
+      },
+      "editor": {
+        "editButton": "マップを編集",
+        "editing": "編集中",
+        "toolbarLabel": "編集",
+        "undo": "元に戻す",
+        "undoAction": "「{action}」を元に戻す",
+        "redo": "やり直す",
+        "redoAction": "「{action}」をやり直す",
+        "addPlace": "場所を追加",
+        "autoArrange": "マップ全体を自動整列",
+        "close": "閉じる",
+        "save": "保存",
+        "saving": "保存中",
+        "closeCard": "{label}を閉じる",
+        "roadHandleTooltip": "別の場所へドラッグして道をつなぐ",
+        "addRoadFrom": "{name}から道をつなぐ",
+        "dropInto": "{area}の中へ入れる",
+        "roadTo": "{place}への道",
+        "newPlaceName": "新しい場所",
+        "minutesUnit": "分",
+        "minutes": "{minutes}分",
+        "saveSuccess": "マップを保存しました",
+        "saveRelocated": "{count, plural, other {削除された場所にいた#人が移動しました。}}",
+        "saveSkipped": "その間に削除された{places}への変更はスキップしました。",
+        "saveDescriptionBoth": "{relocated} {skipped}",
+        "saveError": "マップを保存できませんでした",
+        "summary": {
+          "created": "{count, plural, other {新規#件}}",
+          "removed": "{count, plural, other {削除#件}}",
+          "renamed": "{count, plural, other {改名#件}}",
+          "nested": "{count, plural, other {階層変更#件}}",
+          "roads": "{count, plural, other {道#本}}",
+          "moved": "{count, plural, other {移動#件}}"
+        },
+        "place": {
+          "cardLabel": "{name}を編集",
+          "nameLabel": "名前",
+          "openWiki": "Wikiを開く",
+          "rearrange": "中を整列",
+          "delete": "削除",
+          "inside": "所属エリア",
+          "insidePlaceholder": "なし",
+          "walkIn": "入口からの徒歩",
+          "roads": "道",
+          "editRoadTo": "{name}への道を編集",
+          "removeRoadTo": "{name}への道を削除",
+          "addRoadLabel": "道の接続先を追加",
+          "addRoadPlaceholder": "道を追加"
+        },
+        "road": {
+          "cardLabel": "{from}と{to}の道",
+          "delete": "削除",
+          "usualWayBy": "通常の移動手段",
+          "wayBy": "ルート{index}の移動手段",
+          "usualWayMinutes": "通常の所要時間（分）",
+          "wayMinutes": "ルート{index}の所要時間（分）",
+          "removeWay": "ルート{index}を削除",
+          "anotherWay": "別のルートを追加",
+          "noteLabel": "メモ",
+          "notePlaceholder": "メモ"
+        },
+        "history": {
+          "move": "{name}を移動",
+          "putIn": "{name}を{area}の中へ移動",
+          "moveToTop": "{name}を最上位へ移動",
+          "rename": "{name}の名前を変更",
+          "add": "{name}を追加",
+          "remove": "{name}を削除",
+          "addRoad": "{from}から{to}への道を追加",
+          "removeRoad": "{from}から{to}への道を削除",
+          "changeWalk": "{name}の徒歩時間を変更",
+          "arrangeInside": "{name}の中を整列",
+          "arrangeMap": "マップを整列",
+          "changeRoad": "道を変更",
+          "removeWay": "ルートを削除",
+          "addWay": "ルートを追加",
+          "changeRoadNote": "道のメモを変更"
+        },
+        "discardDialog": {
+          "title": "変更を破棄しますか？"
+        },
+        "deleteDialog": {
+          "titleOne": "{place}を削除しますか？",
+          "titleMany": "{count, plural, other {#か所の場所}}を削除しますか？",
+          "movingToPlace": "{count, plural, other {{place}にいる#人は{destination}へ移動します。}}",
+          "movingToNearest": "{count, plural, other {{place}にいる#人は一番近い場所へ移動します。}}"
+        }
+      }
+    }
+  },
+  "timeline": {
+    "facets": {
+      "social": "出会い",
+      "mind": "睡眠と夢",
+      "chat": "チャット",
+      "task": "行動",
+      "world": "時計"
+    },
+    "kinds": {
+      "task_started": "行動開始",
+      "task_delayed": "予定を延長",
+      "task_stopped": "中断",
+      "message_sent": "メッセージ",
+      "chat_created": "会話開始",
+      "chat_renamed": "グループ改名",
+      "chat_members_changed": "メンバー変更",
+      "clock_changed": "時計",
+      "attention_decided": "無視・保留",
+      "location_noticed": "見かけた",
+      "memory_consolidated": "睡眠と夢"
+    },
+    "presets": {
+      "highlights": "ハイライト",
+      "activity": "活動",
+      "everything": "すべて"
+    },
+    "search": {
+      "clock": "時計",
+      "speed": "速度"
+    },
+    "sidebar": {
+      "searchLabel": "キャラクターやグループを検索",
+      "searchPlaceholder": "キャラクター・グループを検索",
+      "followingEveryone": "全員をフォロー中",
+      "followingMany": "{name} ほか{others}",
+      "showEveryone": "全員を表示",
+      "noMatches": "「{query}」に一致する項目はありません。",
+      "everyone": "全員",
+      "everyoneSub": "ワールド全体をまとめて表示",
+      "favorites": "お気に入り",
+      "favoritesSub": "スターを付けたキャラクター",
+      "clubsLabel": "部活・グループ",
+      "stopFollowing": "{name}のフォローを外す",
+      "alsoFollow": "{name}もフォローする"
+    },
+    "stage": {
+      "label": "タイムライン",
+      "title": "タイムライン",
+      "live": "ライブ",
+      "searchEvents": "イベントを検索",
+      "detailLevel": "表示レベル",
+      "eventsLabel": "イベント",
+      "worldEventsLabel": "ワールドのイベント",
+      "newEvents": "{count, plural, other {新しいイベント#件}}",
+      "beginning": "ワールドのはじまり"
+    },
+    "filters": {
+      "eventTypes": "イベントの種類",
+      "filterEventTypes": "イベントの種類を絞り込む"
+    },
+    "actions": {
+      "tryAgain": "再試行",
+      "loadEarlier": "さらに過去のイベントを読み込む",
+      "searchEarlier": "さらに過去を検索",
+      "showEverything": "すべて表示"
+    },
+    "errors": {
+      "loadTimeline": "タイムラインを読み込めませんでした：{message}",
+      "loadEarlier": "過去のイベントを読み込めませんでした：{message}"
+    },
+    "empty": {
+      "noFavoritesTitle": "お気に入りはまだありません",
+      "noFavoritesBody": "キャラクターの詳細メニューから「お気に入り」に登録すると、ここで追えるようになります。",
+      "noSearchMatchesTitle": "「{query}」に一致する項目はありません",
+      "noSearchMatchesBody": "検索は読み込み済みのイベントを対象にします。別の言葉を試すか、過去の履歴を読み込んでください。",
+      "noFilterMatchesTitle": "条件に一致するイベントがありません",
+      "noFilterMatchesBody": "表示レベルを広げるか、別のキャラクターを選んでみてください。",
+      "nothingRecordedTitle": "記録はまだありません",
+      "nothingRecordedBody": "キャラクターが行動したり、移動したり、出会ったり、夢を見たりするとここに表示されます。"
+    },
+    "chips": {
+      "newPage": "新規",
+      "openTalk": "会話を開く",
+      "listenIn": "聞き耳を立てる",
+      "openChat": "チャットを開く",
+      "peekChat": "チャットを覗く"
+    },
+    "events": {
+      "clock": {
+        "advanced": "時計が{duration}進みました",
+        "paused": "シミュレーションを一時停止",
+        "speedSet": "速度を{speed}に変更"
+      },
+      "taskStarted": {
+        "toward": "{destination}へ移動中",
+        "estimatedTimeLeft": "残り時間の目安"
+      },
+      "taskDelayed": {
+        "title": "<actors></actors><soft>が予定を延長した</soft>"
+      },
+      "taskStopped": {
+        "title": "<actors></actors><soft>が</soft><task></task><soft>を中断</soft>"
+      },
+      "messageSent": {
+        "inChat": "<actors></actors><soft> · </soft><chat></chat>",
+        "inUnknownChat": "<actors></actors><soft> · チャット</soft>"
+      },
+      "chatCreated": {
+        "huddleWith": "<actors></actors>が<others></others>と話し始めた",
+        "huddleAlone": "<actors></actors>がひとり言を始めた",
+        "group": "<actors></actors>がグループ<name>{title}</name>を作成した",
+        "chat": "<actors></actors>がチャット<name>{title}</name>を始めた"
+      },
+      "chatRenamed": {
+        "withChat": "<actors></actors><soft>が</soft><chat></chat><soft>を</soft><name>{title}</name><soft>に改名</soft>",
+        "withoutChat": "<actors></actors><soft>がチャットを</soft><name>{title}</name><soft>に改名</soft>"
+      },
+      "chatMembersChanged": {
+        "added": "<actors></actors><soft>が</soft><added></added><soft>を追加</soft>",
+        "addedInChat": "<actors></actors><soft>が</soft><chat></chat><soft>に</soft><added></added><soft>を追加</soft>",
+        "removed": "<actors></actors><soft>が</soft><removed></removed><soft>を外した</soft>",
+        "removedInChat": "<actors></actors><soft>が</soft><chat></chat><soft>から</soft><removed></removed><soft>を外した</soft>",
+        "addedAndRemoved": "<actors></actors><soft>が</soft><added></added><soft>を追加、</soft><removed></removed><soft>を外した</soft>",
+        "addedAndRemovedInChat": "<actors></actors><soft>が</soft><chat></chat><soft>で</soft><added></added><soft>を追加、</soft><removed></removed><soft>を外した</soft>",
+        "updatedInChat": "<actors></actors><soft> · </soft><chat></chat>"
+      },
+      "attention": {
+        "messagesFromOne": "{count, plural, =1 {<sender></sender>のメッセージ} other {<sender></sender>の#件のメッセージ}}",
+        "messagesFromTwo": "{count, plural, =1 {<first></first>と<second></second>のメッセージ} other {<first></first>と<second></second>の#件のメッセージ}}",
+        "messagesMany": "{count, plural, =1 {メッセージ} other {#件のメッセージ}}",
+        "ignored": "<what></what>を無視した",
+        "ignoredInGroup": "<chat></chat>で<what></what>を無視した",
+        "deferred": "<what></what>を後回しにした",
+        "deferredInGroup": "<chat></chat>で<what></what>を後回しにした",
+        "deferredUntil": "<task></task>が終わる（{time}）まで<what></what>を後回しにした",
+        "deferredInGroupUntil": "<task></task>が終わる（{time}）まで<chat></chat>の<what></what>を後回しにした",
+        "stoppedFollowing": "<chat></chat>のフォローを解除した",
+        "andStoppedFollowing": "；<chat></chat>のフォローを解除した",
+        "whileActivity": "· <task></task>中",
+        "excerpt": "「{excerpt}」",
+        "excerptsSummary": "{count, plural, other {抜粋#件}}"
+      },
+      "noticed": {
+        "arrive": "<actors></actors>が<place></place>で<subjects></subjects>と鉢合わせた",
+        "comes": "<actors></actors>が<place></place>で<subjects></subjects>を見かけた",
+        "cross": "<actors></actors>が<place></place>で<subjects></subjects>とすれ違った",
+        "meet": "<actors></actors>が<place></place>で<subjects></subjects>のそばを通った",
+        "arriveBetween": "<actors></actors>が<place></place>と<other></other>の間で<subjects></subjects>と鉢合わせた",
+        "comesBetween": "<actors></actors>が<place></place>と<other></other>の間で<subjects></subjects>を見かけた",
+        "crossBetween": "<actors></actors>が<place></place>と<other></other>の間で<subjects></subjects>とすれ違った",
+        "meetBetween": "<actors></actors>が<place></place>と<other></other>の間で<subjects></subjects>のそばを通った",
+        "encounterRollSummary": "遭遇判定",
+        "encounterRollDetail": "{word} · 確率 {percent}%（出目 {roll}）"
+      },
+      "memory": {
+        "dreamedOvernight": "<actors></actors>が夜に夢を見た",
+        "sleptOnTheDay": "<actors></actors>が眠って一日を振り返った",
+        "memoriesUpdated": "記憶を更新"
+      }
+    },
+    "heard": {
+      "othersTalked": "ほかの人が会話",
+      "othersTalkedInChats": "{count, plural, other {#件のチャット}}でほかの人が会話",
+      "showMessages": "{count, plural, other {メッセージを#件表示}}"
+    },
+    "burst": {
+      "speakerInChat": "<speaker></speaker><soft> · </soft><chat></chat>",
+      "showConversation": "会話を表示",
+      "oneSpentTime": "<actor></actor>が「{activity}」をして過ごした",
+      "severalPeople": "複数人が「{activity}」をした",
+      "showActivityNotes": "「{activity}」の記録を表示"
+    },
+    "recent": {
+      "attention": {
+        "ignored": "{count, plural, other {メッセージを#件無視}}",
+        "deferred": "{count, plural, other {メッセージを#件後回し}}",
+        "stoppedFollowing": "会話のフォローを解除",
+        "changed": "反応を変更",
+        "quote": "{sender}：「{excerpt}」",
+        "until": "{time}まで · {description}",
+        "stoppedFollowingDetail": "この会話のフォローを解除しました。"
+      },
+      "noticed": {
+        "someone": "誰か",
+        "arrive": "{people}と鉢合わせた",
+        "comes": "{people}を見かけた",
+        "cross": "{people}とすれ違った",
+        "meet": "{people}のそばを通った",
+        "between": "{place}と{between}の間",
+        "at": "{place}"
+      }
+    }
+  },
+  "characters": {
+    "favorites": {
+      "empty": "キャラクターの詳細メニューから「お気に入り」に登録すると、ここで追えるようになります。"
+    },
+    "presence": {
+      "idle": "待機中",
+      "thinking": "思考中",
+      "composing": "入力中",
+      "offstage": "非アクティブ"
+    },
+    "grouping": {
+      "noGroup": "グループなし"
+    },
+    "stop": {
+      "notStopped": "{name}の思考は実行中ではありませんでした。",
+      "requested": "{name}の停止をリクエストしました。",
+      "error": "{name}を停止できませんでした"
+    },
+    "avatar": {
+      "labelWithPresence": "{name}（{presence}）"
+    },
+    "brain": {
+      "title": "{name}の思考",
+      "subtitle": "現在のセッションのターンをリアルタイムで表示します。",
+      "failed": "失敗",
+      "ended": "終了（記録なし）",
+      "modelCalls": "{count, plural, other {モデル呼び出し#回}}",
+      "tokens": "{count}トークン",
+      "models": "{count, plural, other {#モデル}}",
+      "loading": "読み込み中…",
+      "readError": "思考ログを読み込めませんでした：{message}",
+      "empty": "このセッションではまだターンがありません。",
+      "showOlderTurns": "過去のターンを表示"
+    },
+    "actions": {
+      "barLabel": "{name}の操作",
+      "message": "メッセージ",
+      "talkInPerson": "対面で話す",
+      "goToPlace": "{place}へ行く",
+      "goThere": "そこへ行く",
+      "watch": "見守る",
+      "watchName": "{name}を見守る",
+      "watchingName": "{name}を見守り中",
+      "stop": "停止",
+      "brain": "思考",
+      "memory": "記憶",
+      "more": "その他",
+      "moreFor": "{name}のその他",
+      "favorite": "お気に入り",
+      "unfavorite": "お気に入り解除",
+      "profile": "プロフィール",
+      "wikiPage": "Wikiページ",
+      "theirChats": "チャット一覧",
+      "timeline": "タイムライン",
+      "deleteFriend": "フレンドを削除",
+      "endPlay": "{name}のプレイを終了",
+      "endPlayError": "プレイを終了できませんでした",
+      "makeActive": "アクティブにする",
+      "makeInactive": "非アクティブにする",
+      "latestTurnFailed": "直前のターンに失敗"
+    },
+    "statusLine": {
+      "notSimulated": "シミュレート対象外",
+      "npc": "NPC",
+      "playedBy": "{name}が操作中"
+    },
+    "chooser": {
+      "nobodyKeyword": "なし",
+      "you": "あなた",
+      "searchPlaceholder": "{count, plural, other {#人のキャラクターを検索}}"
+    },
+    "detail": {
+      "notFound": "このワールドにはいません。",
+      "folds": {
+        "states": "ステート",
+        "friends": "フレンド",
+        "recent": "最近の出来事",
+        "model": "モデル",
+        "context": "コンテキスト"
+      }
+    },
+    "friends": {
+      "loading": "フレンドを読み込み中…",
+      "loadError": "フレンドを読み込めませんでした",
+      "incoming": "フレンド申請",
+      "outgoing": "送った申請",
+      "empty": "まだフレンドがいません。",
+      "showAll": "{count}人すべて表示",
+      "showFewer": "表示を減らす",
+      "summaryWithRequests": "{count} · 申請{requests, plural, other {#件}}"
+    },
+    "stage": {
+      "loading": "探しています…",
+      "notFound": "「{id}」というキャラクターは見つかりませんでした。"
+    },
+    "clubGroup": {
+      "showPeopleIn": "{group}のメンバーを表示"
+    },
+    "desires": {
+      "title": "今の気分・欲求",
+      "paused": "一時停止中",
+      "pausedHint": "非アクティブの間は欲求の変化が止まります。",
+      "fewer": "折りたたむ",
+      "allCount": "すべて（{count}）",
+      "risingTo": "{time}ごろ「{state}」へ上昇中",
+      "fallingTo": "{time}ごろ「{state}」へ低下中",
+      "turnsIn": "あと{duration}で「{state}」に変化",
+      "holdingWhileInactive": "非アクティブのため変化停止中",
+      "movingTo": "{state}（{target}へ変化中）",
+      "tileLabel": "{name}：{reading}",
+      "names": {
+        "energy": "体力",
+        "satiety": "満腹度",
+        "social": "社交",
+        "stimulation": "楽しさ",
+        "composure": "落ち着き",
+        "purpose": "充実感",
+        "expression": "表現"
+      },
+      "levels": {
+        "depleted": "枯渇",
+        "low": "低い",
+        "fine": "普通",
+        "full": "十分"
+      }
+    },
+    "gallery": {
+      "title": "キャラクター",
+      "activeCount": "{total}人中{active}人がアクティブ",
+      "searchLabel": "キャラクターやグループを検索",
+      "searchPlaceholder": "名前・所属",
+      "showLabel": "表示",
+      "show": {
+        "all": "全員",
+        "onstage": "アクティブ",
+        "offstage": "非アクティブ",
+        "favorites": "お気に入り"
+      },
+      "arrangeLabel": "並び順",
+      "arrange": {
+        "group": "グループ",
+        "name": "名前順"
+      },
+      "more": "その他",
+      "newCharacter": "新規キャラクター",
+      "whosActive": "アクティブ管理…",
+      "playAs": "キャラクターとして参加…",
+      "empty": {
+        "noMatch": "「{query}」に一致するキャラクターはいません。",
+        "noFavoritesTitle": "お気に入りはまだありません",
+        "nobodyInactiveTitle": "非アクティブはいません",
+        "nobodyInactive": "全員がアクティブで、考えたり行動したりしています。",
+        "nobodyActiveTitle": "アクティブな人がいません",
+        "nobodyActiveManage": "⋯メニューの「アクティブ管理」からキャラクターを有効にできます。",
+        "nobodyActive": "現在シミュレート中のキャラクターはいません。",
+        "noCharactersTitle": "キャラクターはまだいません",
+        "noCharactersManage": "⋯メニューの「新規キャラクター」から追加できます。",
+        "noCharacters": "このワールドにはまだ誰もいません。"
+      },
+      "writingWikiPage": "{name}のWikiページを作成中",
+      "writingWikiPageDescription": "シミュレートしない人物はキャラクター一覧ではなくWikiに置かれます。",
+      "activeInGroup": "{group}のアクティブ設定",
+      "makeAllActive": "全員アクティブ",
+      "makeAllInactive": "全員非アクティブ",
+      "favoriteBadge": "お気に入り"
+    },
+    "looksEditor": {
+      "usualClothes": "普段着",
+      "outfitDescriptionLabel": "「{outfit}」衣装の説明",
+      "whatIsWorn": "服装の内容",
+      "outfitDescriptionRequired": "服装の説明を入力するか、衣装を削除してください。",
+      "removeOutfit": "衣装を削除",
+      "removeOutfitTitle": "衣装「{outfit}」を削除しますか？",
+      "removeOutfitDescription": "画像は登録されていません。",
+      "portraitWhat": "{name}の「{picture}」立ち絵",
+      "addLook": "表情を追加",
+      "stickers": "スタンプ",
+      "stickerWhat": "{name}の「{picture}」スタンプ",
+      "stickerShowsLabel": "「{sticker}」スタンプの説明",
+      "stickerShowsPlaceholder": "{mood}、どんな様子か",
+      "addSticker": "スタンプを追加",
+      "newOutfit": "新しい衣装",
+      "newOutfitPlaceholder": "水着",
+      "whatIsWornPlaceholder": "紺色のワンピース水着と白い麦わら帽子",
+      "addOutfit": "衣装を追加",
+      "outfitTakesPicture": "画像「{picture}」がこの衣装に移ってしまいます。別の名前にしてください。",
+      "addStickerTitle": "{name}のスタンプを追加",
+      "addLookTitle": "{name}の表情を追加",
+      "addedPicture": "{picture}を追加しました",
+      "editingBarLabel": "編集中",
+      "autosaveNote": "変更はその場で自動保存されます。",
+      "closeEditor": "編集を閉じる"
+    },
+    "looks": {
+      "loading": "{name}の画像を読み込み中…",
+      "readError": "画像を読み込めませんでした。",
+      "empty": "{name}の立ち絵やスタンプはまだありません。"
+    },
+    "memoryEditor": {
+      "saved": "心に留めていることを保存しました",
+      "saveError": "保存できませんでした",
+      "fieldLabel": "心に留めていること",
+      "editingBarLabel": "編集中",
+      "conflict": "編集中に睡眠によって書き換えられました。",
+      "unsavedChanges": "未保存の変更があります",
+      "noChanges": "変更はありません",
+      "loadNewVersion": "最新版を読み込む",
+      "discardChanges": "変更を破棄",
+      "cancel": "キャンセル",
+      "save": "保存"
+    },
+    "memory": {
+      "counts": {
+        "characters": "{count, plural, other {キャラクター#人}}",
+        "concepts": "{count, plural, other {概念#件}}",
+        "days": "{count, plural, other {日記#日分}}"
+      },
+      "keptInMindLabel": "心に留めていること",
+      "keptInMindTitle": "{name}が心に留めていること",
+      "keptInMindDescription": "日々の生活や予定についてのメモです。毎晩の睡眠で書き換えられます。",
+      "reading": "読み込み中…",
+      "readError": "記憶を読み込めませんでした。",
+      "empty": "まだありません。{name}はまだ一度も眠っていません。",
+      "wikiLabel": "{name}のWiki",
+      "wikiTitle": "{name}自身のWiki",
+      "wikiDescriptionWithCounts": "{summary}に関する長期記憶です。",
+      "wikiDescriptionEmpty": "人物・場所・概念についての長期記憶ができるとここに蓄積されます。",
+      "openWiki": "{name}のWikiを開く"
+    },
+    "newDialog": {
+      "title": "新規キャラクター",
+      "nameLabel": "名前",
+      "idLabel": "ID",
+      "idDescription": "リンクやファイル名に使われるため、あとから変更できません。",
+      "customizeId": "カスタム",
+      "useNameId": "名前から自動生成",
+      "simulatedLabel": "シミュレートする",
+      "simulatedHint": "自分の意思で考え、話し、生活します。最初は非アクティブで、アクティブにするまでトークンは消費されません。",
+      "wikiOnlyHint": "ワールドWikiのページのみ作成します。ほかの人がその存在を知ることはできますが、自ら行動はしません。",
+      "cancel": "キャンセル",
+      "confirm": "確定",
+      "createdTitle": "{name}を非アクティブで追加しました",
+      "createdDescription": "思考を開始する準備ができたらアクティブにしてください。",
+      "createCharacterError": "キャラクターを追加できませんでした",
+      "createPageError": "ページを作成できませんでした",
+      "idProblem": {
+        "empty": "IDを入力してください。",
+        "taken": "このIDはすでに別のページで使われています。",
+        "tooLong": "{max}文字以内にしてください。",
+        "invalid": "英数字（小文字a–z、数字）で始め、小文字a–z・数字・-・_のみを使用してください。"
+      }
+    },
+    "people": {
+      "readingNotes": "{name}の人物メモを読み込み中…",
+      "readWikiError": "{name}のWikiを読み込めませんでした。",
+      "empty": "{name}はまだ誰についても書いていません。",
+      "notSimulated": "シミュレート対象外",
+      "noTakeYet": "{name}はこの人のページを持っていますが、一言メモはまだありません。",
+      "noMoreWritten": "{by}は{about}についてこれ以上書いていません。",
+      "notSimulatedNoView": "{name}はシミュレート対象外のため、独自の視点を持っていません。"
+    },
+    "playAs": {
+      "title": "キャラクターとして参加",
+      "description": "ワールドの誰かになりきるか、オブザーバーとして見守ります。",
+      "cancel": "キャンセル",
+      "justWatch": "観戦だけする",
+      "confirm": "確定",
+      "chooserLabel": "操作する対象",
+      "chooserGroup": "参加",
+      "playedBy": "{name}が操作中",
+      "playedBySomeoneElse": "ほかのプレイヤーが操作中",
+      "switchError": "切り替えられませんでした",
+      "observer": {
+        "group": "観戦",
+        "label": "オブザーバー",
+        "sub": "誰にもなりきらずに見守る",
+        "summary": "あらゆる場所の出来事を見られます。話せる相手はワールドのコンソールだけです。",
+        "summaryInvited": "あらゆる場所の出来事を見られます。誰とも話せません。"
+      },
+      "outcome": {
+        "systemAgent": "{name}はコンソール担当です。先に「設定」で別の担当を選んでください。",
+        "reserved": "{name}はオーナーのコンソール担当なので、誰も操作できません。",
+        "playedElsewhere": "すでに別の人が{name}として参加しています。",
+        "alreadyPlaying": "すでに{name}として参加中です。",
+        "alreadyWatching": "現在観戦中です。",
+        "takeOver": "{name}を引き継ぎます。発言と行動はすべてあなたが決め、非アクティブだった場合はアクティブになります。",
+        "takeOverFrom": "{next}を引き継ぎます。発言と行動はすべてあなたが決め、非アクティブだった場合はアクティブになります。{current}はあなたの行動を振り返ったあと、自律行動に戻ります。",
+        "stopPlaying": "操作をやめて観戦に戻ります。",
+        "stopPlayingFrom": "操作をやめて観戦に戻ります。{current}はあなたの行動を振り返ったあと、自律行動に戻ります。"
+      }
+    },
+    "recent": {
+      "loading": "読み込み中…",
+      "empty": "記録はまだありません。",
+      "openInTimeline": "タイムラインで開く",
+      "latestAt": "{title}（{time}）"
+    },
+    "rightNow": {
+      "title": "現在",
+      "inactiveWaiting": "非アクティブ。復帰時に処理する通知が{count}件あります。",
+      "inactive": "非アクティブ：復帰するまでシミュレートされません。",
+      "notSimulated": "非シミュレート：行動や現在地はありません。",
+      "noStatus": "まだ状態が報告されていません。",
+      "notPlaced": "まだどの場所にも配置されていません。",
+      "arrivesAt": "{time}到着予定",
+      "toPlace": "<to>行き先：</to><place>{name}</place>",
+      "durationHere": "滞在 {duration}",
+      "with": "いっしょにいる人",
+      "timeLeft": "残り{duration}",
+      "due": "まもなく終了",
+      "taskProgress": "予定の進行状況（{span}）"
+    },
+    "settingsFolds": {
+      "model": {
+        "chatModel": "チャットモデル",
+        "useWorldDefault": "ワールドの既定を使う",
+        "chatModelFor": "{name}のチャットモデル",
+        "loadError": "モデルを読み込めませんでした。復旧するにはワールドの既定に戻してください。",
+        "chosenFor": "{name}専用に設定されています。",
+        "ownDefault": "モデル既定の設定です。",
+        "followsWorldDefault": "ワールドの既定に従います。",
+        "reasoning": "推論",
+        "reasoningFor": "{name}の推論",
+        "followsModelDefault": "モデル自身の既定に従います。",
+        "worldDefaults": "ワールドの既定",
+        "worldSuffix": "{name}（ワールド）"
+      },
+      "context": {
+        "dialogTitle": "{name}の記憶とコンテキスト",
+        "dialogDescription": "ここで変更するまで、各項目はワールドの設定に従います。<link>コンテキストの仕組み</link>",
+        "cancel": "キャンセル",
+        "confirm": "確定",
+        "loadError": "設定を読み込めませんでした：{message}",
+        "loading": "設定を読み込み中…",
+        "followsWorld": "ワールドの設定に従います。",
+        "customize": "カスタマイズ",
+        "summaryWorld": "ワールドに従う",
+        "summaryOwn": "{count, plural, other {個別設定 #件}}"
+      }
+    },
+    "stageDialog": {
+      "title": "アクティブ管理",
+      "description": "アクティブなキャラクターは考え、行動し、トークンを消費します。非アクティブなキャラクターは再び有効にするまで停止します。",
+      "cancel": "キャンセル",
+      "confirm": "確定",
+      "searchLabel": "キャラクターを検索",
+      "searchPlaceholder": "{count, plural, other {#人のキャラクターを検索}}",
+      "all": "全員",
+      "none": "なし",
+      "noMatch": "該当する人物はいません。",
+      "played": "操作中",
+      "stepsOn": "アクティブ化",
+      "stepsOff": "非アクティブ化",
+      "groupCount": "{active}/{total}",
+      "tickWhoActive": "アクティブにするキャラクターにチェックを入れてください。",
+      "summaryBoth": "アクティブ {active}人、非アクティブ {inactive}人。{note}",
+      "summaryActive": "アクティブ {active}人。{note}",
+      "summaryInactive": "非アクティブ {inactive}人。",
+      "makeActiveTitle": "{name}をアクティブにしますか？",
+      "makeActiveDescription": "{name}が再び考え、行動し始めます。{note}",
+      "makeInactiveTitle": "{name}を非アクティブにしますか？",
+      "makeInactiveDescription": "{name}は思考と行動を停止します。届いたメッセージは次にアクティブになるまで保留されます。",
+      "onNote": {
+        "onePaused": "時計が動き出すと思考を始めます。",
+        "onePausedWaiting": "時計が動き出すと、まず待機中の{waiting, plural, other {#件のメッセージ}}を読んで思考を始めます。",
+        "oneNow": "すぐに思考を始めます。",
+        "oneNowWaiting": "まず待機中の{waiting, plural, other {#件のメッセージ}}を読んで、すぐに思考を始めます。",
+        "manyPaused": "時計が動き出すと全員が思考を始めます。",
+        "manyPausedWaiting": "時計が動き出すと、まず待機中の{waiting, plural, other {#件のメッセージ}}を読んで全員が思考を始めます。",
+        "manyNow": "全員がすぐに思考を始めます。",
+        "manyNowWaiting": "まず待機中の{waiting, plural, other {#件のメッセージ}}を読んで、全員がすぐに思考を始めます。"
+      }
+    },
+    "states": {
+      "loading": "読み込み中…",
+      "defineStates": "ステートを定義",
+      "empty": "このワールドではキャラクターのステートが定義されていません。",
+      "toward": "相手",
+      "meterNote": "ここで変わるのは数値メーターだけで、{name}への態度そのものは変わりません。態度はWikiにある{name}のページに基づきます。",
+      "nobodyYet": "まだ誰もいません。",
+      "someoneElse": "ほかの人",
+      "someoneElseCount": "ほかの人（{count}）"
+    },
+    "voice": {
+      "microphoneError": "マイクを使用できませんでした",
+      "voiceLabel": "音声",
+      "searchOrPasteId": "検索またはIDを貼り付け",
+      "searchVoices": "音声を検索",
+      "emptyLibrary": "ここにはありません。Voice LibraryからIDを貼り付けてください。",
+      "emptyVoices": "該当する音声はありません。",
+      "useId": "ID「{id}」を使う",
+      "inUse": "使用中",
+      "removeVoice": "{title}を削除",
+      "hearError": "{name}の音声を再生できませんでした",
+      "assignError": "{name}にその音声を設定できませんでした",
+      "readError": "音声設定を読み込めませんでした。",
+      "loading": "{name}の音声を読み込み中…",
+      "noModel": "現在再生できる音声モデルがありません。理由は「設定」→「音声」で確認できます。",
+      "saveStyleError": "話し方を保存できませんでした",
+      "removeError": "音声を削除できませんでした",
+      "voicesListLabel": "{name}の音声",
+      "designedVoice": "デザインした音声",
+      "designed": "デザイン音声",
+      "recording": "録音",
+      "seconds": "{seconds}秒",
+      "noVoiceYet": "音声はまだ設定されていません。",
+      "libraryHint": "<link>Voice Library</link>でさらに探して、IDをここに貼り付けられます。",
+      "notRecordingTitle": "録音ファイルではありません",
+      "notRecordingDescription": "WAVE、MP3、M4A、またはWebM形式のファイルを使用してください。",
+      "stopRecording": "停止（{seconds}秒）",
+      "record": "録音",
+      "recordAgain": "録り直す",
+      "upload": "アップロード",
+      "recordingLengthHint": "本人の声だけを10〜30秒",
+      "describeLabel": "声の特徴",
+      "describePlaceholder": "落ち着いた低めの声の少女",
+      "makeVoice": "音声を作成",
+      "cancel": "キャンセル",
+      "designVoice": "音声をデザイン",
+      "modelOffersNoVoices": "{model}には選択できる音声がありません。「設定」で別のモデルを選んでください。",
+      "speakingStyleLabel": "話し方",
+      "speakingStylePlaceholder": "明るく元気よく",
+      "speakingStylePresetHint": "任意。各セリフの前に、表情の感情と合わせて指示されます。",
+      "speakingStyleDesignedHint": "デザイン音声はすでに{name}の声質を持つため使用されず、表情の感情のみ反映されます。プリセット音声を選んだときに使われます。",
+      "speakingStyleRecordingHint": "録音音声はすでに{name}の声質を持つため使用されず、表情の感情のみ反映されます。プリセット音声を選んだときに使われます。",
+      "testVoiceLabel": "音声テスト",
+      "testVoicePlaceholder": "試聴するセリフを入力",
+      "testVoiceDescription": "シーンでは、「見た目」タブの表情に応じた感情で読み上げられます。",
+      "plainMood": "普通",
+      "defaultMoods": {
+        "happy": "うれしい",
+        "sad": "悲しい",
+        "angry": "怒り",
+        "shy": "照れ",
+        "surprised": "驚き"
+      },
+      "removePickTitle": "{name}の{provider}音声を削除しますか？",
+      "deleteRecordingTitle": "{name}の録音を削除しますか？",
+      "removePickDescription": "クローンに対応していない場合、{provider}のモデルでは無音になります。",
+      "deleteRecordingDescription": "音声クローンを行うすべてのモデルで使用されています。",
+      "removePickConfirm": "{name}の{provider}音声を削除します",
+      "deleteRecordingConfirm": "{name}の録音を削除します"
+    },
+    "idPast": {
+      "named": "このIDは以前{name}のものでした",
+      "unnamed": "このIDの人物を知っているキャラクターがいます",
+      "body": "ほかのキャラクターの記憶や以前のチャットは、新しいキャラクターのものになります。このまま使うなら「確定」を、使わないならIDを変更してください。"
+    },
+    "stickerDialog": {
+      "usualDescription": "専用のスタンプがない衣装のときに送られます。",
+      "outfitDescription": "衣装「{outfit}」のときは、その衣装のスタンプだけが送られます。",
+      "picture": "画像",
+      "crop": "切り抜き",
+      "zoom": "ズーム",
+      "upload": "アップロード",
+      "uploaded": "アップロード済み",
+      "ownPicture": "現在",
+      "moving": "動く画像は切り抜かず、そのまま使います。",
+      "cropOthers": "{count, plural, =2 {2つとも同じ切り抜きにする} other {#個すべて同じ切り抜きにする}}",
+      "unreadable": "この画像を開けませんでした。"
+    }
+  },
+  "wiki": {
+    "actions": {
+      "cancel": "キャンセル",
+      "save": "保存",
+      "confirm": "確定",
+      "edit": "編集",
+      "create": "作成",
+      "duplicate": "複製",
+      "everyone": "全員",
+      "worldWiki": "ワールドWiki",
+      "ownerWiki": "{owner}のWiki",
+      "theirWiki": "この人のWiki",
+      "errorLevel": "エラー",
+      "warningLevel": "警告"
+    },
+    "page": {
+      "loadError": "このページを読み込めませんでした。"
+    },
+    "layers": {
+      "readers": {
+        "none": "読者なし",
+        "count": "{count, plural, other {#人が閲覧}}"
+      }
+    },
+    "pageKind": {
+      "place": "場所",
+      "group": "グループ",
+      "concept": "概念",
+      "person": "キャラクター"
+    },
+    "levels": {
+      "depth": {
+        "none": "知らない",
+        "heardOf": "聞いたことがある",
+        "familiar": "知っている",
+        "intimate": "よく知っている"
+      }
+    },
+    "idProblem": {
+      "empty": "IDを入力してください。",
+      "taken": "このIDはすでに別のページで使われています。",
+      "tooLong": "{max}文字以内にしてください。",
+      "invalid": "英数字（小文字a–z、数字）で始め、小文字a–z・数字・-・_のみを使用してください。"
+    },
+    "route": {
+      "minuteUnit": "分"
+    },
+    "article": {
+      "veil": {
+        "showAnyway": "このまま表示",
+        "onlySubject": "これは{subject}しか知りません",
+        "neverHeardPerson": "{reader}は{subject}のことを聞いたことがありません",
+        "neverHeardThing": "{reader}はこれについて聞いたことがありません",
+        "notClosePerson": "{reader}は{subject}のことをそこまで詳しく知りません",
+        "notCloseThing": "{reader}はこれをそこまで詳しく知りません",
+        "onlyHeardPerson": "{reader}は{subject}の名前を聞いたことがある程度です",
+        "onlyHeardThing": "{reader}は名前を聞いたことがある程度です"
+      }
+    },
+    "backdrop": {
+      "loadError": "背景を読み込めませんでした。",
+      "slotWhat": "「{picture}」の背景",
+      "addSlot": "{label}を追加",
+      "emptySlot": "{label}なし",
+      "alsoBehind": "<places></places>でも使用中",
+      "usualState": "通常",
+      "otherPictures": "その他の画像",
+      "sameAsArea": "{area}と同じ",
+      "noAreaSet": "なし",
+      "savedToast": "背景を保存しました",
+      "saveErrorToast": "背景を保存できませんでした",
+      "setSelectLabel": "背景セット",
+      "newSetButton": "新規セット",
+      "setFromArea": "{set} · <area></area>から継承",
+      "empty": "背景はありません。",
+      "newSetDialog": {
+        "title": "新しい背景セット",
+        "description": "時間帯ごとに1枚ずつ画像を設定します。複数の場所で共有できます。",
+        "nameLabel": "名前",
+        "namePlaceholder": "屋上庭園",
+        "nameTaken": "「{name}」というセットはすでにあります。",
+        "savedAs": "「{name}」として保存",
+        "submit": "セットを作成"
+      }
+    },
+    "leaveGuard": {
+      "title": "変更を破棄しますか？",
+      "description": "編集内容は保存されません。"
+    },
+    "linkField": {
+      "empty": "該当するページはありません。"
+    },
+    "newPage": {
+      "title": "新規ページ",
+      "inOwnerWiki": "{owner}のWikiに作成します。",
+      "inTheirWiki": "この人のWikiに作成します。",
+      "kindLabel": "種類",
+      "nameLabel": "名前",
+      "insideLabel": "所属エリア",
+      "insidePlaceholder": "なし",
+      "idLabel": "ID",
+      "idDescription": "リンクに使われます。あとから変更できません。",
+      "customizeId": "カスタム",
+      "useAutoId": "名前から自動生成",
+      "simulatedLabel": "シミュレートする",
+      "simulatedOnHint": "自分の意思で生活し、行動します。",
+      "simulatedOffHint": "ページのみ作成します。",
+      "characterCreated": "{name}を非アクティブでワールドに追加しました",
+      "createError": "作成できませんでした"
+    },
+    "dialogs": {
+      "delete": {
+        "title": "{name}を削除しますか？",
+        "placeDescription": "中にある場所は上位のエリアへ移動します。この操作は元に戻せません。",
+        "characterDescription": "ページ、記憶、画像は完全に削除されます。チャットは残ります。",
+        "description": "この操作は元に戻せません。",
+        "agentConfirm": "{name}を完全に削除します",
+        "success": "{name}を削除しました",
+        "error": "{name}を削除できませんでした",
+        "relocated": "{id}は{to}へ移動しました",
+        "updatedPages": "{count, plural, other {ほか#ページを更新}}",
+        "knownBy": "{count, plural, other {{names}と知り合いです}}",
+        "others": "{count, plural, other {ほか#人}}",
+        "stillRemembered": "{name}のことは覚えたままですが、連絡は取れなくなります。",
+        "orInactive": "{name}のことは覚えたままですが、連絡は取れなくなります。非アクティブにすれば、すべて残したまま{name}を休ませられます。",
+        "makeInactive": "非アクティブにする",
+        "madeInactive": "{name}を非アクティブにしました"
+      },
+      "duplicate": {
+        "title": "{name}を複製",
+        "defaultName": "{name}（コピー）",
+        "success": "{name}を作成しました",
+        "error": "複製できませんでした"
+      }
+    },
+    "editor": {
+      "discardSwitchDescription": "変更は引き継がれません。",
+      "discardCloseDescription": "変更は保存されません。",
+      "savingRegion": "保存中",
+      "editWithLabel": "編集形式",
+      "modeForm": "フォーム",
+      "modeMarkdown": "Markdown",
+      "conflictStatus": "開いたあとに変更されました",
+      "unsavedChanges": "未保存の変更があります",
+      "noChangesYet": "変更はありません",
+      "loadNewVersion": "最新版を読み込む",
+      "nameLabel": "名前",
+      "pageIdTitle": "ページID（ファイル名に紐づくため変更できません）",
+      "aliasesLabel": "別名",
+      "aliasesPlaceholder": "別名を追加…",
+      "chipPlaceLabel": "場所",
+      "chipPlaceTitle": "マップ上に存在する場所",
+      "chipGroupLabel": "グループ",
+      "chipGroupTitle": "キャラクターが所属できる集まり",
+      "unplaceWarning": "保存するとマップから外れます。中にある場所は上位エリアへ移動し、そこにいる人も移動します。",
+      "relationToOwnerLabel": "{owner}にとっての{subject}",
+      "relationToThemLabel": "この人にとっての{subject}",
+      "relationPlaceholder": "妹、ライバル、師匠",
+      "homeLabel": "拠点・自宅",
+      "homePlaceholder": "拠点なし",
+      "whoKnowsThemTitle": "この人を知っている人",
+      "whoKnowsItTitle": "これを知っている人",
+      "subjectIsIn": "{subject}が所属するグループ",
+      "memberInvolvementLabel": "{group}での{subject}の関わり方",
+      "addGroupTheyAreIn": "所属グループを追加",
+      "alsoKnownBy": "ほかに知っている人",
+      "howWellKnowsLabel": "{who}は{subject}をどのくらい知っているか",
+      "addWhoKnowsLabel": "知っている人を追加",
+      "addWhoKnowsPlaceholderMore": "グループや人物を追加",
+      "addWhoKnowsPlaceholderEmpty": "全員、グループ、または人物",
+      "inGroup": "{subject}のメンバー",
+      "groupMemberInvolvementLabel": "{name}の関わり方",
+      "addMemberLabel": "メンバーを追加",
+      "addMemberPlaceholder": "人物を追加",
+      "legacyAudienceTitle": "公開範囲はMarkdownで設定されています",
+      "legacyAudienceBody": "このワールドは旧形式を使用しています。",
+      "ownerSectionTitle": "{owner}の受け止め方",
+      "theirSectionTitle": "この人の受け止め方",
+      "pageSectionTitle": "ページ本文",
+      "personalSummaryLabel": "ひとことで",
+      "summaryFromOpening": "導入から引用：{sentence}",
+      "summaryPlaceholder": "一行でまとめる",
+      "personalOpeningLabel": "印象",
+      "personalOpeningPlaceholder": "これについてどう思っているかを簡潔に。",
+      "worldOpeningPlaceholder": "{subject}が何者か・何かを簡潔に。",
+      "personalCloseLabel": "そのほか",
+      "closePlaceholder": "## 習慣\n\n親しい人だけが知っていること。",
+      "onlyPlaceholder": "考え方や話し方、望んでいること、隠していること。",
+      "unreadFieldsTitle": "未対応の項目",
+      "moveUnreadFieldsLabel": "保存時に本文へ移動する",
+      "savedToast": "{name}を保存しました",
+      "saveErrorToast": "ページを保存できませんでした",
+      "removeItem": "{name}を削除",
+      "newGroupOption": "新しいグループ「{query}」"
+    },
+    "facts": {
+      "timelineAction": "タイムライン",
+      "theirWikiAction": "この人のWiki",
+      "onTheMapAction": "マップで表示"
+    },
+    "header": {
+      "problemsLabel": "このページの問題",
+      "allProblems": "すべて"
+    },
+    "menu": {
+      "copiedToast": "Markdownとしてコピーしました",
+      "copyErrorToast": "ページをコピーできませんでした",
+      "moreFor": "{name}のその他",
+      "more": "その他",
+      "details": "詳細",
+      "favorite": "お気に入り",
+      "unfavorite": "お気に入り解除",
+      "newPlaceInside": "中に新しい場所を作成",
+      "copyAsMarkdown": "Markdownをコピー",
+      "deletePage": "ページを削除"
+    },
+    "pictures": {
+      "removeTitle": "{what}を削除しますか？",
+      "removeDescription": "画像ファイルが削除されます。この操作は元に戻せません。",
+      "addDialog": {
+        "outfitDescription": "衣装「{outfit}」の画像です。",
+        "usualDescription": "普段着の画像です。",
+        "moodLabel": "表情・感情",
+        "moodPlaceholder": "うれしい",
+        "nameTaken": "「{name}」はすでに登録されています。該当タイルから差し替えてください。",
+        "otherOutfit": "「{outfit}」で始まる名前は、その衣装のものになります。",
+        "savedAs": "「{name}」として保存",
+        "chooseOrDrop": "画像を選ぶかドロップ"
+      }
+    },
+    "placeEditor": {
+      "sectionTitle": "位置とルート",
+      "insideLabel": "所属エリア",
+      "insidePlaceholder": "なし",
+      "onFootFromThereLabel": "そこからの徒歩時間",
+      "insideList": "中の場所：<places></places>",
+      "insideListMore": "中の場所：<places></places> ほか{count}か所",
+      "routesLabel": "ルート",
+      "remoteRoute": "<place></place> · {ways} · 相手ページで設定",
+      "addRoute": "ルートを追加",
+      "routeToLabel": "行き先",
+      "routeToPlaceholder": "どこへ",
+      "removeRouteLabel": "このルートを削除",
+      "wayByLabel": "手段",
+      "wayByPlaceholder": "徒歩",
+      "minutesByLabel": "{mode}での所要時間（分）",
+      "minutesByDefaultLabel": "この手段での所要時間（分）",
+      "removeWayLabel": "{mode}を削除",
+      "removeWayDefaultLabel": "この手段を削除",
+      "anotherWay": "別の手段を追加",
+      "routeNoteLabel": "ルートのメモ",
+      "routeNotePlaceholder": "メモ（例：「昼間のみ通行可」）"
+    },
+    "reach": {
+      "namesPair": "<initial></initial>と<last></last>",
+      "namesAndOthers": "<names></names> <others>ほか{count, plural, other {#人}}</others>",
+      "summaryKnowingAndHeardPerson": "{knowing, plural, other {#人}}が知っている · {heard}人が聞いたことがある",
+      "summaryKnowingAndHeardThing": "{knowing, plural, other {#人}}が知っている · {heard}人が聞いたことがある",
+      "summaryKnowingPerson": "{knowing, plural, other {#人}}が知っている",
+      "summaryKnowingThing": "{knowing, plural, other {#人}}が知っている",
+      "summaryHeardPerson": "{heard, plural, other {#人}}が聞いたことがある",
+      "summaryHeardThing": "{heard, plural, other {#人}}が聞いたことがある",
+      "summaryNonePerson": "誰も知らない",
+      "summaryNoneThing": "誰も知らない",
+      "popoverTitle": "閲覧範囲"
+    },
+    "sourceEditor": {
+      "worldSavingNote": "日付付きの出来事は ## History の下に書きます。",
+      "ownerSavingNote": "{owner}が睡眠中に書き換えることがあります。",
+      "theirSavingNote": "睡眠中に書き換えられることがあります。",
+      "savedRenamedToast": "保存し、IDを「{id}」に変更しました",
+      "saveAnyway": "このまま上書き保存",
+      "conflictBody": "最新版を読み込んでやり直すか、現在の編集内容で上書き保存してください。",
+      "newPageBadge": "新規ページ",
+      "markdownLabel": "{name}のMarkdown"
+    },
+    "theirPage": {
+      "noteSourceToldBy": "<person></person>から聞いた",
+      "noteSourceOverheard": "<person></person>の話を立ち聞き",
+      "quotedSummary": "「{summary}」",
+      "guessesThinks": "{by}が想像する{about}の気持ち",
+      "stillOpen": "未解決",
+      "notesHeading": "メモ",
+      "worldColumn": "ワールド",
+      "editWorldPage": "ワールドのページを編集",
+      "notInWorldWiki": "ワールドWikiにはありません。",
+      "ownColumn": "{name}のメモ",
+      "editOwnNotes": "{name}のメモを編集",
+      "pageMenuName": "{owner}の「{page}」ページ",
+      "writeNotes": "メモを書く",
+      "noOwnPage": "{owner}は{about}についてのページを持っていません。",
+      "sheetLabel": "{owner}から見た{title}",
+      "inOwnerWiki": "{owner}のWiki内",
+      "knowledgeBadge": "{name} · {depth}"
+    },
+    "whoKnows": {
+      "heading": "知っている人",
+      "awareOfTotal": "{total}人中{aware}人",
+      "searchLabel": "人物を検索",
+      "searchPlaceholder": "人物を検索…",
+      "noMatch": "「{query}」に一致する人物はいません。",
+      "showingFirst": "{total}人中、最初の{shown}人を表示中。さらに入力して絞り込んでください。",
+      "noOneHeard": "知っている人はいません。",
+      "showAllCount": "すべて表示（{count}）",
+      "tabs": {
+        "well": "よく知る",
+        "knows": "知っている",
+        "heard": "聞いたことがある"
+      },
+      "badges": {
+        "well": "よく知っている",
+        "knows": "知っている",
+        "heard": "聞いたことがある",
+        "none": "知らない"
+      },
+      "reasons": {
+        "member": "メンバー",
+        "ownNotes": "個人メモ",
+        "everyone": "全員",
+        "direct": "直接指定",
+        "home": "拠点",
+        "nearHome": "拠点の近く"
+      }
+    },
+    "castNotes": {
+      "heading": "みんなの評価",
+      "empty": "まだ誰もメモを残していません。",
+      "openThreads": "未解決の話題",
+      "openNotes": "メモを開く"
+    },
+    "sidebar": {
+      "searchLabel": "ページを検索",
+      "searchPlaceholder": "検索",
+      "searchPlaceholderCount": "{count, plural, other {#ページを検索}}",
+      "newPage": "新規ページ",
+      "loadError": "このWikiを読み込めませんでした。",
+      "noMatches": "「{query}」に一致する項目はありません。",
+      "ownerEmpty": "{owner}のページはまだありません。",
+      "worldEmpty": "ページはまだありません。",
+      "nights": "夜の記録",
+      "whoseWikiLabel": "表示中のWiki：{label}",
+      "readAsPlaceholder": "視点を選ぶ…",
+      "nobodyByThatName": "該当する人物はいません。",
+      "newKind": {
+        "place": "新しい場所",
+        "person": "新しいキャラクター",
+        "group": "新しいグループ",
+        "concept": "新しい概念"
+      },
+      "duplicateAction": "複製…",
+      "deleteAction": "削除…",
+      "theirPagesLabel": "この人のページ"
+    },
+    "stage": {
+      "unreachable": "現在Wikiに接続できません。",
+      "errorCount": "{count, plural, other {エラー#件}}",
+      "warningCount": "{count, plural, other {警告#件}}",
+      "theirOwnWiki": "個人のWiki",
+      "worldAsItIs": "ワールドの事実",
+      "latestDiaryAria": "最新の日記",
+      "latestDiaryHeading": "最近の日記",
+      "problems": {
+        "title": "問題一覧",
+        "eyebrow": "すべてのWiki",
+        "loadError": "問題一覧を読み込めませんでした",
+        "countFound": "{count}件見つかりました",
+        "none": "なし",
+        "theWorld": "ワールド"
+      },
+      "nights": {
+        "sheetLabel": "{name}の睡眠ごとの変化",
+        "title": "夜の記録",
+        "description": "毎晩の睡眠で書き換えられた内容です。",
+        "empty": "{name}はまだ一度も眠っていません。",
+        "fileCount": "{count, plural, other {#ファイル}}"
+      }
+    },
+    "worldPage": {
+      "editingSheetLabel": "{name}を編集",
+      "writeIt": "書き始める",
+      "empty": "まだ何も書かれていません。"
+    }
+  },
+  "settingsPages": {
+    "unavailable": {
+      "defaultTitle": "このバックエンドではまだ利用できません",
+      "unreachableTitle": "Kazusaサーバーに接続できません",
+      "retry": "再試行",
+      "connection": "接続設定",
+      "noAnswer": "Gatewayから応答がありませんでした。",
+      "unreachableBody": "{reason} Gatewayを起動するか、「接続」設定で稼働中のGatewayを指定してください。",
+      "needs": "必要な機能：<code>{domains}</code>"
+    },
+    "connection": {
+      "title": "接続",
+      "description": "ブラウザーはこのプロキシと通信し、Gatewayの認証情報はサーバー側にとどまります。",
+      "retry": "再試行",
+      "status": {
+        "open": "接続済み",
+        "connecting": "再接続中…",
+        "error": "オフライン",
+        "unreachable": "サーバーに接続できません"
+      },
+      "detail": {
+        "proxying": "このアプリ経由で {url} にプロキシ接続中",
+        "sameOrigin": "同一オリジンプロキシ"
+      },
+      "errors": {
+        "readFailed": "接続設定を読み込めませんでした。",
+        "saveFailed": "接続設定を保存できませんでした。",
+        "ownerReachFailed": "Kazusaに接続できませんでした。もう一度お試しください。",
+        "urlRequired": "Gateway URLを入力してください。",
+        "urlInvalid": "有効な http:// または https:// のGateway URLを入力してください。",
+        "urlProtocol": "Gateway URLは http:// または https:// で始まる必要があります。",
+        "urlCredentials": "GatewayトークンはURLに含めず、トークン欄に入力してください。",
+        "tokenRequired": "このサーバーのGatewayトークンを入力してください。"
+      },
+      "remote": {
+        "title": "OpenClaw Gateway接続先",
+        "description": "このWebクライアントをローカルのGatewayまたはリモートのOpenClawサーバーに接続します。設定はこの端末の .env.local に保存されます。",
+        "loadErrorTitle": "Gateway接続先を読み込めませんでした",
+        "urlLabel": "Gateway URL",
+        "urlDescription": "この端末の場合は http://127.0.0.1:18789 を、リモートの場合はTailscale / HTTPS / トンネル経由のGateway URLを入力してください。",
+        "tokenLabel": "Gatewayトークン",
+        "tokenPlaceholderSaved": "トークン保存済み（変更しない場合は空欄）",
+        "tokenPlaceholderEmpty": "Gatewayトークンを貼り付け",
+        "tokenDescription": "このサーバーの .env.local のみに保存され、ブラウザーには送信されません。",
+        "saveAndConnect": "保存して接続",
+        "resetToLocal": "ローカルに戻す",
+        "savedToast": "Gateway接続先を保存しました",
+        "restoredToast": "ローカルGatewayに戻しました",
+        "reloadingDescription": "接続のため再読み込みしています…",
+        "guideTitle": "リモートのOpenClawに接続するには",
+        "guideStep1": "Tailscale Serve や <code>ssh -N -L 18789:127.0.0.1:18789 user@host</code> などのプライベートネットワークまたはトンネル経由でリモートGatewayへ到達できるようにします。",
+        "guideStep2": "リモートホストの <path>apps/kazusa/world/.state/.env</path> から <code>OPENCLAW_GATEWAY_TOKEN</code> をコピーします。",
+        "guideStep3": "上の欄にURLとトークンを貼り付け、「保存して接続」をクリックします。再起動なしで反映されます。"
+      },
+      "owner": {
+        "accessTitle": "オーナー権限",
+        "accessDescription": "このブラウザーはオーナーとしてサインイン済みです。",
+        "signOut": "サインアウト"
+      },
+      "access": {
+        "title": "アクセスコード",
+        "description": "もらったリンクを貼り付けてください。所有者は Gateway トークンを使います。",
+        "linkOnly": "もらったリンクを貼り付けてください。"
+      }
+    },
+    "general": {
+      "title": "一般",
+      "description": "ワールドの名前、コンソール担当、新しいゲームの開始設定を管理します。",
+      "unavailableTitle": "一般設定には稼働中のGatewayが必要です",
+      "loadErrorTitle": "設定を読み込めませんでした",
+      "loading": "読み込み中…",
+      "change": "変更",
+      "charactersGroup": "キャラクター",
+      "savedToast": "保存しました",
+      "saveFailedToast": "保存できませんでした",
+      "world": {
+        "title": "ワールド",
+        "version": "バージョン {version}",
+        "nameLabel": "名前",
+        "descriptionLabel": "説明",
+        "picturesHint": "セットアップ画面でワールドをダウンロードする前にカバー画像が表示されます。1 MB以下のWebP、PNG、JPEG、AVIF形式を使用してください。",
+        "pictures": {
+          "cover": {
+            "name": "カバー画像",
+            "what": "ワールドのカバー画像",
+            "add": "カバー画像を追加"
+          },
+          "avatar": {
+            "name": "アイコン画像",
+            "what": "ワールドのアイコン画像",
+            "add": "アイコン画像を追加"
+          }
+        }
+      },
+      "console": {
+        "title": "システムコンソール",
+        "description": "コンソールでは、新しいワールドの作成や既存ワールドの大幅な変更を行えます。",
+        "operatorLabel": "コンソール担当",
+        "operatorDescription": "コンソールで会話する相手です。",
+        "changeAriaLabel": "コンソール担当を変更",
+        "nobody": {
+          "group": "コンソール",
+          "label": "なし",
+          "sub": "通常のコンソール",
+          "summary": "キャラクターの顔や記憶を持たないプレーンなコンソールです。"
+        },
+        "detailChosen": "ワールドに暮らしている{name}本人です。",
+        "detailNobody": "キャラクターなし。コンソール上の会話だけを記憶します。",
+        "outcomeAlreadyPlaying": "すでに{name}として参加中です。",
+        "outcomeDefaultPlayer": "新しいゲームでは{name}として開始する設定になっています。先に下の設定を変更してください。",
+        "outcomeSameChosen": "{name}はすでにコンソール担当です。",
+        "outcomeSamePlain": "すでに通常のコンソールが設定されています。",
+        "outcomeTakeoverChosenFrom": "{previous}から{name}にコンソール担当を引き継ぎます。ワールドに暮らしている{name}本人です。{previous}とのコンソール履歴は閲覧専用で残ります。",
+        "outcomeTakeoverChosenFromPlain": "{name}がコンソール担当を引き継ぎます。ワールドに暮らしている{name}本人です。通常のコンソールとの履歴は閲覧専用で残ります。",
+        "outcomeTakeoverPlainFrom": "{previous}から通常のコンソールに引き継ぎます。ワールドの誰もここでの会話を知りません。{previous}とのコンソール履歴は閲覧専用で残ります。",
+        "outcomeTakeoverPlainFromPlain": "通常のコンソールに引き継ぎます。ワールドの誰もここでの会話を知りません。これまでのコンソール履歴は閲覧専用で残ります。"
+      },
+      "newGames": {
+        "title": "新しいゲーム",
+        "description": "新しくゲームを始めるときの初期設定です。現在進行中のゲームには影響しません。",
+        "playAsLabel": "開始時の役割",
+        "playAsDescription": "新しいゲームを始めるときに操作する対象です。",
+        "playAsChangeAriaLabel": "開始時の役割を変更",
+        "observer": {
+          "group": "観戦",
+          "label": "オブザーバー",
+          "sub": "誰にもなりきらずに見守る",
+          "summary": "あらゆる場所の出来事を見られます。話せる相手はコンソールだけです。"
+        },
+        "playAsDetailChosen": "{name}として開始します。",
+        "playAsDetailObserver": "観戦から開始します。",
+        "playAsOutcomeBlocked": "{name}はコンソール担当です。先に上で別の担当を選んでください。",
+        "playAsOutcomeChosen": "新しいゲームは{name}として開始されます。",
+        "playAsOutcomeObserver": "新しいゲームは観戦から開始されます。",
+        "startsActiveLabel": "開始時にアクティブ",
+        "startsActiveChangeAriaLabel": "開始時にアクティブなキャラクターを変更",
+        "startsActiveCount": "{count, plural, other {#人のキャラクター}}",
+        "startsActiveDetail": "それ以外のキャラクターはアクティブにするまで停止したままになります。",
+        "startsActiveDescription": "新しいゲームが始まったときに自律して生活・会話するキャラクターです。"
+      }
+    },
+    "models": {
+      "title": "モデル",
+      "unavailableTitle": "モデル設定には稼働中のGatewayが必要です",
+      "mainSectionTitle": "メインモデル",
+      "missingKey": "これを使うには「プロバイダー」で{provider}のキーを追加してください。",
+      "characters": {
+        "title": "キャラクター",
+        "description": "キャラクターの発言・行動・思考を動かします。キャラクターごとに個別のモデルも設定できます。",
+        "chatModelLabel": "チャットモデル",
+        "reasoningLabel": "推論"
+      },
+      "console": {
+        "title": "コンソール",
+        "description": "コンソールでの応答やワールド構築を担当します。ツール利用が得意なモデルが適しています。",
+        "modelLabel": "コンソールモデル",
+        "ownDefault": "コンソール既定",
+        "reasoningLabel": "コンソール推論"
+      },
+      "helpers": {
+        "title": "補助モデル",
+        "description": "いずれも任意で、特定の小さな処理を担当します。"
+      },
+      "decisions": {
+        "title": "判断",
+        "modelLabel": "判断モデル",
+        "description": "キャラクターが反応すべき出来事かどうかを判定し、すべてに反応しないようにします。",
+        "noneLabel": "なし",
+        "noneHint": "すべてに反応するため費用が増えます"
+      },
+      "memorySearch": {
+        "title": "記憶検索",
+        "modelLabel": "記憶検索モデル",
+        "description": "単語の一致だけでなく、意味から関連する記憶を探し出します。",
+        "noneLabel": "なし",
+        "noneHint": "キーワードのみで記憶を検索します",
+        "indexing": "{total, number}件中 {embedded, number}件の記録をインデックス中。",
+        "switchTitle": "{name}に切り替えますか？",
+        "switchTitleFallback": "モデルを切り替えますか？",
+        "switchDescription": "バックグラウンドで記憶を再インデックスします。完了まではキーワード検索が使われます。元のモデルに戻すのは即座に完了します。",
+        "switchConfirm": "記憶検索を{name}に切り替え、記録を再インデックスします",
+        "switchConfirmFallback": "記憶検索モデルを切り替えます"
+      },
+      "pictures": {
+        "title": "画像認識",
+        "modelLabel": "画像モデル",
+        "description": "あなたが送った画像の内容を言葉で説明し、キャラクターがそれを読みます。",
+        "noneLabel": "なし",
+        "noneHint": "画像を送信できません",
+        "nonePicked": "未設定のため、画像を送信できません。",
+        "noneCapable": "画像を認識できるモデルがないため送信できません。画像対応モデルを提供するプロバイダーのキーを追加してください。"
+      },
+      "configFile": {
+        "title": "OpenClaw設定ファイル",
+        "description": "Gatewayやモデルの詳細設定を手動で編集します。",
+        "showFile": "ファイルを表示",
+        "openFailed": "ファイルを開けませんでした",
+        "openedFolder": "フォルダーを開きました"
+      },
+      "picker": {
+        "defaultChatModelLabel": "チャットモデル",
+        "defaultReasoningLabel": "推論",
+        "worldDefault": "ワールド既定",
+        "openClawDefault": "OpenClaw既定",
+        "modelDefault": "モデル既定",
+        "defaultOption": "既定",
+        "defaultGroup": "既定",
+        "noneOption": "なし",
+        "noneGroup": "なし",
+        "unavailable": "モデルを利用できません",
+        "unreachable": "{name}（接続不可）",
+        "loading": "モデルを読み込み中…",
+        "noModel": "モデルなし",
+        "dialogTitleCharacter": "このキャラクターのチャットモデル",
+        "dialogTitleWorld": "既定のチャットモデル",
+        "searchChatModels": "チャットモデルを検索",
+        "searchRoleModels": "{title}を検索",
+        "searchPlaceholder": "モデルを検索…",
+        "empty": "一致するモデルがありません。",
+        "refreshCatalog": "一覧を更新",
+        "providerHeadingWithStatus": "{provider} · {status}",
+        "inheritWithHint": "{label}（{hint}）"
+      },
+      "thinking": {
+        "off": "オフ",
+        "on": "オン",
+        "minimal": "最小",
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "xhigh": "最高",
+        "adaptive": "自動",
+        "max": "最大"
+      },
+      "status": {
+        "unavailable": {
+          "missing-auth": "キーなし",
+          "auth-failed": "キーが無効",
+          "cooldown": "クールダウン中"
+        },
+        "provider": {
+          "ready": "利用可能",
+          "auth-rejected": "キー拒否",
+          "unavailable": "利用不可"
+        },
+        "providerLower": {
+          "ready": "利用可能",
+          "auth-rejected": "キー拒否",
+          "unavailable": "利用不可"
+        }
+      }
+    },
+    "providers": {
+      "title": "プロバイダー",
+      "description": "クラウドまたは自分の端末でモデルを動かす接続先です。",
+      "addButton": "プロバイダーを追加",
+      "refreshModels": "モデルを更新",
+      "loadErrorTitle": "プロバイダーを読み込めませんでした",
+      "loading": "プロバイダーを読み込み中…",
+      "emptyNone": "キャラクターが思考するにはモデルが必要です。プロバイダーを追加して選んでください。",
+      "emptyByHand": "現在は openclaw.json のモデルを使用しています。さらに追加するにはここからプロバイダーを登録してください。",
+      "removeFailed": "{label}を削除できませんでした",
+      "pauseOnProblem": {
+        "label": "プロバイダー停止時に一時停止",
+        "hint": "クレジット不足やキー拒否が起きたとき、再開するまで時間を止めてターンの連続失敗を防ぎます。",
+        "error": "設定を変更できませんでした"
+      },
+      "row": {
+        "modelsCount": "{count, plural, other {#モデル}}",
+        "optionsAriaLabel": "{label}のオプション",
+        "edit": "編集",
+        "remove": "削除",
+        "originEnv": "環境変数のキー",
+        "originConfig": "OpenClaw設定ファイルで指定",
+        "originNone": "OpenClaw経由でサインイン済み"
+      },
+      "problem": {
+        "authRejectedLabel": "キーが無効",
+        "authRejectedDetail": "モデルを再び使うにはキーを更新してください。",
+        "unavailableLabel": "接続不可",
+        "unavailableDetail": "応答がありませんでした。",
+        "unavailableDetailAt": "{address} から応答がありませんでした。",
+        "noModelsLabel": "モデルなし",
+        "noModelsLocal": "{label}は起動していますか？",
+        "noModelsLocalAt": "{label}は {address} で起動していますか？",
+        "noModelsRemote": "このキーで利用できるモデルがありません。"
+      },
+      "uses": {
+        "characters": "キャラクター",
+        "console": "コンソール",
+        "decisions": "判断",
+        "memorySearch": "記憶検索",
+        "pictures": "画像認識",
+        "voices": "音声",
+        "translation": "翻訳",
+        "runs": "使用中：{uses}",
+        "notUsedYet": "未使用",
+        "removalRuns": "現在「{uses}」で使用しているため、別のモデルが必要になります。このプロバイダーのモデルを設定しているキャラクターも同様です。",
+        "removalRunsOwn": "現在「{uses}」で使用しているため、別のモデルが必要になります。このプロバイダーのモデルを設定しているキャラクターも同様です。接続先アドレスとモデル一覧も削除されます。",
+        "removalUnused": "このプロバイダーのモデルを設定しているキャラクターには別のモデルが必要になります。",
+        "removalUnusedOwn": "このプロバイダーのモデルを設定しているキャラクターには別のモデルが必要になります。接続先アドレスとモデル一覧も削除されます。"
+      },
+      "addDialog": {
+        "title": "プロバイダーを追加",
+        "searchLabel": "プロバイダーを検索",
+        "searchPlaceholder": "プロバイダーを検索…",
+        "empty": "該当するプロバイダーはありません。",
+        "addByAddress": "アドレスを指定して追加",
+        "groupOwn": "カスタム",
+        "customLabel": "OpenAI互換プロバイダー",
+        "customHint": "任意のアドレスと指定したモデルで利用",
+        "groupLocal": "ローカル",
+        "groupOnline": "オンライン",
+        "voicesHint": "音声"
+      },
+      "removeDialog": {
+        "title": "{label}を削除しますか？",
+        "titleFallback": "プロバイダーを削除しますか？",
+        "agentConfirm": "{label}とそのキーを削除します",
+        "agentConfirmFallback": "プロバイダーとそのキーを削除します"
+      },
+      "keyDialog": {
+        "connectTitle": "{label}を接続",
+        "editTitle": "{label}を編集",
+        "localDescription": "{label}が起動している必要があります。",
+        "remoteDescription": "キーはこのワールドのGatewayに保存されます。",
+        "addressLabel": "{label}アドレス",
+        "apiKeyLabel": "{label} APIキー",
+        "keepKeyPlaceholder": "現在のキーを維持",
+        "optionalPlaceholder": "任意",
+        "pasteKeyPlaceholder": "APIキーを貼り付け",
+        "getLocalLink": "{label}を入手",
+        "getKeyLink": "{label}のキーを取得"
+      },
+      "customDialog": {
+        "addTitle": "独自プロバイダーを追加",
+        "editTitle": "{label}を編集",
+        "addDescription": "この端末上またはオンラインのOpenAI互換APIサーバーを接続できます。",
+        "addressLabel": "サーバーアドレス",
+        "addressDescription": "OpenAI互換APIのベースURLです。",
+        "apiKeyLabel": "サーバーAPIキー",
+        "keepKeyPlaceholder": "現在のキーを維持",
+        "optionalPlaceholder": "任意",
+        "nameLabel": "プロバイダー名",
+        "namePlaceholder": "マイサーバー",
+        "modelsHeading": "モデル",
+        "findModels": "モデルを取得",
+        "detailsAriaLabel": "{id}の詳細",
+        "removeAriaLabel": "{id}を削除",
+        "modelNameLabel": "モデル名",
+        "usedForLabel": "用途",
+        "use": {
+          "chat": "チャット",
+          "memory": "記憶検索",
+          "decision": "判断"
+        },
+        "contextLengthLabel": "コンテキスト長",
+        "contextLengthDescription": "一度に読み込める上限です。空欄の場合は128Kとして扱われるため、サーバーの上限がそれより小さい場合は設定してください。",
+        "tokensUnit": "トークン",
+        "seesPictures": "画像認識に対応",
+        "reasonsLabel": "回答前に推論する",
+        "reasonsHint": "推論設定を追加します。サーバーが reasoning_effort に対応している必要があります。",
+        "factsSeesPictures": "画像対応",
+        "factsReasons": "推論対応",
+        "addModelLabel": "モデルを追加",
+        "addModelPlaceholder": "モデルIDを入力して追加",
+        "createModelLabel": "「{query}」を追加",
+        "modelIdNoSpaces": "モデルIDに空白は含められません。",
+        "addAll": "全{count}件を追加",
+        "maxModelsNote": "1つのプロバイダーに登録できるのは最大{max}モデルです。使用するものを選んで追加してください。",
+        "noModelsListedNote": "サーバーは応答しましたがモデル一覧を返しませんでした。IDを入力して追加してください。"
+      }
+    },
+    "voice": {
+      "title": "音声",
+      "description": "各キャラクターの声は、それぞれの「音声」タブで設定します。",
+      "unavailableTitle": "音声設定には稼働中のGatewayが必要です",
+      "modelsSection": {
+        "title": "モデル",
+        "change": "変更",
+        "voiceRowTitle": "音声",
+        "translationRowTitle": "翻訳",
+        "none": "なし",
+        "loading": "読み込み中…",
+        "worldChatModel": "ワールドのチャットモデル",
+        "worldChatModelWithName": "ワールドのチャットモデル · {name}",
+        "nobodyHeardTitle": "現在、音声は再生されません"
+      },
+      "generationSection": {
+        "title": "音声生成",
+        "description": "各セリフは一度だけ音声化して保存されるため、再生のやり直しに費用はかかりません。",
+        "makeVoicesLabel": "音声を作るタイミング",
+        "when": {
+          "asked": "プレイヤーが再生を押したとき",
+          "players": "プレイヤーが見ているとき",
+          "anyone": "訪問者を含め誰かが見ているとき",
+          "always": "見られていなくてもすべてのセリフで"
+        },
+        "whenAlwaysNote": "費用が最も高くなります。誰も見ていなくてもすべてのセリフが音声化されます。"
+      },
+      "translationSection": {
+        "title": "翻訳",
+        "description": "音声を生成する前に、追加のLLM呼び出しでセリフを指定言語へ翻訳します。",
+        "targetLanguageLabel": "翻訳先の言語",
+        "notTranslated": "翻訳しない"
+      },
+      "modelRows": {
+        "voiceTitle": "音声",
+        "voiceModelLabel": "音声モデル",
+        "voiceDescription": "セリフを声に出して読み上げます。声の設定はプロバイダーごとに保持されるため、切り替えると無音になるキャラクターが出ることがあります。",
+        "voiceNoneLabel": "なし",
+        "voiceNoneHint": "シーンは無音になります",
+        "translationTitle": "翻訳",
+        "translationModelLabel": "翻訳モデル",
+        "translationDescription": "音声に翻訳先の言語が設定されている場合、読み上げるセリフを翻訳します。ボイスメッセージに息づかいや笑い声を加えることもあります。",
+        "translationNoneLabel": "ワールドのチャットモデル",
+        "switchTitle": "音声に{name}を使いますか？",
+        "switchTitleFallback": "切り替えますか？",
+        "switchConfirm": "音声モデルを{name}に切り替えます",
+        "switchConfirmFallback": "音声モデルを切り替えます"
+      },
+      "capabilities": {
+        "presets": "プリセット",
+        "clone": "クローン",
+        "describe": "デザイン"
+      },
+      "spokenLanguages": {
+        "one": "{language}のみ対応。",
+        "few": "{languages}に対応。",
+        "many": "{count}言語に対応。"
+      },
+      "switchWarning": "音声設定済みの{total}人中{silent}人は{name}用の声がないため無音になります。元の声設定は戻したときのために保持されます。",
+      "heardOn": {
+        "none": "音声が設定されているキャラクターはまだいません。",
+        "count": "音声設定済みの{total}人中{covered}人の声が再生できます。"
+      }
+    },
+    "context": {
+      "title": "コンテキスト",
+      "description": "キャラクターが毎ターン記憶し、モデルに送信する情報量を設定します。",
+      "howContextWorks": "コンテキストの仕組み",
+      "unavailableTitle": "コンテキスト設定には稼働中のGatewayが必要です",
+      "loadErrorTitle": "コンテキスト設定を読み込めませんでした",
+      "loading": "コンテキスト設定を読み込み中…",
+      "reset": "リセット",
+      "followWorld": "ワールドの既定を使う（{value}）",
+      "savedCharacterToast": "{name}の設定を保存しました",
+      "savedWorldToast": "コンテキスト設定を保存しました",
+      "sections": {
+        "promptSize": {
+          "title": "プロンプト上限",
+          "description": "キャラクターが1ターンに送信できる総トークン数です。最近の行動、チャット、下記の各種記憶予算はすべてこの上限内に収まります。"
+        },
+        "longTermMemory": {
+          "title": "長期記憶",
+          "description": "一緒にいる相手、居場所、行動内容から思い出すWikiの記憶です。"
+        },
+        "modelRequests": {
+          "title": "モデルリクエスト",
+          "description": "思考中のキャラクターは同時に1件のチャットモデルリクエストを待機します。上限に達すると順番待ちになり、待機中に届いた出来事は次のターンにまとめて処理されます。反応するかどうかの簡易判定は数に含まれません。"
+        }
+      },
+      "fields": {
+        "contextUnlimited": {
+          "label": "モデルの最大ウィンドウを使用",
+          "hint": "選択中のモデルが許容する最大限までコンテキストを使用します。"
+        },
+        "maxContextTokens": {
+          "label": "最大コンテキスト",
+          "description": "1回のプロンプトで送信するトークン数の上限です。"
+        },
+        "onYourMindTokens": {
+          "label": "Wiki記憶の予算",
+          "description": "人物・場所・物事に関する関連Wikiメモに割り当てる容量です。"
+        },
+        "peopleLimit": {
+          "label": "キャラクター数",
+          "description": "毎ターン一覧に含める顔なじみの最大人数です。"
+        },
+        "placesLimit": {
+          "label": "場所数",
+          "description": "毎ターン一覧に含める馴染みの場所や近隣の最大数です。"
+        },
+        "maxConcurrentBrains": {
+          "label": "同時思考数",
+          "description": "増やすと待機中のキャラクターがすぐ動き出します。減らすと実行中のターンが完了してから適用されます。"
+        },
+        "answerPlayersFirst": {
+          "label": "プレイヤーへの返信を優先",
+          "hint": "あなたや他プレイヤーへの返信が順番待ちで優先されます（1対1ではさらに優先度が高くなります）。オフの場合は先着順になります。すでに並んでいる順番は変わりません。"
+        }
+      },
+      "units": {
+        "tokens": "{count, plural, other {トークン}}",
+        "characters": "{count, plural, other {人}}",
+        "places": "{count, plural, other {か所}}"
+      },
+      "validation": {
+        "enterNumber": "数値を入力してください。",
+        "wholeNumber": "整数を入力してください。",
+        "atLeast": "{min, number}{unit}以上にしてください。",
+        "atMost": "{max, number}{unit}以下にしてください。"
+      },
+      "describe": {
+        "people": "{count}人",
+        "places": "{count}か所",
+        "atOnce": "同時{count}件",
+        "on": "オン",
+        "off": "オフ",
+        "unlimited": "モデルの最大ウィンドウ",
+        "tokens": "{count, number}トークン"
+      }
+    },
+    "simulation": {
+      "title": "シミュレーション",
+      "description": "キャラクターが考えて行動する頻度を設定します。時間はすべてワールド内の時間です。",
+      "unavailableTitle": "シミュレーション設定には稼働中のGatewayが必要です",
+      "loadErrorTitle": "シミュレーション設定を読み込めませんでした",
+      "loading": "シミュレーション設定を読み込み中…",
+      "reset": "リセット",
+      "savedToast": "シミュレーション設定を保存しました",
+      "sections": {
+        "minor": {
+          "title": "脇役",
+          "description": "しばらくプレイヤーからメッセージが届いていないキャラクターです。"
+        },
+        "activities": {
+          "title": "行動"
+        }
+      },
+      "fields": {
+        "slow": {
+          "label": "脇役のペースを落とす",
+          "hint": "考える回数を減らしてトークンを節約します。プレイヤーがメッセージを送ると元のペースに戻ります。"
+        },
+        "slowAfterHours": {
+          "label": "ペースを落とすまで",
+          "description": "プレイヤーからメッセージが届かない時間です。"
+        },
+        "slowTurnMinutes": {
+          "label": "考える間隔の下限",
+          "description": "その間、ほかの脇役からのメッセージは後回しになります。"
+        },
+        "minActivityMinutes": {
+          "label": "行動の最短時間",
+          "description": "これより短い行動は予定できません。"
+        }
+      },
+      "units": {
+        "hours": "{count, plural, other {時間}}",
+        "minutes": "{count, plural, other {分}}"
+      },
+      "validation": {
+        "enterNumber": "数値を入力してください。",
+        "wholeNumber": "整数を入力してください。",
+        "atLeast": "{min, number}{unit}以上にしてください。",
+        "atMost": "{max, number}{unit}以下にしてください。"
+      }
+    },
+    "states": {
+      "title": "ステート",
+      "description": "キャラクター、人間関係、ワールド全体で記録する変数です。",
+      "unavailableTitle": "ステート設定には稼働中のGatewayが必要です",
+      "loadErrorTitle": "ステートを読み込めませんでした",
+      "loading": "ステートを読み込み中…",
+      "sectionTitle": "記録中のステート",
+      "newStateButton": "新規ステート",
+      "emptyNote": "ステートはまだありません。「新規ステート」から、テンプレートを使って作成することもできます。",
+      "editAriaLabel": "{name}を編集",
+      "bandScale": {
+        "segment": "{from}から「{name}」",
+        "ariaLabel": "{segments}；初期値 {initial}"
+      },
+      "stale": {
+        "title": "ステートが最新でない可能性があります",
+        "readAgain": "再読み込み",
+        "body": "最新のステートを自動更新できませんでした。",
+        "refreshFailedTitle": "ステートを読み込めませんでした",
+        "refreshFailedDescription": "サーバーから応答がありませんでした。少し待ってからもう一度お試しください。"
+      },
+      "summary": {
+        "range": "{min}〜{max}",
+        "line": "{subject} · {values} · {changedBy}"
+      },
+      "trackedCount": {
+        "advised": "キャラクターは毎ターンこのうち{seen}個を管理します。{advised}個以下に抑えるのがおすすめです。",
+        "over": "キャラクターは毎ターンこのうち{seen}個を管理しています。推奨の{advised}個前後を超えているため、1つひとつの精度が下がりやすくなります。"
+      },
+      "toasts": {
+        "undo": "元に戻す",
+        "saveFailed": "ステートを保存できませんでした",
+        "added": "ステートを追加しました",
+        "saved": "ステートを保存しました",
+        "deleted": "ステートを削除しました",
+        "restored": "ステートを復元しました",
+        "restoreFailed": "{name}を復元できませんでした",
+        "restoreNameTaken": "その名前はすでに別のステートで使われています。",
+        "conflictSave": "{name}を保存できませんでした",
+        "conflictDelete": "{name}を削除できませんでした",
+        "conflictDeletedDescription": "開いている間に{name}が別の場所で削除されました。",
+        "conflictChangedDescription": "開いている間に{name}が別の場所で変更されました。最新版を見るには開き直してください。"
+      },
+      "on": {
+        "character": {
+          "label": "各キャラクター",
+          "hint": "キャラクターごとに独自の値を持ちます。"
+        },
+        "pair": {
+          "label": "あるキャラクターから別の相手へ",
+          "hint": "各キャラクターが相手ごとに内心の値を持ちます。"
+        },
+        "world": {
+          "label": "ワールド全体",
+          "hint": "全員が共有する1つの値です。"
+        }
+      },
+      "changedBy": {
+        "manual": {
+          "label": "手動のみ",
+          "summary": "手動で変更",
+          "hint": "あなた、またはシステムエージェントが設定したときだけ変わります。"
+        },
+        "character": {
+          "label": "キャラクター自身",
+          "summary": "キャラクターが変更",
+          "hint": "上に書いたルールに従い、キャラクターが行動の中で自分で更新します。"
+        },
+        "reviewed": {
+          "label": "睡眠中の振り返り",
+          "summary": "毎晩振り返りで更新",
+          "hint": "毎晩その日を振り返り、大切な出来事があれば1段階動かします。ゆっくり育つ値に向いています。"
+        }
+      },
+      "shown": {
+        "self": {
+          "label": "本人のみ",
+          "hint": "毎ターン本人が参照します。"
+        },
+        "everyone": {
+          "label": "本人と周囲の人",
+          "hint": "服装のように、同じ場所にいる人からも見えます。"
+        },
+        "nobody": {
+          "label": "誰にも見せない",
+          "hint": "あなたの確認用です。キャラクターには読まれません。"
+        }
+      },
+      "kind": {
+        "choice": {
+          "label": "選択肢から1つ",
+          "hint": "衣装や物語の章など、名前付きの値です。"
+        },
+        "number": {
+          "label": "数値",
+          "hint": "体力、所持金、信頼度など、範囲のある値です。"
+        }
+      },
+      "examples": {
+        "mood": "気分",
+        "warmth": "相手への親しみ",
+        "money": "所持金",
+        "hp": "体力（HP）",
+        "chapter": "物語の章"
+      },
+      "dialog": {
+        "editTitle": "ステートを編集",
+        "newTitle": "新規ステート",
+        "description": "ここで書く名前やルールはキャラクターがそのまま読むため、わかりやすく表現してください。",
+        "delete": "削除",
+        "startFrom": "テンプレートから作成",
+        "nameLabel": "名前",
+        "namePlaceholder": "mood",
+        "nameDescriptionRename": "新しい名前にすると初期値から再スタートします。古い名前の下に記録された値はそのまま残ります。",
+        "nameDescriptionDefault": "小文字の英字と、単語の区切りに _ を使います。",
+        "ruleLabel": "意味と変化のルール",
+        "rulePlaceholder": "今の気分。はっきりと気持ちが変わる出来事があったときだけ更新する。",
+        "ruleDescription": "キャラクター自身や睡眠時の振り返りで更新する際に従うルールです。",
+        "whoHasItLabel": "対象",
+        "kindLabel": "値の種類",
+        "lowestLabel": "最小値",
+        "highestLabel": "最大値",
+        "startsAtLabel": "初期値",
+        "bandsLabel": "範囲ごとの呼び方（任意）",
+        "bandsPlaceholder": "cold: 0: できれば避けたい\nfriendly: 4\nclose: 7",
+        "bandsDescription": "1行に1つずつ「名前: 開始値」の形式で入力します（後ろに意味も書けます）。",
+        "stepLabel": "1ステップの幅（任意）",
+        "stepDescription": "1回の上下で値がどれだけ動くかを決めます。",
+        "valuesLabel": "選択肢",
+        "valuesPlaceholder": "calm: 落ち着いていて、気がかりなことはない\ncheerful: 気分が軽く楽しげ",
+        "valuesDescription": "1行に1つずつ「名前: 意味」の形式で入力します（意味は任意）。",
+        "startsAtPlaceholder": "calm",
+        "startsAtDescription": "全員が最初に持つ値です。",
+        "whatChangesItLabel": "更新する主体",
+        "whoReadsItLabel": "参照する範囲"
+      },
+      "deleteDialog": {
+        "title": "{name}を削除しますか？",
+        "titleFallback": "ステートを削除しますか？",
+        "description": "このステート定義をワールドから削除します。すでに記録された値は残るため、あとから同じ名前で再追加できます。",
+        "agentConfirm": "ワールドからステート「{name}」を削除します",
+        "agentConfirmFallback": "このステートを削除します"
+      },
+      "errors": {
+        "name": "小文字の英字で始め、小文字の英字・数字・_ のみを使用してください。",
+        "description": "このステートの説明を入力してください。",
+        "values": "1行に1つずつ、異なる値を2つ以上入力してください。",
+        "initial": "選択肢のいずれか、または範囲内の数値を指定してください。",
+        "min": "数値を入力してください。",
+        "max": "最小値より大きい数値を入力してください。",
+        "bands": "1行に1つずつ `name: 開始値` の形式で小さい順に並べ、先頭は最小値から始め、最大値を超えないようにしてください。",
+        "step": "0より大きい数値を入力してください。",
+        "nameTaken": "同じ名前のステートがすでに存在します。",
+        "nameOutfit": "outfit は組み込みのため使用できません（衣装を持つキャラクターには自動で用意されます）。"
+      },
+      "advice": {
+        "choiceReviewedText": "何日もかけて変化する値には、選択肢よりも「範囲ごとの呼び方を付けた数値」が向いています。選択肢では1段階が大きく、キャラクターがめったに動かさなくなります。",
+        "choiceReviewedBrief": "選択肢だと動きにくいため、範囲名付きの数値にするのがおすすめです。",
+        "missingBandsText": "範囲ごとの呼び方を追加してください。ないと睡眠時に具体的な数値を決める必要があり、あると「上げる・下げる」だけで済むため精度が大きく上がります。",
+        "missingBandsBrief": "睡眠時に上げ下げだけで判断できるよう、範囲ごとの呼び方を設定してください。",
+        "narrowBandsText": "{stride, plural, other {各段階の間隔が#ステップのため、重要な出来事が#回ほど起きるだけで段階が変わり、普段の日々でも数週間で変化します。安定させるには{advised}ステップほどの間隔が目安です。}}",
+        "narrowBandsBrief": "{stride, plural, other {段階の間隔が#ステップです。安定させるには{advised}ほどが目安です。}}",
+        "steadyBandsText": "重要な出来事が{stride}回ほど起きると次の段階へ進みます。",
+        "meterNoteText": "キャラクターはこれを読むのではなく、記憶に基づいて行動します。あなたとシステムエージェントが確認するためのメーターです。",
+        "reviewedTogether": "{count, plural, other {{names}はいずれも相手への振り返りで更新されるため、同じ出来事で連動して変化します。一方だけが動く条件を明確に分けられる場合のみ併用してください。}}"
+      }
+    },
+    "access": {
+      "title": "アクセス",
+      "description": "参加した人は全員、あなたのチャットを含むすべてのチャットを読めます。",
+      "loadErrorTitle": "アクセスできる人を読み込めませんでした",
+      "tryAgain": "もう一度試す",
+      "failedToast": "保存できませんでした",
+      "local": {
+        "title": "このワールドを開けるのは、このパソコンだけです",
+        "description": "友だちを招待するには、<code>{command}</code> を実行し、表示される手順に従ってください。"
+      },
+      "loopback": {
+        "title": "ここでコピーしたリンクは、このパソコンでしか開けません",
+        "description": "トンネルのアドレスで Kazusa を開いてから、リンクをコピーしてください。"
+      },
+      "public": {
+        "label": "公開",
+        "off": "開けるのは、あなたと下のメンバーだけです。",
+        "on": "アドレスを知っている人は誰でも、このワールドを閲覧できます。"
+      },
+      "people": {
+        "title": "メンバー",
+        "empty": "まだ誰もいません。",
+        "addPerson": "メンバーを追加",
+        "addDescription": "メンバーが操作するときの AI の費用は、あなたの負担です。",
+        "nameLabel": "名前",
+        "roleLabel": "権限",
+        "roles": {
+          "play": "操作可",
+          "view": "閲覧のみ"
+        },
+        "roleAria": "{name} の権限",
+        "copyLink": "リンクをコピー",
+        "copyLinkAria": "{name} のリンクをコピー",
+        "copiedToast": "{name} のリンクをコピーしました",
+        "copyFailedToast": "リンクをコピーできませんでした",
+        "removeAria": "{name} を削除",
+        "removeTitle": "{name} を削除しますか？",
+        "removePlayer": "リンクはすぐに使えなくなり、操作していたキャラクターは AI に戻ります。",
+        "removeViewer": "リンクはすぐに使えなくなります。",
+        "removeAgentConfirm": "このワールドから {name} を削除"
+      }
+    },
+    "chatApps": {
+      "title": "チャットアプリ",
+      "discord": {
+        "title": "Discord",
+        "description": "Discord上で直接メッセージを送受信します。",
+        "loadErrorTitle": "Discord接続を読み込めませんでした"
+      },
+      "botState": {
+        "connected": "接続済み",
+        "connecting": "接続中",
+        "failed": "接続失敗",
+        "off": "未接続"
+      },
+      "account": {
+        "titleFallback": "あなたのDiscordアカウント",
+        "detailLinked": "連携チャンネルでは、自分のキャラクターとして発言します。",
+        "detailReady": "連携すると、Discordで自分のキャラクターとして発言できます。",
+        "detailNeedsBot": "連携するにはボットが接続されている必要があります。",
+        "detailOwnersBotOff": "オーナーのDiscordボットが接続されていません。",
+        "loading": "読み込み中…",
+        "unlink": "解除",
+        "link": "連携",
+        "linkedToast": "{name}と連携しました",
+        "codeExpiredToast": "コードの有効期限が切れました。新しく発行して連携してください。",
+        "codeFailedToast": "コードを発行できませんでした",
+        "unlinkedToast": "連携を解除しました",
+        "unlinkFailedToast": "連携を解除できませんでした",
+        "codeAriaLabel": "連携コード",
+        "codeInstructions": "{bot}にDMで送るか、サーバー内で <cmd>/link {code}</cmd> と入力してください。10分間・1回限り有効です。",
+        "waitingForDiscord": "Discordの応答を待っています…"
+      },
+      "bot": {
+        "titleFallback": "ボット",
+        "detailConnected": "KazusaとDiscordの間でメッセージをやり取りするボットです。",
+        "detailTokenSaved": "トークンが保存されています。",
+        "detailNoBot": "ボットが未設定です。下の手順で作成し、トークンを追加してください。",
+        "changeToken": "トークンを変更",
+        "addToken": "トークンを追加",
+        "tokenLabel": "ボットトークン",
+        "tokenPlaceholder": "ボットのトークンを貼り付け",
+        "tokenDescription": "プロバイダーキーと一緒にこの端末に保存され、再表示されることはありません。",
+        "connect": "接続",
+        "removeToken": "トークンを削除",
+        "saveFailedToast": "トークンを保存できませんでした"
+      },
+      "channels": {
+        "heading": "連携チャンネル",
+        "inServer": "{channel} <muted>（{server}）</muted>",
+        "linkedTo": "{title}と連携中",
+        "emptyNote": "連携チャンネルはまだありません。チャットの詳細から連携するか、下で新しいグループを作成してください。"
+      },
+      "newGroup": {
+        "description": "Discordチャンネルに紐づく公開グループを作成し、キャラクターやゲストが参加できるようにします。",
+        "nameLabel": "グループ名",
+        "namePlaceholder": "ラウンジ",
+        "channelIdLabel": "チャンネルID",
+        "submit": "グループを作成",
+        "invalidChannelId": "数字のDiscordチャンネルIDを入力してください。",
+        "createdToast": "そのチャンネル用に「{name}」を作成しました",
+        "createFailedToast": "グループを作成できませんでした"
+      },
+      "setupGuide": {
+        "title": "Discordボットの設定手順",
+        "step1": "<portal>Discord Developer Portal</portal>でアプリケーションを作成します。Botページにトークンがあります。",
+        "step2": "Botページで「Message Content Intent」をオンにします。",
+        "step3": "OAuth2 → URL Generatorで<bot>bot</bot>と<commands>applications.commands</commands>を選び、さらにView Channels、Send Messages、Read Message History、Manage Webhooks、Manage Messages、Add Reactionsにチェックを入れます。生成されたURLを開いてボットをサーバーに追加してください。",
+        "step4": "上の欄にボットトークンを貼り付け、「接続」をクリックします。",
+        "step5": "Discord（開発者モード有効）でチャンネルIDをコピーし、チャットに連携するか上で新規グループを作成します。"
+      }
+    },
+    "usage": {
+      "title": "使用量",
+      "unavailableTitle": "使用量の表示には稼働中のGatewayが必要です",
+      "resources": {
+        "title": "システムリソース",
+        "description": "メモリと処理能力は直近30分間の平均です。",
+        "memory": "メモリ",
+        "storage": "ストレージ",
+        "processor": "処理能力",
+        "gigabytes": "{used, number, ::.#} / {limit, number, ::.#} GB",
+        "share": "{share, number, ::percent}"
+      },
+      "cost": {
+        "title": "LLM の費用",
+        "description": "現実の日付ごとの全モデル呼び出しです。費用は推定値です。"
+      },
+      "dateRangeAriaLabel": "期間",
+      "ranges": {
+        "today": "今日",
+        "7d": "7日",
+        "30d": "30日",
+        "90d": "90日",
+        "all": "すべて"
+      },
+      "loadErrorTitle": "使用量を読み込めませんでした",
+      "loading": "使用量を読み込み中…",
+      "partial": {
+        "settlingTitle": "使用履歴を読み込み中…",
+        "incompleteTitle": "履歴が不完全です",
+        "refresh": "更新",
+        "settlingBody": "残りのログが読み込まれるにつれて合計が増える場合があります。",
+        "incompleteBody": "OpenClawがまだ全履歴を読み込めていないため、合計が少なめに表示されている可能性があります。"
+      },
+      "tiles": {
+        "totalTokens": "合計トークン",
+        "totalTokensNote": "入力 {input} · 出力 {output}",
+        "cachedTokens": "キャッシュトークン",
+        "cachedTokensNote": "書込 {written}",
+        "estimatedCost": "推定費用",
+        "missingPriceNote": "{count, plural, other {単価不明の呼び出し #件}}",
+        "sessions": "セッション",
+        "toolCallsNote": "{count, plural, other {ツール呼び出し #回}}"
+      },
+      "daily": {
+        "tooltip": "{date}：{tokens}トークン · {cost}",
+        "tableCaption": "日別トークン数"
+      },
+      "byCharacter": {
+        "title": "キャラクター別",
+        "description": "使用トークン数の多い順です。選ぶと詳細パネルで開きます。",
+        "empty": "この期間にトークンを使用したキャラクターはいません。"
+      },
+      "byModel": {
+        "title": "モデル別",
+        "empty": "この期間にモデル呼び出しはありません。",
+        "unknownModel": "不明なモデル",
+        "callsCount": "{count, plural, other {#回}}"
+      }
+    },
+    "updates": {
+      "title": "アップデート",
+      "description": "Kazusaとワールドを最新の状態に保ちます。",
+      "releaseNotes": "リリースノート",
+      "noneYet": "まだありません",
+      "target": {
+        "installed": "インストール済み",
+        "yoursIsNewer": "現在の方が新しい",
+        "building": "ビルド中…",
+        "getInstaller": "インストーラーを取得",
+        "update": "アップデート"
+      },
+      "releaseNote": {
+        "building": "ダウンロード用ファイルをビルド中です（30分ほどかかります）。準備ができたらKazusaがお知らせします。",
+        "failed": "ダウンロード用ファイルのビルドに失敗したため、まだインストールできません。"
+      },
+      "download": {
+        "lessThanMinute": "残り1分未満",
+        "minutesLeft": "{minutes, plural, other {残り約#分}}",
+        "starting": "開始中…",
+        "preparing": "準備中…",
+        "unpacking": "展開中…",
+        "barLabel": "{title}をダウンロード中"
+      },
+      "progress": {
+        "downloadingVersion": "{version} をダウンロード中…",
+        "downloadingUpdate": "アップデートをダウンロード中…",
+        "restarting": "{version} へ再起動中…",
+        "restartingBody": "キャラクターが今の処理を区切るまで待つため、数分かかることがあります。進行状況はKazusaのターミナルで確認できます。",
+        "downloadingBody": "ダウンロード中もワールドはそのまま利用できます。"
+      },
+      "world": {
+        "title": "ワールド",
+        "description": "Kazusaは1時間ごとに{name}の新しいバージョンを確認し、ダウンロード前に確認します。これまでの出来事をすべて保ったまま、{admin}がアップデートをワールドに取り込みます。",
+        "checkWorld": "更新を確認",
+        "checkFailedToast": "新しいバージョンを確認できませんでした",
+        "downloadFailedToast": "ダウンロードできませんでした",
+        "yourWorld": "現在のワールド",
+        "upToDate": "最新です",
+        "newVersion": "新バージョン",
+        "downloadFailedNote": "ダウンロードに失敗しました：{error}",
+        "downloadingPlaysNote": "ダウンロード中も通常どおりプレイできます。",
+        "newerKazusaNote": "Kazusa {version}で作成されています。先にKazusaをアップデートしないと、正しく動かない場合があります。",
+        "downloadButton": "ダウンロード",
+        "downloadedReady": "ダウンロード完了。先に{admin}からいくつか質問があります。",
+        "downloadedReadyWithReason": "ダウンロード完了：{reason} 先に{admin}からいくつか質問があります。",
+        "askOwnerNote": "{admin}に更新してもらうよう、ワールドのオーナーに伝えてください。",
+        "askAdminButton": "{admin}に頼む",
+        "downloadingAdminNote": "完了すると{admin}がワールドを更新できます。その間も通常どおりプレイできます。"
+      },
+      "kazusa": {
+        "title": "Kazusa",
+        "description": "アップデートするとKazusaが再起動します。ワールドはそのまま保たれます。",
+        "checkAgain": "再確認",
+        "updateFailedToast": "アップデートできませんでした",
+        "updateFailedTitle": "{version} へアップデートできませんでした",
+        "updateFailedBody": "{error} 現在のアプリとワールドは変更されていません。",
+        "thisCopy": "現在のバージョン",
+        "unknownVersion": "不明",
+        "onBranch": "ブランチ：{branch}",
+        "latestRelease": "最新リリース",
+        "skippedNote": "このアップデートはスキップ済みです。ここからいつでもインストールできます。",
+        "skipButton": "この更新をスキップ",
+        "development": "開発版",
+        "newChanges": "{count, plural, other {新しい変更 #件}}",
+        "devNotInstallableNote": "未公開版です。インストールにはgitとNode.jsでセットアップされた環境が必要です。",
+        "devInstallableNote": "未公開版です。最新の変更が含まれますが、テストは最小限です。",
+        "checking": "アップデートを確認中…",
+        "blocked": {
+          "container": "このKazusaはコンテナ内で動作しているため、新しいイメージを起動して運用者が更新します。ワールドは引き続きここから更新できます。",
+          "dirty": "このコピーには独自の変更があります。コミットまたはスタッシュしてから更新してください。",
+          "unsupervised": "Kazusaが npm run dev またはアプリから起動されていないため、更新のために自動再起動できません。"
+        }
+      },
+      "saveDialog": {
+        "title": "アップデート前にセーブしますか？",
+        "description": "問題が起きた場合、このセーブをロードして元に戻せます。前回のアップデート前セーブは上書きされます。",
+        "code": "このパソコンで新しいコードを実行します",
+        "skills": "新しいAIスキルがあります",
+        "trust": "作者を信頼できる場合だけ更新してください。",
+        "updateWithoutSaving": "セーブせずに更新",
+        "saveThenUpdate": "セーブして更新",
+        "supervisedNote": "セーブにはKazusaアプリ、または <code>npm run dev</code> が必要です。",
+        "saveFailedTitle": "セーブできませんでした",
+        "messageAdminFailed": "{admin}にメッセージを送れませんでした",
+        "saveBeforeUpdateFailed": "アップデート前のセーブに失敗しました",
+        "askAnyway": "このまま{admin}に頼む"
+      }
+    },
+    "publishing": {
+      "title": "公開",
+      "loading": "読み込み中…",
+      "unavailable": "今は公開できません。",
+      "addCover": "カバーを追加",
+      "changeCover": "カバーを変更",
+      "counts": {
+        "characters": "{count, plural, other {キャラクター}}",
+        "pages": "{count, plural, other {Wikiページ}}",
+        "pictures": "{count, plural, other {画像}}",
+        "voices": "{count, plural, other {ボイス}}"
+      },
+      "publish": "公開",
+      "update": "更新を公開",
+      "version": "バージョン",
+      "latest": "最新：{version}",
+      "published": "バージョン{version}",
+      "versionForm": "1.2.0のように、3つの数字で入力してください。",
+      "too-low": "{version}より大きいバージョンにしてください。",
+      "behind": "バージョン{version}が出ていますが、その変更がこのワールドにはありません。",
+      "getUpdate": "アップデート",
+      "anyway": "このまま公開",
+      "anywayTitle": "バージョン{version}なしで公開しますか？",
+      "anywayChanged": "その変更（ファイル{count}個）が元に戻ります。",
+      "anywayLost": "その変更が元に戻ります。",
+      "confirm": "開いたページで「公開」を押し、コードを入力してください。",
+      "open": "ページを開く",
+      "code": "コード",
+      "codeWrong": "コードが違います。",
+      "stages": {
+        "starting": "準備中",
+        "sending": "アップロード中",
+        "checking": "確認中"
+      },
+      "checkingNote": "ページを離れても大丈夫です。",
+      "done": "公開しました",
+      "waiting": "確認待ちです",
+      "reviewing": "承認されると、ほかの人にも表示されます。",
+      "seePage": "ページを見る",
+      "failed": "公開できませんでした",
+      "public": "公開されるもの",
+      "publicDetail": "今のワールドWiki、見た目、ボイス、キャラクターが最初から知っていること。",
+      "publicCurrent": "今のワールドWiki、見た目、ボイス、キャラクターが今知っていること。",
+      "openWiki": "Wikiを開く",
+      "private": "公開されないもの",
+      "privateDetail": "チャット、日記、セーブデータ、キー、プレイ中の記憶。",
+      "codeAndSkills": "コードとAIスキルを含みます",
+      "includesCode": "コードを含みます",
+      "includesSkills": "AIスキルを含みます",
+      "warned": "プレイヤーには、始める前に警告が表示されます。",
+      "yoursFrom": "このワールドは{repository}から来ています",
+      "yoursElsewhere": "このワールドはここで始めたものではありません",
+      "yours": "自分のワールドの場合だけ公開してください。",
+      "move": "{place}のプレイヤーを移す",
+      "moveDetail": "<repository></repository>にある<code>package.json</code>の<code>kazusa</code>にこの行を追加し、そこでもう一度リリースしてください。",
+      "moved": "完了",
+      "copy": "コピー",
+      "copied": "コピーしました",
+      "copyFailed": "コピーできませんでした",
+      "privateCurrent": "チャット、日記、セーブデータ、キー。",
+      "current": "今の記憶を公開",
+      "currentOff": "プレイ中の記憶は公開されません。",
+      "currentOn": "プレイ中の記憶も永久に公開されます。",
+      "blank": "{count}人のキャラクターが、誰のことも知らない状態で始まります",
+      "skipped": "含まれないファイル：{count}件",
+      "skippedWhy": "対応していない形式か、大きすぎるか、プレイ中に作られたものです：{files}",
+      "tooBig": {
+        "all": "このワールドは上限（{limit}）を超えています。",
+        "page": "Wikiが上限（{limit}）を超えています。",
+        "memory": "キャラクターの記憶が上限（{limit}）を超えています。",
+        "settings": "設定ファイルが上限（{limit}）を超えています。",
+        "picture": "画像が上限（{limit}）を超えています。",
+        "voice": "ボイスが上限（{limit}）を超えています。"
+      },
+      "fileCount": "{count, number}ファイル",
+      "pageCount": "{count, number}ページ",
+      "problems": {
+        "not-yours": "公開できるのは、自分で始めたワールドだけです。",
+        "updating": "先にアップデートを終えてください。",
+        "unnamed": "公開するには、このワールドの名前を変えてください。",
+        "changed": "公開中にこのワールドが変わりました。"
+      },
+      "nameIt": "名前を変更",
+      "openUpdates": "アップデートを開く"
+    }
+  },
+  "setup": {
+    "asciiCat": {
+      "meow": "にゃ〜"
+    },
+    "intro": {
+      "welcome": "Kazusaへようこそ。",
+      "tagline": "AIキャラクターが自律して暮らす、生きたワールドをつくろう。",
+      "skip": "イントロをスキップ"
+    },
+    "worldPicker": {
+      "listLabel": "ワールド",
+      "headingDefault": "ワールドを選んで始める",
+      "headingWorld": "「{title}」から始める",
+      "headingRepo": "リンクから始める",
+      "headingFailed": "「{title}」をダウンロードできませんでした",
+      "headingFailedUnnamed": "ワールドをダウンロードできませんでした",
+      "unnamed": "貼り付けたリンク",
+      "newGlyph": "[新規]",
+      "ready": "準備完了",
+      "repoLabel": "リンクから",
+      "repoGlyph": "[リンク]",
+      "repoDescription": "ワールドのページのアドレスか、git URLを貼り付けてください。Kazusaが最新バージョンをダウンロードします。",
+      "repoUrlLabel": "アドレス",
+      "repoUrlPlaceholder": "https://github.com/someone/their-world.git",
+      "download": "ダウンロード"
+    },
+    "downloadProgress": {
+      "downloading": "ダウンロード中",
+      "starting": "開始中…",
+      "preparing": "準備中…",
+      "unpacking": "展開中…",
+      "percent": "{percent}%",
+      "percentWithRemaining": "{percent}% · {remaining}",
+      "lessThanMinuteLeft": "残り1分未満",
+      "minutesLeft": "{minutes, plural, other {残り約#分}}"
+    },
+    "characterCard": {
+      "observerName": "オブザーバー",
+      "observerSummary": "あらゆる場所の出来事を見られます。話せる相手はワールドのコンソールだけです。",
+      "defaultSummary": "ワールドに参加する準備ができています。"
+    },
+    "castPicker": {
+      "searchLabel": "キャラクターやグループを検索",
+      "searchPlaceholder": "{count, plural, other {#人のキャラクター・グループを検索}}",
+      "recommended": "おすすめ",
+      "all": "全員",
+      "clear": "クリア",
+      "groupsLabel": "グループ",
+      "noMatch": "「{query}」に一致する項目はありません。",
+      "removeGroup": "{name}を外す",
+      "selectGroup": "{name}を選択",
+      "alwaysActiveCharacter": "{name}は常にアクティブです",
+      "removeCharacter": "{name}を外す",
+      "addCharacter": "{name}を追加",
+      "alwaysActive": "常時アクティブ",
+      "remove": "外す",
+      "add": "追加"
+    },
+    "playAsPicker": {
+      "listLabel": "操作する対象",
+      "searchPlaceholder": "{count, plural, other {#人のキャラクターを検索}}",
+      "watchGroup": "観戦",
+      "observerLabel": "オブザーバー",
+      "observerSub": "誰にもなりきらずに見守る",
+      "observerKeywords": "オブザーバー, 観戦, 見るだけ, なし",
+      "recommendedGroup": "おすすめ",
+      "worldDefault": "ワールド既定",
+      "charactersGroup": "キャラクター"
+    },
+    "accessGate": {
+      "title": "このワールドは非公開です",
+      "hint": "所有者にリンクをもらってください。所有者は Gateway トークンを使います。",
+      "askHint": "所有者にリンクをもらってください。",
+      "ownerSignIn": "あなたのワールドですか？<link>{host} でサインイン</link>",
+      "setupTitle": "サインインしてKazusaをセットアップ",
+      "setupHint": "Gateway トークンの場所は、Kazusaを実行しているターミナルに表示されています。",
+      "setupLabel": "Gateway トークン",
+      "setupSignIn": "<link>{host} でサインイン</link>"
+    },
+    "accessCode": {
+      "label": "アクセスコード",
+      "enter": "入る",
+      "refused": "このコードは使えません。",
+      "unreachable": "Kazusaに接続できませんでした。もう一度お試しください。"
+    },
+    "startOver": {
+      "title": "新しいワールドを始める",
+      "outdated": "現在のワールドは古いバージョンのKazusaで作られたため、このバージョンでは動かせません。今後は制作者から直接ワールドをダウンロードし、新バージョンが出たらそのまま更新できます。",
+      "keepsOldWorld": "新しいワールドを始めても、古いワールドは <code>{path}</code> に残ります。何も削除されません。",
+      "apiKeyNote": "APIキーは古いワールドに残っているため、手元に用意しておいてください。セットアップで再度入力します。",
+      "errorTitle": "古いワールドを退避できませんでした",
+      "moveFailed": "ワールドを退避できませんでした。ターミナルを確認してください。",
+      "action": "新しいワールドを始める"
+    },
+    "guide": {
+      "worldWarning": {
+        "code": "このパソコンでコードを実行します",
+        "skills": "作者のAIスキルを使います",
+        "trust": "作者を信頼できる場合だけ始めてください。"
+      },
+      "stepsNavLabel": "セットアップ手順",
+      "steps": {
+        "world": "ワールド",
+        "cast": "キャラクター",
+        "play": "役割",
+        "keys": "モデル"
+      },
+      "world": {
+        "downloadFailedTitle": "ダウンロード失敗",
+        "tryAgain": "もう一度試す",
+        "pickAnother": "ほかのワールドを選ぶ",
+        "switchTitle": "ワールドを切り替えますか？",
+        "switchDescription": "{current}のダウンロードを中止し、{next}に切り替えます。",
+        "switchFallbackDescription": "現在のダウンロードを中止します。"
+      },
+      "cast": {
+        "title": "最初にアクティブにするのは？",
+        "subtitle": "参加メンバーはあとから「設定」で変更できます。",
+        "selectedCount": "{count, plural, other {#人を選択中}}"
+      },
+      "play": {
+        "title": "役割を選んでください"
+      },
+      "keys": {
+        "title": "モデルプロバイダーを接続",
+        "providerLabel": "モデルプロバイダー",
+        "apiKeyLabel": "{provider} APIキー",
+        "apiKeyPlaceholder": "キーを貼り付け",
+        "getKey": "{provider}のキーを取得",
+        "addKeyInstead": "キーを追加する",
+        "skipForNow": "あとで設定する"
+      },
+      "noKey": {
+        "title": "キャラクターはまだ思考できません",
+        "body": "プロバイダーのキーが設定されるまで、管理者を含め誰も返信や行動ができません。このまま「設定」→「モデル」が開くので、いずれかのプロバイダーのキーを貼り付けるとすぐ利用できます。",
+        "decisionsNote": "判断と記憶検索には、OpenRPやOpenRouterなど対応するプロバイダーが自動で使われます。未設定の場合、キャラクターはすべてに反応する（遅くなり費用も増える）うえ、記憶検索はキーワードのみになります。"
+      },
+      "starting": {
+        "title": "ワールドを構築しています",
+        "slow": "通常より時間がかかっています。Kazusaのターミナルウィンドウを確認してください。",
+        "normal": "通常2分ほどかかります。",
+        "normalPaused": "通常2分ほどかかります。最初は時間が一時停止しているため、時間を再開するまで費用は発生しません。"
+      },
+      "errors": {
+        "downloadFailed": "{title}をダウンロードできませんでした。ターミナルを確認してください。",
+        "downloadFailedUnnamed": "ダウンロードできませんでした。ターミナルを確認してください。",
+        "keyRequired": "キーを貼り付けるか、「あとで設定する」を選んでください。",
+        "setupFailed": "セットアップに失敗しました。ターミナルを確認してください。"
+      },
+      "actions": {
+        "back": "戻る",
+        "continue": "次へ",
+        "start": "始める"
+      }
+    }
+  },
+  "general": {
+    "language": {
+      "title": "キャラクターの言語",
+      "description": "これから話したり書いたりする言語です。ときどき別の言語が混ざることもあります。",
+      "none": "未設定"
+    }
+  }
+}

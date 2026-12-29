@@ -8,24 +8,21 @@ import {
   MapPinIcon,
 } from "lucide-react";
 import type { CharacterSummary } from "@kazusa/client";
+import { RichText } from "@kazusa/pages";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useMemo } from "react";
+import { useTranslations } from "use-intl";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import { useSelection } from "@/hooks/use-selection";
 import { useOffstage } from "@/hooks/use-stage";
+import { useFormatters } from "@/lib/i18n/format";
 import { useLiveStore } from "@/lib/live/state";
-import { formatSimDuration } from "@/lib/time/sim";
 import { ListRow } from "@/ui/list";
 import { useOccupancy, usePlaces, usePlayer } from "@/hooks/use-location";
 import { useBackdrop } from "@/hooks/use-scene";
-import {
-  ancestors,
-  connectionsOf,
-  headingTo,
-  peopleWithin,
-  placeName,
-} from "@/lib/location/places";
+import { ancestors, connectionsOf, placeName } from "@kazusa/pages/map";
+import { headingTo, peopleWithin } from "@/lib/location/positions";
 import { BACKDROP_POSITION } from "@/lib/scene/layout";
 import { useSources } from "@/lib/source/provider";
 import { entityRefParser } from "@/lib/state/entity-ref";
@@ -46,7 +43,6 @@ import { Tooltip } from "@/ui/tooltip";
 import { VisuallyHidden } from "@/ui/visually-hidden";
 import { PlaceWays } from "./place-ways";
 import { PLACE_PREFIX, worldParsers } from "../world/world-state";
-import { RichText } from "../wiki/links";
 import { wikiParsers } from "../wiki/search-params";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { PlaceChip } from "../entities/chips";
@@ -68,6 +64,7 @@ export function PlaceDetail({
   id: string;
   onClose?: () => void;
 }) {
+  const t = useTranslations("places");
   const places = usePlaces();
   const player = usePlayer();
   const [, setParams] = useQueryStates({
@@ -83,9 +80,8 @@ export function PlaceDetail({
   const place = places?.byId.get(id);
   const picture = useBackdrop(id)?.url;
 
-  if (!places) return <Note inset="panel">Loading places…</Note>;
-  if (!place)
-    return <Note inset="panel">{`No place called "${id}" on this map.`}</Note>;
+  if (!places) return <Note inset="panel">{t("loading")}</Note>;
+  if (!place) return <Note inset="panel">{t("notFound", { id })}</Note>;
 
   const path = ancestors(places, place.id).reverse();
   const nameOf = (pid: string) => placeName(places, pid);
@@ -111,7 +107,7 @@ export function PlaceDetail({
         eyebrow={
           path.length ? (
             <nav
-              aria-label="Inside"
+              aria-label={t("breadcrumbLabel")}
               className="flex min-w-0 items-center gap-1 overflow-hidden text-xs whitespace-nowrap text-ui-soft"
             >
               {long ? (
@@ -149,11 +145,11 @@ export function PlaceDetail({
         onClose={onClose}
       />
 
-      <DetailActions label={`Actions for ${place.name}`}>
+      <DetailActions label={t("actionsFor", { name: place.name })}>
         {here ? (
           <span className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold text-ui-primary inset-ring-[1.5px] inset-ring-ui-primary [&_svg]:size-4">
             <MapPinCheckIcon aria-hidden />
-            {"You're here"}
+            {t("hereBadge")}
           </span>
         ) : player.live ? (
           <Button
@@ -162,7 +158,7 @@ export function PlaceDetail({
             disabled={!player.moveTo}
             onClick={() => player.moveTo?.(place.id)}
           >
-            Go here
+            {t("goHere")}
           </Button>
         ) : null}
         <Button
@@ -181,7 +177,7 @@ export function PlaceDetail({
             askToShowOnMap();
           }}
         >
-          On the map
+          {t("onTheMap")}
         </Button>
         {resolved.wiki === "live" ? (
           <DetailActionsEnd>
@@ -189,8 +185,8 @@ export function PlaceDetail({
               <MenuTrigger
                 render={
                   <IconButton
-                    label={`More for ${place.name}`}
-                    title="More"
+                    label={t("moreFor", { name: place.name })}
+                    title={t("more")}
                     tone="soft"
                     size="md"
                   />
@@ -203,7 +199,7 @@ export function PlaceDetail({
                   icon={<BookOpenIcon aria-hidden />}
                   onSelect={() => void setParams(wikiPatch(place.id))}
                 >
-                  Wiki page
+                  {t("wikiPage")}
                 </MenuItem>
               </MenuContent>
             </Menu>
@@ -219,7 +215,10 @@ export function PlaceDetail({
 
       <PlacePeopleSections placeId={place.id} />
 
-      <DetailSection title="Getting around" meta={ways || undefined}>
+      <DetailSection
+        title={t("sections.gettingAround")}
+        meta={ways || undefined}
+      >
         <PlaceWays id={place.id} />
       </DetailSection>
     </Detail>
@@ -232,6 +231,8 @@ export function PlaceDetail({
  * and who is on the way here.
  */
 function PlacePeopleSections({ placeId }: { placeId: string }) {
+  const t = useTranslations("places");
+  const fmt = useFormatters();
   const places = usePlaces();
   const { characters, byId } = useCharacters();
   const [selection, select] = useSelection();
@@ -266,7 +267,10 @@ function PlacePeopleSections({ placeId }: { placeId: string }) {
 
   return (
     <>
-      <DetailSection title="Here now" meta={people.length || undefined}>
+      <DetailSection
+        title={t("sections.hereNow")}
+        meta={people.length || undefined}
+      >
         {people.length ? (
           <div className="-mx-1">
             <PlacePeople
@@ -277,13 +281,11 @@ function PlacePeopleSections({ placeId }: { placeId: string }) {
             />
           </div>
         ) : (
-          <p className="text-[0.8125rem] text-ui-soft">
-            Nobody is standing here.
-          </p>
+          <p className="text-[0.8125rem] text-ui-soft">{t("nobodyHere")}</p>
         )}
       </DetailSection>
       {inside.length ? (
-        <DetailSection title="Inside">
+        <DetailSection title={t("sections.inside")}>
           <ul className="-mx-1 flex flex-col">
             {inside.map(({ id, count }) => (
               <li key={id}>
@@ -302,7 +304,7 @@ function PlacePeopleSections({ placeId }: { placeId: string }) {
         </DetailSection>
       ) : null}
       {arriving.length ? (
-        <DetailSection title="On the way here" meta={arriving.length}>
+        <DetailSection title={t("sections.onTheWay")} meta={arriving.length}>
           <ul className="-mx-1 flex flex-col">
             {arriving.map(({ id, arriveAt }) => {
               const c = byId.get(id);
@@ -322,7 +324,9 @@ function PlacePeopleSections({ placeId }: { placeId: string }) {
                     title={c.name}
                     trailing={
                       <span className="text-xs font-semibold text-ui-soft tabular-nums">
-                        {`in ${formatSimDuration(Math.max(0, arriveAt - now))}`}
+                        {t("arrivingIn", {
+                          duration: fmt.duration(Math.max(0, arriveAt - now)),
+                        })}
                       </span>
                     }
                   />

@@ -9,17 +9,21 @@
  * The frontend binds to loopback because that proxy adds the token.
  *
  * `--public` (`npm run public`) serves a built frontend for a tunnel, such as
- * Cloudflare's, to put on the internet. Everyone there can watch; whoever signs
- * in with the Gateway token is the owner, who can also set up and update this
- * Kazusa from there. The Gateway itself stays on loopback and only ever hears
- * from the frontend. `--public --hot` keeps that sign-in but runs the dev
- * server, for frontend work: it serves source, so no tunnel then.
+ * Cloudflare's, to put on the internet. The world is private there: whoever
+ * signs in with the Gateway token is the owner, who lets others play or view
+ * and can also set up and update this Kazusa from there. The Gateway itself
+ * stays on loopback and only ever hears from the frontend. `--public --hot`
+ * keeps that sign-in but runs the dev server, for frontend work: it serves
+ * source, so no tunnel then.
  *
  * `--container` is `--public` in a container (`Dockerfile`): the frontend was
  * built into the image, so it isn't built again, and it listens on every
  * interface, so it can be reached from outside the container. The Gateway stays
  * on the container's loopback. See `Dockerfile` for what a container can be
  * given.
+ *
+ * `--port 4000`, or `KAZUSA_PORT` for the installed app, which can't be given
+ * options, moves the frontend off port 3000. The Gateway's port is fixed.
  *
  * Saves and loads are this process's too, because both need the Gateway stopped
  * (the kazusa skill's `references/worlds.md` §4.6): the frontend stages a
@@ -38,23 +42,29 @@ import {
 import { connect } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseEnv } from "node:util";
+import { parseArgs, parseEnv } from "node:util";
 import {
   allowNewBundledPlugins,
   allowKazusaModelCalls,
   allowNewCharacterTools,
   denyImpliedTools,
   loadNewPlugins,
+  raiseDecisionLimits,
   skipUnusedStartupWork,
   startProviderPlugins,
 } from "./plugin-startup.mjs";
+import { findGit } from "../apps/kazusa/plugins/kazusa/src/world/git.ts";
 import {
   isClone,
+  originOf,
+  registeredAs,
+  STARTER_ORIGIN,
   worldGit,
 } from "../apps/kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   AUTOSAVE,
   autosaveStart,
+  freeReplacedSaves,
   isRunning,
   loadGame,
   newSaveRef,
@@ -62,7 +72,10 @@ import {
   saveGame,
   writeRequest,
 } from "../apps/kazusa/plugins/kazusa/src/world/saves.ts";
+import { recoverStarts } from "../apps/kazusa/plugins/kazusa/src/world/starts.ts";
 import { PLUGIN } from "./build-plugin.mjs";
+import { capitalDrive, relinkWorkspaces } from "./drive-letter.mjs";
+import { clearOldTraces } from "./old-traces.mjs";
 import { syncSystemAgent, syncSystemAgentSkills } from "./system-agent.mjs";
 import {
   applyPending,
@@ -72,13 +85,18 @@ import {
   updatePaths,
 } from "./update.mjs";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// Everything this starts gets its paths from these two, so a start from `d:\`
+// runs from `D:\` (`scripts/drive-letter.mjs`).
+const ROOT = capitalDrive(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
+);
+process.execPath = capitalDrive(process.execPath);
 const WORLD = path.join(ROOT, "apps/kazusa/world");
 const CONFIG = path.join(WORLD, "openclaw.json");
 const ENV_FILE = path.join(WORLD, ".state/.env");
 const UPDATE = updatePaths(ROOT);
 const GATEWAY_PORT = 18789;
-const WEB_PORT = 3000;
+const WEB_PORT = webPort();
 const POLL_MS = 500;
 
 // The installer ships a built frontend and its own Node (`scripts/package.mjs`).
@@ -147,6 +165,20 @@ function fail(message) {
   process.exit(1);
 }
 
+function webPort() {
+  const { values } = parseArgs({
+    options: { port: { type: "string" } },
+    strict: false,
+  });
+  const asked = values.port ?? (process.env.KAZUSA_PORT?.trim() || "3000");
+  const port = /^\d+$/.test(asked) ? Number(asked) : 0;
+  if (port < 1 || port > 65535 || port === GATEWAY_PORT)
+    fail(
+      `Kazusa's port must be a number from 1 to 65535, and not ${GATEWAY_PORT}, which the Gateway uses.`,
+    );
+  return port;
+}
+
 function requireSupportedNode() {
   const [major, minor] = process.versions.node.split(".").map(Number);
   if ((major === 24 && minor >= 16) || (major === 26 && minor >= 1)) return;
@@ -211,13 +243,19 @@ function updateAndRestart() {
 requireSupportedNode();
 // Before updating or installing: either would pull files out from under a
 // running copy, such as one still stopping for the update it staged.
-for (const [port, name] of [
-  [GATEWAY_PORT, "the Gateway"],
-  [WEB_PORT, "the frontend"],
+for (const [port, name, remedy] of [
+  [GATEWAY_PORT, "the Gateway", "and try again"],
+  [
+    WEB_PORT,
+    "the frontend",
+    PACKAGED
+      ? "or set the environment variable KAZUSA_PORT to another port, such as 4000"
+      : `or use another port: npm run ${PUBLIC ? "public" : "dev"} -- --port 4000`,
+  ],
 ]) {
   if (await isListening(port))
     fail(
-      `Port ${port} is already in use, so ${name} can't start. Stop whatever is using it and try again.`,
+      `Port ${port} is already in use, so ${name} can't start. Stop whatever is using it, ${remedy}.`,
     );
 }
 // Staged before the last stop, so nothing has run it yet.
@@ -238,6 +276,7 @@ if (
   });
   rmSync(UPDATE.reinstall, { force: true });
 }
+relinkWorkspaces(ROOT);
 
 const firstRun = !existsSync(CONFIG);
 // A container may be given its owner's token (`KAZUSA_OWNER_TOKEN`), so
@@ -246,7 +285,7 @@ const firstRun = !existsSync(CONFIG);
 const given = process.env.KAZUSA_OWNER_TOKEN?.trim() || undefined;
 // It is the only thing between a visitor and the owner's seat, becomes a line
 // of the env file, and has to fit the sign-in request
-// (`apps/web/app/owner/route.ts`).
+// (`apps/web/app/sign-in/route.ts`).
 if (given !== undefined && !/^[\w.~+/=-]{32,512}$/.test(given))
   fail(
     "KAZUSA_OWNER_TOKEN must be 32 to 512 characters, none of them a space or a line break.",
@@ -258,11 +297,14 @@ delete process.env.KAZUSA_OWNER_TOKEN;
 delete process.env.KAZUSA_PROVIDER_KEY;
 const children = new Map();
 let stopping = false;
+/** Aborted once Kazusa is stopping. */
+const halt = new AbortController();
 let updating = false;
 
 function stop(exitCode, { fromConsole = false } = {}) {
   if (stopping) return;
   stopping = true;
+  halt.abort();
   clearInterval(updateWatch);
   process.exitCode = exitCode;
   console.log(
@@ -437,6 +479,10 @@ async function carryOut(request) {
   }
   if (stopped && !stopping) {
     set("starting");
+    // A save made while traces were on brings them back.
+    await clearTraces();
+  }
+  if (stopped && !stopping) {
     startGateway({ paused: request.op === "load" });
     // Up once Kazusa's own routes answer, not just the port: the page that
     // asked reloads or refetches then. A few minutes at most.
@@ -551,31 +597,66 @@ if (PUBLIC && !PACKAGED && !HOT && !(CONTAINER && BUILT))
     stdio: "inherit",
   });
 
-start(
-  "web",
-  process.execPath,
-  [
-    NEXT,
-    PACKAGED || (PUBLIC && !HOT) ? "start" : "dev",
-    "--hostname",
-    CONTAINER ? "0.0.0.0" : "127.0.0.1",
-    "--port",
-    String(WEB_PORT),
-  ],
-  {
-    cwd: path.join(ROOT, "apps/web"),
-    env: {
-      ...process.env,
-      KAZUSA_GATEWAY_URL: `http://127.0.0.1:${GATEWAY_PORT}`,
-      OPENCLAW_GATEWAY_TOKEN: token,
-      // Tells the updater someone can restart Kazusa once it's staged.
-      KAZUSA_SUPERVISED: "1",
-      ...(PUBLIC
-        ? { KAZUSA_AUTH_MODE: "public", KAZUSA_OWNER_SIGN_IN: "1" }
-        : {}),
+/**
+ * How long a start may spend freeing replaced autosaves; the next start carries
+ * on. With the old traces' two minutes, far under Kazusa Cloud's 30 for a
+ * start.
+ */
+const FREE_SAVES_MS = 2 * 60_000;
+
+/** The space of replaced autosaves comes back. Never in a world's way. */
+async function freeSaves() {
+  const bin = existsSync(CONFIG) && isClone(WORLD) ? findGit(ROOT) : undefined;
+  if (!bin) return;
+  try {
+    const { freed, cutShort } = await freeReplacedSaves(
+      bin,
+      WORLD,
+      AbortSignal.any([halt.signal, AbortSignal.timeout(FREE_SAVES_MS)]),
+    );
+    if (freed >= 1e6)
+      console.log(
+        `Freed ${Math.round(freed / 1e6)} MB of replaced or deleted saves.`,
+      );
+    if (cutShort && !stopping)
+      console.log("Some replaced saves are left for the next start.");
+  } catch (error) {
+    console.warn(`Couldn't free the space of replaced saves: ${error.message}`);
+  }
+}
+
+// Before the frontend, whose downloads and deleted saves use the repository
+// too, and before what needs the room: a save cut short, the old traces.
+await freeSaves();
+
+if (!stopping)
+  start(
+    "web",
+    process.execPath,
+    [
+      NEXT,
+      PACKAGED || (PUBLIC && !HOT) ? "start" : "dev",
+      "--hostname",
+      CONTAINER ? "0.0.0.0" : "127.0.0.1",
+      "--port",
+      String(WEB_PORT),
+    ],
+    {
+      cwd: path.join(ROOT, "apps/web"),
+      env: {
+        ...process.env,
+        KAZUSA_GATEWAY_URL: `http://127.0.0.1:${GATEWAY_PORT}`,
+        OPENCLAW_GATEWAY_TOKEN: token,
+        // Scene art is read from here, so it never waits on a busy Gateway.
+        KAZUSA_WORLD_DIR: WORLD,
+        // Tells the updater someone can restart Kazusa once it's staged.
+        KAZUSA_SUPERVISED: "1",
+        ...(PUBLIC
+          ? { KAZUSA_AUTH_MODE: "public", KAZUSA_OWNER_SIGN_IN: "1" }
+          : {}),
+      },
     },
-  },
-);
+  );
 
 while (!stopping && !(await isListening(WEB_PORT))) await sleep(POLL_MS);
 if (!stopping) {
@@ -591,7 +672,7 @@ if (!stopping) {
     );
   else if (PUBLIC)
     console.log(
-      `For your phone, tunnel it: cloudflared tunnel --url ${url}\nSign in there with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}: setup asks for it first, then Settings > Connection.\n`,
+      `For your phone and your friends, tunnel it: cloudflared tunnel --url ${url}\nSign in there with OPENCLAW_GATEWAY_TOKEN from ${path.relative(ROOT, ENV_FILE)}. Only you can open the world until you let others in, under Settings > Access.\n`,
     );
   // Someone who double-clicked an icon has no terminal habit to fall back on.
   // After an update, the page that asked for it reloads itself.
@@ -656,11 +737,28 @@ function startGateway({ paused = false } = {}) {
     console.warn(`Couldn't turn off unused start-up work: ${error.message}`);
   }
   try {
+    for (const line of raiseDecisionLimits(ROOT)) console.log(line);
+  } catch (error) {
+    console.warn(`Couldn't raise the decision limits: ${error.message}`);
+  }
+  try {
     for (const line of allowKazusaModelCalls(ROOT)) console.log(line);
   } catch (error) {
     console.warn(
       `Couldn't let Kazusa pick models for its calls: ${error.message}`,
     );
+  }
+  // Before its nights are too many to tell how a world's characters started.
+  // Only a world its creator can publish for the first time needs it.
+  try {
+    const git = isClone(WORLD) ? worldGit(WORLD) : undefined;
+    if (git && !registeredAs(git) && originOf(git) === STARTER_ORIGIN) {
+      const names = recoverStarts(WORLD);
+      if (names.length)
+        console.log(`Kept how these characters started: ${names.join(", ")}.`);
+    }
+  } catch (error) {
+    console.warn(`Couldn't keep how characters started: ${error.message}`);
   }
   start("gateway", process.execPath, [OPENCLAW, "gateway"], {
     cwd: WORLD,
@@ -678,6 +776,12 @@ function startGateway({ paused = false } = {}) {
   });
 }
 
+/** Old debug traces go before the Gateway opens the databases. */
+async function clearTraces() {
+  for (const line of await clearOldTraces(WORLD, { stopped: () => stopping }))
+    console.log(line);
+}
+
 if (!stopping) {
   // Starting over sets the old world's `.state/` aside, the token with it; the
   // frontend already has this one.
@@ -691,5 +795,6 @@ if (!stopping) {
   } catch (error) {
     console.warn(`Couldn't autosave the world's start: ${error.message}`);
   }
-  startGateway({ paused });
+  await clearTraces();
+  if (!stopping) startGateway({ paused });
 }

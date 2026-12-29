@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useTranslations } from "use-intl";
 import { useSelection } from "@/hooks/use-selection";
 import { useSources } from "@/lib/source/provider";
 import {
@@ -21,11 +22,6 @@ import { CharacterDetail } from "../characters/character-detail";
 import { ChatDetail } from "../chats/chat-detail";
 import { PlaceDetail } from "../places/place-detail";
 
-const KIND_LABEL = {
-  character: "Character",
-  place: "Place",
-  chat: "Chat",
-} as const;
 const KIND_ORDER = ["character", "place", "chat"] as const;
 type Tab = "you" | EntityKind;
 
@@ -35,6 +31,7 @@ type Tab = "you" | EntityKind;
  * closing dismisses the drawer.
  */
 export function DetailsPanel({ docked }: { docked: boolean }) {
+  const t = useTranslations("shell.details");
   const [selection, select] = useSelection();
   const { player } = useSources();
   const tab = useUiStore((state) => state.inspectorTab);
@@ -59,9 +56,7 @@ export function DetailsPanel({ docked }: { docked: boolean }) {
   );
   const open: Tab[] = [...(player.id ? (["you"] as const) : []), ...kinds];
   if (!open.length) {
-    return (
-      <Note inset="panel">Pick someone or somewhere to see them here.</Note>
-    );
+    return <Note inset="panel">{t("empty")}</Note>;
   }
   const showing = open.includes(tab) ? tab : open[0];
 
@@ -90,14 +85,14 @@ export function DetailsPanel({ docked }: { docked: boolean }) {
     <div className="flex min-h-0 flex-1 flex-col">
       {open.length > 1 ? (
         <Segmented<Tab>
-          aria-label="Details"
+          aria-label={t("title")}
           className="mx-4 mt-3"
           value={showing}
           onValueChange={(value) => value && show(value)}
         >
           {open.map((one) => (
             <SegmentedItem key={one} value={one}>
-              {one === "you" ? "You" : KIND_LABEL[one]}
+              {t(`tabs.${one}`)}
             </SegmentedItem>
           ))}
         </Segmented>

@@ -1,4 +1,5 @@
 import { readdirSync, statSync } from "node:fs";
+import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -21,11 +22,49 @@ const RASTER_TYPES: Readonly<Record<string, string>> = {
   avif: "image/avif",
 };
 
-export interface Picture {
-  readonly name: string;
+const rasterType = (file: string): string | undefined =>
+  RASTER_TYPES[path.extname(file).slice(1).toLowerCase()];
+
+/**
+ * The file behind a picture, links followed, and its size: only when that is a
+ * picture too, so a link named `calm.webp` can't serve the world's secrets.
+ */
+export async function pictureBehind(
+  file: string,
+): Promise<{ readonly file: string; readonly size: number } | undefined> {
+  try {
+    const real = await realpath(file);
+    const info = await stat(real);
+    return rasterType(real) && info.isFile()
+      ? { file: real, size: info.size }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `[left, top, side]`, in a picture's own pixels. */
+export type Square = readonly [number, number, number];
+
+/** What a picture is made of: `file` alone, or drawn from it (`draw.ts`). */
+export interface PictureSource {
   readonly file: string;
+  /** What it is sent as. */
   readonly contentType: string;
+  /** When any of it last changed. */
   readonly modified: number;
+  /** A smaller picture that replaces what `file` has there. */
+  readonly patch?: {
+    readonly file: string;
+    /** Its top left corner, `[right, down]` in `file`'s pixels. */
+    readonly at: readonly [number, number];
+  };
+  /** Only this square of it, as a sticker. */
+  readonly cut?: Square;
+}
+
+export interface Picture extends PictureSource {
+  readonly name: string;
 }
 
 export const fileMtime = (file: string): number | undefined => {
@@ -41,7 +80,7 @@ export const pictureVersion = (modified: number): string =>
   Math.trunc(modified).toString(36);
 
 /** The picture name an entry would serve under, if it is a raster picture. */
-export function pictureEntry(
+function pictureEntry(
   entry: string,
 ): { readonly name: string; readonly contentType: string } | undefined {
   const ext = path.extname(entry).slice(1).toLowerCase();
@@ -79,28 +118,4 @@ export function readPictures(dir: string): Picture[] | undefined {
     seen.add(picture.name);
     return [{ ...picture, file, modified }];
   });
-}
-
-/**
- * Splits `<prefix>-<rest>` when the name starts with a declared prefix (an
- * outfit, a place's state) and something follows it; otherwise the whole name
- * is the rest. A prefix may have dashes of its own (`school-uniform`): the
- * longest declared one that fits wins. `rest` keeps its dashes.
- */
-export function splitPictureName(
-  name: string,
-  declared: { keys(): Iterable<string> },
-): { readonly prefix?: string; readonly rest: string } {
-  let prefix: string | undefined;
-  for (const word of declared.keys())
-    if (
-      word &&
-      name.startsWith(`${word}-`) &&
-      name.length > word.length + 1 &&
-      word.length > (prefix?.length ?? 0)
-    )
-      prefix = word;
-  return prefix === undefined
-    ? { rest: name }
-    : { prefix, rest: name.slice(prefix.length + 1) };
 }

@@ -66,10 +66,16 @@ const TEXT = (max: number) =>
 /** What a message is: words, or something done where others can see it. */
 export const MESSAGE_TYPE = z.enum(["speech", "action"]);
 /**
- * ...or, sent by a character, a sticker from its own set; or, sent by a person,
- * a picture, which everyone reads as its description.
+ * ...or, sent by a character, a sticker from its own set or a voice message;
+ * or, sent by a person, a picture, which everyone reads as its description.
  */
-const DELIVERED_TYPE = z.enum(["speech", "action", "sticker", "picture"]);
+const DELIVERED_TYPE = z.enum([
+  "speech",
+  "action",
+  "sticker",
+  "picture",
+  "voice",
+]);
 export type MessageType = z.infer<typeof DELIVERED_TYPE>;
 
 /** A sent sticker: its name in the sender's set and that file's version. */
@@ -100,6 +106,18 @@ export const FACE_REF = z.strictObject({
 });
 export type FaceRef = z.infer<typeof FACE_REF>;
 
+/** The longest `sound` kept: what a line's voice takes as its mood. */
+const MAX_SOUND = 40;
+/**
+ * A voice message: what is said into the phone is its text, and how it sounds,
+ * in the sender's words (`trying not to laugh`). Nothing is heard yet: its
+ * audio is made when someone plays it.
+ */
+export const VOICE_REF = z.strictObject({
+  sound: z.string().trim().min(1).max(MAX_SOUND).optional(),
+});
+export type VoiceRef = z.infer<typeof VOICE_REF>;
+
 /** The longest one bubble may be, in characters. */
 const MAX_LINE = 4_000;
 
@@ -115,15 +133,21 @@ const STICKER_BUBBLE = z.strictObject({
   type: z.literal("sticker"),
   sticker: STICKER_REF,
 });
+const VOICE_BUBBLE = z.strictObject({
+  text: TEXT(MAX_LINE),
+  type: z.literal("voice"),
+  voice: VOICE_REF,
+});
 /**
- * One bubble as a plain string (speech), with its type, or a sticker resolved
- * from the sender's set.
+ * One bubble as a plain string (speech), with its type, a sticker resolved from
+ * the sender's set, or a voice message.
  */
 export type Bubble =
   | string
   | z.infer<typeof TEXT_BUBBLE>
   | z.infer<typeof SAID_BUBBLE>
-  | z.infer<typeof STICKER_BUBBLE>;
+  | z.infer<typeof STICKER_BUBBLE>
+  | z.infer<typeof VOICE_BUBBLE>;
 
 /** Absolute ceiling; the tool offers `messaging.maxBubbles`. */
 const MAX_BUBBLES = 32;
@@ -256,21 +280,22 @@ export const speakSchema = z.strictObject({
 /** A paced multi-bubble send; the host adapter supplies its identity. */
 export const SPEECH_REQUEST = CHAT_TARGET.extend({
   messages: z
-    .array(z.union([TEXT(MAX_LINE), SAID_BUBBLE, STICKER_BUBBLE]))
+    .array(z.union([TEXT(MAX_LINE), SAID_BUBBLE, STICKER_BUBBLE, VOICE_BUBBLE]))
     .min(1)
     .max(MAX_BUBBLES),
   requestId: z.string().trim().min(1).max(128),
 }).refine(...HAS_TARGET);
 
-/** A bubble's words and type, its sticker if it is one, and its face. */
+/** A bubble's words and type, its sticker or voice if it has one, its face. */
 export function bubbleOf(bubble: Bubble): {
   readonly text: string;
   readonly type: MessageType;
   readonly sticker?: StickerRef;
+  readonly voice?: VoiceRef;
   readonly face?: FaceRef;
 } {
   if (typeof bubble === "string") return { text: bubble, type: "speech" };
-  if (bubble.type === "sticker") return bubble;
+  if (bubble.type === "sticker" || bubble.type === "voice") return bubble;
   return {
     text: bubble.text,
     type: bubble.type ?? "speech",
@@ -283,13 +308,60 @@ export function bubbleOf(bubble: Bubble): {
  * Asterisks inside are part of what is done; `**bold**` is not an action.
  */
 const ACTION = /^\*(?![\s*])(.+)(?<![\s*])\*$/s;
+/** Words between asterisks in a line. */
+const ASTERISKED = /\*{1,2}(?![\s*])([^*\n]+?)(?<![\s*])\*{1,2}/g;
+/** Whole words: `hum` is not in `human`. */
+const SOUND_MADE =
+  /\b(?:(?:sigh|gasp|pant|laugh|yawn|sniff|cough|groan|hum)(?:s|ed|ing)?|humm(?:ed|ing)|laughter|giggly|breathy|(?:giggl|chuckl|sniffl|breath)(?:es?|ed|ing)|breaths?|breathless(?:ly)?|footsteps?)\b|^(?:ため息|溜息|笑い?|泣く?|咳|あくび|深呼吸|足音|叹气|嘆氣|한숨|웃음|하품|기침)$/i;
+/*
+ * An emoji as drawn, joined ones whole. Signs that are text unless asked for,
+ * like ♪ and ♡, are left.
+ */
+const PICTURE = String.raw`\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*`;
+const EMOJI = String.raw`(?:(?=\p{Emoji_Presentation}|\p{Extended_Pictographic}[\uFE0F\u200D\p{Emoji_Modifier}])${PICTURE}(?:\u200D${PICTURE})*|[\p{Regional_Indicator}\p{Emoji_Modifier}]|\uFE0F?\u20E3)`;
+/**
+ * Emoji in a row, with the space before them. What follows is looked at apart
+ * (`WORDS_OVER`): in one pattern, a long row took minutes to give up on.
+ */
+const EMOJI_ROW = new RegExp(String.raw`(?:[ \t]*${EMOJI})+`, "gu");
+const WORDS_OVER = /^[ \t]*(?:[!?.,…。、！？]|$)/;
+const EMOJIS = new RegExp(EMOJI, "gu");
+/**
+ * A voice message's words without its stage directions and emoji, which would
+ * be shown and read aloud. A stressed word keeps its place and loses its
+ * asterisks. Empty when nothing is said.
+ */
+export function spokenWords(text: string): string {
+  const words = text
+    .replace(ASTERISKED, (all: string, inner: string, at: number) => {
+      const before = text.slice(0, at).trimEnd();
+      const after = text.slice(at + all.length).trimStart();
+      const alone =
+        !/[\p{L}\p{N}]$/u.test(before) && !/^[\p{Ll}\p{Lo}\p{N}]/u.test(after);
+      return alone || SOUND_MADE.test(inner) || inner.split(/\s+/).length > 2
+        ? ""
+        : inner;
+    })
+    .replace(EMOJI_ROW, (row: string, at: number, all: string) =>
+      WORDS_OVER.test(all.slice(at + row.length)) ? "" : row,
+    )
+    .replace(EMOJIS, "")
+    .replace(/(\.{3}|…)\s*(?:\.{3}|…)/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+  return /[\p{L}\p{N}]/u.test(words) ? words : "";
+}
+
 /** `[face=annoyed]` at the start of a bubble. */
 const FACE = /^\[face=([^\][]+)\]\s*/;
 /** A bubble that is only `[sticker=maid-happy]`. */
 const STICKER = /^\[sticker=([^\][]+)\]$/;
 
+/** `[voice=whispering]` at the start of a bubble. */
+const VOICE = /^\[voice(?:=([^\][]*))?\]\s*/;
+
 /** A line that opens with a tag of ours, not words in brackets. */
-const OWN_TAG = /^\[(?:face|sticker)=/;
+const OWN_TAG = /^\[(?:face=|sticker=|voice[=\]])/;
 
 /**
  * A bubble as it was meant: quote marks around the whole bubble, with none
@@ -303,31 +375,42 @@ export function tidyBubble(line: string): string {
 
 /** A bubble that is only `[face=<mood>]`. */
 const FACE_ONLY = /^\[face=[^\][]+\]$/;
+/** Every `[voice=<sound>]` in a line. */
+const VOICES = /\[voice(?:=[^\][]*)?\]\s*/g;
+/** A bubble that is only `[voice=<sound>]`. */
+const VOICE_ONLY = /^\[voice(?:=[^\][]*)?\]$/;
 
 /**
  * The bubbles as meant: each tidied (`tidyBubble`), a face starting a line
  * wherever it is written (`faceLines`), a sticker at a line's start or end in a
  * bubble of its own (`stickerBubbles`), and a face written as a bubble of its
  * own put on the bubble after it (`aloud`) or left out (a text shows no face).
+ * How a voice message sounds, written on a line of its own, goes on the line
+ * after it the same way in a text, over any face; said aloud it is left out.
  */
 export function tidyBubbles(
   lines: readonly string[],
   aloud: boolean,
 ): string[] {
   const out: string[] = [];
-  let face: string | undefined;
+  let tag: string | undefined;
   for (const line of lines
-    .map(tidyBubble)
+    .map((line) => tidyBubble(aloud ? line.replace(VOICES, "") : line))
     .flatMap(faceLines)
     .flatMap(stickerBubbles)) {
     const whole = line.trim();
     if (FACE_ONLY.test(whole)) {
-      if (aloud) face = whole;
+      if (aloud) tag = whole;
+      continue;
+    }
+    if (VOICE_ONLY.test(whole)) {
+      tag = whole;
       continue;
     }
     if (!whole) continue;
-    out.push(face && !OWN_TAG.test(whole) ? `${face} ${whole}` : line);
-    face = undefined;
+    const words = aloud || !tag ? whole : whole.replace(FACE, "");
+    out.push(tag && !OWN_TAG.test(words) ? `${tag} ${words}` : line);
+    tag = undefined;
   }
   return out;
 }
@@ -367,17 +450,17 @@ export function bareTags(
   );
 }
 
-/** A `[face=<mood>]` after the start of a line. */
-const LATER_FACE = /(?<=\S)\s*(?=\[face=[^\][]+\])/;
+/** A `[face=<mood>]` or `[voice=<sound>]` after the start of a line. */
+const LATER_TAG = /(?<=\S)\s*(?=\[(?:face=[^\][]+|voice(?:=[^\][]*)?)\])/;
 
 /**
- * A line with a face written inside it, as the lines it means: a face starts a
- * line. Characters wrote `Haha... [face=thinking] *peels one eye open*` in 1%
- * of spoken lines (one-string replay, 2026-12-09), and everyone then read the
- * tag as words.
+ * A line with a face or a voice written inside it, as the lines it means:
+ * either starts a line. Characters wrote `Haha... [face=thinking] *peels one
+ * eye open*` in 1% of spoken lines (one-string replay, 2026-12-09), and
+ * everyone then read the tag as words.
  */
 export function faceLines(line: string): string[] {
-  return line.split(LATER_FACE);
+  return line.split(LATER_TAG);
 }
 
 /** `[sticker=<name>]` opening or closing a line with words beside it. */
@@ -398,13 +481,21 @@ export function stickerBubbles(line: string): string[] {
     : [...stickerBubbles(edge[3]), edge[4]];
 }
 
-/** A bubble as a character wrote it: something said or done, or a sticker. */
+/**
+ * A bubble as a character wrote it: something said or done, a voice message, or
+ * a sticker.
+ */
 export type Written =
   | {
       readonly text: string;
       readonly type?: "action";
       /** One of the writer's moods. */
       readonly face?: string;
+    }
+  | {
+      readonly text: string;
+      readonly type: "voice";
+      readonly voice: VoiceRef;
     }
   | { readonly sticker: string };
 
@@ -413,6 +504,7 @@ export type Written =
  * `heardAs`, so whatever they read they can write:
  *
  * - A bubble that is only `[sticker=<name>]` is a sticker;
+ * - `[voice=<sound>]` opening a texted bubble makes it a voice message;
  * - `[face=<mood>]` opening a bubble is the face the line is said with when it is
  *   one of `moods`, and is not said either way;
  * - `aloud`, what then opens and closes with an asterisk is an action, whole.
@@ -434,6 +526,13 @@ export function written(
   const whole = line.trim();
   const sticker = STICKER.exec(whole)?.[1];
   if (sticker !== undefined) return { sticker: name(sticker) };
+  const spoken = aloud ? null : VOICE.exec(whole);
+  if (spoken) {
+    const text = whole.slice(spoken[0].length);
+    if (!text) return { text: line };
+    const sound = spoken[1]?.trim().slice(0, MAX_SOUND).trim();
+    return { text, type: "voice", voice: sound ? { sound } : {} };
+  }
   const tag = FACE.exec(whole);
   const text = tag ? whole.slice(tag[0].length) : line;
   // A face with nothing said or done is not a face shown: as typed.
@@ -448,16 +547,22 @@ export function written(
 
 /**
  * A line as characters read it, which is exactly how they write one: an action
- * as `*text*`, a sticker as `[sticker=<name>]`. Characters copy what they read,
- * so nothing is shown that `written` would not take back as the same thing. The
- * one exception is a person's picture, `[picture: <description>]`: no character
- * can send one, and `written` keeps that wording as plain words.
+ * as `*text*`, a sticker as `[sticker=<name>]`, a voice message as
+ * `[voice=<sound>] text`. Characters copy what they read, so nothing is shown
+ * that `written` would not take back as the same thing. The one exception is a
+ * person's picture, `[picture: <description>]`: no character can send one, and
+ * `written` keeps that wording as plain words.
  */
 export function readAs(params: {
   readonly text: string;
   readonly type?: MessageType;
   readonly sticker?: StickerRef;
+  readonly voice?: VoiceRef;
 }): string {
+  if (params.type === "voice") {
+    const sound = params.voice?.sound;
+    return `[voice${sound ? `=${sound}` : ""}] ${params.text}`;
+  }
   if (params.type === "action") return `*${params.text}*`;
   if (params.type === "sticker")
     return `[sticker=${params.sticker?.name ?? params.text}]`;
@@ -474,6 +579,7 @@ export function heardAs(params: {
   readonly text: string;
   readonly type?: MessageType;
   readonly sticker?: StickerRef;
+  readonly voice?: VoiceRef;
   readonly face?: FaceRef;
 }): string {
   const seen = params.face?.seen;
@@ -493,11 +599,15 @@ const MESSAGE = CHAT_TARGET.extend({
  * adapter, never the model.
  */
 export const DELIVERY_REQUEST = MESSAGE.refine(...HAS_TARGET);
-/** One canonical message, which may also be a character's sticker. */
+/**
+ * One canonical message, which may also be a character's sticker or voice
+ * message.
+ */
 export const DELIVERY = MESSAGE.extend({
   type: DELIVERED_TYPE.optional(),
   sticker: STICKER_REF.optional(),
   picture: PICTURE_REF.optional(),
+  voice: VOICE_REF.optional(),
   face: FACE_REF.optional(),
 })
   .refine(...HAS_TARGET)
@@ -509,6 +619,9 @@ export const DELIVERY = MESSAGE.extend({
   })
   .refine((params) => (params.type === "picture") === Boolean(params.picture), {
     message: "A picture message carries its picture, and only it does.",
+  })
+  .refine((params) => (params.type === "voice") === Boolean(params.voice), {
+    message: "A voice message carries how it sounds, and only it does.",
   });
 export type SendMessageParams = z.infer<typeof DELIVERY>;
 
@@ -555,6 +668,15 @@ export const MANAGE_CHAT = z.discriminatedUnion("action", [
   }),
 ]);
 export type ManageChatParams = z.infer<typeof MANAGE_CHAT>;
+
+/** `manage_friend`: add someone (or say yes to them), or delete them. */
+export const MANAGE_FRIEND = z.strictObject({
+  action: z.enum(["add", "delete"]),
+  who: shown(AGENT_ID),
+  /** Goes with a request. */
+  message: z.string().trim().max(200).optional(),
+});
+export type ManageFriendParams = z.infer<typeof MANAGE_FRIEND>;
 
 /**
  * `huddle`: a face-to-face conversation among people at one place. It forms

@@ -16,6 +16,8 @@ export interface PreferencesState {
   readonly inspectorFolds: Readonly<Record<string, boolean>>;
   readonly observedCollapsed: boolean;
   readonly dismissedUpdateVersion: string | null;
+  /** The page whose players from elsewhere its creator has moved over. */
+  readonly movedPlayers: string | null;
   /**
    * How huddles open when the link doesn't say (`chats.as`): as a scene (with
    * or without art) or as the transcript.
@@ -30,6 +32,7 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   inspectorFolds: {},
   observedCollapsed: false,
   dismissedUpdateVersion: null,
+  movedPlayers: null,
   huddleRendering: "scene",
   themeMode: "system",
   palette: "sky",
@@ -74,6 +77,11 @@ export function sanitizePreferences(raw: unknown): PreferencesState {
       ? obj.dismissedUpdateVersion
       : DEFAULT_PREFERENCES.dismissedUpdateVersion;
 
+  const movedPlayers =
+    typeof obj.movedPlayers === "string"
+      ? obj.movedPlayers
+      : DEFAULT_PREFERENCES.movedPlayers;
+
   const huddleRendering =
     obj.huddleRendering === "scene" || obj.huddleRendering === "list"
       ? obj.huddleRendering
@@ -95,6 +103,7 @@ export function sanitizePreferences(raw: unknown): PreferencesState {
     inspectorFolds,
     observedCollapsed,
     dismissedUpdateVersion,
+    movedPlayers,
     huddleRendering,
     themeMode,
     palette,
@@ -175,6 +184,10 @@ export function dismissUpdate(version: string): void {
   usePreferencesStore.setState({ dismissedUpdateVersion: version });
 }
 
+export function setMovedPlayers(page: string): void {
+  usePreferencesStore.setState({ movedPlayers: page });
+}
+
 export function setHuddleRendering(rendering: "scene" | "list"): void {
   usePreferencesStore.setState({ huddleRendering: rendering });
 }
@@ -205,6 +218,10 @@ export function useObservedCollapsed(): boolean {
 
 export function useDismissedUpdateVersion(): string | null {
   return usePreferencesStore((state) => state.dismissedUpdateVersion);
+}
+
+export function useMovedPlayers(): string | null {
+  return usePreferencesStore((state) => state.movedPlayers);
 }
 
 export function useHuddleRendering(): "scene" | "list" {

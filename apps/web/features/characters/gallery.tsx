@@ -2,6 +2,16 @@
 
 import type { CharacterSummary } from "@kazusa/client";
 import {
+  CAST_TILE,
+  CastTile,
+  GroupHead,
+  headingSpan,
+  PackedGroup,
+  PackedTile,
+  usePlainText,
+  Yearbook,
+} from "@kazusa/pages";
+import {
   ArrowLeftRightIcon,
   EllipsisIcon,
   PowerIcon,
@@ -19,6 +29,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
@@ -26,9 +37,8 @@ import { useOffstage, useStage } from "@/hooks/use-stage";
 import { usePageLookup, usePageName, useWikiList } from "@/hooks/use-wiki";
 import { NO_GROUP, nearestGroup } from "@/lib/state/grouping";
 import { useWatchlist } from "@/lib/state/preferences-store";
-import { openPlayDialog } from "@/lib/state/ui-store";
+import { openCastDialog, openPlayDialog } from "@/lib/state/ui-store";
 import { IconButton, TextButton } from "@/ui/button";
-import { cx } from "@/ui/cx";
 import { SearchInput } from "@/ui/input";
 import {
   Menu,
@@ -39,13 +49,10 @@ import {
 } from "@/ui/menu";
 import { EmptySeats } from "@/ui/empty-seats";
 import { Note } from "@/ui/note";
-import { PackedGrid, PackedGroup, PackedTile } from "@/ui/packed-grid";
-import { Portrait } from "@/ui/portrait";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
-import { usePlainText } from "../wiki/links";
 import { wikiParsers } from "../wiki/search-params";
 import { wikiPatch } from "../wiki/open";
-import { NO_FAVORITES } from "./favorites";
+import { useNoFavorites } from "./favorites";
 import { NewCharacterDialog } from "./new-character-dialog";
 import {
   clearGalleryFocus,
@@ -54,7 +61,7 @@ import {
   useCastBook,
 } from "./cast";
 import { StageDialog, type StageRequest } from "./stage-dialog";
-import { PRESENCE_TEXT, usePresence } from "./presence";
+import { usePresence, usePresenceText } from "./presence";
 import {
   charactersParsers,
   profilePatch,
@@ -63,17 +70,6 @@ import {
 } from "./search-params";
 
 type Show = "all" | CastShow;
-
-/** A tile's least width, in px. */
-const TILE = 124;
-
-/**
- * Columns a group's name needs to read in two lines at most: a lone member of
- * the "Freight Logistics Department" shouldn't hold its name up in four.
- */
-function headingSpan(label: string): number {
-  return Math.max(1, Math.ceil(label.length / 28));
-}
 
 /**
  * Everyone in the world, face first, like a yearbook: by group or by name. A
@@ -84,6 +80,8 @@ export function Gallery({
 }: {
   onOpen?: (id: string, navigate: () => void) => void;
 } = {}) {
+  const t = useTranslations("characters.gallery");
+  const noFavorites = useNoFavorites();
   const { groups, cast, show, query, by } = useCastBook();
   const offstage = useOffstage();
   const [, setParams] = useQueryStates({
@@ -135,15 +133,15 @@ export function Gallery({
     <div className="flex min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-3 px-6 pt-5 pb-1 max-md:px-4 max-md:pt-4">
         <div className="me-auto flex min-w-0 items-baseline gap-2 max-sm:w-full">
-          <h1 className="text-[1.375rem] font-extrabold">Characters</h1>
+          <h1 className="text-[1.375rem] font-extrabold">{t("title")}</h1>
           <p className="text-sm font-bold text-ui-soft tabular-nums">
-            {`${onstageCount} of ${cast.length} active`}
+            {t("activeCount", { active: onstageCount, total: cast.length })}
           </p>
         </div>
         <SearchInput
           className="w-60 flex-none bg-ui-ground max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
-          aria-label="Find a character or group"
-          placeholder="Find by name or group"
+          aria-label={t("searchLabel")}
+          placeholder={t("searchPlaceholder")}
           value={query}
           onChange={(e) => {
             clearRestore();
@@ -154,7 +152,7 @@ export function Gallery({
           }}
         />
         <Segmented<Show>
-          aria-label="Show"
+          aria-label={t("showLabel")}
           className="max-sm:order-last max-sm:flex max-sm:w-full"
           value={show ?? "all"}
           onValueChange={(next) =>
@@ -166,20 +164,20 @@ export function Gallery({
           }
         >
           <SegmentedItem value="all" className="max-sm:px-2">
-            Everyone
+            {t("show.all")}
           </SegmentedItem>
           <SegmentedItem value="onstage" className="max-sm:px-2">
-            Active
+            {t("show.onstage")}
           </SegmentedItem>
           <SegmentedItem value="offstage" className="max-sm:px-2">
-            Inactive
+            {t("show.offstage")}
           </SegmentedItem>
           <SegmentedItem value="favorites" className="max-sm:px-2">
-            Favorites
+            {t("show.favorites")}
           </SegmentedItem>
         </Segmented>
         <Segmented<CastArrangement>
-          aria-label="Arrange"
+          aria-label={t("arrangeLabel")}
           value={by}
           onValueChange={(next) =>
             next &&
@@ -190,16 +188,16 @@ export function Gallery({
           }
         >
           <SegmentedItem value="group" className="max-sm:px-2.5">
-            Groups
+            {t("arrange.group")}
           </SegmentedItem>
           <SegmentedItem value="name" className="max-sm:px-2.5">
-            A–Z
+            {t("arrange.name")}
           </SegmentedItem>
         </Segmented>
         {canManage || canPlay ? (
           <Menu>
             <MenuTrigger
-              render={<IconButton label="More" tone="soft" size="md" />}
+              render={<IconButton label={t("more")} tone="soft" size="md" />}
             >
               <EllipsisIcon aria-hidden />
             </MenuTrigger>
@@ -209,17 +207,15 @@ export function Gallery({
                   icon={<UserRoundPlusIcon aria-hidden />}
                   onSelect={() => setCreating(true)}
                 >
-                  New character
+                  {t("newCharacter")}
                 </MenuItem>
               ) : null}
               {canStage ? (
                 <MenuItem
                   icon={<PowerIcon aria-hidden />}
-                  onSelect={() =>
-                    setStageRequest({ label: "", cast, intent: "choose" })
-                  }
+                  onSelect={openCastDialog}
                 >
-                  {"Who's active…"}
+                  {t("whosActive")}
                 </MenuItem>
               ) : null}
               {canPlay ? (
@@ -227,7 +223,7 @@ export function Gallery({
                   icon={<ArrowLeftRightIcon aria-hidden />}
                   onSelect={() => openPlayDialog()}
                 >
-                  Play as character…
+                  {t("playAs")}
                 </MenuItem>
               ) : null}
             </MenuContent>
@@ -242,29 +238,31 @@ export function Gallery({
         {groups.length === 0 ? (
           <div className="flex flex-1 pt-6">
             {query.trim() ? (
-              <Note>{`Nobody matches “${query.trim()}”.`}</Note>
+              <Note>{t("empty.noMatch", { query: query.trim() })}</Note>
             ) : show === "favorites" ? (
-              <EmptySeats title="No favorites yet">{NO_FAVORITES}</EmptySeats>
+              <EmptySeats title={t("empty.noFavoritesTitle")}>
+                {noFavorites}
+              </EmptySeats>
             ) : show === "offstage" ? (
-              <EmptySeats title="Nobody inactive">
-                Everyone is active, thinking and acting.
+              <EmptySeats title={t("empty.nobodyInactiveTitle")}>
+                {t("empty.nobodyInactive")}
               </EmptySeats>
             ) : show === "onstage" ? (
-              <EmptySeats title="Nobody active">
+              <EmptySeats title={t("empty.nobodyActiveTitle")}>
                 {canStage
-                  ? "Activate people from Who's active in the ⋯ menu."
-                  : "Nobody is being simulated right now."}
+                  ? t("empty.nobodyActiveManage")
+                  : t("empty.nobodyActive")}
               </EmptySeats>
             ) : (
-              <EmptySeats title="No characters yet">
+              <EmptySeats title={t("empty.noCharactersTitle")}>
                 {canManage
-                  ? "New character in the ⋯ menu adds someone."
-                  : "This world has nobody in it yet."}
+                  ? t("empty.noCharactersManage")
+                  : t("empty.noCharacters")}
               </EmptySeats>
             )}
           </div>
         ) : (
-          <PackedGrid min={TILE}>
+          <Yearbook byName={by === "name"}>
             {groups.map(({ key, label, members }) => {
               const named = by === "group" && key !== NO_GROUP;
               const page = named ? groupPage(key) : undefined;
@@ -284,25 +282,18 @@ export function Gallery({
                       letter={by === "name"}
                       summary={page?.summary ? plain(page.summary) : undefined}
                       count={members.length}
-                      cast={
-                        canStage && named
-                          ? {
-                              someOff: everyone.some((one) =>
-                                offstage.has(one.id),
-                              ),
-                              someOn: everyone.some(
-                                (one) => !offstage.has(one.id),
-                              ),
-                              onCast: (intent) =>
-                                setStageRequest({
-                                  label,
-                                  cast: everyone,
-                                  intent,
-                                }),
-                            }
-                          : undefined
-                      }
-                    />
+                    >
+                      {canStage && named ? (
+                        <GroupMenu
+                          label={label}
+                          someOff={everyone.some((one) => offstage.has(one.id))}
+                          someOn={everyone.some((one) => !offstage.has(one.id))}
+                          onCast={(intent) =>
+                            setStageRequest({ label, cast: everyone, intent })
+                          }
+                        />
+                      ) : null}
+                    </GroupHead>
                   }
                 >
                   {members.map((c) => (
@@ -319,7 +310,7 @@ export function Gallery({
                 </PackedGroup>
               );
             })}
-          </PackedGrid>
+          </Yearbook>
         )}
       </div>
 
@@ -337,9 +328,8 @@ export function Gallery({
             }),
             character: null,
           });
-          toast(`Writing ${page.name}'s page in the Wiki`, {
-            description:
-              "People who aren't simulated live in the Wiki, not in Characters.",
+          toast(t("writingWikiPage", { name: page.name }), {
+            description: t("writingWikiPageDescription"),
           });
         }}
       />
@@ -352,87 +342,58 @@ export function Gallery({
 }
 
 /**
- * A group's name over its tiles, with a line of its summary when it has two or
- * more; a letter alone when arranged by name. For whoever runs the world a ⋯
- * sits beside the heading on hover without getting clipped by long names.
+ * For whoever runs the world, a ⋯ beside a group's heading on hover, without
+ * getting clipped by long names.
  */
-function GroupHead({
+function GroupMenu({
   label,
-  letter,
-  summary,
-  count,
-  cast,
+  someOff,
+  someOn,
+  onCast,
 }: {
   label: string;
-  letter: boolean;
-  summary: string | undefined;
-  count: number;
-  cast?:
-    | {
-        someOff: boolean;
-        someOn: boolean;
-        onCast: (intent: "onstage" | "offstage") => void;
-      }
-    | undefined;
+  someOff: boolean;
+  someOn: boolean;
+  onCast: (intent: "onstage" | "offstage") => void;
 }) {
-  const title = "text-[0.9375rem] leading-snug font-extrabold";
-  if (letter)
-    return (
-      <h2 className={cx(title, "border-b border-ui-line pb-2")}>{label}</h2>
-    );
+  const t = useTranslations("characters.gallery");
   return (
-    <div className="group/head relative border-b border-ui-line pb-2">
-      {/* Two lines in all: the summary is clipped away when the name needs both. */}
-      <div className="max-h-10 overflow-hidden">
-        <h2 className={cx(title, "line-clamp-2 leading-5 text-balance")}>
-          {label}
-        </h2>
-        {summary && count >= 2 ? (
-          <p className="line-clamp-1 text-[0.8125rem] leading-5 text-ui-soft">
-            {summary}
-          </p>
-        ) : null}
-      </div>
-      {cast ? (
-        <Menu>
-          <MenuTrigger
-            render={
-              <button
-                type="button"
-                aria-label={`Active in ${label}`}
-                className="absolute inset-e-0 top-0 grid size-5 place-items-center rounded-full bg-ui-surface/90 text-ui-soft opacity-0 shadow-ui backdrop-blur-xs transition-opacity group-hover/head:opacity-100 hover:bg-ui-tint hover:text-ui-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ui-primary data-open:bg-ui-tint data-open:opacity-100 pointer-coarse:opacity-100"
-              />
-            }
-          >
-            <EllipsisIcon aria-hidden className="size-3.5" />
-          </MenuTrigger>
-          <MenuContent>
-            <MenuItem
-              icon={<PowerIcon aria-hidden />}
-              disabled={!cast.someOff}
-              onSelect={() => cast.onCast("onstage")}
-            >
-              Make all active
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              icon={<PowerOffIcon aria-hidden />}
-              disabled={!cast.someOn}
-              onSelect={() => cast.onCast("offstage")}
-            >
-              Make all inactive
-            </MenuItem>
-          </MenuContent>
-        </Menu>
-      ) : null}
-    </div>
+    <Menu>
+      <MenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={t("activeInGroup", { group: label })}
+            className="absolute inset-e-0 top-0 grid size-5 place-items-center rounded-full bg-ui-surface/90 text-ui-soft opacity-0 shadow-ui backdrop-blur-xs transition-opacity group-hover/head:opacity-100 hover:bg-ui-tint hover:text-ui-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ui-primary data-open:bg-ui-tint data-open:opacity-100 pointer-coarse:opacity-100"
+          />
+        }
+      >
+        <EllipsisIcon aria-hidden className="size-3.5" />
+      </MenuTrigger>
+      <MenuContent>
+        <MenuItem
+          icon={<PowerIcon aria-hidden />}
+          disabled={!someOff}
+          onSelect={() => onCast("onstage")}
+        >
+          {t("makeAllActive")}
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem
+          icon={<PowerOffIcon aria-hidden />}
+          disabled={!someOn}
+          onSelect={() => onCast("offstage")}
+        >
+          {t("makeAllInactive")}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }
 
 /**
- * Their face, name and one line: what they're doing if it's more than being
- * awake, or by name, their group. Nothing else, and nothing on hover: the card
- * does one thing, open them.
+ * Their tile, with what they're doing if it's more than being awake, or by
+ * name, their group.
  */
 const Card = memo(function Card({
   character,
@@ -447,7 +408,9 @@ const Card = memo(function Card({
   onRestored: () => void;
   onOpen: (id: string) => void;
 }) {
+  const t = useTranslations("characters.gallery");
   const { presence } = usePresence(character);
+  const presenceText = usePresenceText();
   const starred = useWatchlist().includes(character.id);
   const pageName = usePageName();
   const button = useRef<HTMLButtonElement>(null);
@@ -459,7 +422,7 @@ const Card = memo(function Card({
     onRestored();
   }, [restoreFocus, onRestored]);
 
-  const state = presence === "idle" ? "" : PRESENCE_TEXT[presence];
+  const state = presence === "idle" ? "" : presenceText(presence);
   const group =
     showGroup && character.groups?.[0] ? pageName(character.groups[0]) : "";
   return (
@@ -467,37 +430,22 @@ const Card = memo(function Card({
       ref={button}
       data-presence={presence}
       onClick={() => onOpen(character.id)}
-      className="group/card flex w-full flex-col gap-2 rounded-2xl text-start outline-none"
+      className={CAST_TILE}
     >
-      <Portrait
+      <CastTile
         name={character.name}
         face={character.avatarUrl}
         presence={presence}
-        className="aspect-square w-full rounded-2xl transition-[translate,box-shadow] duration-200 ease-[cubic-bezier(0.3,1.3,0.5,1)] group-hover/card:-translate-y-0.5 group-hover/card:shadow-ui group-focus-visible/card:outline-2 group-focus-visible/card:outline-offset-2 group-focus-visible/card:outline-ui-primary motion-reduce:transition-none"
+        note={state || group}
+        lively={Boolean(state)}
       >
         {starred ? (
           <StarIcon
-            aria-label="Favorite"
+            aria-label={t("favoriteBadge")}
             className="absolute inset-e-2 top-2 size-4 fill-current text-ui-primary drop-shadow-sm"
           />
         ) : null}
-      </Portrait>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="line-clamp-2 text-[0.875rem] leading-tight font-bold">
-          {character.name}
-        </span>
-        {state || group ? (
-          <span
-            className={
-              state
-                ? "truncate text-xs font-bold text-ui-accent-ink group-data-[presence=offstage]/card:text-ui-soft"
-                : "truncate text-xs text-ui-soft"
-            }
-          >
-            {state || group}
-          </span>
-        ) : null}
-      </span>
+      </CastTile>
     </TextButton>
   );
 });

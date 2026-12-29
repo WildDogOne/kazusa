@@ -37,7 +37,13 @@ describe("coversAny", () => {
 describe("familyNames", () => {
   it("unquotes each name", () => {
     expect(
-      familyNames(`"M PLUS Rounded 1c", "M PLUS Rounded 1c Fallback", sans-serif`),
-    ).toEqual(["M PLUS Rounded 1c", "M PLUS Rounded 1c Fallback", "sans-serif"]);
+      familyNames(
+        `"M PLUS Rounded 1c", "M PLUS Rounded 1c Fallback", sans-serif`,
+      ),
+    ).toEqual([
+      "M PLUS Rounded 1c",
+      "M PLUS Rounded 1c Fallback",
+      "sans-serif",
+    ]);
   });
 });

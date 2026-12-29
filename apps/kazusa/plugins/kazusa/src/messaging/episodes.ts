@@ -632,23 +632,6 @@ export function findEpisodes(
   // episode: a silence starts another conversation.
   const outside = (line: MessageDelivery): boolean =>
     hidden.has(line.id) || (since !== undefined && line.timestamp < since);
-  const conversationOf = new Map<number, number>();
-  const conversation = (chunk: Chunk): number => {
-    const chain: number[] = [];
-    let at: Chunk | undefined = chunk;
-    let key: number | undefined;
-    while (at && (key = conversationOf.get(at.n)) === undefined) {
-      chain.push(at.n);
-      const before = store.chunkBefore(at);
-      if (before?.closed !== "size") {
-        key = at.n;
-        break;
-      }
-      at = before;
-    }
-    for (const n of chain) conversationOf.set(n, key!);
-    return key!;
-  };
   const windows: Array<{
     conversation: number;
     chatId: string;
@@ -697,8 +680,10 @@ export function findEpisodes(
     chunks++;
     if (words) chosen.push(words);
     for (const line of lines) held.add(line.id);
-    const key = conversation(chunk);
-    const next = windows.find((window) => window.conversation === key);
+    const key = store.conversationOf(chunk);
+    const next = windows.find(
+      (window) => window.chatId === chunk.chatId && window.conversation === key,
+    );
     if (next) {
       next.lines.push(...lines);
       // Repeats giving way can take a conversation's weaker chunk first.

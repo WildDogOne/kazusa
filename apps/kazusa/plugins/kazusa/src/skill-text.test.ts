@@ -226,6 +226,7 @@ describe("skill text", () => {
         "send_message",
         "list_chats",
         "manage_chat",
+        "manage_friend",
         "recall",
         "remember",
       ].map((tool) => `kazusa-tools#${tool}`),

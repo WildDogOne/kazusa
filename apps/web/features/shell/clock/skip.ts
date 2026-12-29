@@ -1,32 +1,44 @@
 import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
+import type { useTranslations } from "use-intl";
 import { DAY, HOUR, MINUTE } from "@/lib/time/sim";
 
 export const SPEEDS = [1, 2, 5, 10, 60] as const;
 
-/** What a speed means in real time, said the way a player thinks of it. */
-export function speedLine(speed: number): string {
-  if (speed <= 0) return "Time stands still. Nobody thinks or moves.";
-  if (speed === 1) return "Real time: an hour here takes an hour.";
+type ClockTranslator = ReturnType<typeof useTranslations<"shell.clock">>;
+
+/** What a speed means in real time, translated. */
+export function formatSpeedLine(speed: number, t: ClockTranslator): string {
+  if (speed <= 0) return t("speedLinePaused");
+  if (speed === 1) return t("speedLineRealtime");
   const minutes = 60 / speed;
-  return `An hour here takes ${
-    minutes >= 1
-      ? `${Math.round(minutes)} ${Math.round(minutes) === 1 ? "minute" : "minutes"}`
-      : `${Math.round(minutes * 60)} seconds`
-  }.`;
+  return minutes >= 1
+    ? t("speedLineMinutes", { minutes: Math.round(minutes) })
+    : t("speedLineSeconds", { seconds: Math.round(minutes * 60) });
 }
 
-/**
- * Characters think in real time whatever the speed, so above a point a turn's
- * thinking eats a noticeable part of their day.
- */
-export function speedCaution(speed: number): string | null {
+/** High-speed caution explaining that characters still think in real time. */
+export function formatSpeedCaution(
+  speed: number,
+  t: ClockTranslator,
+): string | null {
   if (speed < 10) return null;
   const minutes = Math.round((30 * speed) / 60);
-  return `Characters still think in real time, so half a minute of thinking costs them ${
-    minutes >= 60
-      ? `${minutes / 60 === 1 ? "an hour" : `${minutes / 60} hours`}`
-      : `${minutes} minutes`
-  } of their day. Replies and meetups land later than they meant.`;
+  return minutes >= 60
+    ? t("speedCautionHours", { hours: minutes / 60 })
+    : t("speedCautionMinutes", { minutes });
+}
+
+/** Short skip duration ("2 h 30 min", "45 min"), translated. */
+export function formatSkipDuration(
+  minutes: number,
+  t: ClockTranslator,
+): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return t("skipDurationMinutes", { minutes: rest });
+  return rest
+    ? t("skipDurationHoursMinutes", { hours, minutes: rest })
+    : t("skipDurationHours", { hours });
 }
 
 export type Skip =
@@ -34,13 +46,7 @@ export type Skip =
   | { readonly by: "time"; readonly time: string }
   | { readonly by: "next" };
 
-export const SKIP_PRESETS = [
-  { minutes: 10, label: "10 min" },
-  { minutes: 60, label: "1 h" },
-  // A night's sleep.
-  { minutes: 360, label: "6 h" },
-  { minutes: 1440, label: "24 h" },
-] as const;
+export const SKIP_PRESETS = [10, 60, 360, 1440] as const;
 
 export interface Waker {
   readonly id: string;
@@ -110,16 +116,6 @@ export function landingOf(
 /** Whole minutes to advance the clock by to land at `at`; 0 for none. */
 export function minutesTo(at: number, now: number): number {
   return Math.max(0, Math.ceil((at - now) / MINUTE));
-}
-
-/** Short, like "2 h 30 min" or "45 min". */
-export function formatSkip(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (!hours) return `${rest} min`;
-  return rest
-    ? `${hours} h ${rest} min`
-    : `${hours} ${hours === 1 ? "hour" : "hours"}`;
 }
 
 /** A skip big enough to stop and explain first. */

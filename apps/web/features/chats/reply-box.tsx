@@ -2,6 +2,7 @@
 
 import { PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { SENT_PICTURE_MAX_BYTES } from "@kazusa/client";
 import { useComposer, type ComposerProps } from "@/hooks/use-composer";
 import { SENT_PICTURE_TYPES } from "@/lib/source/chats/pictures";
@@ -32,6 +33,7 @@ export function ReplyBox({
   className?: string;
   onSendPicture?: (file: File, caption: string) => void;
 }) {
+  const t = useTranslations("chats.replyBox");
   const composing = useComposer(props);
   const [picture, setPicture] = useState<{ file: File; url: string }>();
   useEffect(
@@ -43,6 +45,11 @@ export function ReplyBox({
   const attach = (file: File) =>
     setPicture({ file, url: URL.createObjectURL(file) });
   const withPicture = Boolean(picture && onSendPicture);
+  const placeholder = withPicture
+    ? t("pictureCaptionPlaceholder")
+    : props.canAct
+      ? t("actPlaceholder")
+      : (props.placeholder ?? t("messagePlaceholder"));
 
   const box = (dragging: boolean) => (
     <ComposerBox
@@ -59,15 +66,15 @@ export function ReplyBox({
         setPicture(undefined);
       }}
       onBlur={composing.stopTyping}
-      label="Message"
+      label={t("label")}
       sendLabel={
         withPicture
-          ? "Send picture"
+          ? t("sendPicture")
           : composing.acting
-            ? "Send action"
-            : "Send message"
+            ? t("sendAction")
+            : t("sendMessage")
       }
-      placeholder={withPicture ? "Add a message" : composing.placeholder}
+      placeholder={placeholder}
       canSend={withPicture ? !composing.disabled : composing.canSend}
       disabled={composing.disabled}
       emphasis={composing.acting && !withPicture}
@@ -78,7 +85,7 @@ export function ReplyBox({
       before={
         onSendPicture ? (
           <FileDropTrigger
-            aria-label="Attach a picture"
+            aria-label={t("attachPicture")}
             disabled={composing.disabled}
             className="grid size-9 shrink-0 place-items-center self-end rounded-full text-ui-soft transition-colors duration-150 hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-disabled:opacity-50 [&_svg]:size-5"
           >
@@ -91,12 +98,12 @@ export function ReplyBox({
           <div className="relative mt-1.5 mb-1 w-fit">
             <img
               src={picture.url}
-              alt="Picture to send"
+              alt={t("picturePreviewAlt")}
               className="block max-h-24 max-w-40 rounded-xl object-contain inset-ring inset-ring-ui-line"
             />
             <button
               type="button"
-              aria-label="Remove picture"
+              aria-label={t("removePicture")}
               onClick={() => setPicture(undefined)}
               className="absolute -inset-e-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-ui-ink text-ui-surface shadow-ui focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary [&_svg]:size-3.5"
             >
@@ -117,8 +124,8 @@ export function ReplyBox({
       disabled={composing.disabled}
       onFile={attach}
       onReject={() =>
-        toast.error("That picture can't be sent", {
-          description: "Use a WebP, PNG, JPEG, GIF or AVIF of at most 10 MB.",
+        toast.error(t("pictureRejectedTitle"), {
+          description: t("pictureRejectedDescription"),
         })
       }
     >

@@ -1,6 +1,28 @@
 import type { JournalEvent } from "@kazusa/client";
+import { createTranslator } from "use-intl";
 import { expect, it } from "vitest";
-import { RECENT_KINDS, recentEventText } from "./recent";
+import { andList } from "@/lib/format";
+import { formatSimTime } from "@/lib/time/sim";
+import en from "@/messages/en.json";
+import {
+  RECENT_KINDS,
+  recentEventText,
+  type RecentMessageKey,
+  type RecentTextOptions,
+} from "./recent";
+
+const tTimeline = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "timeline",
+});
+
+const options: RecentTextOptions = {
+  t: (key: RecentMessageKey, values?: Record<string, string | number>) =>
+    tTimeline(key, values),
+  formatTime: formatSimTime,
+  formatList: (items) => andList(items, "en"),
+};
 
 const names = {
   characterName: (id: string) => id,
@@ -37,7 +59,7 @@ it("counts every message in ignored bursts", () => {
       ],
     },
   };
-  expect(recentEventText(event, names)).toEqual({
+  expect(recentEventText(event, names, options)).toEqual({
     title: "Ignored 4 messages",
     detail: "Bob: “Hello”\nEve: “Anyone there?”",
   });
@@ -64,7 +86,7 @@ it("distinguishes deferring a message from ignoring it", () => {
       },
     },
   };
-  expect(recentEventText(event, names)).toEqual({
+  expect(recentEventText(event, names, options)).toEqual({
     title: "Deferred a message",
     detail: "Bob: “Lunch?”\nUntil 12:00 · Finishing class",
   });
@@ -79,6 +101,7 @@ it("does not label stopping a conversation as ignoring a message", () => {
         payload: { lines: [], tunedOut: "huddle:one" },
       },
       names,
+      options,
     ).title,
   ).toBe("Stopped following a conversation");
 });
@@ -101,6 +124,7 @@ it("describes crossing paths between named places", () => {
         },
       },
       names,
+      options,
     ),
   ).toEqual({ title: "Passed Bob", detail: "Between Cafe and Library" });
 });

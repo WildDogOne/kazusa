@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import type { OpenClawConfig } from "openclaw/plugin-sdk/core";
 import type { PluginCommandRuntime } from "openclaw/plugin-sdk/plugin-command-runtime";
 import {
@@ -12,7 +11,7 @@ import {
   type GatewayMessageCreateDispatchData,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from "@discordjs/core";
-import { REST } from "@discordjs/rest";
+import { REST, type RESTOptions } from "@discordjs/rest";
 import { WebSocketManager, WebSocketShardEvents } from "@discordjs/ws";
 import {
   MissingPermission,
@@ -80,6 +79,20 @@ const statusOf = (error: unknown): number | undefined =>
   typeof error === "object" && error && "status" in error
     ? Number(error.status)
     : undefined;
+
+/**
+ * Requests go through Node's own fetch: the older undici Discord's library
+ * brings hangs on every file it uploads once OpenClaw has loaded its newer one.
+ * The library tries a dropped connection again by its error code, which fetch
+ * keeps in the cause.
+ */
+const makeRequest: RESTOptions["makeRequest"] = (url, init) =>
+  // The same call, typed by that older undici.
+  (fetch as RESTOptions["makeRequest"])(url, init).catch((error: unknown) => {
+    throw error instanceof Error && error.cause instanceof Error
+      ? error.cause
+      : error;
+  });
 
 /** Names kept per channel for mentions, the newest first to stay. */
 const MAX_PEOPLE_NAMES = 500;
@@ -220,7 +233,7 @@ export function discordTransport(
     readonly config: () => OpenClawConfig;
   },
 ): BridgeTransport {
-  const rest = new REST({ version: "10" }).setToken(token);
+  const rest = new REST({ version: "10", makeRequest }).setToken(token);
   const gateway = new WebSocketManager({ token, intents: INTENTS, rest });
   const client = new Client({ rest, gateway });
   const webhooks = new Map<string, Promise<{ id: string; token: string }>>();
@@ -522,12 +535,7 @@ export function discordTransport(
           ...(text ? { content: text } : {}),
           ...(line.file
             ? {
-                files: [
-                  {
-                    name: line.file.name,
-                    data: await readFile(line.file.path),
-                  },
-                ],
+                files: [line.file],
               }
             : {}),
           username: webhookName(line.name),

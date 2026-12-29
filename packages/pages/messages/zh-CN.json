@@ -1,0 +1,148 @@
+{
+  "layers": {
+    "summary": "摘要",
+    "opening": "概览",
+    "close": "深入了解",
+    "self": "内心独白",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "仅 {subject} 可见"
+  },
+  "history": "历史记录",
+  "facts": {
+    "label": "关于 {name}",
+    "aliases": "别名",
+    "home": "住所",
+    "inside": "位于",
+    "plane": "位面",
+    "placesInside": "内部地点",
+    "placeCount": "{count, plural, other {# 个地点}}",
+    "routeCount": "{count, plural, other {# 条路线}}",
+    "groups": "所属群组",
+    "members": "成员",
+    "memberCount": "{count, plural, other {# 位成员}}",
+    "knownBy": "谁知道",
+    "gettingAround": "周边路线",
+    "everyone": "所有人"
+  },
+  "kind": {
+    "places": "地点",
+    "people": "角色",
+    "groups": "群组",
+    "concepts": "概念",
+    "days": "日记"
+  },
+  "missingPage": "尚未创建名为 {id} 的页面",
+  "onFoot": "步行 {minutes} 分钟",
+  "byMode": "{mode} {minutes} 分钟",
+  "shelves": {
+    "places": "地点",
+    "people": "角色",
+    "groups": "群组",
+    "concepts": "概念",
+    "days": "日记"
+  },
+  "alsoA": "同时也是{kinds}",
+  "alsoShelf": {
+    "places": "地点",
+    "people": "角色",
+    "groups": "群组",
+    "concepts": "概念",
+    "days": "日记"
+  },
+  "pagesLabel": "页面",
+  "partsLabel": "{name} 的各部分",
+  "parts": {
+    "page": "页面",
+    "people": "角色",
+    "relationships": "人际关系",
+    "looks": "形象",
+    "memory": "记忆",
+    "voice": "语音",
+    "backdrop": "背景图"
+  },
+  "knowing": {
+    "heardOf": "仅知其名",
+    "knows": "略知一二",
+    "close": "熟知"
+  },
+  "membership": {
+    "heardOf": "相关人士",
+    "knows": "成员",
+    "close": "核心成员"
+  },
+  "looks": {
+    "usualClothes": "日常服装",
+    "resetLook": "恢复日常装扮",
+    "tryItOn": "试穿",
+    "stickers": "贴纸",
+    "wearingNow": "当前穿着"
+  },
+  "pictures": {
+    "profilePicture": "{name} 的头像",
+    "add": "添加图片",
+    "rejectTitle": "无法添加这张图片",
+    "rejectDescription": "请使用不超过 {maxMb} MB 的 {formats} 图片。",
+    "dropToReplace": "松手以替换",
+    "dropHere": "拖放到此处",
+    "replace": "替换{what}",
+    "remove": "移除{what}",
+    "change": "更改{what}"
+  },
+  "whoKnows": "{name} 认识的人",
+  "people": {
+    "byOnAbout": "{by} 眼中的 {about}",
+    "guessesThinks": "{by} 猜测 {about} 的想法",
+    "openThreads": "未了之事",
+    "profileOf": "{name} 的资料",
+    "noPageOn": "{by} 没有为 {about} 建立页面。",
+    "reading": "读取中…",
+    "readNotesError": "无法读取 {name} 的笔记。"
+  },
+  "quote": "“{text}”",
+  "cast": {
+    "label": "角色列表",
+    "back": "返回",
+    "backTitle": "返回全部角色",
+    "position": "{index} / {total}",
+    "previous": "上一个",
+    "previousName": "上一个：{name} (←)",
+    "next": "下一个",
+    "nextName": "下一个：{name} (→)"
+  },
+  "map": {
+    "canvasLabel": "世界地图",
+    "roleDescription": "地图",
+    "zoomMessage": "地图缩放至 {percent}%",
+    "controls": {
+      "toolbarLabel": "地图",
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "fitAll": "显示完整地图",
+      "findMe": "定位自己"
+    },
+    "planes": {
+      "label": "地图位面",
+      "elsewhere": "其他区域"
+    },
+    "marker": {
+      "edit": "编辑 {name}",
+      "youAreHere": "你在这里",
+      "countHere": "{count} 人在此",
+      "peopleTalking": "有人交谈",
+      "join": "{first}，{second}"
+    },
+    "youLabel": "你（{name}）",
+    "liveHere": "{count} 位居民",
+    "livesAt": "住在{place}",
+    "openPlace": "打开{place}",
+    "placePeek": {
+      "nobodyHere": "这里没人",
+      "nobodyLivesHere": "这里没人住",
+      "placesInside": "内有 {count, plural, other {# 个地点}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "另有 {count, plural, other {# 条路线}}",
+      "youAreHere": "你在这里",
+      "clickToLookInside": "点击查看内部"
+    }
+  }
+}

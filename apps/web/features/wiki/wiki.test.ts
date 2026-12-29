@@ -101,6 +101,7 @@ describe("a page duplicated", () => {
   const source = [
     "---",
     'name: "Gehenna Station"',
+    "short_name: Station",
     "aliases:",
     "  - the station",
     "  - Gehenna stop",
@@ -118,11 +119,13 @@ describe("a page duplicated", () => {
     const copy = duplicateSource(source, {
       name: "Gehenna Station East",
       id: "gehenna_station_east",
+      kind: "concept",
     });
     expect(copy).toBe(
       [
         "---",
         'name: "Gehenna Station East"',
+        "short_name: Station",
         "parent: gehenna_district",
         "place_id: gehenna_station_east",
         "---",
@@ -135,16 +138,18 @@ describe("a page duplicated", () => {
     );
   });
 
+  const target = { name: "Copy", id: "copy", kind: "person" } as const;
+
   it("gives a page with no title or front matter both", () => {
-    expect(duplicateSource("Just words.", { name: "Copy", id: "copy" })).toBe(
+    expect(duplicateSource("Just words.", target)).toBe(
       '---\nname: "Copy"\n---\n\n# Copy\n\nJust words.',
     );
   });
 
-  it("drops unindented alias sequence items without eating subsequent fields", () => {
+  it("drops a person's short name and unindented aliases but keeps other fields", () => {
     const raw =
-      '---\nname: "Bench"\naliases:\n- Old alias\nparent: district\n---\n\n# Bench\n\nQuiet.';
-    expect(duplicateSource(raw, { name: "Copy", id: "copy" })).toBe(
+      '---\nname: "Bench"\n"short_name": |-\n  Big\n\n  Bob\naliases:\n- Old alias\nparent: district\n---\n\n# Bench\n\nQuiet.';
+    expect(duplicateSource(raw, target)).toBe(
       '---\nname: "Copy"\nparent: district\n---\n\n# Copy\n\nQuiet.',
     );
   });

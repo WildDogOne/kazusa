@@ -1,6 +1,7 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { satisfies } from "@/lib/source/capabilities";
 import { useSources } from "@/lib/source/provider";
@@ -12,6 +13,8 @@ import { Logo } from "./logo";
 import { MoreMenu } from "./more-menu";
 import { SavesButton } from "./saves-dialog";
 import { SocialLinks } from "./social-links";
+
+const SEARCH_SHORTCUT = "⌘K";
 
 /**
  * The world right now, centred: its time and how fast it runs, saving it, and
@@ -27,6 +30,7 @@ export function TopBar({
   onOpenDetails: () => void;
   className?: string;
 }) {
+  const t = useTranslations("shell.topBar");
   const phone = !useMediaQuery("(min-width: 768px)");
   const { resolved } = useSources();
   return (
@@ -55,15 +59,15 @@ export function TopBar({
         ) : (
           <>
             <TextButton
-              className="me-2 inline-flex h-10 items-center gap-2 rounded-full bg-ui-surface ps-3.5 pe-2 text-sm whitespace-nowrap text-ui-soft inset-ring inset-ring-ui-line hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary max-lg:w-10 max-lg:justify-center max-lg:px-0 [&_svg]:size-4"
-              aria-label="Search anything"
+              className="me-2 inline-flex h-10 items-center gap-2 rounded-full bg-ui-surface ps-3.5 pe-2 text-sm whitespace-nowrap text-ui-soft inset-ring inset-ring-ui-line hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary max-xl:w-10 max-xl:justify-center max-xl:px-0 [&_svg]:size-4"
+              aria-label={t("search")}
               aria-keyshortcuts="Meta+K Control+K"
               onClick={onOpenCommand}
             >
               <SearchIcon aria-hidden />
-              <span className="max-lg:hidden">Search anything</span>
-              <kbd className="rounded-full bg-ui-tint px-2 py-0.5 font-[inherit] text-xs max-lg:hidden">
-                ⌘K
+              <span className="max-xl:hidden">{t("search")}</span>
+              <kbd className="rounded-full bg-ui-tint px-2 py-0.5 font-[inherit] text-xs max-xl:hidden">
+                {SEARCH_SHORTCUT}
               </kbd>
             </TextButton>
             <SocialLinks />

@@ -3,12 +3,14 @@
 import type { WikiKind } from "@kazusa/client";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useCastChange } from "@/hooks/use-characters";
+import { useIdPast } from "../characters/id-past";
 import { useSaveWikiPage } from "@/hooks/use-wiki";
 import { createCharacter } from "@/lib/source/characters/http";
 import { saveWikiForm } from "@/lib/source/wiki/editor";
-import { idProblem, pageId } from "@/lib/wiki/page-id";
+import { idProblemCode, pageId } from "@/lib/wiki/page-id";
 import { Button } from "@/ui/button";
 import { OnePicker } from "@/ui/combobox";
 import { Dialog, DialogClose, DialogFoot, DialogPanel } from "@/ui/dialog";
@@ -34,12 +36,28 @@ export interface NewPagePreset {
   readonly parent?: string;
 }
 
-const LABEL: Readonly<Record<NewKind, string>> = {
-  place: "Place",
-  group: "Group",
-  concept: "Concept",
-  person: "Character",
-};
+/** Localized validation error for a page id, or undefined when usable. */
+export function useIdProblem() {
+  const t = useTranslations("wiki");
+  return (
+    id: string,
+    taken: ReadonlySet<string>,
+    options?: { character?: boolean },
+  ): string | undefined => {
+    const problem = idProblemCode(id, taken, options);
+    if (!problem) return undefined;
+    switch (problem.code) {
+      case "empty":
+        return t("idProblem.empty");
+      case "taken":
+        return t("idProblem.taken");
+      case "tooLong":
+        return t("idProblem.tooLong", { max: problem.max });
+      case "invalid":
+        return t("idProblem.invalid");
+    }
+  };
+}
 
 /**
  * Names a page and makes it at once, so it is there to find and link even left
@@ -108,6 +126,8 @@ function NewPageForm({
   onDone: () => void;
   onCreated: (page: { id: string; kind: WikiKind; name: string }) => void;
 }) {
+  const t = useTranslations("wiki");
+  const checkId = useIdProblem();
   const save = useSaveWikiPage();
   const change = useCastChange();
   const refresh = useRefreshWiki();
@@ -139,7 +159,9 @@ function NewPageForm({
   const problem =
     typedId === undefined && !named
       ? undefined
-      : idProblem(id, existing, { character });
+      : checkId(id, existing, { character });
+
+  const { warning, mayTake } = useIdPast(id);
 
   async function submit() {
     if (busy || !named || problem) return;
@@ -147,8 +169,9 @@ function NewPageForm({
     const wikiKind: WikiKind = person ? "person" : "concept";
     try {
       if (character) {
+        if (!(await mayTake())) return;
         await change(() => createCharacter({ id, name: named }));
-        toast.success(`${named} joined the world, inactive`);
+        toast.success(t("newPage.characterCreated", { name: named }));
         onDone();
         void setParams({ ...wikiPatch(null), ...profilePatch(id) });
         return;
@@ -182,7 +205,9 @@ function NewPageForm({
       onDone();
       onCreated({ id, kind: wikiKind, name: named });
     } catch (failure) {
-      toast.error("Couldn't make it", { description: failureText(failure) });
+      toast.error(t("newPage.createError"), {
+        description: failureText(failure),
+      });
     } finally {
       setBusy(false);
     }
@@ -190,8 +215,14 @@ function NewPageForm({
 
   return (
     <DialogPanel
-      title="New page"
-      description={agent ? `In ${ownerName ?? "their"}'s wiki.` : undefined}
+      title={t("newPage.title")}
+      description={
+        agent
+          ? ownerName
+            ? t("newPage.inOwnerWiki", { owner: ownerName })
+            : t("newPage.inTheirWiki")
+          : undefined
+      }
     >
       <form
         noValidate
@@ -202,19 +233,19 @@ function NewPageForm({
         }}
       >
         <Segmented<NewKind>
-          aria-label="What it is"
+          aria-label={t("newPage.kindLabel")}
           stretch
           value={kind}
           onValueChange={(next) => next && setKind(next)}
         >
           {kinds.map((one) => (
             <SegmentedItem key={one} value={one}>
-              {LABEL[one]}
+              {t(`pageKind.${one}`)}
             </SegmentedItem>
           ))}
         </Segmented>
         <TextField
-          label="Name"
+          label={t("newPage.nameLabel")}
           value={name}
           autoFocus
           autoComplete="off"
@@ -222,10 +253,12 @@ function NewPageForm({
         />
         {kind === "place" && !agent ? (
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-bold">Inside</span>
+            <span className="text-sm font-bold">
+              {t("newPage.insideLabel")}
+            </span>
             <OnePicker
-              label="Inside"
-              placeholder="Nowhere"
+              label={t("newPage.insideLabel")}
+              placeholder={t("newPage.insidePlaceholder")}
               options={places}
               value={parent}
               onChange={setParent}
@@ -233,7 +266,7 @@ function NewPageForm({
           </div>
         ) : null}
         <TextField
-          label="Id"
+          label={t("newPage.idLabel")}
           mono
           value={id}
           disabled={typedId === undefined}
@@ -242,7 +275,7 @@ function NewPageForm({
           autoComplete="off"
           onChange={(event) => setTypedId(event.target.value.toLowerCase())}
           error={problem}
-          description="Links use it. It can't change later."
+          description={t("newPage.idDescription")}
           action={
             <Button
               type="button"
@@ -253,21 +286,28 @@ function NewPageForm({
                 setTypedId(typedId === undefined ? auto : undefined)
               }
             >
-              {typedId === undefined ? "Customize" : "Use the name's"}
+              {typedId === undefined
+                ? t("newPage.customizeId")
+                : t("newPage.useAutoId")}
             </Button>
           }
         />
+        {character ? warning : null}
         {!agent && person ? (
           <SwitchRow
-            label="Simulated"
-            hint={simulated ? "Lives and acts on their own." : "Only a page."}
+            label={t("newPage.simulatedLabel")}
+            hint={
+              simulated
+                ? t("newPage.simulatedOnHint")
+                : t("newPage.simulatedOffHint")
+            }
             checked={simulated}
             onCheckedChange={setSimulated}
           />
         ) : null}
         <DialogFoot>
           <DialogClose render={<Button tone="ghost" disabled={busy} />}>
-            Cancel
+            {t("actions.cancel")}
           </DialogClose>
           <Button
             type="submit"
@@ -275,7 +315,7 @@ function NewPageForm({
             disabled={!named || Boolean(problem)}
             pending={busy}
           >
-            Create
+            {t("actions.create")}
           </Button>
         </DialogFoot>
       </form>

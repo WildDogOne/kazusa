@@ -11,6 +11,7 @@ import {
 } from "@kazusa/client";
 import { BlockList, isIPv4, isIPv6 } from "node:net";
 import { z } from "zod";
+import { saysItDecides } from "../decisions/catalog.ts";
 import { profileIdFor } from "./keys.ts";
 
 /**
@@ -177,7 +178,10 @@ export function listedModels(body: unknown): CustomModel[] | undefined {
     const listed = ListedModelSchema.safeParse(row).data;
     const id = listed?.id;
     if (!listed || !id) continue;
-    const named = customModel(id, listed.type ?? undefined);
+    const named = customModel(
+      id,
+      saysItDecides(row) ? "decision" : (listed.type ?? undefined),
+    );
     const { use } = named;
     const context =
       listed.max_model_len ?? listed.context_length ?? listed.meta?.n_ctx_train;

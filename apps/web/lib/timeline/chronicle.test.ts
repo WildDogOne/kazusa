@@ -1,10 +1,13 @@
 import type { JournalEvent } from "@kazusa/client";
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
+import en from "@/messages/en.json";
 import {
   buildChronicle,
   DEFAULT_TIMELINE_KINDS,
   effectiveTimelineKinds,
   HIGHLIGHT_KINDS,
+  KIND_KEY,
   kindsForPreset,
   matchesEventQuery,
   presetOfKinds,
@@ -99,12 +102,20 @@ const events: JournalEvent[] = [
   },
 ];
 
+const tTimeline = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "timeline",
+});
+
 const names: EventNameLookup = {
   characterName: (id) =>
     ({ airi: "Airi Kurimura", natsu: "Natsu Yutori" })[id] ?? id,
   placeName: (id) =>
     ({ cafe: "Sweet Cafe", library: "Central Library" })[id] ?? id,
   chatTitle: (id) => id,
+  kindLabel: (kind) => tTimeline(`kinds.${KIND_KEY[kind]}`),
+  clockTerms: [tTimeline("search.clock"), tTimeline("search.speed")],
 };
 
 describe("chronicle helpers", () => {

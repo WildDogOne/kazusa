@@ -1,3 +1,4 @@
+import type { BrainCall } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { cachedStore, type StateStore } from "../state.ts";
 
@@ -55,13 +56,17 @@ const textOf = (content: unknown): string =>
           .join("\n")
       : "";
 
-/**
- * Speech written into the closing text instead of said with a tool: a face or
- * sticker tag, a tool's name with its arguments, or the model's own control
- * tokens. What they meant to say was never said, and it isn't a note.
- */
+/** The speech part of `TYPED_CALL`: what `unsaidSpeech` hands back as unsaid. */
 const SPEECH_MARKUP =
   /\[(?:face|sticker)\s*=|`(?:speak|send_message)`|\b(?:speak|send_message)[({]|<\|?[\w"]*\|>/u;
+
+/**
+ * A tool call written into the closing text instead of made: a face or sticker
+ * tag, a tool's name with its arguments, or the model's own control tokens.
+ * What they meant to say or do never happened, and it isn't a note.
+ */
+const TYPED_CALL =
+  /\[(?:face|sticker)\s*=|`(?:speak|send_message)`|\b(?:speak|send_message|start_task|delay_task)[({]|"(?:speak|send_message|start_task|delay_task)"\s*:|<\|?[\w"]*\|>/u;
 
 /** The text of a run's last assistant message, as written. */
 function lastAssistantText(messages: readonly unknown[]): string {
@@ -79,9 +84,7 @@ function lastAssistantText(messages: readonly unknown[]): string {
 /** The text of a run's last assistant message, without `NO_REPLY`. */
 function closingText(messages: readonly unknown[]): string | undefined {
   const text = lastAssistantText(messages);
-  return text
-    ? text.replace(SILENT, "").replace(/\s+/g, " ").trim()
-    : undefined;
+  return text ? withoutSilent(text).replace(/\s+/g, " ") : undefined;
 }
 
 /** Tools whose string arguments are things said. */
@@ -223,6 +226,21 @@ export function claimedSend(messages: readonly unknown[]): string | undefined {
   return undefined;
 }
 
+/** Whether a run ended on a tool call it typed out and never made. */
+export const endedOnTypedCall = (messages: readonly unknown[]): boolean =>
+  TYPED_CALL.test(closingText(messages) ?? "");
+
+/** Text without the word that only tells the host there's nothing to send. */
+export const withoutSilent = (text: string): string =>
+  text.replace(SILENT, "").trim();
+
+/** What a run's closing text was; nothing when it wrote none. */
+export function closingOf(text: string): BrainCall["closing"] {
+  if (!text.trim()) return undefined;
+  if (TYPED_CALL.test(text)) return "typed";
+  return /[\p{L}\p{N}]/u.test(withoutSilent(text)) ? "note" : "silent";
+}
+
 /**
  * The note a run's messages end on: the text of its last assistant message,
  * without `NO_REPLY`, cut to a line's length. None when that is empty or is
@@ -231,7 +249,7 @@ export function claimedSend(messages: readonly unknown[]): string | undefined {
 export function noteOf(messages: readonly unknown[]): string | undefined {
   const note = closingText(messages);
   // `"NO_REPLY"` in quotes leaves only the quotes: nothing to note.
-  if (!note || !/[\p{L}\p{N}]/u.test(note) || SPEECH_MARKUP.test(note))
+  if (!note || !/[\p{L}\p{N}]/u.test(note) || TYPED_CALL.test(note))
     return undefined;
   return note.length > NOTE_CHARS
     ? `${note.slice(0, NOTE_CHARS - 1).trimEnd()}…`

@@ -11,6 +11,7 @@ import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cx } from "./cx";
 import { SearchInput } from "./input";
+import { useUiLabels } from "./labels";
 import { Tooltip } from "./tooltip";
 
 export interface PickItem {
@@ -64,7 +65,7 @@ export function PickList({
   value,
   onValueChange,
   placeholder,
-  empty = "Nobody by that name.",
+  empty,
   autoFocus,
   className,
 }: {
@@ -77,6 +78,7 @@ export function PickList({
   autoFocus?: boolean;
   className?: string;
 }) {
+  const labels = useUiLabels();
   const [query, setQuery] = useState("");
   const shown = filterPickGroups(groups, query);
   const byValue = new Map(
@@ -104,7 +106,7 @@ export function PickList({
   return (
     <div className={cx("flex min-h-0 flex-col gap-2", className)}>
       <SearchInput
-        aria-label="Search by name"
+        aria-label={labels.searchByName}
         placeholder={placeholder}
         value={query}
         autoFocus={autoFocus}
@@ -114,7 +116,7 @@ export function PickList({
       {picked.length > 0 ? (
         <ul
           ref={chips}
-          aria-label="Picked"
+          aria-label={labels.picked}
           onScroll={(event) => edges(event.currentTarget)}
           className="-mx-1 flex flex-none scrollbar-none gap-1.5 overflow-x-auto mask-[linear-gradient(to_right,transparent,black_var(--ui-fade-start),black_calc(100%-var(--ui-fade-end)),transparent)] px-1 py-0.5 transition-[--ui-fade-start,--ui-fade-end] duration-200 data-more-end:[--ui-fade-end:1.5rem] data-more-start:[--ui-fade-start:1.5rem] motion-safe:scroll-smooth motion-reduce:transition-none rtl:mask-[linear-gradient(to_left,transparent,black_var(--ui-fade-start),black_calc(100%-var(--ui-fade-end)),transparent)]"
         >
@@ -125,7 +127,7 @@ export function PickList({
             >
               {item.media}
               <span className="ps-0.5">{item.label}</span>
-              <Tooltip label={`Remove ${item.label}`} names>
+              <Tooltip label={labels.removeItem(item.label)} names>
                 <button
                   type="button"
                   className="grid size-5 place-items-center rounded-full hover:bg-ui-on-primary/20 focus-visible:outline-2 focus-visible:outline-ui-on-primary"
@@ -141,7 +143,9 @@ export function PickList({
         </ul>
       ) : null}
       {shown.length === 0 ? (
-        <p className="px-3 py-6 text-center text-sm text-ui-soft">{empty}</p>
+        <p className="px-3 py-6 text-center text-sm text-ui-soft">
+          {empty ?? labels.nobodyByThatName}
+        </p>
       ) : (
         <Listbox
           multiple

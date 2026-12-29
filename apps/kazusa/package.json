@@ -32,6 +32,6 @@
     "@openclaw/volcengine-provider": "2026.10.5",
     "@openclaw/zai-provider": "2026.10.5",
     "@openrp-ai/openclaw-provider": "0.2.0",
-    "openclaw": "https://github.com/f1yingbanana/nakedclaw/releases/download/v2026.10.5-naked-0.2.6/openclaw-2026.10.5-naked-0.2.6.tgz"
+    "openclaw": "https://github.com/f1yingbanana/nakedclaw/releases/download/v2026.10.5-naked-0.2.8/openclaw-2026.10.5-naked-0.2.8.tgz"
   }
 }

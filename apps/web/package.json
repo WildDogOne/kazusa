@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@kazusa/client": "*",
+    "@kazusa/pages": "*",
     "@tanstack/react-virtual": "^3.14.23",
     "@ui-sdk/core": "^0.1.0-beta.17",
     "@ui-sdk/react": "^0.1.0-beta.17",
@@ -25,6 +26,7 @@
     "react-dom": "^19",
     "swr": "^2.5.1",
     "tailwind-merge": "^3.3.1",
+    "use-intl": "^4.16.2",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

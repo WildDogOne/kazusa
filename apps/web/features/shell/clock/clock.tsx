@@ -2,15 +2,12 @@
 
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { useCast } from "@/hooks/use-characters";
 import { useClockActions, useClockAnchor, useSimNow } from "@/hooks/use-clock";
+import { useFormatters } from "@/lib/i18n/format";
 import { useLiveStore } from "@/lib/live/state";
-import {
-  formatSimDate,
-  formatSimDateLong,
-  formatSimTime,
-  simPhase,
-} from "@/lib/time/sim";
+import { formatSimTime, simPhase } from "@/lib/time/sim";
 import { Button, IconButton } from "@/ui/button";
 import { TaskChip } from "../../entities/task-chip";
 import { TimeField } from "@/ui/field";
@@ -25,26 +22,27 @@ import {
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { SkipDialog } from "./skip-dialog";
 import {
-  formatSkip,
+  formatSkipDuration,
+  formatSpeedCaution,
+  formatSpeedLine,
   isLargeSkip,
   landingOf,
   minutesTo,
   nextEvent,
   SKIP_PRESETS,
   SPEEDS,
-  speedCaution,
-  speedLine,
   wakersBetween,
   type Skip,
 } from "./skip";
-
-const OWNER_ONLY = "Only the world's owner can change the clock.";
 
 /**
  * The clock is read constantly and changed rarely, so the reading is the
  * control: pause sits next to it, speed and skipping open from it.
  */
 export function Clock() {
+  const t = useTranslations("shell.clock");
+  const tTime = useTranslations("time");
+  const fmt = useFormatters();
   const anchor = useClockAnchor();
   const now = useSimNow();
   const { apply, enabled } = useClockActions();
@@ -60,15 +58,16 @@ export function Clock() {
   }, [speed]);
 
   if (!anchor || now === 0) {
-    return <span className="text-sm text-ui-soft">Clock unavailable</span>;
+    return <span className="text-sm text-ui-soft">{t("unavailable")}</span>;
   }
   const paused = speed === 0;
+  const dateLong = fmt.simDateLong(now);
 
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       <IconButton
-        label={paused ? "Resume time" : "Pause time"}
-        title={enabled ? undefined : OWNER_ONLY}
+        label={paused ? t("resume") : t("pause")}
+        title={enabled ? undefined : t("ownerOnly")}
         tone="accent"
         className="rounded-full"
         disabled={!enabled}
@@ -81,7 +80,11 @@ export function Clock() {
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           className="flex h-10 min-w-0 items-center gap-2.5 rounded-full bg-ui-surface ps-3 pe-3.5 inset-ring inset-ring-ui-line hover:bg-ui-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-open:bg-ui-tint"
-          aria-label={`${formatSimDateLong(now)}, ${paused ? "paused" : `${speed}× speed`}. Clock options`}
+          aria-label={
+            paused
+              ? t("triggerLabelPaused", { date: dateLong })
+              : t("triggerLabelRunning", { date: dateLong, speed })
+          }
         >
           <time
             className="text-lg font-extrabold text-ui-primary tabular-nums"
@@ -91,13 +94,16 @@ export function Clock() {
           </time>
           <span className="flex min-w-0 flex-col text-start leading-[1.15]">
             <span className="text-xs whitespace-nowrap text-ui-soft max-md:hidden">
-              {formatSimDate(now)} · {simPhase(now)}
+              {t("dateAndPhase", {
+                date: fmt.simDate(now),
+                phase: fmt.phase(simPhase(now)),
+              })}
             </span>
             <span
               className="text-xs font-bold whitespace-nowrap text-ui-accent-ink data-paused:text-ui-soft"
               data-paused={paused ? "" : undefined}
             >
-              {paused ? "Paused" : `${speed}× speed`}
+              {paused ? tTime("paused") : t("speedBadge", { speed })}
             </span>
           </span>
         </PopoverTrigger>
@@ -149,18 +155,22 @@ function ClockPanel({
   onSkip: (minutes: number) => void;
   onAskSkip: (landing: number) => void;
 }) {
-  const caution = speedCaution(speed);
+  const t = useTranslations("shell.clock");
+  const tTime = useTranslations("time");
+  const fmt = useFormatters();
+  const speedDescription = formatSpeedLine(speed, t);
+  const caution = formatSpeedCaution(speed, t);
   return (
     <>
       <div className="flex flex-col gap-0.5">
-        <PopoverTitle>{formatSimDateLong(now)}</PopoverTitle>
+        <PopoverTitle>{fmt.simDateLong(now)}</PopoverTitle>
         <PopoverText>
-          {`${simPhase(now)}. Everyone in the world lives by this clock.`}
+          {t("panelSubtitle", { phase: fmt.phase(simPhase(now)) })}
         </PopoverText>
       </div>
-      <PopoverLabel>Speed</PopoverLabel>
+      <PopoverLabel>{t("speedHeading")}</PopoverLabel>
       <Segmented
-        aria-label="Simulation speed"
+        aria-label={t("speedAriaLabel")}
         stretch
         value={
           speed === 0
@@ -172,7 +182,7 @@ function ClockPanel({
       >
         <SegmentedItem
           value="0"
-          aria-label="Paused"
+          aria-label={tTime("paused")}
           className="px-0 [&_svg]:mx-auto [&_svg]:size-4"
         >
           <PauseIcon aria-hidden />
@@ -183,18 +193,18 @@ function ClockPanel({
           </SegmentedItem>
         ))}
       </Segmented>
-      <PopoverText>{speedLine(speed)}</PopoverText>
+      <PopoverText>{speedDescription}</PopoverText>
       {caution ? <PopoverText>{caution}</PopoverText> : null}
       {enabled ? (
         <SkipAhead now={now} onSkip={onSkip} onAskSkip={onAskSkip} />
       ) : (
-        <PopoverText>{OWNER_ONLY}</PopoverText>
+        <PopoverText>{t("ownerOnly")}</PopoverText>
       )}
     </>
   );
 }
 
-const DAY_WORDS = ["today", "tomorrow"] as const;
+const DAY_KEYS = ["dayToday", "dayTomorrow"] as const;
 
 /**
  * Pick how far (a preset, the next time someone's plan ends, or a time of day),
@@ -209,6 +219,7 @@ function SkipAhead({
   onSkip: (minutes: number) => void;
   onAskSkip: (landing: number) => void;
 }) {
+  const t = useTranslations("shell.clock");
   const cast = useCast();
   const statuses = useLiveStore((state) => state.statuses);
   const [skip, setSkip] = useState<Skip>({ by: "minutes", minutes: 60 });
@@ -223,12 +234,14 @@ function SkipAhead({
       : skip.by === "minutes"
         ? String(skip.minutes)
         : null;
-  const day =
+  const dayKey =
     landing === undefined
-      ? null
-      : DAY_WORDS[
+      ? undefined
+      : DAY_KEYS[
           Math.floor(landing / 86_400_000) - Math.floor(now / 86_400_000)
         ];
+
+  const formatDuration = (mins: number) => formatSkipDuration(mins, t);
 
   const go = () => {
     if (!minutes || landing === undefined) return;
@@ -238,9 +251,9 @@ function SkipAhead({
 
   return (
     <>
-      <PopoverLabel>Skip ahead</PopoverLabel>
+      <PopoverLabel>{t("skipHeading")}</PopoverLabel>
       <Segmented
-        aria-label="How far to skip"
+        aria-label={t("skipAriaLabel")}
         stretch
         value={preset}
         onValueChange={(value) => {
@@ -254,43 +267,47 @@ function SkipAhead({
       >
         {next ? (
           <SegmentedItem value="next" className="px-0">
-            Next
+            {t("skipNext")}
           </SegmentedItem>
         ) : null}
-        {SKIP_PRESETS.map((one) => (
+        {SKIP_PRESETS.map((presetMinutes) => (
           <SegmentedItem
-            key={one.minutes}
-            value={String(one.minutes)}
+            key={presetMinutes}
+            value={String(presetMinutes)}
             className="px-0"
           >
-            {one.label}
+            {t(`presets.${presetMinutes}`)}
           </SegmentedItem>
         ))}
       </Segmented>
       <TimeField
-        label="Skip to"
+        label={t("skipTo")}
         value={landing === undefined ? null : formatSimTime(landing)}
         onValueChange={(time) => time && setSkip({ by: "time", time })}
-        after={day ?? "later"}
+        after={dayKey ? t(dayKey) : t("dayLater")}
       />
       <PopoverText>
-        {skip.by === "next" && next ? (
-          <>
-            {`When ${next.name} finishes `}
-            <TaskChip type={next.type} actor={next.id} />
-            {" and decides what's next."}
-            {wakers.length > 1
-              ? ` ${wakers.length - 1} more ${wakers.length === 2 ? "wakes" : "wake"} then too.`
-              : null}
-          </>
-        ) : wakers.length === 0 ? (
-          "Nobody's plans end before then."
-        ) : (
-          `${wakers.length === 1 ? "1 person finishes" : `${wakers.length} people finish`} what they're doing and ${wakers.length === 1 ? "decides" : "decide"} what's next.`
-        )}
+        {skip.by === "next" && next
+          ? wakers.length > 1
+            ? t.rich("nextSummaryWithMore", {
+                name: next.name,
+                type: next.type,
+                more: wakers.length - 1,
+                task: () => <TaskChip type={next.type} actor={next.id} />,
+              })
+            : t.rich("nextSummary", {
+                name: next.name,
+                type: next.type,
+                task: () => <TaskChip type={next.type} actor={next.id} />,
+              })
+          : wakers.length === 0
+            ? t("nobodyWakes")
+            : t("someWake", { count: wakers.length })}
       </PopoverText>
       <Button tone="primary" disabled={!minutes} onClick={go}>
-        {minutes ? `Skip ${formatSkip(minutes)}` : "Skip"}
+        {minutes
+          ? t("skipButton", { duration: formatDuration(minutes) })
+          : t("skipButtonEmpty")}
       </Button>
     </>
   );

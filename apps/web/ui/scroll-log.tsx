@@ -20,6 +20,7 @@ import {
   type RefObject,
 } from "react";
 import { cx } from "./cx";
+import { useUiLabels } from "./labels";
 
 export { createScrollAreaController } from "@ui-sdk/react/scroll-area";
 
@@ -137,7 +138,7 @@ function EarlierLines({
  */
 export function ScrollLog({
   label,
-  jumpLabel = "Jump to latest",
+  jumpLabel,
   className,
   contentClassName,
   history,
@@ -153,6 +154,8 @@ export function ScrollLog({
   overlay?: ReactNode;
   children: ReactNode;
 }) {
+  const labels = useUiLabels();
+  const resolvedJumpLabel = jumpLabel ?? labels.jumpToLatest;
   const viewport = useRef<HTMLDivElement>(null);
   return (
     <ScrollArea
@@ -194,14 +197,14 @@ export function ScrollLog({
       </ScrollAreaScrollbar>
       {overlay ?? (
         <ScrollAreaScrollToEnd
-          aria-label={jumpLabel}
+          aria-label={resolvedJumpLabel}
           className="absolute inset-s-1/2 bottom-3 z-20 inline-flex h-8 -translate-x-1/2 translate-y-3 scale-90 items-center gap-1.5 rounded-full ui-raised ps-2.5 pe-3.5 text-[0.8125rem] font-bold text-ui-ink opacity-0 transition-[opacity,translate,scale] duration-250 ease-[cubic-bezier(0.3,1.3,0.5,1)] hover:bg-ui-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-visible:translate-y-0 data-visible:scale-100 data-visible:opacity-100 motion-reduce:transition-none rtl:translate-x-1/2 [&:not([data-visible])]:pointer-events-none"
         >
           <ArrowDownIcon
             aria-hidden
             className="size-4 motion-safe:animate-ui-bob"
           />
-          {jumpLabel}
+          {resolvedJumpLabel}
         </ScrollAreaScrollToEnd>
       )}
     </ScrollArea>

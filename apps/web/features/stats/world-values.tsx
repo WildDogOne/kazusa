@@ -7,6 +7,7 @@ import {
   type StatsResponse,
 } from "@kazusa/client";
 import { GlobeIcon } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { useStats } from "@/hooks/use-stats";
 import { Fold } from "@/ui/fold";
 import {
@@ -16,13 +17,14 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/ui/popover";
-import { StatControl, statLabel, statProvenance } from "./stat-control";
+import { StatControl, statLabel, useStatProvenance } from "./stat-control";
 
 function worldStats(data: StatsResponse | undefined): StatDefinition[] {
   return data?.catalog.filter((stat) => stat.on === "world") ?? [];
 }
 
 function Rows() {
+  const provenance = useStatProvenance();
   const { data, canManage, set } = useStats();
   const world = worldStats(data);
   if (!data) return null;
@@ -39,7 +41,7 @@ function Rows() {
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-bold">{label}</span>
               <span className="truncate text-xs text-ui-soft">
-                {statProvenance(entry)}
+                {provenance(entry)}
               </span>
             </div>
             <StatControl
@@ -59,15 +61,13 @@ function Rows() {
   );
 }
 
-const ABOUT =
-  "What is true for everyone right now. Characters read these each turn.";
-
 /**
  * The world's own states beside the clock: what is true of the world right now,
  * like the time. The first reads in the bar; the rest, and what changes them,
  * open from it. Nothing while the world defines none.
  */
 export function WorldValues() {
+  const t = useTranslations("stats.world");
   const { data } = useStats();
   const world = worldStats(data);
   const [first] = world;
@@ -76,7 +76,7 @@ export function WorldValues() {
   return (
     <Popover>
       <PopoverTrigger
-        aria-label="The world's states"
+        aria-label={t("triggerLabel")}
         className="inline-flex h-10 max-w-56 min-w-0 items-center gap-1.5 rounded-full px-3 text-sm text-ui-soft hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary data-open:bg-ui-tint"
       >
         <span>{statLabel(first.name)}</span>
@@ -89,8 +89,8 @@ export function WorldValues() {
       </PopoverTrigger>
       <PopoverContent className="w-[min(22rem,calc(100vw-2rem))]">
         <div className="flex flex-col gap-0.5">
-          <PopoverTitle>The world</PopoverTitle>
-          <PopoverText>{ABOUT}</PopoverText>
+          <PopoverTitle>{t("title")}</PopoverTitle>
+          <PopoverText>{t("description")}</PopoverText>
         </div>
         <div className="max-h-[60dvh] overflow-y-auto">
           <Rows />
@@ -102,6 +102,7 @@ export function WorldValues() {
 
 /** The same states as a fold, for the phone's More sheet. */
 export function WorldValuesFold() {
+  const t = useTranslations("stats.world");
   const { data } = useStats();
   const world = worldStats(data);
   const [first] = world;
@@ -109,11 +110,11 @@ export function WorldValuesFold() {
   return (
     <Fold
       value="world"
-      title="The world"
+      title={t("title")}
       summary={statWord(first, statValue(first, data.world[first.name]))}
       icon={<GlobeIcon />}
     >
-      <p className="pb-2 text-xs text-ui-soft">{ABOUT}</p>
+      <p className="pb-2 text-xs text-ui-soft">{t("description")}</p>
       <Rows />
     </Fold>
   );

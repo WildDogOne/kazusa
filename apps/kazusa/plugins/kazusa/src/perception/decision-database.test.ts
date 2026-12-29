@@ -46,6 +46,20 @@ describe("openDecisionDatabase", () => {
     expect(store.window({ limit: 10, actors: [] })).toEqual([]);
   });
 
+  it("keeps voice moments apart from what the timeline reads", () => {
+    const store = openDecisionDatabase({ path: ":memory:" });
+    store.recordVoice("alice", {
+      simTime: 100,
+      wallTime: 100,
+      people: ["bob"],
+      moving: false,
+      spacing: 1,
+      passed: [],
+      ms: 1,
+    });
+    expect(store.window({ limit: 10 })).toEqual([]);
+  });
+
   it("leaves out decisions about someone's lines before cutting the window", () => {
     const store = openDecisionDatabase({ path: ":memory:" });
     const from = (sender: string) => ({ ...line("x"), sender });

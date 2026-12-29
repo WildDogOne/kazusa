@@ -26,7 +26,7 @@ import {
 import { decisionEvent } from "./decision-database.ts";
 import type { ThinkingLevel } from "@kazusa/client";
 import { adoptedByBrain, registerBrainChannel } from "./brain-channel.ts";
-import { registerBrainRunLimits } from "./run-limits.ts";
+import { brainRunBegan, registerBrainRunLimits } from "./run-limits.ts";
 import {
   callErrorReason,
   failureCause,
@@ -127,8 +127,12 @@ export function registerPerception(
     readonly played?: PerceptionDeps["played"];
     readonly realtime?: PerceptionDeps["realtime"];
     readonly company?: PerceptionDeps["company"];
+    /** The world's Simulation settings, as they are now. */
+    readonly simulation?: PerceptionDeps["simulation"];
     /** Starts a turn's memory embedding at handoff (Memory). */
     readonly warm?: PerceptionDeps["warm"];
+    readonly prepare?: PerceptionDeps["prepare"];
+    readonly turnOver?: PerceptionDeps["turnOver"];
     /** The reasoning level each brain turn runs at (Models). */
     readonly thinking?: (agentId: string) => Promise<ThinkingLevel | undefined>;
     /** The chat model each brain turn runs on, `provider/model` (Models). */
@@ -181,6 +185,7 @@ export function registerPerception(
     onDecision,
     serial: sharedPerceptionQueue(),
     slots: sharedBrainSlots(),
+    ...(deps.simulation ? { simulation: deps.simulation } : {}),
     outage: sharedBrainOutage(),
     replyTiming: () => sharedReplyTiming().current(),
     ...(deps.confirm ? { confirm: deps.confirm } : {}),
@@ -190,6 +195,8 @@ export function registerPerception(
     ...(deps.realtime ? { realtime: deps.realtime } : {}),
     ...(deps.company ? { company: deps.company } : {}),
     ...(deps.warm ? { warm: deps.warm } : {}),
+    ...(deps.prepare ? { prepare: deps.prepare } : {}),
+    ...(deps.turnOver ? { turnOver: deps.turnOver } : {}),
     host: () => HOSTS.current(),
     forgetHost: () => {
       forgetRegistration(api);
@@ -480,6 +487,7 @@ export function registerPerception(
           });
         else runErrors.delete(event.runId);
       } else if (data.data.phase === "start") {
+        brainRunBegan(event.runId);
         try {
           await perception.started(owner.agentId, event.runId);
         } catch (err: unknown) {

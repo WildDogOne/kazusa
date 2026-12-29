@@ -2,6 +2,7 @@
 
 import { ArrowUpRightIcon, BookOpenIcon } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
+import { useTranslations } from "use-intl";
 import { useChats } from "@/hooks/use-chats";
 import { useObservedChat } from "@/hooks/use-observed-chats";
 import { useSelfIn } from "@/hooks/use-self";
@@ -19,6 +20,7 @@ export function WikiPageChip({
   id: string;
   isNew?: boolean;
 }) {
+  const t = useTranslations("timeline");
   const pageName = usePageName();
   const [, setParams] = useQueryStates({
     view: parseAsString,
@@ -34,7 +36,7 @@ export function WikiPageChip({
       <span className="truncate">{pageName(id)}</span>
       {isNew ? (
         <span className="rounded-full bg-ui-accent px-1.5 py-px text-[0.625rem] font-extrabold text-ui-on-accent uppercase">
-          new
+          {t("chips.newPage")}
         </span>
       ) : null}
     </button>
@@ -49,6 +51,7 @@ export function OpenConversationButton({
   chatId: string;
   messageId?: string;
 }) {
+  const t = useTranslations("timeline");
   const { chats } = useChats();
   const draft = useDraftChat();
   const selfOf = useSelfIn();
@@ -70,11 +73,11 @@ export function OpenConversationButton({
   const huddle = target.type === "huddle";
   const label = huddle
     ? mine
-      ? "Open talk"
-      : "Listen in"
+      ? t("chips.openTalk")
+      : t("chips.listenIn")
     : mine
-      ? "Open chat"
-      : "Peek chat";
+      ? t("chips.openChat")
+      : t("chips.peekChat");
 
   return (
     <Button

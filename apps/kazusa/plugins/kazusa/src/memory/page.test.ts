@@ -176,6 +176,19 @@ Milk.
     expect(page.in).toEqual([{ ref: "Seminar", level: "close" }]);
   });
 
+  it("drops an invalid short name without treating it as a group map", () => {
+    const page = parsePage(
+      "---\nname: Tsukiyuki Miyako\nshort_name: { a: knows, b: invalid }\nsummary: Squad leader.\nknown: { SRT: knows }\nin: { RABBIT: close }\n---\n# Miyako\n",
+      "characters/miyako.md",
+    );
+    expect(page.problems.join(" ")).toMatch(/short_name/);
+    expect(page.shortName).toBeUndefined();
+    expect(page.name).toBe("Tsukiyuki Miyako");
+    expect(page.summary).toBe("Squad leader.");
+    expect(page.known).toEqual([{ ref: "SRT", level: "knows" }]);
+    expect(page.in).toEqual([{ ref: "RABBIT", level: "close" }]);
+  });
+
   it("reads `known` and `in` as a list, or with how well each knows them", () => {
     const list = parsePage(
       "---\nin: [Seminar, Millennium]\n---\n# Yuuka\n",

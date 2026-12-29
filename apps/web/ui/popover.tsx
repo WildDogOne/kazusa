@@ -25,7 +25,10 @@ export function PopoverTitle(
 
 export function PopoverText(props: Omit<ComponentProps<"p">, "className">) {
   return (
-    <p {...props} className="text-[0.8125rem] leading-normal text-ui-soft" />
+    <p
+      {...props}
+      className="text-[0.8125rem] leading-normal text-pretty text-ui-soft"
+    />
   );
 }
 

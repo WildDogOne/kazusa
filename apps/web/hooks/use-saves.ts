@@ -1,6 +1,7 @@
 "use client";
 
 import useSWR from "swr";
+import { useTranslations } from "use-intl";
 import {
   isRunning,
   SaveActionResponseSchema,
@@ -49,22 +50,21 @@ const errorOf = (body: unknown): string | undefined => {
   return typeof error === "string" ? error : undefined;
 };
 
-async function fetchSaves(): Promise<SavesResponse> {
+async function fetchSaves(fallbackError: string): Promise<SavesResponse> {
   const response = await fetch("/saves", { cache: "no-store" });
   const body: unknown = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw new Error(errorOf(body) ?? "Couldn't list the saves.");
+  if (!response.ok) throw new Error(errorOf(body) ?? fallbackError);
   return SavesResponseSchema.parse(body);
 }
 
-async function post(action: SaveAction) {
+async function post(action: SaveAction, fallbackError: string) {
   const response = await fetch("/saves", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(action),
   });
   const body: unknown = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(errorOf(body) ?? "That didn't work.");
+  if (!response.ok) throw new Error(errorOf(body) ?? fallbackError);
   return SaveActionResponseSchema.parse(body);
 }
 
@@ -74,10 +74,11 @@ async function post(action: SaveAction) {
  * middle of one sees it too.
  */
 export function useSaves() {
-  const { canMaintain } = useAccess();
+  const t = useTranslations("hooks.saves");
+  const { canManage } = useAccess();
   const resource = useSWR<SavesResponse, Error>(
-    canMaintain ? SAVES_KEY : null,
-    fetchSaves,
+    canManage ? SAVES_KEY : null,
+    () => fetchSaves(t("listError")),
     {
       revalidateOnFocus: false,
       shouldRetryOnError: false,
@@ -86,12 +87,12 @@ export function useSaves() {
     },
   );
   const act = async (action: SaveAction) => {
-    const result = await post(action);
+    const result = await post(action, t("actionError"));
     await resource.mutate();
     return result;
   };
   return {
-    enabled: canMaintain,
+    enabled: canManage,
     saves: resource.data?.saves ?? [],
     request: resource.data?.request ?? null,
     current: resource.data?.current ?? null,

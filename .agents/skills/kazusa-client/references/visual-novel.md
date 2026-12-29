@@ -546,8 +546,8 @@ the text, 2026-11-13):
 - The list changes only when they change outfit, so the tool definition stays in
   the cached prefix from turn to turn. A character with no portraits in usual
   clothes (no `default`, so not drawn) is offered none.
-- It applies from that line on. The wording (`kazusa-tools#speak.text`) asks
-  for a face on the first line and on each line where it changes.
+- It applies from that line on. The wording (`kazusa-tools#speak.text`) asks for
+  a face on the first line and on each line where it changes.
 - Bubbles are tidied as meant (`tidyBubbles`): a tag written loose
   (`` `[face=calm` `` from a broken call) is closed, a face alone in a bubble
   goes onto the line after it, and quote marks around a whole bubble are taken
@@ -664,19 +664,46 @@ Everything for a character stays in their workspace, under the same names:
 ```text
 workspaces/<id>/
   avatar.webp
-  stickers/                 # exists: face crops, 256 px
+  stickers/                 # face crops; a packed portrait needs none (below)
     happy.webp
     gym-happy.webp
     stickers.json           # the vocabulary: outfits, each look in words
-  portraits/                # new: whole figures, same names as the stickers
-    neutral.webp
-    happy.webp
-    gym-happy.webp
-    portraits.json          # optional: size, eyeline, placement (below)
+  portraits/                # whole figures, same names as the stickers
+    gym-happy.webp          # a picture of its own
+    bodies/neutral.webp     # packed: what the usual clothes' looks share
+    patches/happy.webp      # packed: the part of it that is "happy"
+    portraits.json          # optional: placement, patches (below)
 ```
 
 - A sticker and a portrait with the same name are the same look: one outfit, one
   mood. `stickers.json` describes both. No second vocabulary.
+- **Packed portraits.** Where an outfit's looks are one drawing but for the
+  face, `node scripts/picture.mjs pack` (`scene/pack-portraits.ts`) keeps one
+  whole as the body and only a patch of each other. In `portraits.json`:
+  `"patches": { "neutral": { "on": "neutral" }, "happy": { "on": "neutral", "at": [312, 208] } }`:
+  the look is `bodies/<on>`, with `patches/<look>` put over it at `at`
+  (`[right, down]`); without `at` it is the body itself.
+  - It knows nothing of faces: it compares pictures of one size in 8 px cells
+    and keeps the box around what differs, when that is under 40% of the
+    picture. Other pictures stay whole, and an outfit can have several bodies.
+  - A whole file of the same name in `portraits/` wins. That is how the Wiki
+    replaces a look; it then forgets the patch.
+  - Whoever serves a packed look draws it (`draw.ts`, `sharp`): about 50 ms the
+    first time, and the URL is cached forever. The body's own look, which is the
+    one a character rests in, is sent as its file.
+  - Kivotos went from 1,010 MB of portraits to 105 MB, no 8 px cell further than
+    7 out of 255 from the picture it was packed from.
+- **Stickers from portraits.** `placement.<outfit>.sticker` is
+  `[left, top, side]`, the square of an outfit's portraits its stickers show
+  (past the edge is see-through). Every packed look without a sticker file is
+  then a sticker, cut at up to 256 px. A whole portrait gives none: one put
+  there by hand may be framed any way. `stickers.<name>.cut` in `stickers.json`
+  (`{ "portrait", "square" }`) cuts one sticker from any portrait, whole or
+  packed, instead; that is what the sticker dialog in Looks saves. It can move
+  the outfit's square too, which leaves the stickers with a cut of their own.
+  `pack` sets the square around the faces for an outfit without sticker files,
+  and deletes files that show the same as the square. A sticker removed in the
+  Wiki is `"hidden": true` in `stickers.json`.
 - **Scale is in the pixels.** The importer scales every picture by one factor
   (0.8) relative to a 1,920-high source canvas, so a sprite drawn on a taller or
   shorter canvas comes out the same size as the rest, and it never trims the
@@ -798,8 +825,8 @@ not part of the plan.
 
 The art is imported by tools kept in the world's own repository, written for its
 source ([importing](../../kazusa/references/importing.md)). The Kivotos
-template's run, with what it found and what is missing, is in that
-repository's `tools/README.md`.
+template's run, with what it found and what is missing, is in that repository's
+`tools/README.md`.
 
 ## 9. Rigs and 3D
 

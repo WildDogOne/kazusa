@@ -6,16 +6,28 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-catalog";
 import type { Clock } from "../clock/clock.ts";
 import { readLedgerRows } from "../ledger-reads.ts";
-import type { ChatFacts } from "../messaging/messaging.ts";
+import type {
+  ChatFacts,
+  GroupTraffic,
+  OpenChat,
+} from "../messaging/messaging.ts";
 import type { MemoryService } from "../memory/register.ts";
 import { CONTEXT_ENGINE_CONFIG } from "./config.ts";
 import {
   assembleDecisionBatch,
   namesOf,
+  parsePerceptionSkill,
+  scoresReply,
   type CharacterFiles,
   type DecisionContextAssembler,
+  type PerceptionSkillRubric,
 } from "./decision-context.ts";
-import { pluginSkillLoader, type SkillLoader } from "./skill-loader.ts";
+import {
+  pluginSkillLoader,
+  readSkillFile,
+  type ParsedSkillDocument,
+  type SkillLoader,
+} from "./skill-loader.ts";
 import { readCharacterCard, worldWikiDir } from "../characters/card.ts";
 
 /** Bound disk I/O before token selection; never follow a file symlink. */
@@ -84,6 +96,17 @@ export function createDecisionContextAssembler(
       agentId: string,
       sessionKeys: readonly string[],
     ) => Promise<readonly ChatFacts[]>;
+    /** Their private chats of the last hour; read only when texts are scored. */
+    readonly phone?: (
+      agentId: string,
+      simTime: number,
+    ) => Promise<readonly OpenChat[]>;
+    /** How busy a group has been; read only when its lines are scored. */
+    readonly traffic?: (
+      agentId: string,
+      sessionKey: string,
+      simTime: number,
+    ) => Promise<GroupTraffic | undefined>;
     /** What comes to mind about these stimuli, one string per thing. */
     readonly recollections?: MemoryService["recollections"];
   },
@@ -94,6 +117,27 @@ export function createDecisionContextAssembler(
     api.pluginConfig?.contextEngine ?? {},
   );
   const skillLoader = deps.skillLoader ?? pluginSkillLoader(api);
+  // A document is the same object until the skill changes.
+  const rubrics = new WeakMap<ParsedSkillDocument, PerceptionSkillRubric>();
+  const rubricOf = (agentId: string, document: ParsedSkillDocument) => {
+    const known = rubrics.get(document);
+    if (known) return known;
+    // Kazusa's own is the last place looked.
+    const shipped = readSkillFile(
+      path.join(
+        skillLoader.getCandidateRoots().at(-1) ?? "",
+        "perception",
+        "SKILL.md",
+      ),
+    )?.document;
+    const rubric = parsePerceptionSkill(document, shipped, () =>
+      api.logger.warn(
+        `Perception ${agentId}: the rubric's reply part can't be read, so Kazusa's own is used`,
+      ),
+    );
+    rubrics.set(document, rubric);
+    return rubric;
+  };
   return async (agentId, request) => {
     const simTime = deps.clock.time();
     const stimuli = [...request.incomingBundle, ...request.pendingQueue];
@@ -205,6 +249,14 @@ export function createDecisionContextAssembler(
             .filter((key) => key.includes(":chat:")),
         ) ?? [],
       ]);
+    const rubric = rubricOf(agentId, skillMarkdown);
+    const scored = scoresReply(request);
+    const phone = scored ? await deps.phone?.(agentId, simTime) : undefined;
+    const chat = request.incomingBundle[0]?.sessionKey;
+    const traffic =
+      scored && chat?.includes(":chat:group:")
+        ? await deps.traffic?.(agentId, chat, simTime)
+        : undefined;
     request.signal?.throwIfAborted();
     return assembleDecisionBatch({
       ...request,
@@ -215,7 +267,9 @@ export function createDecisionContextAssembler(
       wiki,
       chats,
       names: namesOf(agentId, card?.page),
-      rubric: skillMarkdown,
+      ...(phone ? { phone } : {}),
+      ...(traffic ? { traffic } : {}),
+      rubric,
       sessionsContext: Object.fromEntries(streams),
     });
   };

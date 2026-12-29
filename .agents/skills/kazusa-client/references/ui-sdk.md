@@ -7,20 +7,24 @@ Kazusa's web interface is built natively on [ui-sdk](https://ui-sdk.dev)
 `no-restricted-imports` in `apps/web/eslint.config.mjs`:
 
 ```text
+packages/pages/          # @kazusa/pages: how a world's pages are drawn, for this app and any
+                         #   other site that shows a world. Props in, no hooks into the app
+  src/map/               # @kazusa/pages/map: the world map. `useMapView` decides what shows,
+                         #   `MapCanvas` draws it; `PlaceMap` is the whole thing read-only
+  src/map/canvas*.ts(x)  # pannable canvas: ui-sdk createViewport + spatial roving focus,
+                         #   with a camera that flies (van Wijk), glides (springs) and
+                         #   coasts after a fling; reduced motion jumps
 ui/                      # generic component library built on ui-sdk: no Kazusa data
   theme.css              # two-hue palettes on <html data-palette>, --ui-* tokens, light/dark
-  tailwind.css           # Tailwind theme: ui-* colours, shadow-ui, animate-ui-*
+  tailwind.css           # the app's own animations, over @kazusa/pages/styles.css (ui-* colours)
   palettes.ts            # palette list (stable values, shown labels, swatches)
-  cx.ts                  # class joining with tailwind-merge
+  cx.ts, avatar.tsx, …   # from @kazusa/pages, for the many files here that use them
   <name>.tsx             # one component (or family) per file, wrapping @ui-sdk/react parts
-  canvas*.ts(x)          # pannable canvas: ui-sdk createViewport + spatial roving focus,
-                         #   with a camera that flies (van Wijk), glides (springs) and
-                         #   coasts after a fling; reduced motion jumps. The world map uses it.
 features/                # the application, built strictly from ui/ + lib/ + hooks/
   shell/                 # frame, sections, top bar, clock/, status bar + status/, More sheet,
                          #   saves, visitor welcome, command palette, details panel
   setup/                 # SetupFrame, first-run SetupGuide, CastPicker, PlayAsPicker,
-                         #   OwnerGate, StartOver
+                         #   AccessGate, StartOver
   characters/ places/ chats/ world/ stats/ timeline/ wiki/ settings/
 app/globals.css          # @layer ui-sdk; @import "tailwindcss"; @import "../ui/tailwind.css";
 app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, NuqsAdapter
@@ -29,10 +33,10 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
 ## Layering and Styling Conventions
 
 - **`ui/`** imports only React, `@ui-sdk/*`, `lucide-react`, and
-  `tailwind-merge` (in `cx.ts`). No `@/`, `@kazusa/*`, `nuqs`, SWR, or Zustand.
+  `@kazusa/pages`. No `@/`, `@kazusa/client`, `nuqs`, SWR, or Zustand.
   Components accept plain props (`presence`, `name`, `src`), never domain IDs to
   resolve internally. Never mention a franchise or setting name.
-- **`features/`** imports UI components exclusively from `@/ui/*`, never
+- **`features/`** imports UI components from `@/ui/*` and `@kazusa/pages`, never
   `@ui-sdk/*` directly; extend or add a `ui/` wrapper instead (`TextButton` for
   a press that reads as prose).
 - Style with Tailwind v4 classes keyed on `ui-sdk`'s state attributes: `ui-*`
@@ -45,6 +49,28 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
   `node_modules/@ui-sdk/react/docs/llms.txt`, then the page for each component
   (`docs/components/<name>.md`). To compose a custom primitive from behaviors,
   inspect `docs/core.md` headings and `docs/rendering.md`.
+
+## Shared pages (`packages/pages`)
+
+A page's layout lives here once: `PageHead`, `Eyebrow`, `PageColumns`,
+`PageFacts`, `PageDetails`, `PageArticle`, `Prose` and links, `PageTree` and
+`ShelfTiles`, the `Yearbook` with its tiles, `CastNav`, `Looks`,
+`AcquaintanceCard`, `PictureFrame`, and what they are made of (`Avatar`,
+`Portrait`, `Infobox`, `Tabs`, `Tree`, `PackedGrid`). The app's `features/wiki`
+and `features/characters` give them this world's live data and its actions.
+
+- A component takes what it shows as props. It fetches nothing, reads no URL and
+  knows no other app. Links ask `PageLinksProvider`, which the shell fills in.
+- Page text can be a stranger's. `Prose` draws a few marks and links only pages;
+  keep every pattern linear, as `pages.test.ts` checks with hostile text.
+- Its words are the `pages` messages, in `packages/pages/messages`. The host
+  adds them to its own under `pages`, and `npm run translate` covers both.
+- Its colours are the `--ui-*` tokens, which the host defines.
+- Icons and ui-sdk parts must exist in every host's version, not only this
+  one's.
+- Another site takes a build of it: `npm pack -w @kazusa/pages` writes
+  `kazusa-pages-<version>.tgz`. Raise the version with each change the other
+  site takes, so its lockfile sees a new one.
 
 ## Surface Decisions
 
@@ -76,12 +102,16 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
 
 ### Characters and Profiles (`features/characters/`)
 
-- Gallery (`gallery.tsx`) lays out compact square portrait tiles via
-  `ui/packed-grid.tsx` (`columnsFor` ResizeObserver subgrids). Thinking rings a
-  tile; inactive characters render dimmed/grayscale.
-- Profiles share the wiki layout (`features/wiki/world-page.tsx`,
-  `ui/infobox.tsx`, `WikiPageBody` in `features/wiki/page-body.tsx`) with tabs
-  (`ui/tabs.tsx`): About, Story, People, Looks, and Memory.
+- Gallery (`gallery.tsx`) lays out compact square portrait tiles in a `Yearbook`
+  (`PackedGrid`: `columnsFor` ResizeObserver subgrids). Thinking rings a tile;
+  inactive characters render dimmed/grayscale.
+- Profiles share the wiki layout (`features/wiki/world-page.tsx`, `PageColumns`
+  and `PageFacts`) with tabs: Page, Relationships, Looks, Memory and Voice. The
+  box beside them shows their profile picture (`avatar.<ext>`), which whoever
+  runs the world changes there on the Page tab, saved at once. On Looks it shows
+  the portrait being tried on. Looks has the portraits by outfit, then one
+  Stickers section: those that name no outfit first, without a heading of their
+  own, since they may be for any clothes.
 - `StageDialog` (`stage-dialog.tsx`) manages active/inactive characters using
   `ui/checkbox.tsx` (`CheckList` / `CheckRow`) and `AlertPanel`; `PlayAsDialog`
   (`play-as-dialog.tsx`) uses `ui/choose-list.tsx` (`Observer` + cast).
@@ -106,13 +136,17 @@ app/layout.tsx           # M PLUS Rounded 1c as --ui-font-face, bg-ui-ground, Nu
   typed lines, "Skip intro"); its last line glides into `WorldPicker`'s heading.
   Worlds are portrait `RadioCard`s (a real radio group; two to a row on a phone,
   names under them) showing their `cover` (the picture their `package.json`'s
-  `kazusa.cover` names), or a `GlyphField` with their name on a band. The one
-  hovered or picked grows over a glow in `--ui-primary`; once one is picked the
-  rest dim and its download runs inside its card. "From a repo" takes any
-  `https://` git URL. Continuing flies the picked cover to fill the screen,
-  holds it, and dissolves into the cast step, where the starting cast's faces
-  scatter and then fly into the list (`CastReveal`). Every motion is a view
-  transition or CSS, and none plays when the system asks for reduced motion.
+  `kazusa.cover` names), or a `GlyphField`, with words on a band only for a
+  blank world or a link. The one hovered or picked grows over a glow in
+  `--ui-primary`; once one is picked the rest dim and its download runs inside
+  its card. "From a link" takes the address of a world's page at any registry,
+  or any `https://` git URL, and its card is named once the world is known,
+  never by the address. A world picked before the guide (`KAZUSA_WORLD`) stands
+  alone there (`PickedWorld`), downloading, with nothing else to pick unless
+  that fails. Continuing flies the picked cover to fill the screen, holds it,
+  and dissolves into the cast step, where the starting cast's faces scatter and
+  then fly into the list (`CastReveal`). Every motion is a view transition or
+  CSS, and none plays when the system asks for reduced motion.
 
 ### Dialogs, Buttons, and Feedback
 

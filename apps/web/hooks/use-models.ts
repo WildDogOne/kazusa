@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import type { ModelsResponse, ThinkingLevel } from "@kazusa/client";
 import {
@@ -43,6 +44,7 @@ function describe(error: unknown) {
  * fields are its own). `enabled` is false without a Gateway.
  */
 export function useModels(agentId?: string) {
+  const t = useTranslations("hooks.models");
   const { resolved } = useSources();
   const { canManage } = useAccess();
   const { mutate: mutateMatching } = useSWRConfig();
@@ -107,9 +109,9 @@ export function useModels(agentId?: string) {
           const { current } = await selectModel(ref, { agentId });
           return { current };
         },
-        "Couldn't switch models",
+        t("switchError"),
       ),
-    [agentId, write],
+    [agentId, t, write],
   );
 
   const setThinking = useCallback(
@@ -127,9 +129,9 @@ export function useModels(agentId?: string) {
           const { thinking } = await selectThinking(level, { agentId });
           return { thinking };
         },
-        "Couldn't change reasoning",
+        t("reasoningError"),
       ),
-    [agentId, write],
+    [agentId, t, write],
   );
 
   const refresh = useCallback(async () => {
@@ -141,11 +143,11 @@ export function useModels(agentId?: string) {
       });
       if (agentId === undefined) void mutateMatching(isAgentModelsKey);
     } catch (error) {
-      toast.error("Couldn't refresh models", { description: describe(error) });
+      toast.error(t("refreshError"), { description: describe(error) });
     } finally {
       setRefreshing(false);
     }
-  }, [agentId, canManage, mutate, mutateMatching]);
+  }, [agentId, canManage, mutate, mutateMatching, t]);
 
   return {
     enabled,

@@ -1,4 +1,5 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
+import type { Person } from "@kazusa/client";
 import type { Clock } from "../clock/clock.ts";
 import { cachedStore } from "../state.ts";
 import {
@@ -61,7 +62,7 @@ export function stageControl(effects: StageEffects): (
   onstage: boolean,
   together?: readonly string[],
   /** Coming on to be played by this person: their model never runs. */
-  person?: string,
+  person?: Person,
 ) => Promise<void> {
   const { stage, clock } = effects;
   return async (id, onstage, together = [], person) => {
@@ -89,7 +90,11 @@ export interface PlayEffects {
   readonly stage: Stage;
   readonly clock: Pick<Clock, "init" | "time">;
   /** Brings an offstage character on, already played by `person`. */
-  readonly bringOn: (id: string, person: string) => Promise<void>;
+  readonly bringOn: (id: string, person: Person) => Promise<void>;
+  /** Sends a character off again. */
+  readonly sendOff: (id: string) => Promise<void>;
+  /** The world's owner, who decides who is active in it. */
+  readonly operator: string;
   /**
    * Stops the turn they are in and anything they are saying; a turn that starts
    * while they are played stops as it starts.
@@ -113,10 +118,20 @@ export interface PlayEffects {
    */
   readonly handBack: (id: string, since: number) => Promise<void>;
   /** Told after every switch, for clients. */
-  readonly changed?: (person: string, id: string | undefined) => void;
+  readonly changed?: () => void;
   /** Where an effect that failed is said; the switch stands regardless. */
   readonly warn?: (message: string) => void;
 }
+
+export type Play = (
+  person: Person,
+  id: string | undefined,
+  /**
+   * Asked with who they play once this switch's turn comes: `false` leaves
+   * everything as it is, for a decision that what came first made stale.
+   */
+  still?: (current: string | undefined) => boolean,
+) => Promise<void>;
 
 /**
  * Who a person plays: a character, or nobody (watching). One character per
@@ -124,9 +139,7 @@ export interface PlayEffects {
  * leave back to their model before taking the next one over. Calls are taken
  * one at a time, so two switches never interleave.
  */
-export function playControl(
-  effects: PlayEffects,
-): (person: string, id: string | undefined) => Promise<void> {
+export function playControl(effects: PlayEffects): Play {
   const { stage, clock } = effects;
   let queue: Promise<unknown> = Promise.resolve();
   /**
@@ -153,11 +166,17 @@ export function playControl(
     await step("resuming desires", id, () =>
       effects.resumeDesires(id, since, at),
     );
+    // Someone invited leaves the cast as it was: whoever they brought on would
+    // otherwise go on thinking at the owner's cost.
+    if (previous?.broughtOn && previous.playedBy !== effects.operator) {
+      await step("sending them off", id, () => effects.sendOff(id));
+      return;
+    }
     await step("their wake", id, () => effects.reschedule(id));
     await step("handing back", id, () => effects.handBack(id, since));
   };
 
-  const take = async (person: string, id: string): Promise<void> => {
+  const take = async (person: Person, id: string): Promise<void> => {
     const at = clock.time();
     if (await stage.isOnstage(id)) await stage.setPlayer(id, person, at);
     else await effects.bringOn(id, person);
@@ -167,22 +186,22 @@ export function playControl(
     await step("their inbox", id, () => effects.drain(id));
   };
 
-  const play = async (person: string, id: string | undefined) => {
+  const play: Play = async (person, id, still) => {
     await clock.init();
-    const current = await stage.playing(person);
-    if (current === id) return;
+    const current = await stage.playing(person.id);
+    if (current === id || still?.(current) === false) return;
     if (id !== undefined) {
       const record = await stage.lookup(id);
-      if (record?.playedBy && record.playedBy !== person)
+      if (record?.playedBy && record.playedBy !== person.id)
         throw new Error(`${id} is already being played.`);
     }
     if (current !== undefined) await release(current);
     if (id !== undefined) await take(person, id);
-    effects.changed?.(person, id);
+    effects.changed?.();
   };
 
-  return (person, id) => {
-    const next = queue.then(() => play(person, id));
+  return (person, id, still) => {
+    const next = queue.then(() => play(person, id, still));
     queue = next.catch(() => undefined);
     return next;
   };

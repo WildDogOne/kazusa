@@ -14,14 +14,13 @@ export interface ChatSection {
   readonly chats: readonly ChatInfo[];
 }
 
-const LABELS: Readonly<Record<ChatSectionId, string>> = {
-  "in-person": "In person",
-  messages: "Messages",
-  earlier: "Earlier in person",
-};
+export type ChatSectionLabels = Readonly<Record<ChatSectionId, string>>;
 
 /** The sections with anything in them, each in the order its chats came. */
-export function chatSections(chats: readonly ChatInfo[]): ChatSection[] {
+export function chatSections(
+  chats: readonly ChatInfo[],
+  labels: ChatSectionLabels,
+): ChatSection[] {
   const sorted: Record<ChatSectionId, ChatInfo[]> = {
     "in-person": [],
     messages: [],
@@ -33,7 +32,7 @@ export function chatSections(chats: readonly ChatInfo[]): ChatSection[] {
     ].push(chat);
   return (["in-person", "messages", "earlier"] as const)
     .filter((id) => sorted[id].length > 0)
-    .map((id) => ({ id, label: LABELS[id], chats: sorted[id] }));
+    .map((id) => ({ id, label: labels[id], chats: sorted[id] }));
 }
 
 /**

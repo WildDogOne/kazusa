@@ -1,0 +1,148 @@
+{
+  "layers": {
+    "summary": "요약",
+    "opening": "기본 정보",
+    "close": "상세",
+    "self": "내면",
+    "railLabel": "{layer} · {readers}",
+    "onlySubject": "{subject} 본인만"
+  },
+  "history": "역사",
+  "facts": {
+    "label": "{name} 정보",
+    "aliases": "별명",
+    "home": "거주지",
+    "inside": "소속 구역",
+    "plane": "지도 레이어",
+    "placesInside": "내부 장소",
+    "placeCount": "{count, plural, other {#곳}}",
+    "routeCount": "경로 {count, plural, other {#개}}",
+    "groups": "소속 그룹",
+    "members": "구성원",
+    "memberCount": "{count, plural, other {#명}}",
+    "knownBy": "알고 있는 사람",
+    "gettingAround": "연결된 장소",
+    "everyone": "모두"
+  },
+  "kind": {
+    "places": "장소",
+    "people": "캐릭터",
+    "groups": "그룹",
+    "concepts": "개념",
+    "days": "일기"
+  },
+  "missingPage": "아직 {id} 문서가 없습니다",
+  "onFoot": "도보 {minutes}분",
+  "byMode": "{mode} {minutes}분",
+  "shelves": {
+    "places": "장소",
+    "people": "캐릭터",
+    "groups": "그룹",
+    "concepts": "개념",
+    "days": "일기"
+  },
+  "alsoA": "다른 유형: {kinds}",
+  "alsoShelf": {
+    "places": "장소",
+    "people": "캐릭터",
+    "groups": "그룹",
+    "concepts": "개념",
+    "days": "일기"
+  },
+  "pagesLabel": "문서",
+  "partsLabel": "{name} 항목",
+  "parts": {
+    "page": "문서",
+    "people": "캐릭터",
+    "relationships": "인간관계",
+    "looks": "외모",
+    "memory": "기억",
+    "voice": "음성",
+    "backdrop": "배경"
+  },
+  "knowing": {
+    "heardOf": "이름만 앎",
+    "knows": "기본은 앎",
+    "close": "잘 앎"
+  },
+  "membership": {
+    "heardOf": "관계자",
+    "knows": "구성원",
+    "close": "핵심 구성원"
+  },
+  "looks": {
+    "usualClothes": "평상복",
+    "resetLook": "평소 모습으로 되돌리기",
+    "tryItOn": "입혀 보기",
+    "stickers": "스티커",
+    "wearingNow": "현재 착용 중"
+  },
+  "pictures": {
+    "profilePicture": "{name}의 프로필 이미지",
+    "add": "이미지 추가",
+    "rejectTitle": "등록할 수 없는 이미지입니다",
+    "rejectDescription": "{maxMb}MB 이하의 {formats} 파일을 사용하세요.",
+    "dropToReplace": "놓아서 교체",
+    "dropHere": "여기에 놓으세요",
+    "replace": "{what} 교체",
+    "remove": "{what} 삭제",
+    "change": "{what} 변경"
+  },
+  "whoKnows": "{name}의 인간관계",
+  "people": {
+    "byOnAbout": "{by} → {about}",
+    "guessesThinks": "{by}의 추측: {about}의 생각",
+    "openThreads": "남은 할 일",
+    "profileOf": "{name} 프로필",
+    "noPageOn": "{by} 캐릭터에게는 {about} 문서가 없습니다.",
+    "reading": "불러오는 중…",
+    "readNotesError": "{name}의 메모를 읽을 수 없습니다."
+  },
+  "quote": "“{text}”",
+  "cast": {
+    "label": "출연진",
+    "back": "뒤로",
+    "backTitle": "전체 목록으로",
+    "position": "{index} / {total}",
+    "previous": "이전",
+    "previousName": "이전: {name} (←)",
+    "next": "다음",
+    "nextName": "다음: {name} (→)"
+  },
+  "map": {
+    "canvasLabel": "월드 지도",
+    "roleDescription": "지도",
+    "zoomMessage": "지도 배율 {percent}%",
+    "controls": {
+      "toolbarLabel": "지도",
+      "zoomIn": "확대",
+      "zoomOut": "축소",
+      "fitAll": "전체 지도 보기",
+      "findMe": "내 위치"
+    },
+    "planes": {
+      "label": "지도 레이어",
+      "elsewhere": "그 외"
+    },
+    "marker": {
+      "edit": "{name} 편집",
+      "youAreHere": "현재 위치",
+      "countHere": "{count}명",
+      "peopleTalking": "대화 중",
+      "join": "{first}, {second}"
+    },
+    "youLabel": "나 ({name})",
+    "liveHere": "주민 {count}명",
+    "livesAt": "{place} 거주",
+    "openPlace": "{place} 열기",
+    "placePeek": {
+      "nobodyHere": "아무도 없음",
+      "nobodyLivesHere": "거주자 없음",
+      "placesInside": "{count, plural, other {내부 장소 #곳}}",
+      "summaryJoin": "{presence} · {inside}",
+      "moreRoads": "{count, plural, other {경로 #개 더}}",
+      "youAreHere": "현재 위치",
+      "clickToLookInside": "클릭하여 내부 보기"
+    }
+  }
+}

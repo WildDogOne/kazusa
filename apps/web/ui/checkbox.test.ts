@@ -72,7 +72,9 @@ describe("CheckList and CheckRow", () => {
     expect(res.error?.message).toBeUndefined();
     expect(res.ok).toBe(true);
     expect(
-      screen.getByRole("checkbox", { name: "Task extended" }).getAttribute("aria-checked"),
+      screen
+        .getByRole("checkbox", { name: "Task extended" })
+        .getAttribute("aria-checked"),
     ).toBe("false");
     expect(parent.getAttribute("aria-checked")).toBe("mixed");
   });

@@ -81,11 +81,12 @@ From left to right:
   "Advance" popover (+15m, +1h, +custom). Forward only. Observer lens only. Each
   control is an action on `POST /kazusa/clock`. Show an optimistic value, then
   reconcile.
-- **Search (⌘K):** a command palette over characters (fuzzy match on name,
-  aliases and affiliation), chats, places (later) and sections. Selecting an
-  entity sets the selection without leaving the current section; selecting a
-  section navigates. Triggered from the rail's search icon, the top bar on
-  phones, or ⌘K / Ctrl+K anywhere.
+- **Search (⌘K):** a command palette over characters (fuzzy match on full name,
+  short name, aliases and affiliation), chats, places (later) and sections. When
+  only the short name explains the match, show it in parentheses after the full
+  name. Selecting an entity sets the selection without leaving the current
+  section. Selecting a section navigates. Triggered from the rail's search icon,
+  the top bar on phones, or ⌘K / Ctrl+K anywhere.
 - **Lens indicator:** "Observer" (a disabled select until the Player lens
   exists).
 
@@ -130,9 +131,14 @@ Each column narrows the one before it: **rail** (where) → **section sidebar**
   as a sheet from a Filters button.
 
 **Chats sidebar:** rows show a presence avatar for DMs (so you see who is
-thinking about a reply), last message or a typing shimmer, time, unread.
-Trailing action: New chat. Observed chats will appear below as a section (needs
-`observe`).
+thinking about a reply), last message or a typing shimmer, time, unread. Every
+row reserves 48 px for its icon. Show the other members, excluding the player.
+When reading along, show everyone. Two faces overlap. Three form a triangle with
+two above and one centered below. Four fill a 2×2 grid. For five or more other
+members, the bottom-right circle counts those beyond the first three (five
+others show "+2"). Offstage portraits fade against a solid circle so faces
+behind them stay hidden. Trailing action: New chat. Observed chats will appear
+below as a section (needs `observe`).
 
 **World sidebar (who is where):** one row per person, never folded.
 
@@ -147,6 +153,9 @@ Trailing action: New chat. Observed chats will appear below as a section (needs
 
 **Characters sidebar (the cast):** a contact list with sticky headings.
 
+- Show the full name in the order the world gives it. In compact labels use the
+  character's `shortName`, falling back to the first word of the full name.
+  Character search and the person picker in States also match the short name.
 - **Show:** Everyone, Onstage, Offstage.
 - **Group by:** Group (nearest, named from its page; "No group" last), Name
   (`nameInitial`: base letter, Korean consonant, kana row, Chinese reading from
@@ -244,6 +253,13 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
   current behavior) and **Observed** (all other canonical chats through
   `/kazusa/observe/*`, read-only).
 - Filter both by **All** (default), **DMs**, **Group Chats** or **Favorites**.
+- **Who writes the messages:** `features/chats/ai-notice.tsx` says under the
+  reply box, in the scene's panel, in the observing note and in the visitor
+  welcome that AI does. Only a hosted world shows it (Kazusa Cloud), or one
+  started with `KAZUSA_AI_NOTICE=1`; the rest draw nothing in its place. Laws on
+  AI companions ask for it to be easy to see from before the first message: keep
+  it in view and at full `text-ui-soft` contrast, never in a placeholder or a
+  tooltip. Its other wording is for chats a person may be speaking in.
 - **Observed chats look different:** an "Observing, read-only" banner, no
   composer, and a muted surface. Nobody should mistake observing for
   participating.
@@ -276,18 +292,34 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
   says where it goes is clickable. A DM shows the partner's avatar (opens them)
   and current activity (task icon, "Reading · 34m left"; typing overrides it). A
   group's subtitle names the members; a huddle's title is the place (a link to
-  it) over "In person · names". Groups and huddles show up to four member faces
-  with presence rings on the right (hidden below `sm`), each opening that
-  person, its tooltip saying what they are doing; "+N" opens the chat. Then one
-  contextual action (Add people in a group, Call people over in a huddle, Talk
-  in person in a DM when you stand together) and Details (ⓘ), pressed while the
-  inspector already shows the chat's subject. Observed chats get faces and
-  Details only.
+  it) over "In person · names". Groups reuse the sidebar icon and show the same
+  other members and overflow count in the subtitle. Huddles stack up to three
+  faces. Both icons keep presence rings and open the chat details as one button,
+  hidden below `sm`. Then one contextual action (Add people in a group, Call
+  people over in a huddle, Talk in person in a DM when you stand together) and
+  Details (ⓘ), pressed while the inspector already shows the chat's subject.
+  Observed chats get faces and Details only.
 - **The inspector follows the open chat:** opening a chat selects its subject
   (the partner of a DM, otherwise the chat: members with their activity, and a
   huddle's place). It is a quiet selection: below `xl` it does not pop the
   inspector sheet over the chat. Selecting something else afterwards sticks; a
   link that carries both `chats.id` and `sel` keeps its `sel`.
+- **Voice messages:** a bubble with a play button, bars and its length. There is
+  no audio until someone presses play, so the bars start as how the words would
+  rise and fall (`expectedLook`): louder at the start of a sentence, a dot at
+  each breath, more of them the longer it is. Once played, they and the length
+  are the voice that was heard (`heardLook`), kept in this browser. Until opened
+  its button stands out and its words stay hidden, in the chat list too ("Voice
+  message"); played, its words come out as they are said and stay, on this
+  browser, and the bubble grows a line at a time: never leave room for words not
+  said yet. A captions button shows them without playing. While one is made the
+  bars pulse; the button stops it. Its bars are a slider (`ui-sdk`) while it
+  plays and once it was opened: dragging or pressing them moves it, silent until
+  let go, and starts one that wasn't playing; words already out stay out. Before
+  that a press on them plays it from its start. A touch that turns into
+  scrolling the chat moves nothing. Whoever can't hear its sender gets its
+  words, after how it sounded. While one is recorded the header says so and the
+  typing bubble has a microphone. A screenshot shows its words.
 - **Scene or Transcript:** a sent huddle (yours or observed) can be drawn as a
   scene instead of the transcript. Behind the people is the place's backdrop for
   the sim hour; a place without one has no picture, only the app's background
@@ -524,15 +556,26 @@ Each item links to the tab that holds the detail:
 | Side  | Item       | Content                                                                                     |
 | ----- | ---------- | ------------------------------------------------------------------------------------------- |
 | start | Connection | `● Live` / `◌ Reconnecting…` / `✕ Offline` with last-event time                             |
+| end   | Machine    | `Low on memory`, for the owner while the world's machine is short of something: what to do  |
 | end   | Update     | A new Kazusa release, for whoever maintains this machine: Settings → Updates                |
 | end   | Problems   | `⊗ 43 ⚠ 1` for every wiki, the characters' own included (managers; hidden at 0): Problems   |
-| end   | Failures   | `2 failed`: whose latest turn failed, each opening that character                           |
+| end   | Failures   | `2 failed`: whose latest turn or decision failed, each opening that character               |
 | end   | You        | "You are <name> at <place>" or "an observer": Play as, and the place                        |
 | end   | Activities | One total of people thinking, writing or waiting; opens the grouped list, including at zero |
 
+What the machine is short of also shows once as a notice that stays until it's
+closed, then not again for a week. A phone has it in More, with the dot. It says
+what's wrong, what that does to the world, and in one line what helps: fewer
+active characters, and for the processor also fewer thinking at once, which
+hardly changes the memory used. A full disk has no such advice, and nothing here
+mentions where the world is hosted or getting more. Settings → Usage always
+shows how much of each is used, above what the LLM calls cost.
+
 Mobile keeps Activities in More and omits app-update alert rows and dots. A
 release can be skipped in Updates; a version-specific cookie hides its alerts
-until a later release.
+until a later release. A container announces nothing, unless its host sets
+`KAZUSA_UPDATE_URL`: then it's told like any other copy, and Updates links to
+that page instead of installing.
 
 Reserved for later: storyteller ticker (salient journal kinds), next scheduled
 wakes, token/cost meter (Observer debug), notifications and mentions.

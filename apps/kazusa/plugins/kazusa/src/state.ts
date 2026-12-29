@@ -147,6 +147,62 @@ export function cachedStore<T>(
   };
 }
 
+/** Waits for all of `work`, then throws the first failure, if any. */
+export async function allOf(work: readonly Promise<unknown>[]): Promise<void> {
+  for (const result of await Promise.allSettled(work))
+    if (result.status === "rejected") throw result.reason;
+}
+
+/** Stores that keep one record for each character, by their id. */
+const BY_CHARACTER = [
+  "brain-closings",
+  "desires",
+  "familiarity",
+  "inbox",
+  "location",
+  "memory",
+  "records",
+  "stage",
+  "stats",
+  "tasks",
+  "turn-notes",
+];
+/** Those that keep the world's record beside theirs. */
+const BY_SCOPE = ["contextSettings", "models"];
+
+/**
+ * Deletes everything kept about someone deleted, so a new character by their id
+ * starts afresh: what they were doing, where, how they felt, their choices in
+ * Settings and who their friends were.
+ */
+export async function forgetState(
+  api: OpenClawPluginApi,
+  id: string,
+): Promise<void> {
+  const forget = async (
+    namespace: string,
+    keysOf: (store: StateStore<unknown>) => Promise<string[]> | string[],
+  ) => {
+    const store = api.runtime.state.openKeyedStore<unknown>({
+      namespace,
+      retention: "retained",
+    });
+    for (const key of await keysOf(store)) {
+      await store.delete(key);
+      sharedCaches().get(namespace)?.values.delete(key);
+    }
+  };
+  await allOf([
+    ...BY_CHARACTER.map((namespace) => forget(namespace, () => [id])),
+    ...BY_SCOPE.map((namespace) => forget(namespace, () => [`agent:${id}`])),
+    forget("friends", async (store) =>
+      (await store.entries())
+        .map(({ key }) => key)
+        .filter((pair) => pair.split(":").includes(id)),
+    ),
+  ]);
+}
+
 export function resetStateCaches(): void {
   for (const cache of sharedCaches().values()) {
     cache.values.clear();

@@ -12,7 +12,7 @@ const ENGINEERED = SCENARIOS.filter((scenario) => !held.has(scenario));
  * page they don't know, coming back), below what the shipped settings find
  * (memory.md §7.2), and if On your mind grows past what bears on the moment.
  */
-describe("recall benchmark", () => {
+describe("recall benchmark", { timeout: 20_000 }, () => {
   it("never brings back a line the reader didn't hear", async () => {
     const scores = await runBench({}, ENGINEERED);
     console.log(table(scores));

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -88,7 +88,7 @@ async function setup() {
     );
     return { ...res, body: Buffer.concat(chunks).toString() };
   };
-  return { get, scene };
+  return { get, scene, root };
 }
 
 describe("scene routes", () => {
@@ -151,6 +151,18 @@ describe("scene routes", () => {
         url,
         status: 404,
       });
+  });
+
+  it("follows a link to another picture, never to anything else", async () => {
+    const { get, root } = await setup();
+    const portraits = path.join(root, "workspaces", "aris", "portraits");
+    await writeFile(path.join(root, ".env"), "TOKEN=secret");
+    await symlink(path.join(root, ".env"), path.join(portraits, "leak.webp"));
+    await symlink("happy.png", path.join(portraits, "glad.png"));
+    expect((await get("/kazusa/portrait?id=aris&name=leak")).status).toBe(404);
+    expect((await get("/kazusa/portrait?id=aris&name=glad")).body).toBe(
+      "happy.png",
+    );
   });
 
   it("serves a backdrop in the library and nothing else", async () => {

@@ -35,16 +35,16 @@ export type UpdatePhase =
  * when the frontend is back.
  */
 export function useUpdate() {
-  const { canMaintain } = useAccess();
+  const { canManage } = useAccess();
   const [phase, setPhase] = useState<UpdatePhase | null>(null);
   const [checking, setChecking] = useState(false);
   // The boot of a frontend another page's update will restart.
   const [othersBoot, setOthersBoot] = useState<string | null>(null);
   // Each check spends GitHub's hourly allowance, so beyond the background
   // check (`useAnnouncedRelease`) only on request. While another page
-  // downloads, the route answers from its cache. Desktop local owner only.
+  // downloads, the route answers from its cache. The owner only.
   const resource = useSWR<UpdateStatus, Error>(
-    canMaintain ? UPDATE_KEY : null,
+    canManage ? UPDATE_KEY : null,
     () => fetchUpdateStatus(),
     {
       revalidateOnFocus: false,
@@ -128,9 +128,9 @@ export function useUpdate() {
  * its answer with Settings → Updates.
  */
 export function useAnnouncedRelease(): UpdateTarget | null {
-  const { canMaintain } = useAccess();
+  const { canManage } = useAccess();
   const { data } = useSWR<UpdateStatus, Error>(
-    canMaintain ? UPDATE_KEY : null,
+    canManage ? UPDATE_KEY : null,
     () => fetchUpdateStatus(),
     {
       revalidateOnFocus: false,

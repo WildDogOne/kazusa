@@ -1,7 +1,6 @@
 import { takeContinuation } from "./continue.ts";
 import {
   BrainAbortPayloadSchema,
-  hasPermission,
   type BrainAbortResponse,
   type BrainTraceResponse,
 } from "@kazusa/client";
@@ -15,9 +14,18 @@ import { currentConfig } from "../current-config.ts";
 import {
   createRouteRegistrar,
   readJsonBody,
+  refuseSystemAgent,
   sendJson,
 } from "../http/helpers.ts";
-import { readBrainTurns, withFailure, type RunFailure } from "./brain-trace.ts";
+import {
+  readBrainTurns,
+  withClosings,
+  withFailure,
+  withRun,
+  type RunFailure,
+} from "./brain-trace.ts";
+import { registerClosings } from "./closings.ts";
+import { brainRunNow, currentBrainRun } from "./run-limits.ts";
 
 const DEFAULT_TRACE_TURNS = 20;
 const MAX_TRACE_TURNS = 100;
@@ -53,9 +61,13 @@ export function registerBrainHttp(api: OpenClawPluginApi): void {
 /** The brain transcript as turns: thinking, tool calls, tokens and model. */
 export function registerBrainTraceHttp(
   api: OpenClawPluginApi,
-  failureOf: (agentId: string) => Promise<RunFailure | undefined>,
+  stateOf: (agentId: string) => Promise<{
+    readonly run?: "waiting" | "thinking";
+    readonly failure?: RunFailure;
+  }>,
 ): void {
-  createRouteRegistrar(api)("brain/trace", "GET", async (req, res, role) => {
+  const closings = registerClosings(api);
+  createRouteRegistrar(api)("brain/trace", "GET", async (req, res, viewer) => {
     const params = new URL(req.url ?? "/", "http://localhost").searchParams;
     const agentId = params.get("id") ?? "";
     const config = currentConfig(api);
@@ -63,15 +75,7 @@ export function registerBrainTraceHttp(
       sendJson(res, 404, { error: `Unknown character: ${agentId}.` });
       return;
     }
-    if (
-      agentId === config.agents?.defaults?.systemAgent?.agentId &&
-      !hasPermission(role, "manage")
-    ) {
-      sendJson(res, 403, {
-        error: "Only the owner can read the system agent's brain trace.",
-      });
-      return;
-    }
+    refuseSystemAgent(config, viewer, agentId);
     const limit = Math.min(
       Math.max(Number(params.get("limit")) || DEFAULT_TRACE_TURNS, 1),
       MAX_TRACE_TURNS,
@@ -82,9 +86,19 @@ export function registerBrainTraceHttp(
       sessionKey,
     });
     const sessionId = entry?.sessionId?.trim();
+    // The run before its transcript: one that ends in between then reads as
+    // under way until the next look, never as over with its reply missing.
+    const { run, failure } = await stateOf(agentId);
     const turns = withFailure(
-      sessionId ? await readBrainTurns({ agentId, sessionId }) : [],
-      await failureOf(agentId),
+      withRun(
+        withClosings(
+          sessionId ? await readBrainTurns({ agentId, sessionId }) : [],
+          (await closings.lookup(agentId)) ?? [],
+        ),
+        run && brainRunNow(agentId, run),
+        currentBrainRun(agentId),
+      ),
+      failure,
     );
     sendJson(res, 200, {
       turns: turns.slice(-limit).reverse(),

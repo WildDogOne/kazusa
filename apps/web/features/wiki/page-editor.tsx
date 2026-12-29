@@ -7,8 +7,10 @@ import type {
   WikiPageFormFields,
   WikiSourceResponse,
 } from "@kazusa/client";
+import { type Layer } from "@kazusa/pages";
 import { GlobeIcon, MapPinIcon, UsersRoundIcon } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { toast } from "@/ui/toast";
 import { useCharacters } from "@/hooks/use-characters";
 import { useSaveWikiPage, useWikiList } from "@/hooks/use-wiki";
@@ -16,7 +18,7 @@ import { PersonOptionAvatar } from "../characters/character-picker";
 import { useWikiForm, useWikiReach } from "@/hooks/use-wiki-editor";
 import { saveWikiForm } from "@/lib/source/wiki/editor";
 import { WikiConflictError } from "@/lib/source/wiki/http";
-import { readerWords, readersOf, type Layer } from "@/lib/wiki/layers";
+import { readersOf } from "@/lib/wiki/layers";
 import { pageId } from "@/lib/wiki/page-id";
 import { firstSentence, splitAliases, unwrap } from "@/lib/wiki/text";
 import { Button } from "@/ui/button";
@@ -27,13 +29,13 @@ import { TextInput } from "@/ui/input";
 import { Note } from "@/ui/note";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { Callout } from "@/ui/settings";
-import { LAYER_NAME } from "./article";
+import { useReaderWords } from "./article";
 import {
   EditorSection,
-  KNOWING_LEVELS,
   LayerField,
   LevelRows,
-  MEMBER_LEVELS,
+  useKnowingLevels,
+  useMemberLevels,
 } from "./editor-parts";
 import { failureText } from "./failure";
 import { useLeaveGuard } from "./leave-guard";
@@ -116,6 +118,7 @@ export function PageEditor({
   onRaw: (raw: boolean) => void;
   onDone: (saved?: WikiSourceResponse) => void;
 }) {
+  const t = useTranslations("wiki");
   const [leaving, setLeaving] = useState<"close" | "switch">();
 
   const bar = ({ dirty, saving, conflict, save, reload }: BarState) => (
@@ -171,11 +174,11 @@ export function PageEditor({
       >
         <AlertPanel
           danger
-          title="Discard your changes?"
+          title={t("leaveGuard.title")}
           description={
             leaving === "switch"
-              ? "Your changes won't carry over."
-              : "Your changes won't be saved."
+              ? t("editor.discardSwitchDescription")
+              : t("editor.discardCloseDescription")
           }
           onConfirm={() => {
             const next = leaving;
@@ -208,14 +211,15 @@ function EditorBar({
   onSwitch: () => void;
   onClose: () => void;
 }) {
+  const t = useTranslations("wiki");
   return (
     <div
       role="region"
-      aria-label="Saving"
+      aria-label={t("editor.savingRegion")}
       className="sticky bottom-3 z-20 mt-2 flex flex-wrap items-center gap-2 rounded-[1.25rem] ui-raised px-3 py-2 motion-safe:animate-ui-rise"
     >
       <Segmented<"form" | "raw">
-        aria-label="Edit with"
+        aria-label={t("editor.editWithLabel")}
         value={raw ? "raw" : "form"}
         disabled={saving}
         onValueChange={(next) =>
@@ -227,14 +231,14 @@ function EditorBar({
           disabled={saving}
           className="h-7 px-3 text-[0.8125rem]"
         >
-          Form
+          {t("editor.modeForm")}
         </SegmentedItem>
         <SegmentedItem
           value="raw"
           disabled={saving}
           className="h-7 px-3 text-[0.8125rem]"
         >
-          Markdown
+          {t("editor.modeMarkdown")}
         </SegmentedItem>
       </Segmented>
       <p
@@ -245,18 +249,18 @@ function EditorBar({
         )}
       >
         {conflict
-          ? "Changed since you opened it"
+          ? t("editor.conflictStatus")
           : dirty
-            ? "Unsaved changes"
-            : "No changes yet"}
+            ? t("editor.unsavedChanges")
+            : t("editor.noChangesYet")}
       </p>
       {conflict ? (
         <Button tone="soft" size="sm" onClick={onReload}>
-          Load the new version
+          {t("editor.loadNewVersion")}
         </Button>
       ) : null}
       <Button tone="ghost" size="sm" disabled={saving} onClick={onClose}>
-        Cancel
+        {t("actions.cancel")}
       </Button>
       <Button
         tone="primary"
@@ -265,7 +269,7 @@ function EditorBar({
         disabled={!dirty || conflict}
         onClick={onSave}
       >
-        Save
+        {t("actions.save")}
       </Button>
     </div>
   );
@@ -297,6 +301,11 @@ function FormEditor({
   bar: (state: BarState) => ReactNode;
   onDone: (saved?: WikiSourceResponse) => void;
 }) {
+  const t = useTranslations("wiki");
+  const tPages = useTranslations("pages");
+  const formatReaders = useReaderWords();
+  const knowingLevels = useKnowingLevels();
+  const memberLevels = useMemberLevels();
   const source = useWikiForm(id, agent, kind);
   const [opened, setOpened] = useState<WikiPageForm | undefined>(() =>
     source.data && !source.isValidating ? source.data : undefined,
@@ -328,7 +337,7 @@ function FormEditor({
       <div className={cx("flex min-w-0 flex-col", compact ? "gap-5" : "gap-6")}>
         <div className="flex flex-col gap-1">
           <TextInput
-            aria-label="Name"
+            aria-label={t("editor.nameLabel")}
             value={name}
             readOnly
             style={compact ? undefined : TITLE_TRANSITION}
@@ -338,7 +347,7 @@ function FormEditor({
             )}
           />
           <p
-            title="Page id (linked to filename; can't change)"
+            title={t("editor.pageIdTitle")}
             className="px-1 font-[ui-monospace,monospace] text-xs text-ui-soft"
           >
             {id}
@@ -399,7 +408,7 @@ function FormEditor({
     );
   const nameOf = (ref: string) =>
     ref.toLowerCase() === EVERYONE
-      ? "Everyone"
+      ? t("actions.everyone")
       : (byId.get(ref)?.name ?? pageByRef(ref)?.name ?? ref);
   const groupMedia = (
     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ui-tint text-ui-soft [&_svg]:size-3.5">
@@ -431,7 +440,7 @@ function FormEditor({
       value: page.id,
       label: page.name,
       keywords: [page.id, ...page.aliases],
-      hint: "Group",
+      hint: t("pageKind.group"),
       media: groupMedia,
     }));
   const people = pages
@@ -494,12 +503,12 @@ function FormEditor({
           : {}),
         ...(moveOther ? { moveOther: true } : {}),
       });
-      toast.success(`Saved ${subject}`);
+      toast.success(t("editor.savedToast", { name: subject }));
       onDone(saved);
     } catch (failure) {
       if (failure instanceof WikiConflictError) setConflict(true);
       else
-        toast.error("Couldn't save the page", {
+        toast.error(t("editor.saveErrorToast"), {
           description: failureText(failure),
         });
     } finally {
@@ -509,7 +518,7 @@ function FormEditor({
 
   const readers = (layer: Layer) =>
     reach
-      ? readerWords(layer, readersOf(layer, reach).length, subject)
+      ? formatReaders(layer, readersOf(layer, reach).length, subject)
       : undefined;
   const text = (
     key: "lead" | "close" | "only",
@@ -554,7 +563,7 @@ function FormEditor({
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-1">
             <TextInput
-              aria-label="Name"
+              aria-label={t("editor.nameLabel")}
               value={fields.name ?? ""}
               style={compact ? undefined : TITLE_TRANSITION}
               placeholder={name}
@@ -565,16 +574,16 @@ function FormEditor({
               )}
             />
             <p
-              title="Page id (linked to filename; can't change)"
+              title={t("editor.pageIdTitle")}
               className="px-1 font-[ui-monospace,monospace] text-xs text-ui-soft"
             >
               {id}
             </p>
           </div>
           <TextInput
-            aria-label="Also called"
+            aria-label={t("editor.aliasesLabel")}
             value={current.aliases}
-            placeholder="Also called…"
+            placeholder={t("editor.aliasesPlaceholder")}
             className="h-9 w-full"
             onChange={(event) => set({ aliases: event.target.value })}
           />
@@ -585,14 +594,14 @@ function FormEditor({
                   [
                     "place",
                     <MapPinIcon key="p" aria-hidden />,
-                    "A place",
-                    "On the map: somewhere to be",
+                    t("editor.chipPlaceLabel"),
+                    t("editor.chipPlaceTitle"),
                   ],
                   [
                     "group",
                     <UsersRoundIcon key="g" aria-hidden />,
-                    "A group",
-                    "Something people are in",
+                    t("editor.chipGroupLabel"),
+                    t("editor.chipGroupTitle"),
                   ],
                 ] as const
               ).map(([key, icon, label, title]) => (
@@ -608,8 +617,7 @@ function FormEditor({
               ))}
               {opened.fields.place && !fields.place ? (
                 <p className="basis-full pt-1 text-xs font-semibold text-ui-danger">
-                  Saving takes it off the map: places in it move to its area,
-                  and anyone there goes too.
+                  {t("editor.unplaceWarning")}
                 </p>
               ) : null}
             </div>
@@ -620,12 +628,14 @@ function FormEditor({
                 htmlFor={`${formId}-relation`}
                 className="text-sm font-bold"
               >
-                {`Who ${subject} is to ${owner ?? "them"}`}
+                {owner
+                  ? t("editor.relationToOwnerLabel", { subject, owner })
+                  : t("editor.relationToThemLabel", { subject })}
               </label>
               <TextInput
                 id={`${formId}-relation`}
                 value={fields.relation ?? ""}
-                placeholder="little sister, rival, mentor"
+                placeholder={t("editor.relationPlaceholder")}
                 className="h-9"
                 onChange={(event) =>
                   setField({ relation: event.target.value || undefined })
@@ -640,10 +650,10 @@ function FormEditor({
         ) : null}
 
         {person && !personal ? (
-          <EditorSection title="Home">
+          <EditorSection title={t("editor.homeLabel")}>
             <OnePicker
-              label="Home"
-              placeholder="No home"
+              label={t("editor.homeLabel")}
+              placeholder={t("editor.homePlaceholder")}
               options={places}
               value={fields.home}
               onChange={(home) => setField({ home })}
@@ -652,23 +662,34 @@ function FormEditor({
         ) : null}
 
         {!personal && upgraded ? (
-          <EditorSection title={person ? "Who knows them" : "Who knows it"}>
+          <EditorSection
+            title={
+              person
+                ? t("editor.whoKnowsThemTitle")
+                : t("editor.whoKnowsItTitle")
+            }
+          >
             {person ? (
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-bold text-ui-soft">{`${subject} is in`}</span>
+                <span className="text-xs font-bold text-ui-soft">
+                  {t("editor.subjectIsIn", { subject })}
+                </span>
                 <LevelRows
                   rows={fields.in ?? []}
                   keyOf={(row) => row.ref}
                   nameOf={(row) => nameOf(row.ref)}
                   mediaOf={() => groupMedia}
-                  levels={MEMBER_LEVELS}
+                  levels={memberLevels}
                   levelLabel={(row) =>
-                    `How involved ${subject} is in ${nameOf(row.ref)}`
+                    t("editor.memberInvolvementLabel", {
+                      subject,
+                      group: nameOf(row.ref),
+                    })
                   }
                   onChange={(rows) => setField({ in: rows })}
                   add={{
-                    label: "Add a group they're in",
-                    placeholder: "Add a group they're in",
+                    label: t("editor.addGroupTheyAreIn"),
+                    placeholder: t("editor.addGroupTheyAreIn"),
                     options: groupOptions.filter(
                       (g) => !(fields.in ?? []).some((r) => r.ref === g.value),
                     ),
@@ -689,7 +710,7 @@ function FormEditor({
             <div className="flex flex-col gap-1.5">
               {person ? (
                 <span className="text-xs font-bold text-ui-soft">
-                  Also known by
+                  {t("editor.alsoKnownBy")}
                 </span>
               ) : null}
               <LevelRows
@@ -697,24 +718,30 @@ function FormEditor({
                 keyOf={(row) => row.ref}
                 nameOf={(row) => nameOf(row.ref)}
                 mediaOf={(row) => audienceMedia(row.ref)}
-                levels={KNOWING_LEVELS}
+                levels={knowingLevels}
                 levelLabel={(row) =>
-                  `How well ${nameOf(row.ref)} knows ${subject}`
+                  t("editor.howWellKnowsLabel", {
+                    who: nameOf(row.ref),
+                    subject,
+                  })
                 }
                 onChange={(rows) => setField({ groups: everyoneFirst(rows) })}
                 add={{
-                  label: "Add who knows it",
+                  label: t("editor.addWhoKnowsLabel"),
                   placeholder: fields.groups.length
-                    ? "Add group or someone"
-                    : "Everyone, a group, or someone",
+                    ? t("editor.addWhoKnowsPlaceholderMore")
+                    : t("editor.addWhoKnowsPlaceholderEmpty"),
                   options: [
                     {
                       value: EVERYONE,
-                      label: "Everyone",
+                      label: t("actions.everyone"),
                       media: audienceMedia(EVERYONE),
                     },
                     ...groupOptions,
-                    ...people.map((p) => ({ ...p, hint: "Character" })),
+                    ...people.map((p) => ({
+                      ...p,
+                      hint: t("pageKind.person"),
+                    })),
                   ].filter(
                     (option) =>
                       !fields.groups.some(
@@ -743,18 +770,22 @@ function FormEditor({
             </div>
             {isGroup ? (
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-bold text-ui-soft">{`In ${subject}`}</span>
+                <span className="text-xs font-bold text-ui-soft">
+                  {t("editor.inGroup", { subject })}
+                </span>
                 <LevelRows
                   rows={current.members}
                   keyOf={(row) => row.id}
                   nameOf={(row) => row.name}
                   mediaOf={(row) => audienceMedia(row.id)}
-                  levels={MEMBER_LEVELS}
-                  levelLabel={(row) => `How involved ${row.name} is`}
+                  levels={memberLevels}
+                  levelLabel={(row) =>
+                    t("editor.groupMemberInvolvementLabel", { name: row.name })
+                  }
                   onChange={(members) => set({ members })}
                   add={{
-                    label: "Add a member",
-                    placeholder: "Add someone",
+                    label: t("editor.addMemberLabel"),
+                    placeholder: t("editor.addMemberPlaceholder"),
                     options: people.filter(
                       (p) => !current.members.some((m) => m.id === p.value),
                     ),
@@ -775,22 +806,24 @@ function FormEditor({
             ) : null}
           </EditorSection>
         ) : !personal ? (
-          <Callout title="Who knows it is set in Markdown">
-            This world is in an older format.
+          <Callout title={t("editor.legacyAudienceTitle")}>
+            {t("editor.legacyAudienceBody")}
           </Callout>
         ) : null}
 
         <EditorSection
           title={
             personal
-              ? `What ${owner ?? "they"} make${owner ? "s" : ""} of it`
-              : "The page"
+              ? owner
+                ? t("editor.ownerSectionTitle", { owner })
+                : t("editor.theirSectionTitle")
+              : t("editor.pageSectionTitle")
           }
         >
           <div className="flex flex-col gap-5">
             <LayerField
               layer={personal ? "self" : "summary"}
-              name={personal ? "In a line" : undefined}
+              name={personal ? t("editor.personalSummaryLabel") : undefined}
               htmlFor={`${formId}-summary`}
               readers={personal ? undefined : readers("summary")}
             >
@@ -799,37 +832,41 @@ function FormEditor({
                 value={fields.summary ?? ""}
                 placeholder={
                   current.lead.trim()
-                    ? `From the opening: ${firstSentence(current.lead)}`
-                    : "One line"
+                    ? t("editor.summaryFromOpening", {
+                        sentence: firstSentence(current.lead),
+                      })
+                    : t("editor.summaryPlaceholder")
                 }
                 onChange={(event) => setField({ summary: event.target.value })}
               />
             </LayerField>
             <LayerField
               layer={personal ? "self" : "opening"}
-              name={personal ? "Their impression" : undefined}
+              name={personal ? t("editor.personalOpeningLabel") : undefined}
               htmlFor={`${formId}-lead`}
               readers={personal ? undefined : readers("opening")}
             >
               {text(
                 "lead",
-                "Opening",
+                tPages("layers.opening"),
                 personal
-                  ? "What they think of it, plainly."
-                  : `Who or what ${subject} is, plainly.`,
+                  ? t("editor.personalOpeningPlaceholder")
+                  : t("editor.worldOpeningPlaceholder", { subject }),
                 4,
               )}
             </LayerField>
             <LayerField
               layer={personal ? "self" : "close"}
-              name={personal ? "The rest" : undefined}
+              name={personal ? t("editor.personalCloseLabel") : undefined}
               htmlFor={`${formId}-close`}
               readers={personal ? undefined : readers("close")}
             >
               {text(
                 "close",
-                personal ? "The rest" : LAYER_NAME.close,
-                "## Habits\n\nWhat only those close would know.",
+                personal
+                  ? t("editor.personalCloseLabel")
+                  : tPages("layers.close"),
+                t("editor.closePlaceholder"),
                 5,
               )}
             </LayerField>
@@ -837,12 +874,12 @@ function FormEditor({
               <LayerField
                 layer="self"
                 htmlFor={`${formId}-only`}
-                readers={`Only ${subject}`}
+                readers={tPages("layers.onlySubject", { subject })}
               >
                 {text(
                   "only",
-                  "Inner voice",
-                  "How they think and speak, what they want, what they hide.",
+                  tPages("layers.self"),
+                  t("editor.onlyPlaceholder"),
                   5,
                 )}
               </LayerField>
@@ -851,7 +888,7 @@ function FormEditor({
         </EditorSection>
 
         {opened.other.length ? (
-          <EditorSection title="Unread fields">
+          <EditorSection title={t("editor.unreadFieldsTitle")}>
             <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-[0.8125rem]">
               {opened.other.map(({ key, value }) => (
                 <div key={key} className="contents">
@@ -865,7 +902,7 @@ function FormEditor({
             <CheckRow
               checked={moveOther}
               onCheckedChange={(checked) => setMoveOther(checked === true)}
-              label="Move into the text on save"
+              label={t("editor.moveUnreadFieldsLabel")}
               className="-mx-2.5"
             />
           </EditorSection>

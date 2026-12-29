@@ -3,6 +3,7 @@ import type { StateStore } from "../state.ts";
 import {
   claimedSend,
   unsaidSpeech,
+  endedOnTypedCall,
   keepNote,
   noteOf,
   notesOf,
@@ -61,11 +62,17 @@ describe("turn notes", () => {
       "`speak` [face=cheerful] There you are!!",
       'call:speak{messages:[<|"|>Hello<|"|>]}',
       'speak({"messages": ["Hi!"]})',
+      'start_task({"type": "eating", "duration": 30})',
+      'delay_task({"minutesLeft": 10})',
+      '{"delay_task": {"minutesLeft": 10}}',
       "<turn|>",
       "[sticker=happy]",
     ]) {
       expect(noteOf(ended(text))).toBeUndefined();
-      expect(unsaidSpeech(ended(text))).toBeDefined();
+      // A task typed out is no speech to hand back; only logged.
+      const task = /\b(?:start_task|delay_task)\b/.test(text);
+      expect(unsaidSpeech(ended(text)) !== undefined).toBe(!task);
+      expect(endedOnTypedCall(ended(text))).toBe(true);
     }
     for (const text of [
       "Told Haruka I'd speak to the president (tomorrow).",
@@ -73,6 +80,7 @@ describe("turn notes", () => {
     ]) {
       expect(noteOf(ended(text))).toBe(text);
       expect(unsaidSpeech(ended(text))).toBeUndefined();
+      expect(endedOnTypedCall(ended(text))).toBe(false);
     }
   });
 

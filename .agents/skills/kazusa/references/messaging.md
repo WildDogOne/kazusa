@@ -1,12 +1,13 @@
 # Messaging — Conversations and Delivery
 
 `src/messaging/` implements `send_message`, `speak`, `create_group`,
-`list_chats`, `manage_chat` and `set_typing`, registered by the unified plugin.
-Messaging owns conversation routing metadata and direct/group chat persistence;
-Perception only admits stimuli after their ledger writes have committed. Never
-dispatch a character turn in a chat ledger or ask Perception to append the chat
-again. All character inference belongs to `agent:<id>:brain`; private monologue
-or final brain prose never substitutes for `send_message` or `speak`.
+`list_chats`, `manage_chat`, `manage_friend` and `set_typing`, registered by the
+unified plugin. Messaging owns conversation routing metadata and direct/group
+chat persistence; Perception only admits stimuli after their ledger writes have
+committed. Never dispatch a character turn in a chat ledger or ask Perception to
+append the chat again. All character inference belongs to `agent:<id>:brain`;
+private monologue or final brain prose never substitutes for `send_message` or
+`speak`.
 
 ## Authorship and roles
 
@@ -220,7 +221,9 @@ manipulation tools to roleplay characters.
 
 - `rename` with `title`.
 - `add_members` or `remove_members` with only the affected `members`.
-- `leave` with no additional fields.
+- `leave` with no additional fields. A character leaving a group is asked first
+  and leaves on the second call in the same run (`meansToLeave`): done with a
+  run, they sometimes called `leave` instead of ending it.
 - `join` with no additional fields, for a **joinable** group the caller isn't
   in.
 
@@ -257,6 +260,35 @@ routing metadata; an internal retry with the retained request ID reuses it.
 Re-executing the tool starts a new send. There is no cross-store atomic
 transaction.
 
+## Friends
+
+Characters only text their friends (`src/messaging/friends.ts`). `Messaging`
+checks it in one place, `requireFriends`, for a direct chat, a new group and
+`add_members` (you bring in your own friends; the others needn't know each
+other). Being in a group already, joining an open one and talking in person take
+no friendship, so strangers meet face to face or in a group. People outside the
+world (`user:`, `guest:`) are exempt. Whoever a person plays is held to it like
+anyone.
+
+- **Who starts as friends:** a pair with no record is friends when each has a
+  page on the other with `learned: always known` (`Memory.alwaysKnew`). Nothing
+  is seeded, so it holds for characters added later too. Someone met in play has
+  to be added.
+- **`manage_friend`** `add` sends a request, or says yes to theirs; `delete`
+  ends a friendship, turns a request down or takes yours back. A request and a
+  yes can carry a `message`. A request stays open until it is answered or taken
+  back, and only then can they ask again.
+- **What the other sees:** a request and a yes are action lines in their direct
+  chat, and reach them like a text. A deletion or a no is a line only in the
+  actor's own copy (watchers see it), and with no chat between them yet there is
+  no line, since a new, empty chat would give it away. The other learns of it
+  when a text is refused (`friend-gone`), and a request turned down looks
+  unanswered to whoever sent it.
+- **Kept** in the retained keyed store `friends`, by pair.
+  `GET /kazusa/friends?character=` (`observe`) lists friends and open requests,
+  `POST /kazusa/friends/manage` (`play`) acts as the played character, and the
+  SSE event `friends` names the pair that changed.
+
 ## Guests and linked channels (`guest:`, `src/bridges/`)
 
 A group or a direct chat can be linked to a Discord channel
@@ -281,12 +313,11 @@ client shows a guest by name only.
 
 Everything said in a linked group goes the other way, from any instance
 (`onAnyEvent`): one webhook per channel posts it under the speaker's name, with
-their sticker for the line's face (or their resting one) as the avatar, as a
-GitHub raw link to the world's repository at the commit `play` names
-(`bridges/pictures.ts`): only committed art shows. Actions are italic, a sticker
-is its picture's link, nobody is ever pinged. A guest's own line is never posted
-back. An open group posts `*joins the chat*` even when nobody else is in it, so
-the channel sees who signs in.
+their own avatar, as a GitHub raw link to the world's repository at the commit
+`play` names (`bridges/pictures.ts`): only committed art shows. Actions are
+italic, a sticker is uploaded as its picture, nobody is ever pinged. A guest's
+own line is never posted back. An open group posts `*joins the chat*` even when
+nobody else is in it, so the channel sees who signs in.
 
 One connection per process (`kazusa.bridges` cell), made at `gateway_start` and
 whenever the owner saves the bot token (`POST /kazusa/bridges/token`, an auth
@@ -343,8 +374,10 @@ in the chat and can't join it) gets a 🚫 reaction, and its writer a direct
 message saying why (Add Reactions); so does a stranger's line in a linked direct
 chat's channel, without the message. A guest's line comes in as one line: their
 own line break could start what reads as someone else's record. Unlinked, they
-are a guest again. Only the operator has settings until collaborators come. Not
-yet: lines said while the bot was disconnected are not posted later.
+are a guest again, as is someone invited who may no longer play
+([auth](auth.md#several-players)); in a chat that is the operator's alone,
+someone invited is told nobody heard them. Not yet: lines said while the bot was
+disconnected are not posted later.
 
 ## People at the keyboard (`user:`)
 
@@ -774,12 +807,14 @@ how many a send has, and a world overrides the wording in its own
 `kazusa-tools#send_message.text`.
 
 **Files.** `workspaces/<id>/stickers/<name>.<webp|png|gif|jpg|avif>`, raster
-only, about 256 px square with a transparent background. A name is lowercase
-words joined by `-`: `[<outfit>-]<mood>`, such as `laughing` or `maid-laughing`.
-The mood comes first from a shared vocabulary (neutral, happy, laughing,
-excited, smug, shy, flustered, sheepish, surprised, confused, worried, sad,
-crying, annoyed, angry, determined, thinking, sleepy), or another plain word
-where none fits. Each name is distinct, so there is no `-2`. The optional
+only, about 256 px square with a transparent background (Discord shows a sticker
+at its own size). A packed portrait gives its sticker without a file
+([visual novel](../../kazusa-client/references/visual-novel.md) §8.1). A name is
+lowercase words joined by `-`: `[<outfit>-]<mood>`, such as `laughing` or
+`maid-laughing`. The mood comes first from a shared vocabulary (neutral, happy,
+laughing, excited, smug, shy, flustered, sheepish, surprised, confused, worried,
+sad, crying, annoyed, angry, determined, thinking, sleepy), or another plain
+word where none fits. Each name is distinct, so there is no `-2`. The optional
 `stickers/stickers.json` adds what the files can't say:
 
 ```json
@@ -795,15 +830,21 @@ where none fits. Each name is distinct, so there is no `-2`. The optional
   (their page) once. A name starts with an outfit only when `outfits` declares
   it, so `eyes-closed` stays a mood; an outfit may have dashes
   (`school-uniform`), and the longest declared one that fits wins.
+- `cut` takes a sticker from a portrait instead of a file:
+  `{ "portrait": "happy", "square": [360, 20, 380] }`, the square's left, top
+  and side in that portrait's pixels. A file of the sticker's name wins, and
+  without the portrait there is no sticker.
 - `look` starts with the mood and says what the face does. Without it the mood
   word stands alone. A sticker missing from `stickers` still works.
 
 **Sending.** `src/stickers/` reads a character's set from disk each time its
-tools are built, so an edit applies from the next turn. The names are listed in
-the `text` description (`kazusa-tools#send_message.text`, its `{stickers}`;
-`none` for a character without any). The face moods are listed the same way in
-`speak.text` (`{faces}`): neither has a section of its own that reads like a
-field (2026-12-02). `send_message` resolves the name before pacing: the retained
+tools are built, so an edit applies from the next turn. Offered are those of the
+outfit they wear, or where it has none, those that name no outfit; any other of
+theirs is still sent when used. The names are listed in the `text` description
+(`kazusa-tools#send_message.text`, its `{stickers}`; `none` for a character
+without any). The face moods are listed the same way in `speak.text`
+(`{faces}`): neither has a section of its own that reads like a field
+(2026-12-02). `send_message` resolves the name before pacing: the retained
 bubble is `{ type: "sticker", text, sticker: { name, v } }`, where `text`
 describes the picture, frozen at send, and `v` is the file's mtime in base 36. A
 name they don't have fails the call.

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import type { LocationRecord } from "@kazusa/client";
+import { useTranslations } from "use-intl";
+import type { LocationRecord, Place } from "@kazusa/client";
 import { toast } from "@/ui/toast";
 import { useCharacterStatus } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
@@ -10,16 +11,15 @@ import { updateLocation, useLiveStore } from "@/lib/live/state";
 import { useAccess } from "@/hooks/use-access";
 import { movePlayer } from "@/lib/source/location/http";
 import { useSources, usePlacesResource } from "@/lib/source/provider";
+import { type PlaceIndex, buildPlaceIndex } from "@kazusa/pages/map";
 import {
-  buildPlaceIndex,
+  type Occupancy,
+  type Position,
   occupancy,
   positionAt,
-  type Occupancy,
-  type PlaceIndex,
-  type Position,
-} from "@/lib/location/places";
+} from "@/lib/location/positions";
 
-export function usePlaces(): PlaceIndex | null {
+export function usePlaces(): PlaceIndex<Place> | null {
   const { data } = usePlacesResource();
   return useMemo(() => (data ? buildPlaceIndex(data.places) : null), [data]);
 }
@@ -77,6 +77,7 @@ export function useOccupancy(ids: readonly string[]): Occupancy {
  * of their huddles.
  */
 export function usePlayer() {
+  const t = useTranslations("hooks.location");
   const { resolved, player } = useSources();
   const { canPlay } = useAccess();
   const position = usePosition(player.id);
@@ -89,12 +90,12 @@ export function usePlayer() {
         // SSE brings the same record; don't wait for it.
         updateLocation(player.id, record);
       } catch (error) {
-        toast.error("Couldn't go there", {
+        toast.error(t("moveError"), {
           description: error instanceof Error ? error.message : undefined,
         });
       }
     },
-    [canPlay, player.id],
+    [canPlay, player.id, t],
   );
   return {
     id: player.id,

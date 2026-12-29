@@ -144,6 +144,10 @@ Ask the user once how characters should experience the update:
      files, not pages or new content to read. When pages are only `updated`,
      compare one with the new release's (`show`) to say what changed (a new
      field such as `backdrop:`, a rewrite).
+   - `changesTo` names what in the release acts on its own: `code` runs on the
+     user's computer, and `skills` tell characters what to do. When it isn't
+     empty, say so before you apply, and that they should only update if they
+     trust the creator. It's their choice, so don't refuse or hold it back.
    - `merged` are files play changed that the release changed too. Before
      `apply`, `show` with `version: "update"` gives one as `apply` would write
      it, so you can see that what play wrote survives. A release can also move
