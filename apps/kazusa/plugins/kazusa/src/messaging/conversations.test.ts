@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
+  withoutSpeakerTag,
   bareTags,
   heardAs,
   lines,
@@ -384,5 +385,28 @@ describe("written", () => {
     expect(written(`[voice=${"so ".repeat(30)}] Hi`, [], false)).toMatchObject({
       voice: { sound: expect.stringMatching(/^.{1,40}$/) },
     });
+  });
+});
+
+describe("withoutSpeakerTag", () => {
+  const speakers = ["sensei", "Sensei", "momoi-saiba", "Momoi Saiba"];
+  it("drops a chat member's name or id opening a line", () => {
+    expect(
+      withoutSpeakerTag("[sensei] The claw loot receipts!", speakers),
+    ).toBe("The claw loot receipts!");
+    expect(withoutSpeakerTag("[Momoi Saiba] hi", speakers)).toBe("hi");
+    expect(withoutSpeakerTag("[you] I left right after", speakers)).toBe(
+      "I left right after",
+    );
+  });
+  it("keeps any other bracket, and a tag alone", () => {
+    for (const line of [
+      "[dont tell mido i said that part]",
+      "[taps the screen twice] ok",
+      "[face=smug] fine",
+      "[sensei]",
+      "hey [sensei] there",
+    ])
+      expect(withoutSpeakerTag(line, speakers)).toBe(line);
   });
 });

@@ -450,6 +450,28 @@ export function bareTags(
   );
 }
 
+/**
+ * A line without a leading `[<speaker>]`: the name or id of someone in the
+ * chat, the writer's own, or `[you]`/`[me]`, copied from how history shows who
+ * said what. Qwen4 sent `[sensei] The claw loot receipts…` to Sensei and `[you]
+ * I left right after` (live: Momoi, Hibiki, 2026-12-29). Any other bracket
+ * stays: `[dont tell mido]` is an aside the writer meant.
+ */
+export function withoutSpeakerTag(
+  line: string,
+  speakers: readonly string[],
+): string {
+  const known = new Set(
+    [...speakers, "you", "me"].map((name) => name.trim().toLowerCase()),
+  );
+  const match = /^(\s*)\[([^\][=:]{1,40})\]\s*(\S[\s\S]*)$/.exec(line);
+  if (!match) return line;
+  const inner = match[2].trim().toLowerCase();
+  return known.has(inner) || known.has(inner.replace(/^user:/u, ""))
+    ? `${match[1]}${match[3]}`
+    : line;
+}
+
 /** A `[face=<mood>]` or `[voice=<sound>]` after the start of a line. */
 const LATER_TAG = /(?<=\S)\s*(?=\[(?:face=[^\][]+|voice(?:=[^\][]*)?)\])/;
 

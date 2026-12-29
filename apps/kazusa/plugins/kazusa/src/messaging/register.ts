@@ -74,6 +74,7 @@ import {
   spokenWords,
   tidyBubbles,
   bareTags,
+  withoutSpeakerTag,
   type ChatConversation,
   type ChatSummary,
 } from "./conversations.ts";
@@ -944,9 +945,29 @@ export function registerMessaging(
           // one, not sent as words (`bareTags`).
           const moods = console ? [] : knownMoods(portraitsOf(agentId));
           const stickers = console ? [] : [...(own?.stickers.keys() ?? [])];
+          // Whoever is in the chat, by id and name: a line opening on one
+          // of them in brackets drops it (`withoutSpeakerTag`).
+          const speakers = console
+            ? []
+            : (
+                await Promise.all(
+                  (
+                    await messaging.membersOf(
+                      conversationId(agentId, params.sessionKey),
+                    )
+                  ).map(async (id) => [
+                    id.replace(/^user:/u, ""),
+                    await personName(api, id, getConfig()),
+                  ]),
+                )
+              ).flat();
           const messages = tidyBubbles(
             linesOf(params.text, agentId).map((line) =>
-              bareTags(line, { moods, stickers, aloud: false }),
+              bareTags(withoutSpeakerTag(line, speakers), {
+                moods,
+                stickers,
+                aloud: false,
+              }),
             ),
             false,
           )
