@@ -1370,6 +1370,18 @@ export class Messaging {
     return this.chats.get(chatId)?.members ?? [];
   }
 
+  /** When each member now in a chat joined it (sim time), where known. */
+  async joinedAtOf(chatId: string): Promise<Readonly<Record<string, number>>> {
+    await this.ready();
+    const chat = this.chats.get(chatId);
+    if (!chat) return {};
+    return Object.fromEntries(
+      Object.entries(chat.joinedAt ?? {}).filter(([id]) =>
+        chat.members.includes(id),
+      ),
+    );
+  }
+
   /**
    * Conversations none of `viewers` is in (the operator, and whoever they
    * play), newest first: what an observer reads. `select` names the chats by

@@ -590,11 +590,34 @@ export default definePluginEntry({
               await messaging.sendersSince(chatId, last)
             ).filter((id, at, all) => at === 0 || all[at - 1] !== id).length;
         }
+        // Since when it has been characters only for them: a person's last
+        // line there, or the other characters arriving, starts it again.
+        const self = systemConsole.speaksAs(agentId);
+        const joined = await messaging.joinedAtOf(chatId);
+        const others = members.filter((id, at) => id !== self && !played[at]);
+        const personAt = await Promise.all(
+          members.map((id, at) =>
+            played[at]
+              ? messaging.quietSince(chatId, id)
+              : Promise.resolve(undefined),
+          ),
+        );
+        const othersFrom = others
+          .map((id) => joined[id])
+          .filter((at): at is number => at !== undefined);
+        const starts = [
+          joined[self],
+          ...personAt,
+          othersFrom.length ? Math.min(...othersFrom) : undefined,
+        ].filter((at): at is number => at !== undefined);
         // Only characters crowd a conversation; a person in it does not.
         return {
           characters: played.filter((p) => !p).length,
           attended,
           ...(turnsSincePerson !== undefined ? { turnsSincePerson } : {}),
+          ...(starts.length
+            ? { charactersOnlySince: Math.max(...starts) }
+            : {}),
         };
       },
       thinking: async (agentId) => (await models.read(agentId)).thinking,

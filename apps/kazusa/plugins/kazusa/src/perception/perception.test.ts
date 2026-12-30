@@ -1366,6 +1366,44 @@ describe("Tuning out", () => {
       expect(tuneOut).not.toHaveBeenCalled();
     });
 
+    it("stays when it only just became characters only", async () => {
+      // Live: Serika walked with Sensei for 40 minutes, Sensei fell quiet,
+      // and Shiroko walking up got her talked out on Shiroko's first line
+      // (2026-12-30). In it 45 minutes, but among characters only for 5.
+      const h = setup({
+        assembleDecisionContext: long,
+        company: async () => ({
+          characters: 2,
+          attended: false,
+          charactersOnlySince: NOW - 5 * 60_000,
+        }),
+      });
+      const tuneOut = vi.fn(async () => ["bob"] as const);
+      h.router.attachConversations({ tuneOut });
+      h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
+      await h.router.receive("alice", line("lunch-1"));
+      await vi.waitFor(() => expect(h.deliveries).toHaveLength(1));
+      expect(tuneOut).not.toHaveBeenCalled();
+    });
+
+    it("leaves once it has been characters only past the limit", async () => {
+      const h = setup({
+        assembleDecisionContext: long,
+        company: async () => ({
+          characters: 2,
+          attended: false,
+          charactersOnlySince: NOW - 40 * 60_000,
+        }),
+      });
+      const tuneOut = vi.fn(async () => ["bob"] as const);
+      h.router.attachConversations({ tuneOut });
+      h.evaluateDecision.mockResolvedValue(answer("FOLLOWING", "WAKE"));
+      await h.router.receive("alice", line("lunch-1"));
+      await vi.waitFor(() =>
+        expect(tuneOut).toHaveBeenCalledWith("alice", "chat:huddle:lunch"),
+      );
+    });
+
     it("stays when the limit is off", async () => {
       const h = setup({
         assembleDecisionContext: long,

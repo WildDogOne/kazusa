@@ -466,6 +466,13 @@ export interface Company {
    * from one sender), while one is listening.
    */
   readonly turnsSincePerson?: number;
+  /**
+   * Sim time from which it has been talk among characters only for `agentId`:
+   * the latest of their own joining, a person's last line there (or joining),
+   * and the earliest joining of the other characters there now. Undefined when
+   * not known.
+   */
+  readonly charactersOnlySince?: number;
 }
 
 export interface PerceptionDeps {
@@ -1323,7 +1330,13 @@ export class Perception {
    * Whether a conversation among characters only has run past `longTalkMinutes`
    * for them: nobody a person plays is there listening. Live: Momoi and Aris
    * argued in circles for 50 minutes, every line naming the other, and the
-   * model never let either drift out (2026-12-24).
+   * model never let either drift out (2026-12-24). Counted from when it became
+   * characters only (`charactersOnlySince`), not from their joining. Live:
+   * Serika walked with Sensei for 40 minutes, Sensei fell quiet for 18, and
+   * Shiroko walking up got her "talked out" with Shiroko on Shiroko's first
+   * line: everything Shiroko said after went unheard, and Serika answered
+   * Sensei's question about Shiroko's offer as if it were about her
+   * (2026-12-30).
    */
   private async talkedOut(
     agentId: string,
@@ -1340,7 +1353,10 @@ export class Perception {
     if (!item || !company) return false;
     try {
       const present = await company(agentId, item);
-      return present !== undefined && !present.attended;
+      if (present === undefined || present.attended) return false;
+      const since = present.charactersOnlySince;
+      if (since === undefined) return true;
+      return (this.deps.clock.time() - since) / 60_000 >= limit;
     } catch (error) {
       this.warn(error);
       return false;
