@@ -11,6 +11,7 @@ import {
 import { useQueryStates } from "nuqs";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
+import { useActivityText } from "@/hooks/use-activity-label";
 import { useAccess } from "@/hooks/use-access";
 import { useBridges } from "@/hooks/use-bridges";
 import { useCharacters } from "@/hooks/use-characters";
@@ -320,7 +321,8 @@ function MemberRow({
   const { status, presence } = usePresence(character);
   const presenceText =
     presence === "unknown" ? undefined : t(`presence.${presence}`);
-  const sub = status?.task?.description ?? presenceText;
+  const activityText = useActivityText();
+  const sub = status?.task ? activityText(status.task) : presenceText;
   return (
     <ListRow
       onClick={onPick}

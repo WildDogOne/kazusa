@@ -12,7 +12,12 @@ export const STIMULUS = z.object({
   /** The sender's name as the producer knows it, shown beside their id. */
   senderName: z.string().min(1).max(256).optional(),
   text: z.string().min(1).max(32_000),
-  timestamp: z.number().int().min(0).max(8_640_000_000_000_000),
+  /** Any time a `Date` holds: before 1970 it is negative. */
+  timestamp: z
+    .number()
+    .int()
+    .min(-8_640_000_000_000_000)
+    .max(8_640_000_000_000_000),
   deadline: z
     .object({ taskId: z.string(), endAt: z.iso.datetime() })
     .optional(),
@@ -42,7 +47,7 @@ export const STIMULUS = z.object({
       /** Looks at the phone since that text, before this one. */
       looks: z.number().int().min(0),
       /** Sim time they last wrote there, or last looked. */
-      since: z.number().int().min(0),
+      since: z.number().int(),
     })
     .optional(),
   /** Said by a person playing the sender, not by the sender's own model. */

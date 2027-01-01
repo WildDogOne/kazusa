@@ -78,9 +78,8 @@ export const DIALOGUE = {
    * The chats a turn shows (the ones it is about, and any other with a line
    * from the last `tailOtherChatsMinutes`): each its open chunk, up to
    * `tailClosedChunks` closed chunks of the same conversation before it, and
-   * its lines from the last `tailMinutes`, newest first within
-   * `tailChatTokens` a chat and `tailTokens` in all, the stimulus counted in
-   * it.
+   * its lines from the last `tailMinutes`, newest first within `tailChatTokens`
+   * a chat and `tailTokens` in all, the stimulus counted in it.
    */
   tailClosedChunks: 2,
   /**

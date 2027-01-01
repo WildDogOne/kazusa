@@ -22,6 +22,7 @@ import {
 import { parseAsString, useQueryStates } from "nuqs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import { useActivityText } from "@/hooks/use-activity-label";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacterStatus } from "@/hooks/use-characters";
 import { useChats } from "@/hooks/use-chats";
@@ -445,12 +446,15 @@ export function StatusLine({
   const presenceText = usePresenceText();
   const pageName = usePageName();
   const playedBy = usePlayedBy()(character.id);
+  const activityText = useActivityText();
   const status = useCharacterStatus(
     character.kind === "agent" ? character.id : undefined,
   );
   const group = character.groups?.length ? pageName(character.groups[0]) : null;
   const task =
-    doing && status?.onstage !== false ? status?.task?.description : undefined;
+    doing && status?.onstage !== false && status?.task
+      ? activityText(status.task)
+      : undefined;
   const text = [
     presence === "idle" ? null : presenceText(presence) || t("notSimulated"),
     character.kind === "npc" ? t("npc") : null,

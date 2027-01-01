@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import type { TaskSummary } from "@kazusa/client";
 import { useLocale, useTranslations } from "use-intl";
 import { taskLabel } from "@/lib/state/task-icon";
 
@@ -35,5 +36,18 @@ export function useActivityLabel() {
         : text;
     },
     [locale, t],
+  );
+}
+
+/**
+ * What someone is doing in their own words, or only its category when they gave
+ * none, as a person playing them may.
+ */
+export function useActivityText() {
+  const label = useActivityLabel();
+  return useCallback(
+    (task: Pick<TaskSummary, "type" | "description">): string =>
+      task.description ?? label(task.type, true),
+    [label],
   );
 }

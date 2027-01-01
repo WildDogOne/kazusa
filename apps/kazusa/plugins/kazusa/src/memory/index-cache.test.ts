@@ -147,6 +147,42 @@ describe("the wiki index's kept answers", () => {
     expect([...query]).toEqual([6, 8]);
   });
 
+  it("searches stories apart, so that neither crowds the other out", () => {
+    const { index, write } = world();
+    for (let n = 0; n < 9; n += 1)
+      write(
+        `agents/ann/wiki/stories/2026-03-08-harbor-${n}.md`,
+        `---\nname: Ann at the harbor\ndate: 2026-03-08\n---\n\nHarbor wall, harbor boats, harbor ${n}.\n`,
+      );
+    // One in the world's wiki is nobody's own.
+    write(
+      "world/stories/2026-03-08-wall.md",
+      page("Wall", "The harbor wall.", "Harbor wall, harbor wall."),
+    );
+    index.world();
+    index.personal("ann");
+    index.addVectors(
+      index
+        .unembedded(["world", "agent:ann"], 1_000)
+        .map((text) => [text, /Harbor wall,/.test(text) ? [1, 0] : [1, 1]]),
+    );
+    const pages = (hits: { pageId: string }[]) => [
+      ...new Set(hits.map(({ pageId }) => pageId)),
+    ];
+    for (const find of [
+      (stories: boolean) =>
+        index.search("ann", "harbor wall", { limit: 4, stories }),
+      (stories: boolean) =>
+        index.nearest("ann", vector(1, 0), { limit: 4, stories }),
+    ]) {
+      expect(pages(find(false)).sort()).toEqual(["boat", "harbor"]);
+      expect(find(true)).toHaveLength(4);
+      expect(pages(find(true)).every((id) => id.includes("-harbor-"))).toBe(
+        true,
+      );
+    }
+  });
+
   it("nearest's world half is shared by everyone and dropped when a world page changes", () => {
     const { index, write } = world();
     const harbor = index.passages("ann", "harbor");

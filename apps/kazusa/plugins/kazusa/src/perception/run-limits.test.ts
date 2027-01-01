@@ -8,7 +8,6 @@ import {
   brainRunNow,
   noteContextUse,
   registerBrainRunLimits,
-  roomForSleep,
   stopBrainRuns,
 } from "./run-limits.ts";
 import { beginTurn } from "../turn.ts";
@@ -340,27 +339,13 @@ describe("brain run hard budgets", () => {
       h.tool("d", "manage_chat", { action: "rename", title: "Late" }),
     ).toMatchObject({ block: true });
   });
-  it("gives a run that goes to sleep room to go over the day, once", () => {
-    const h = setup();
-    h.start("m1");
-    expect(h.tool("t1")).toBeUndefined();
-    expect(h.tool("t2")).toBeUndefined();
-    expect(h.tool("t3")).toMatchObject({ block: true });
-    roomForSleep("alice");
-    roomForSleep("alice");
-    for (let at = 4; at < 4 + 24; at++)
-      expect(h.tool(`t${at}`)).toBeUndefined();
-    expect(h.tool("t28")).toMatchObject({ block: true });
-  });
-
-  it("lets a run near its end still note and reflect", () => {
+  it("lets a run near its end still note", () => {
     const h = setup();
     h.start("m1");
     h.tool("a");
     h.tool("b");
     expect(h.tool("other")).toMatchObject({ block: true });
     expect(h.tool("note", "remember")).toBeUndefined();
-    expect(h.tool("view", "reflect")).toBeUndefined();
   });
 
   it("spends none of its time waiting on tools", () => {

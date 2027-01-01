@@ -40,10 +40,12 @@ export function MemoryTab({
   const pages = own?.pages ?? [];
   const people = pages.filter((p) => p.kind === "person").length;
   const days = pages.filter((p) => p.kind === "day").length;
-  const concepts = pages.length - people - days;
+  const stories = pages.filter((p) => p.kind === "story").length;
+  const concepts = pages.length - people - days - stories;
   const counts = [
     people ? t("counts.characters", { count: people }) : null,
     concepts ? t("counts.concepts", { count: concepts }) : null,
+    stories ? t("counts.stories", { count: stories }) : null,
     days ? t("counts.days", { count: days }) : null,
   ].filter((part): part is string => part !== null);
 

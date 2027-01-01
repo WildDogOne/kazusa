@@ -166,7 +166,7 @@ export function CharacterDetail({
         </DetailAbout>
       ) : null}
 
-      <RightNow character={character} company={company} />
+      <RightNow character={character} company={company} yours={yours} />
 
       {character.kind === "agent" && !yours ? <Desires id={id} /> : null}
 

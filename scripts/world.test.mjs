@@ -20,8 +20,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/apply.ts";
 import { planUpdate } from "../apps/kazusa/plugins/kazusa/src/world-update/plan.ts";
 import { commitTree } from "../apps/kazusa/plugins/kazusa/src/world-update/tree.ts";
+import { availableUpdate } from "../apps/kazusa/plugins/kazusa/src/world/package.ts";
 import {
   downloadedRelease,
+  explainedAt,
   PLAY,
   standOn,
   worldGit,
@@ -2448,6 +2450,102 @@ describe("a registry", () => {
     await expect(checkLiveWorld(root)).resolves.toMatchObject({
       ...next,
       downloaded: true,
+    });
+  }, 40_000);
+
+  it("warns of code and skills until a registry it asks has explained them", async () => {
+    const seen = await registry();
+    const creator = await started();
+    creator.name("Harbor");
+    seen.listed = true;
+    const send = async (skill, explained) => {
+      put(path.join(creator.live, "shared/skills/fish/SKILL.md"), skill);
+      await publishWorld(creator.root, { codes: codes() }, () => {});
+      Object.assign(seen.world, { includes: ["skills"], explained });
+    };
+    const page = `${seen.origin}/me/harbor/code`;
+    await send("One", null);
+    const player = kazusa();
+    const listed = async (root, given) => {
+      const world = (await listWorlds(root, given)).find(
+        ({ id }) => id === seen.world.page,
+      );
+      expect(world.includes).toEqual(["skills"]);
+      return world.explained;
+    };
+    await expect(listed(player.root)).resolves.toBeUndefined();
+    seen.world.explained = page;
+    await expect(listed(player.root)).resolves.toBe(page);
+
+    // Any other site can say so too, so it isn't believed.
+    vi.stubEnv("KAZUSA_REGISTRIES", "http://127.0.0.1:9");
+    await expect(listed(player.root, seen.world.page)).resolves.toBeUndefined();
+    const other = kazusa();
+    await cloneWorld(other.root, seen.world.page);
+    const explains = ({ live }) =>
+      explainedAt(worldGit(live), seen.world.commit);
+    const prepared = async ({ root }) => {
+      const world = await createSetup(
+        path.join(root, "apps/kazusa"),
+        { saved: async () => [], set: async () => {} },
+        { list: async () => [], download: async () => {} },
+      ).prepare(seen.world.page);
+      expect(world.includes).toEqual(["skills"]);
+      return world.explained;
+    };
+    expect(explains(other)).toBeUndefined();
+    await expect(prepared(other)).resolves.toBeNull();
+    vi.stubEnv("KAZUSA_REGISTRIES", seen.origin);
+    for (const one of [player, other]) {
+      await cloneWorld(one.root, seen.world.page);
+      expect(explains(one)).toBe(page);
+    }
+    await expect(prepared(player)).resolves.toBe(page);
+
+    // Taken back, and said again.
+    seen.world.explained = null;
+    await cloneWorld(player.root, seen.world.page);
+    await expect(prepared(player)).resolves.toBeNull();
+    seen.world.explained = page;
+    await cloneWorld(player.root, seen.world.page);
+
+    // It holds for that version alone, whatever is said of the next.
+    const first = seen.world.commit;
+    await send("Two", page);
+    await cloneWorld(player.root, seen.world.page);
+    expect(explainedAt(worldGit(player.live), first)).toBe(page);
+    await send("Three", null);
+    await downloadLiveWorld(player.root, () => {});
+    expect(explains(player)).toBeUndefined();
+    expect(availableUpdate(player.live)).toMatchObject({
+      changes: ["skills"],
+      explained: undefined,
+    });
+    // Explained once it was here.
+    const check = async (explained) => {
+      seen.world.explained = explained;
+      await checkLiveWorld(player.root);
+      return availableUpdate(player.live).explained;
+    };
+    await expect(check(page)).resolves.toBe(page);
+    await expect(check(null)).resolves.toBeUndefined();
+    await expect(check(page)).resolves.toBe(page);
+    await send("Four", page);
+    // A crash left git's config locked. Nobody can check less for it.
+    const lock = path.join(player.live, ".git/config.lock");
+    writeFileSync(lock, "");
+    const hourAgo = Date.now() / 1000 - 3600;
+    utimesSync(lock, hourAgo, hourAgo);
+    await expect(checkLiveWorld(player.root)).resolves.toMatchObject({
+      newer: true,
+    });
+    // One that waits here keeps what was said of it.
+    expect(availableUpdate(player.live)).toMatchObject({ explained: page });
+    await downloadLiveWorld(player.root, () => {});
+    expect(availableUpdate(player.live)).toMatchObject({
+      commit: seen.world.commit,
+      changes: ["skills"],
+      explained: page,
     });
   }, 40_000);
 

@@ -131,12 +131,12 @@ export function LivePersonPeek({
       summary={person.summary}
       where={where}
     >
-      {task ? (
+      {task?.description ? (
         <span className="flex flex-col gap-0.5">
           <span className="line-clamp-3 text-xs leading-snug font-bold">
             {task.description}
           </span>
-          {task.endAt > now ? (
+          {task.endAt && task.endAt > now ? (
             <span className="text-[11px] text-ui-soft">
               {t("timeLeft", { duration: fmt.duration(task.endAt - now) })}
             </span>

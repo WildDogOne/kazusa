@@ -1,4 +1,5 @@
 import type { Person } from "@kazusa/client";
+import { KeyedAsyncQueue } from "openclaw/plugin-sdk/core";
 import { z } from "zod";
 import type { StateStore } from "../state.ts";
 
@@ -14,6 +15,21 @@ export const STAGE_CONFIG = z.strictObject({
 });
 
 export type StageConfig = z.infer<typeof STAGE_CONFIG>;
+
+/**
+ * What the person playing someone says they are doing, for the others to see.
+ * It has no end and wakes nobody: it stands until they say otherwise, go
+ * somewhere else, or stop playing.
+ */
+export interface PlayedActivity {
+  readonly id: string;
+  /** Its category, like a character's own activities. */
+  readonly type: string;
+  /** In their own words, when they gave any. */
+  readonly description?: string;
+  /** Sim time (epoch ms) they said so. */
+  readonly startedAt: number;
+}
 
 /**
  * Whether a character is in the world, and who plays them. Offstage, nothing
@@ -34,6 +50,8 @@ export interface StageRecord {
   readonly playedSince?: number;
   /** They were offstage, and came on to be played by that person. */
   readonly broughtOn?: true;
+  /** What the person has them doing; gone with the play it was said in. */
+  readonly activity?: PlayedActivity;
 }
 
 /** A person and the character they play. */
@@ -75,6 +93,14 @@ export interface Stage {
     person: Person | undefined,
     at: number,
   ): Promise<StageRecord | undefined>;
+  /**
+   * Records what the person playing them has them doing, or nothing. Returns
+   * the record before. Only someone played has one here.
+   */
+  setActivity(
+    id: string,
+    activity: PlayedActivity | undefined,
+  ): Promise<StageRecord | undefined>;
   /** The character this person plays, if any. */
   playing(person: string): Promise<string | undefined>;
   /**
@@ -99,6 +125,8 @@ export interface Stage {
  */
 export interface PlayerIndex {
   byPerson?: Map<string, string>;
+  /** One write at a time: each reads the record it then replaces. */
+  writes?: KeyedAsyncQueue;
 }
 
 const PLAYER_INDEX = Symbol.for("kazusa.stage.players");
@@ -140,6 +168,8 @@ export function createStage(
       if (value.playedBy) byPerson.set(value.playedBy, key);
     return (index.byPerson ??= byPerson);
   };
+  const write = <T>(run: () => Promise<T>): Promise<T> =>
+    (index.writes ??= new KeyedAsyncQueue()).enqueue("stage", run);
   const keep = async (
     ids: readonly string[],
     test: (id: string) => Promise<boolean>,
@@ -186,48 +216,62 @@ export function createStage(
     },
     onstage: (ids) => keep(ids, isOnstage),
     simulated: (ids) => keep(ids, isSimulated),
-    async set(id, onstage, at, person) {
-      const previous = await store.lookup(id);
-      if (!onstage && previous?.playedBy)
-        throw new Error(`${id} is being played; stop playing them first.`);
-      if (person) {
-        if (!onstage) throw new Error("Only someone onstage can be played.");
-        await claim(id, person, previous);
-      }
-      const playedBy = person?.id ?? previous?.playedBy;
-      const playerName = person?.name ?? previous?.playerName;
-      await store.register(id, {
-        onstage,
-        since: at,
-        ...(playedBy
-          ? {
-              playedBy,
-              ...(playerName ? { playerName } : {}),
-              playedSince: person ? at : (previous?.playedSince ?? at),
-              ...(person ? { broughtOn: true as const } : {}),
-            }
-          : {}),
-      });
-      if (person) (await players()).set(person.id, id);
-      return previous;
-    },
-    async setPlayer(id, person, at) {
-      const byPerson = await players();
-      const previous = await store.lookup(id);
-      if (person) await claim(id, person, previous);
-      const onstage = previous?.onstage ?? startsOnstage(id);
-      if (person && !onstage) throw new Error(`${id} is offstage.`);
-      await store.register(id, {
-        onstage,
-        since: previous?.since ?? at,
-        ...(person
-          ? { playedBy: person.id, playerName: person.name, playedSince: at }
-          : {}),
-      });
-      if (previous?.playedBy) byPerson.delete(previous.playedBy);
-      if (person) byPerson.set(person.id, id);
-      return previous;
-    },
+    set: (id, onstage, at, person) =>
+      write(async () => {
+        const previous = await store.lookup(id);
+        if (!onstage && previous?.playedBy)
+          throw new Error(`${id} is being played; stop playing them first.`);
+        if (person) {
+          if (!onstage) throw new Error("Only someone onstage can be played.");
+          await claim(id, person, previous);
+        }
+        const playedBy = person?.id ?? previous?.playedBy;
+        const playerName = person?.name ?? previous?.playerName;
+        await store.register(id, {
+          onstage,
+          since: at,
+          ...(playedBy
+            ? {
+                playedBy,
+                ...(playerName ? { playerName } : {}),
+                playedSince: person ? at : (previous?.playedSince ?? at),
+                ...(person ? { broughtOn: true as const } : {}),
+              }
+            : {}),
+        });
+        if (person) (await players()).set(person.id, id);
+        return previous;
+      }),
+    setPlayer: (id, person, at) =>
+      write(async () => {
+        const byPerson = await players();
+        const previous = await store.lookup(id);
+        if (person) await claim(id, person, previous);
+        const onstage = previous?.onstage ?? startsOnstage(id);
+        if (person && !onstage) throw new Error(`${id} is offstage.`);
+        await store.register(id, {
+          onstage,
+          since: previous?.since ?? at,
+          ...(person
+            ? { playedBy: person.id, playerName: person.name, playedSince: at }
+            : {}),
+        });
+        if (previous?.playedBy) byPerson.delete(previous.playedBy);
+        if (person) byPerson.set(person.id, id);
+        return previous;
+      }),
+    setActivity: (id, activity) =>
+      write(async () => {
+        const previous = await store.lookup(id);
+        if (!activity && !previous?.activity) return previous;
+        if (!previous?.playedBy) throw new Error(`${id} isn't being played.`);
+        const { activity: _before, ...record } = previous;
+        await store.register(id, {
+          ...record,
+          ...(activity ? { activity } : {}),
+        });
+        return previous;
+      }),
     playing: async (person) => (await players()).get(person),
     lookup: (id) => store.lookup(id),
   };

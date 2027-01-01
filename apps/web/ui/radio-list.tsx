@@ -39,6 +39,7 @@ export function RadioOption({
   leading,
   trailing,
   disabled,
+  compact = false,
   className,
   children,
 }: {
@@ -48,6 +49,8 @@ export function RadioOption({
   leading?: ReactNode;
   trailing?: ReactNode;
   disabled?: boolean;
+  /** For a grid of short names: no dot, the outline says which is picked. */
+  compact?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
@@ -56,6 +59,7 @@ export function RadioOption({
     <label
       className={cx(
         "flex cursor-pointer flex-col gap-2.5 rounded-[1rem] px-3.5 py-3 transition-[background-color,box-shadow,transform] duration-150 hover:bg-ui-tint active:scale-[0.995] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ui-primary has-data-checked:bg-ui-tint has-data-checked:inset-ring-2 has-data-checked:inset-ring-ui-primary has-data-[disabled]:cursor-not-allowed has-data-[disabled]:opacity-55",
+        compact && "inset-ring inset-ring-ui-line",
         className,
       )}
     >
@@ -83,7 +87,10 @@ export function RadioOption({
           disabled={disabled}
           aria-labelledby={`${id}-label`}
           aria-describedby={hint ? `${id}-hint` : undefined}
-          className="grid size-4.5 shrink-0 place-items-center rounded-full inset-ring-2 inset-ring-ui-line transition-colors duration-150 outline-none data-checked:inset-ring-ui-primary"
+          className={cx(
+            "grid size-4.5 shrink-0 place-items-center rounded-full inset-ring-2 inset-ring-ui-line transition-colors duration-150 outline-none data-checked:inset-ring-ui-primary",
+            compact && "sr-only",
+          )}
         >
           <RadioIndicator className="size-2 rounded-full bg-ui-primary motion-safe:animate-ui-pop" />
         </Radio>

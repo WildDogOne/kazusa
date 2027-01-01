@@ -287,6 +287,29 @@ describe("location", () => {
     ).toBe(
       "Cafe `cafe`. The cafe.\nNew to you; you take it all in: Warm light and old jazz.\nWith you: no one you've noticed.",
     );
+    // What someone is doing: exactly, up close; only its kind, across the room.
+    expect(
+      renderWhereabouts(
+        map,
+        atClub,
+        T0,
+        knowledge,
+        8,
+        [
+          {
+            id: "airi",
+            name: "Airi",
+            activity: "eating",
+            doing: "strawberry cake",
+            huddle: "h1",
+          },
+          { id: "natsu", name: "Natsu", activity: "sleeping" },
+        ],
+        "h1",
+      ),
+    ).toContain(
+      "With you: Airi `airi` (eating: strawberry cake; talking with you); Natsu `natsu` (sleeping)",
+    );
     const trip = (await start()).record!;
     expect(renderWhereabouts(map, trip, minutes(5), knowledge, 8)).toBe(
       "On your way from Club to Dorm `dorm`; near School `school` now. Arriving Tue 2026-10-27 16:26.",

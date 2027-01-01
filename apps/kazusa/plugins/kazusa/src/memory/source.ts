@@ -17,6 +17,7 @@ export const PAGE_DIRECTORY: Readonly<Record<WikiKind, string>> = {
   person: "characters",
   concept: "concepts",
   day: "days",
+  story: "stories",
 };
 
 /** Deprecated: where a world not yet upgraded keeps new pages. */
@@ -24,6 +25,7 @@ const OLDER_DIRECTORY: Readonly<Record<WikiKind, string>> = {
   person: path.join("entities", "characters"),
   concept: "concepts",
   day: "days",
+  story: "stories",
 };
 
 /**
@@ -103,7 +105,7 @@ export class SourceConflict extends Error {
 
 /**
  * Writes a page by hand. With `base`, only over the version that was read: a
- * night's sleep or a character's note made meanwhile is never lost silently.
+ * story or a character's note made meanwhile is never lost silently.
  */
 export function saveSource(
   root: string,

@@ -53,6 +53,18 @@ describe("applyGeneral", () => {
     expect(applyGeneral(next, { language: null }, { cast: CAST })).toEqual(RAW);
   });
 
+  it("sets the day new games start on, and drops it again", () => {
+    const next = applyGeneral(
+      RAW,
+      { defaultStartDate: "2031-04-08" },
+      { cast: CAST },
+    );
+    expect(next.kazusa).toHaveProperty("defaultStartDate", "2031-04-08");
+    expect(
+      applyGeneral(next, { defaultStartDate: null }, { cast: CAST }),
+    ).toEqual(RAW);
+  });
+
   it("drops the field for nobody", () => {
     const next = applyGeneral(
       RAW,
@@ -125,6 +137,7 @@ describe("generalOf", () => {
       defaultUserCharacter: null,
       defaultGroups: [],
       defaultCharacters: ["hoshino"],
+      defaultStartDate: null,
       pictures: {},
     });
   });

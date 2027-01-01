@@ -145,8 +145,8 @@ transitions, deadline settlement and the operator `location.place` RPC.
 - **Purpose**: Injected into LLM context by OpenClaw. Contains qualitative
   goals, reflections, and ongoing thoughts—free of high-frequency mechanical
   state churn.
-- **Access**: Maintained and updated by the LLM during nightly sleep
-  distillation or milestone moments.
+- **Access**: The character's plans (`remember`), and how they have been and
+  what they learned, from looking back (memory.md §7.8).
 
 ```markdown
 # Alice's Goals & Reflections
@@ -391,8 +391,9 @@ Characters own and update their own subjective Personal Wiki:
    exchanges contact info, they initialize a new card at
    `workspaces/<id>/wiki/characters/<peer_id>.md` with initial `summary`,
    `relation_type: acquaintance`, and an initial `## Quick Impression`.
-2. **Social Evolution & Reflection**: During conversations or during nightly
-   sleep reflection, agents update the card:
+2. **Social Evolution**: as they look back (memory.md §7.8), `relation`,
+   `## Lately` and `## What they think of me` are brought up to date. During
+   conversations the card is updated:
    - Adjust `summary` and `relation_type` as their dynamic evolves.
    - Update `## Quick Impression` to reflect current sentiment and open
      conversational threads.
@@ -460,35 +461,10 @@ to see if it's true.
 
 ---
 
-## 5. Cold Daily Summary Archives (`<workspace>/memory/YYYY-MM-DD.md`)
+## 5. Stories (`<workspace>/wiki/stories/<date>-<title>.md`)
 
-- **Location**: `<workspace>/memory/YYYY-MM-DD.md` (e.g. `memory/2026-10-20.md`)
-- **Purpose**: Nightly consolidated reflection written before sleep.
-  Automatically indexed by OpenClaw's built-in `memory-core` plugin for hybrid
-  vector + keyword semantic search.
-
-```markdown
-# Daily Reflection: October 20, 2026
-
-## Summary of the Day
-
-Spent the morning analyzing Bach inventions in the dorm lounge. Ran into Bob at
-Willow Market while buying groceries; he seemed preoccupied with financial
-issues. Attended afternoon Counterpoint lecture and received valuable feedback
-on my quartet exposition.
-
-## Key Insights & Evolving Thoughts
-
-- Bob's stress might be affecting his coursework; I should check in on him
-  tomorrow after lunch.
-- The cello counter-melody in measure 14 needs a smoother harmonic transition to
-  G minor.
-
-## Tomorrow's Priorities
-
-- Complete revised counter-melody draft before 14:00.
-- Meet Bob at Hobbs Cafe to return his counterpoint textbook.
-```
+What happened to a character, one page a story, written by code from what was
+said (memory.md §7.8). The daily archives in `memory/` are gone.
 
 ---
 

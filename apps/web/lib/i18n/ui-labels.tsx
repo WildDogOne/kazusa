@@ -38,6 +38,8 @@ export function TranslatedUiLabels({ children }: { children: ReactNode }) {
       showField: (label) => t("showField", { label }),
       decreaseField: (label) => t("decreaseField", { label }),
       increaseField: (label) => t("increaseField", { label }),
+      previousMonth: t("previousMonth"),
+      nextMonth: t("nextMonth"),
     }),
     [t],
   );

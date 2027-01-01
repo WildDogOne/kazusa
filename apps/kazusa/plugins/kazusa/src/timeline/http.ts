@@ -6,9 +6,10 @@ import { parseAgentSessionKey } from "openclaw/plugin-sdk/routing";
 import type {
   JournalEvent,
   JournalKind,
+  TimelineKind,
   TimelineResponse,
 } from "@kazusa/client";
-import { JOURNAL_KINDS } from "@kazusa/client";
+import { TIMELINE_KINDS, timelineKindOf } from "@kazusa/client";
 import type { Clock } from "../clock/clock.ts";
 import {
   messageJournal,
@@ -89,20 +90,21 @@ export function registerTimelineHttp(
           .get("kinds")!
           .split(",")
           .map((s) => s.trim())
-          .filter((k): k is JournalKind =>
-            (JOURNAL_KINDS as readonly string[]).includes(k),
+          .filter((k): k is TimelineKind =>
+            (TIMELINE_KINDS as readonly string[]).includes(k),
           )
       : undefined;
 
-    // Clients hide messages by default; skip reading them then.
-    const wants = (kind: JournalKind): boolean =>
+    const wants = (kind: TimelineKind): boolean =>
       !kindsFilter?.length || kindsFilter.includes(kind);
-    const wantsMessages = wants("message.sent");
+    const spoken = wants("message.spoken");
+    const texted = wants("message.texted");
     const inWindow = (row: {
       readonly simTime: number;
       readonly kind: JournalKind;
+      readonly chatId?: string;
     }): boolean =>
-      wants(row.kind) &&
+      wants(timelineKindOf(row)) &&
       (before === undefined || row.simTime < before) &&
       (after === undefined || row.simTime > after);
 
@@ -189,9 +191,13 @@ export function registerTimelineHttp(
       ...(!owner ? { without: [operatorOf(api).id] } : {}),
     };
 
-    if (wantsMessages) {
+    if (spoken || texted) {
       try {
-        for (const delivery of (await deps.messages?.(window)) ?? [])
+        for (const delivery of (await deps.messages?.({
+          ...window,
+          // Left out of the window too, for the same reason.
+          ...(spoken && texted ? {} : { said: spoken ? "spoken" : "texted" }),
+        })) ?? [])
           rawEvents.push(messageJournal(delivery));
       } catch (error: unknown) {
         api.logger.warn(`Timeline message read failed: ${String(error)}`);

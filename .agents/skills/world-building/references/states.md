@@ -73,11 +73,10 @@ The first is a fact, the second a meter.
   every time. Never make a meter a `choice`: a character takes a whole word for
   too big a step, and it hardly moves either way.
 - **`changedBy`**: `character` (they change it themselves as they act: a fact
-  they handle, like money or what they wear), `reviewed` (their night's sleep
-  looks back on the day and moves it one step if something that mattered
-  happened: a meter) or `manual` (only you and the user: a chapter, a rank). A
-  `world` or `player` state is `manual`; a `pair` state is `reviewed` or
-  `manual`.
+  they handle, like money or what they wear), `reviewed` (it moves one step when
+  they look back and something that mattered happened: a meter) or `manual`
+  (only you and the user: a chapter, a rank). A `world` or `player` state is
+  `manual`; a `pair` state is `reviewed` or `manual`.
 - **`shown`**: `self` (they read it; not for a `player` state), `everyone`
   (people with them see it too; not for a `pair`) or `nobody` (kept for the user
   and for you).
@@ -104,7 +103,7 @@ Three things a meter will not do by itself:
 - **Change behaviour when you set it.** If you move a meter by hand, rewrite
   their page on that person to match
   (`workspaces/<id>/wiki/entities/characters/`), or nothing they do will follow.
-  The other way round is fine: change the page and let their nights move the
+  The other way round is fine: change the page and let their days move the
   meter.
 - **Make something happen at a level.** When the story should turn on a state (a
   scene that opens once they are close, a secret told once trust is high), read

@@ -1741,43 +1741,6 @@ describe("paced speech", () => {
     again();
   });
 
-  it("hands back what was said when the talk ends under a speech", async () => {
-    // Live: Plana turned away after Arona's first line; told only that the
-    // talk was over, Arona said all three again, the first one twice.
-    const h = setup();
-    h.setSpeed(1_000_000);
-    h.places.set("alice", "club").set("bob", "club");
-    const release = h.messaging.hold("alice");
-    const pending = h.messaging.speak("alice", "ALICE", {
-      requestId: "pout",
-      members: ["bob"],
-      aloud: true,
-      messages: ["Hmph!", "You and your efficiency!", "Being happy matters!"],
-    });
-    await vi.waitFor(() => expect(texts(h.retained)).toEqual(["Hmph!"]));
-    const chat = [...h.chats.values()].find((c) => c.kind === "huddle");
-    expect(
-      await h.messaging.tuneOut("bob", `chat:huddle:${chat!.id.slice(7)}`),
-    ).toBeDefined();
-    release();
-    const result = await pending;
-    expect(result).toMatchObject({
-      status: "interrupted",
-      said: ["Hmph!"],
-      unsaid: ["You and your efficiency!", "Being happy matters!"],
-    });
-    expect(result.meanwhile).toContain("ended while you were speaking");
-    expect(h.outbox.size).toBe(0);
-    // Nothing out yet: still the plain refusal.
-    await expect(
-      h.messaging.speak("alice", "ALICE", {
-        requestId: "late",
-        sessionKey: `chat:huddle:${chat!.id.slice(7)}`,
-        messages: ["Hello?"],
-      }),
-    ).rejects.toThrow("That conversation is over");
-  });
-
   it("lets someone in the room hear their name called, without joining them", async () => {
     // Live: Sensei called Plana twice from a conversation she had drifted out
     // of, in the same room, and she never heard it (2026-12-24).
@@ -3706,6 +3669,99 @@ describe("huddles", () => {
         type: "action",
         text: "lets the talk drop and turns back to other things",
       },
+    });
+  });
+
+  it("says who turned away when a conversation ends before they finish", async () => {
+    // Live: Sensei turned away after Arona's first line, the whole send came
+    // back as "That conversation is over", and she said it all again.
+    const justLeft = vi.fn<NonNullable<MessagingDeps["justLeft"]>>(
+      async () => [],
+    );
+    const h = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new AbortController().signal,
+      { justLeft },
+    );
+    h.places.set("alice", "club").set("bob", "club");
+    // So slow that only setNow moves time along.
+    h.setSpeed(0.000_001);
+    const wave = { type: "action" as const, text: "waves" };
+    const say = async (
+      requestId: string,
+      messages: Parameters<Messaging["speak"]>[2]["messages"],
+    ) => {
+      const said = h.messaging.speak("alice", "ALICE", {
+        requestId,
+        aloud: true,
+        members: ["bob"],
+        messages,
+      });
+      const huddle = await vi.waitFor(async () => {
+        expect(
+          (await h.messaging.getTyping()).map((event) => event.senderId),
+        ).toContain("alice");
+        const [address] = await h.messaging.huddles("alice");
+        expect(address).toBeDefined();
+        return address.replace("agent:alice:", "");
+      });
+      return { said, huddle };
+    };
+
+    // Between two lines: an action is said at once, so the first is out.
+    const first = await say("first", [wave, "No more skipping meals!"]);
+    await h.messaging.tuneOut("bob", first.huddle);
+    h.setNow(NOW + 60_000);
+    expect(await first.said).toMatchObject({
+      status: "interrupted",
+      said: ["*waves*"],
+      unsaid: ["No more skipping meals!"],
+      ended: expect.stringContaining("turned away before you finished"),
+    });
+
+    // During the only line: nothing was heard, and it still says why.
+    const second = await say("second", ["Bob?"]);
+    await h.messaging.tuneOut("bob", second.huddle);
+    h.setNow(NOW + 120_000);
+    expect(await second.said).toMatchObject({
+      status: "interrupted",
+      said: [],
+      unsaid: ["Bob?"],
+      ended: expect.stringContaining("turned away before you finished"),
+    });
+
+    // Left the place: told where they went, not that they turned away.
+    const third = await say("third", [wave, "Wait for me!"]);
+    justLeft.mockResolvedValue([{ id: "bob", toward: "Main Gate", at: NOW }]);
+    h.places.delete("bob");
+    await h.messaging.leavePlace("bob", "BOB", "club", {
+      toward: "Main Gate",
+      at: NOW,
+    });
+    h.setNow(NOW + 180_000);
+    expect(await third.said).toMatchObject({
+      status: "interrupted",
+      said: ["*waves*"],
+      ended: expect.stringContaining("heading toward Main Gate"),
+    });
+
+    // Both on their way by then: neither is anywhere, so nobody turned away.
+    h.places.set("bob", "club");
+    const fourth = await say("fourth", [wave, "Me too!"]);
+    justLeft.mockResolvedValue([]);
+    h.places.delete("bob");
+    h.places.delete("alice");
+    await h.messaging.leavePlace("bob", "BOB", "club", { at: NOW });
+    h.setNow(NOW + 240_000);
+    expect(await fourth.said).toMatchObject({
+      status: "interrupted",
+      said: ["*waves*"],
+      ended: expect.stringContaining("isn't here with you"),
     });
   });
 

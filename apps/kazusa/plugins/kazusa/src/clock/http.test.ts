@@ -65,7 +65,7 @@ describe("registerClockHttp", () => {
     });
     await clock.init();
 
-    registerClockHttp(api, clock);
+    registerClockHttp(api, clock, { activities: () => ["night patrol"] });
 
     expect(api.registerHttpRoute).toHaveBeenCalledWith(
       expect.objectContaining({ path: "/kazusa/world", match: "exact" }),
@@ -100,6 +100,7 @@ describe("registerClockHttp", () => {
     expect(parsedWorld.operator.name).toBe("Tester");
     expect(parsedWorld.player).toBeNull();
     expect(parsedWorld.world.title).toBe("Test World");
+    expect(parsedWorld.world.activities).toEqual(["night patrol"]);
     expect(parsedWorld.clock.speed).toBe(1);
     expect(parsedWorld.capabilities.clock).toBe("live");
   });

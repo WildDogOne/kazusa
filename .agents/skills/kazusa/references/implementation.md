@@ -24,7 +24,7 @@ file-parsing overhead.
 | **Cognitive Brain Queue**             | OpenClaw Session `agent:<id>:brain`                                                                        | Single-threaded execution; Perception gates explicitly submitted stimuli before wake/steer.                                                                                                                                                                                                                                                                                                                                                                                                   |
 | **Chat Membership & Canonical Store** | `api.runtime.state.openKeyedStore` (`"chats"`); Kazusa's own `kazusa/messages.sqlite`                      | Group chat memberships and titles (keyed store), and canonical messages with frozen audiences (Kazusa's database, indexed by who received what). Serves human chat queries and cursor pagination via Gateway HTTP endpoints (`/kazusa/messages`, `/kazusa/chats`, `/kazusa/send`). Session-orchestration tools are denied (`tools.deny: ["group:sessions", "message"]`).                                                                                                                      |
 | **Stream Ledgers**                    | OpenClaw Sessions `agent:<id>:tasks`, `agent:<id>:chat:direct:*`, `agent:<id>:chat:group:*`                | Append-only chronological transcripts of settled/started tasks, thoughts, and chats. Maintained for AI agents to feed the 3-Tier Context Engine. Egress tools (`send_message`, `start_task`) project copies to agent ledgers. Peers are characters; the only `user:` peer is the operator, in the system agent's console (§3.10). `before_dispatch` claims messages (`{ handled: true }`) to prevent raw auto-replies and forwards stimuli to Perception without performing duplicate writes. |
-| **Agent Identity & Memory**           | `shared/wiki/characters/<id>.md`, `workspaces/<id>/MEMORY.md` + `memory/`                                  | Who they are is their World Wiki page, read whole at the start of their turns (an `agent:bootstrap` hook, `characters/card.ts`); only the system agent keeps `IDENTITY.md`/`SOUL.md`; `MEMORY.md` holds qualitative reflections, `memory/YYYY-MM-DD.md` daily summaries. **Strict Invariant**: Never place `AGENTS.md` in character workspaces; behavior is injected purely via Skills.                                                                                                       |
+| **Agent Identity & Memory**           | `shared/wiki/characters/<id>.md`, `workspaces/<id>/MEMORY.md` + `wiki/`                                    | Who they are is their World Wiki page, read whole at the start of their turns (an `agent:bootstrap` hook, `characters/card.ts`); only the system agent keeps `IDENTITY.md`/`SOUL.md`; `MEMORY.md` holds who they are lately, plans and what they learned about themselves; their wiki the rest (memory.md). **Strict Invariant**: Never place `AGENTS.md` in character workspaces; behavior is injected purely via Skills.                                                                    |
 | **Objective Canon**                   | `shared/wiki/`                                                                                             | Ground-truth places, character roster (the person at the keyboard plays one of them, or none: §3.10), world rules, and compiled global reports.                                                                                                                                                                                                                                                                                                                                               |
 | **Subjective Beliefs**                | `workspaces/<id>/wiki/`                                                                                    | Agent-specific impressions of peers/places, personal theories, syntheses, and contradiction reports. Relationships live only here, one page per person, never in `IDENTITY.md` or `SOUL.md`.                                                                                                                                                                                                                                                                                                  |
 
@@ -65,7 +65,6 @@ apps/kazusa/
     │   └── concepts/<id>.md            # Lore, groups (`group: true`), places (`place_id`)
     ├── workspaces/<agent_id>/          # Per-agent workspace
     │   ├── MEMORY.md   (who they are: shared/wiki/characters/<id>.md)
-    │   ├── memory/YYYY-MM-DD.md
     │   ├── stickers/                   # <[outfit-]mood>.webp + stickers.json (references/messaging.md)
     │   ├── portraits/                  # Whole figures under the stickers' names + portraits.json
     │   └── wiki/                       # PERSONAL WIKI (subjective beliefs)
@@ -300,10 +299,12 @@ apps/kazusa/
   sentinel), so a key saved while running works at once.
 
 - **A world's first moments** come from config the guide writes: `stage.cast`
-  and `stage.defaultOnstage: false` for who is simulated, `clock.startAt` and
-  `clock.speed: 0` so a chosen cast starts paused. The cast picker's tags are
-  the groups its characters are in (what their World Wiki pages' `groups` say
-  knows them or is close to them).
+  and `stage.defaultOnstage: false` for who is simulated, and `clock.startAt`
+  for when its time begins. The guide's Time step opens on now by the player's
+  own clock, on the template's `defaultStartDate` when it has one. A world may
+  start in any year, so sim time can be negative: never use 0 for "never" or
+  "not yet". The cast picker's tags are the groups its characters are in (what
+  their World Wiki pages' `groups` say knows them or is close to them).
 
 ## Module contracts
 
@@ -354,6 +355,15 @@ connect these modules in process.
   `GatewayDrainingError`; every frozen wait lets go, so the turn finishes at the
   paused moment (bubbles said at once) and the Gateway drains cleanly instead of
   timing out a held turn into a tombstone.
+- **Every start is paused, and no model is called before the models are ready.**
+  The clock starts at 0 whatever speed was kept (`clock/register.ts`); only a
+  finished save puts its own speed back. The models are ready once the start
+  read of the catalog is over (`models/ready.ts`: listed, or given up on after
+  about 15 s of retries, a minute when it doesn't answer), and until then
+  Perception judges and hands over nothing, the console included, and nothing is
+  embedded and nobody looks back. What came meanwhile is taken up then. A
+  restart inside the same process (a config change) keeps the clock running, and
+  waits for the models again.
 - **One speaker, one thing at a time.** A character's sends queue one after
   another (parallel tool calls in one turn included); `interrupt()` stops the
   one being said and any waiting. Live, a text started alongside a speech
@@ -1136,18 +1146,20 @@ connect these modules in process.
   judged, delivered and kept in the ledger, so "I saw you zoom by" works, but
   never enters `noticed`, which means who is here now. Noticing is one-way.
 - **With you** lists noticed people and your own huddle's members there, with
-  their activity and huddle. Noted for optimization: busy places mean many
-  `notice` judgments, uncapped for now. Overhearing is a later feature.
+  their activity and huddle: its category for anyone, its description only
+  within your own huddle. Noted for optimization: busy places mean many `notice`
+  judgments, uncapped for now. Overhearing is a later feature.
 - **RPC** operator `location.place`; **the played character moves**
   `POST /kazusa/move` `{ placeId }` (who moves is whoever the person plays,
-  never the request; with no activity of record they go straight there through
-  the same `place()`: seen arriving and leaving, out of their huddles; 409 while
+  never the request; with no lease they go straight there through the same
+  `place()`: seen arriving and leaving, out of their huddles; 409 while
   watching); taking someone over stops a trip at the place being passed
-  (`halt`); a played character shows no activity in others' **With you**; **read
-  models** `GET /kazusa/places`, `GET /kazusa/locations`; **SSE** `location` on
-  every record write (place, trip start, arrival, `noticed` change) and
-  `journal` for each confirmed sighting (`location.noticed`; the timeline reads
-  it back from the observer's `:tasks` ledger metadata like any task row).
+  (`halt`); a played character shows what the person says they are doing
+  (§3.10), or nothing, in others' **With you**; **read models**
+  `GET /kazusa/places`, `GET /kazusa/locations`; **SSE** `location` on every
+  record write (place, trip start, arrival, `noticed` change) and `journal` for
+  each confirmed sighting (`location.noticed`; the timeline reads it back from
+  the observer's `:tasks` ledger metadata like any task row).
 - **Known gap**: a lease started before Location existed has no `where`, so its
   holder is treated as at `home` until their next `start_task`.
 
@@ -1160,8 +1172,8 @@ connect these modules in process.
   "in the world", `isSimulated` "their own model plays them". Every registration
   reads the same store; no mirror.
 - `stage.cast` lists who starts onstage when `defaultOnstage` is `false`; the
-  setup guide writes the player's pick there, and `clock.startAt` and
-  `clock.speed` for when and how a new world's time begins.
+  setup guide writes the player's pick there, and `clock.startAt` for when a new
+  world's time begins.
 - Offstage, nothing happens to them: Perception's `drainState` holds their inbox
   unjudged (like a paused clock), Taskman projects no wake and the idle
   supervisor skips them, and Location leaves them out of `participants()`,
@@ -1239,8 +1251,8 @@ connect these modules in process.
   happen at a level needs code or the system agent to read the state.
 - A value changes only where the character's own model already runs, never by
   the attention decision: awake, by `changes` on `start_task` (a
-  `TaskExtension`) or `change_state` mid-activity; going to sleep, by `states`
-  on `reflect` (`reviewed`, for values with a rubric); or by hand
+  `TaskExtension`) or `change_state` mid-activity; when they look back, with
+  what it taught them (`reviewed`, for values with a rubric); or by hand
   (`POST /kazusa/stats/set`, the system agent's `set_state`).
 - `outfit` is built in: its values are each character's own outfits, and
   `send_message` offers the stickers and faces of what they wear
@@ -1293,15 +1305,19 @@ connect these modules in process.
   watching), else the character played, whose own `members: [arona]` is their
   own in-world chat with her. `byPlayer` rides on the delivery and the stimulus
   (what Perception keeps for the timeline).
+- **What the person has them doing** (`StageRecord.activity`, set by
+  `taskman.setPlayed` through `POST /kazusa/player/activity`): one of
+  `taskman.categories` (sent as `world.activities`) and, if they like, their own
+  words, for **With you** and the client. Not a lease: it has no end, wakes
+  nobody and moves no desires. Rows go in their `:tasks` ledger as for any
+  activity. It ends when the person changes it, goes to another place, or stops
+  playing (`finishActivity`, before the hand-back turn reads that ledger).
 - **Handing back** (`release`): desires resume from `playedSince`, the wake
-  returns, and `handBack` (`stage/hand-back.ts`): when the person said or moved
-  something as them, a turn to look back (`sleep.lookBack`, the by-hand night
-  with `sleep-consolidation#looking-back`, and `#played` with what they said,
-  since a turn shows only its own chat's recent tail): they `remember` promises
-  into `MEMORY.md` plans and `reflect`. It is kept as a `review` run: it moves
-  where the next pages start but is no night, so bedtime still goes over the
-  day. Otherwise an idle check-in. Either way, with no activity,
-  `task-lifecycle` picks what is next.
+  returns, and an idle check-in follows; with no activity, `task-lifecycle`
+  picks what is next. What was said as them is in their chats like anything
+  else, so it gets no turn of its own: if their stories are kept, they look back
+  on it too and keep what is worth it (memory.md §7.8). An activity nobody said
+  a word in stays in the ledger alone.
 - **Going offstage**: a group sent off skips whoever is played (they stay on); a
   played character can't be sent off or deleted on their own.
 - **No states of the player**: `on: "player"` entries in `shared/stats.json` are
@@ -1315,11 +1331,11 @@ connect these modules in process.
 
 - **Two brains, one member.** OpenClaw's `agents.defaults.systemAgent.agentId`
   is `console`, a hidden agent outside the cast (`castOf` leaves it out of every
-  roster, wake, desire and night). It wears a cast character, the one the
-  world's `package.json` names in `kazusa.systemAgent` (Settings → General), or
-  nobody, when it is its own member. The console chat is that member and the
-  operator; recall and nights read it by member id, so the worn character
-  remembers it and the console recalls their memories.
+  roster, wake and desire). It wears a cast character, the one the world's
+  `package.json` names in `kazusa.systemAgent` (Settings → General), or nobody,
+  when it is its own member. The console chat is that member and the operator;
+  recall and stories read it by member id, so the worn character remembers it
+  and the console recalls their memories.
 - **Routing** (`brainFor`, in Messaging's `receive`): a line reaching the
   console's member in their direct chat with a person goes to
   `agent:console:brain`; every other line they hear goes to their own brain. A
@@ -1330,17 +1346,17 @@ connect these modules in process.
   plus `kazusa-deliveries#console-wearing` and `#console`; wearing nobody,
   `#console-nobody` is its page and no roleplay prompt is loaded. Its tools act
   as them: `send_message` and `list_chats` only in the console chat,
-  `recall`/`remember`/`reflect` on their memory. `start_task`, `delay_task`,
-  `speak`, `create_group`, `manage_chat`, `manage_friend` and `change_state` are
-  denied in `base.json`, and the messaging ones refused in code too.
+  `recall`/`remember` on their memory. `start_task`, `delay_task`, `speak`,
+  `create_group`, `manage_chat`, `manage_friend` and `change_state` are denied
+  in `base.json`, and the messaging ones refused in code too.
 - **A person's chat is the console's.** Every other brain, the worn character's
   own included, never sees a direct chat with a `user:` member in its inbox,
   recent chats or `list_chats`, and can't write in one
-  (`kazusa-results#persons-chat`); it reaches it through recall and nights only.
-  The worn character's system prompt gets `kazusa-deliveries#console-face` after
-  their page, so they know the console is theirs and send world changes there.
-  The console is never offstage, and has its own model and reasoning (Settings →
-  Models, System agent), so a change of face never changes them.
+  (`kazusa-results#persons-chat`); it reaches it through recall and stories
+  only. The worn character's system prompt gets `kazusa-deliveries#console-face`
+  after their page, so they know the console is theirs and send world changes
+  there. The console is never offstage, and has its own model and reasoning
+  (Settings → Models, System agent), so a change of face never changes them.
 - **Exclusion**: the played character is never the console's face, and the other
   way round (`POST /kazusa/player` refuses, `general/save` refuses, the pickers
   leave them out). A changed face stops the console's run and drops its queue;

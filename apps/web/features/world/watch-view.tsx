@@ -1,8 +1,9 @@
 "use client";
 
-import type { JournalKind } from "@kazusa/client";
+import type { TimelineKind } from "@kazusa/client";
 import { useMemo } from "react";
 import { useTranslations } from "use-intl";
+import { useActivityText } from "@/hooks/use-activity-label";
 import { useCharacter, useCharacterStatus } from "@/hooks/use-characters";
 import { useChats } from "@/hooks/use-chats";
 import { usePlace } from "@/hooks/use-location";
@@ -35,7 +36,8 @@ export function followedTalk<O extends ChatInfo>(
       )
       .sort(
         (a, b) =>
-          (b.lastMessage?.timestamp ?? 0) - (a.lastMessage?.timestamp ?? 0),
+          (b.lastMessage?.timestamp ?? -Infinity) -
+          (a.lastMessage?.timestamp ?? -Infinity),
       )[0] ?? null;
   const own = latest(mine);
   return { own, observed: own ? null : latest(observed) };
@@ -54,7 +56,7 @@ export function useFollowedTalk(characterId: string | null): {
 }
 
 /** The journal kinds that carry a thought (`monologue`). */
-const THOUGHTS: readonly JournalKind[] = ["task.started", "task.delayed"];
+const THOUGHTS: readonly TimelineKind[] = ["task.started", "task.delayed"];
 
 /**
  * Someone watched while they are in no talk: where they are, only them, and the
@@ -77,6 +79,7 @@ export function AloneScene({
   const placeId = location && !location.trip ? location.placeId : undefined;
   const place = usePlace(placeId);
   const { events } = useRecentEvents(characterId, 1, THOUGHTS);
+  const activityText = useActivityText();
   const latest = events[0];
   const thought =
     latest && "monologue" in latest.payload
@@ -86,7 +89,7 @@ export function AloneScene({
   const where = location?.trip
     ? t("onTheWay")
     : (place?.name ?? t("somewhere"));
-  const doing = status?.task?.description;
+  const doing = status?.task && activityText(status.task);
 
   return (
     <section

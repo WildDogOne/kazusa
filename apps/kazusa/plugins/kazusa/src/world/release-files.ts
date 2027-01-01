@@ -84,6 +84,7 @@ export const RELEASE_MANIFEST = z.object({
     defaultGroups: z.array(z.string()).optional(),
     defaultCharacters: z.array(z.string()).optional(),
     defaultUserCharacter: z.string().optional(),
+    defaultStartDate: z.string().optional(),
     renames: z
       .record(z.string().refine(isPageId), z.string().refine(isPageId))
       .optional(),
@@ -250,7 +251,7 @@ const VECTORS = "shared/memory-vectors.sqlite";
 
 /** Diaries, stats, databases and this machine's config, which never go. */
 const PRIVATE =
-  /^workspaces\/[^/]+\/wiki\/days\/|^shared\/stats\.json$|(?:^|\/)openclaw\.json[^/]*$|\.(?:sqlite|db)(?:-\w+)?$/iu;
+  /^workspaces\/[^/]+\/wiki\/(?:days|stories)\/|^shared\/stats\.json$|(?:^|\/)openclaw\.json[^/]*$|\.(?:sqlite|db)(?:-\w+)?$/iu;
 
 /** `RULES` as a disk that takes capitals for small letters reads them. */
 const ANY_CASE = RULES.map(({ path }) => new RegExp(path.source, "iu"));

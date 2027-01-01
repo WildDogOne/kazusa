@@ -8,6 +8,7 @@
       "title": "Creado con Kazusa {version}",
       "body": "<link>Actualiza Kazusa</link> primero o puede que no funcione bien."
     },
+    "explained": "Revisado por IA. <link>Mira qué hace</link>",
     "cancel": "Cancelar",
     "confirm": "Confirmar",
     "close": "Cerrar",
@@ -36,7 +37,9 @@
     "looking": "Mirando…",
     "showField": "Mostrar {label}",
     "decreaseField": "Disminuir {label}",
-    "increaseField": "Aumentar {label}"
+    "increaseField": "Aumentar {label}",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente"
   },
   "time": {
     "today": "Hoy",
@@ -1341,7 +1344,8 @@
       "task_started": "Iniciado",
       "task_delayed": "Actividad alargada",
       "task_stopped": "Interrumpido",
-      "message_sent": "Mensajes",
+      "message_spoken": "Hablado",
+      "message_texted": "Escrito",
       "chat_created": "Nueva conversación",
       "chat_renamed": "Renombrado",
       "chat_members_changed": "Miembros cambiados",
@@ -1353,7 +1357,9 @@
     "presets": {
       "highlights": "Destacados",
       "activity": "Actividad",
-      "everything": "Todo"
+      "everything": "Todo",
+      "spoken": "Hablado",
+      "texted": "Escrito"
     },
     "search": {
       "clock": "reloj",
@@ -1379,7 +1385,7 @@
       "title": "Cronología",
       "live": "En vivo",
       "searchEvents": "Buscar eventos",
-      "detailLevel": "Nivel de detalle",
+      "show": "Mostrar",
       "eventsLabel": "Eventos",
       "worldEventsLabel": "Eventos del mundo",
       "newEvents": "{count, plural, one {# evento nuevo} other {# eventos nuevos}}",
@@ -1405,7 +1411,7 @@
       "noSearchMatchesTitle": "Nada coincide con «{query}»",
       "noSearchMatchesBody": "La búsqueda revisa los eventos cargados. Prueba otra palabra o carga historial anterior.",
       "noFilterMatchesTitle": "Ningún evento coincide con estos filtros",
-      "noFilterMatchesBody": "Prueba ampliar el nivel de detalle o elegir a otra persona.",
+      "noFilterMatchesBody": "Prueba con otro filtro u otra persona.",
       "nothingRecordedTitle": "Aún no hay nada registrado",
       "nothingRecordedBody": "Los eventos aparecerán aquí mientras los personajes actúan, viajan, se encuentran y sueñan."
     },
@@ -1492,6 +1498,8 @@
     "heard": {
       "othersTalked": "Otros hablaron",
       "othersTalkedInChats": "Otros hablaron en {count, plural, one {# chat} other {# chats}}",
+      "othersTexted": "Otros escribieron",
+      "othersTextedInChats": "Otros escribieron en {count, plural, one {# chat} other {# chats}}",
       "showMessages": "{count, plural, one {Ver # mensaje} other {Ver # mensajes}}"
     },
     "burst": {
@@ -1611,7 +1619,8 @@
       "empty": "Aún no tiene amigos.",
       "showAll": "Mostrar los {count}",
       "showFewer": "Mostrar menos",
-      "summaryWithRequests": "{count} · {requests, plural, one {# solicitud} other {# solicitudes}}"
+      "summaryWithRequests": "{count} · {requests, plural, one {# solicitud} other {# solicitudes}}",
+      "edit": "Editar amigos"
     },
     "stage": {
       "loading": "Buscando…",
@@ -1737,6 +1746,7 @@
       "counts": {
         "characters": "{count, plural, one {# personaje} other {# personajes}}",
         "concepts": "{count, plural, one {# concepto} other {# conceptos}}",
+        "stories": "{count, plural, one {# historia} other {# historias}}",
         "days": "{count, plural, one {# día de diario} other {# días de diario}}"
       },
       "keptInMindLabel": "En mente",
@@ -1781,7 +1791,18 @@
       "notSimulated": "No simulado",
       "noTakeYet": "{name} tiene una página sobre esta persona, pero aún sin notas.",
       "noMoreWritten": "{by} no ha escrito nada más sobre {about}.",
-      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia."
+      "notSimulatedNoView": "A {name} no se le simula, así que no tiene opinión propia.",
+      "friends": "Amigos",
+      "notFriends": "No son amigos",
+      "friendsError": "No se pudo guardar el cambio",
+      "friendsHow": "Solo los amigos pueden escribirse. Elige a alguien para decidir si empiezan como amigos.",
+      "becameFriends": "Ahora son amigos",
+      "stoppedBeingFriends": "Ya no son amigos",
+      "friendsByDefault": "Amigos desde el principio",
+      "defaultHint": "Se aplica a esta partida y a las nuevas.",
+      "defaultAfterFriends": "Se hicieron amigos en esta partida, así que solo se aplica a las nuevas.",
+      "defaultAfterEnd": "Dejaron de ser amigos en esta partida, así que solo se aplica a las nuevas.",
+      "defaultAfterRequest": "Ya hubo una solicitud en esta partida, así que solo se aplica a las nuevas."
     },
     "playAs": {
       "title": "Jugar como personaje",
@@ -1812,6 +1833,19 @@
         "stopPlaying": "Dejas de jugar y pasas a observar.",
         "stopPlayingFrom": "Dejas de jugar y pasas a observar. {current} volverá a pensar por su cuenta tras repasar lo que hiciste en su lugar."
       }
+    },
+    "activity": {
+      "set": "Indicar actividad",
+      "change": "Cambiar actividad",
+      "title": "¿Qué estás haciendo?",
+      "description": "Lo ve la gente de aquí hasta que lo cambies o te vayas a otro sitio.",
+      "nothing": "Nada",
+      "details": "Detalles (opcional)",
+      "detailsPlaceholder": "Tortitas y un segundo café",
+      "detailsHint": "Los personajes solo lo ven mientras hablan contigo en persona.",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar",
+      "error": "No se pudo indicar tu actividad"
     },
     "recent": {
       "loading": "Cargando…",
@@ -2323,7 +2357,6 @@
       "noMatches": "Nada coincide con «{query}».",
       "ownerEmpty": "{owner} aún no tiene páginas.",
       "worldEmpty": "Todavía no hay páginas.",
-      "nights": "Noches",
       "whoseWikiLabel": "Wiki de: {label}",
       "readAsPlaceholder": "Leer como…",
       "nobodyByThatName": "No hay nadie con ese nombre.",
@@ -2345,6 +2378,7 @@
       "worldAsItIs": "El mundo tal cual",
       "latestDiaryAria": "Últimos días del diario",
       "latestDiaryHeading": "Lo último en el diario",
+      "latestStories": "Últimas historias",
       "problems": {
         "title": "Problemas",
         "eyebrow": "Todas las wikis",
@@ -2352,13 +2386,6 @@
         "countFound": "Encontrados: {count}",
         "none": "Ninguno",
         "theWorld": "El mundo"
-      },
-      "nights": {
-        "sheetLabel": "Qué cambió cada noche para {name}",
-        "title": "Noches",
-        "description": "Lo que reescribió el sueño de cada noche.",
-        "empty": "{name} aún no ha dormido sobre nada.",
-        "fileCount": "{count, plural, one {# archivo} other {# archivos}}"
       }
     },
     "worldPage": {
@@ -2505,7 +2532,24 @@
         "startsActiveChangeAriaLabel": "Cambiar quién empieza activo",
         "startsActiveCount": "{count, plural, one {# personaje} other {# personajes}}",
         "startsActiveDetail": "El resto queda inactivo hasta que los actives.",
-        "startsActiveDescription": "Quién vive y habla por su cuenta al empezar una partida nueva."
+        "startsActiveDescription": "Quién vive y habla por su cuenta al empezar una partida nueva.",
+        "startDate": {
+          "label": "Empieza el",
+          "kinds": {
+            "today": {
+              "label": "Hoy",
+              "hint": "La fecha y la hora salen del reloj del jugador."
+            },
+            "year": {
+              "label": "Año",
+              "hint": "El mes, el día y la hora salen del reloj del jugador."
+            },
+            "date": {
+              "label": "Fecha",
+              "hint": "La hora sale del reloj del jugador."
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3402,7 +3446,7 @@
       "codeAndSkills": "Incluye código y habilidades de IA",
       "includesCode": "Incluye código",
       "includesSkills": "Incluye habilidades de IA",
-      "warned": "Se avisa a los jugadores antes de que empiecen tu mundo.",
+      "warned": "Se advierte a los jugadores, salvo que una revisión por IA lo explique.",
       "yoursFrom": "Este mundo viene de {repository}",
       "yoursElsewhere": "Este mundo no se empezó aquí",
       "yours": "Publícalo solo si es tuyo.",
@@ -3508,6 +3552,11 @@
       "worldDefault": "Predeterminado del mundo",
       "charactersGroup": "Personajes"
     },
+    "startTimePicker": {
+      "date": "Fecha",
+      "time": "Hora",
+      "timeOfDay": "Hora del día"
+    },
     "accessGate": {
       "title": "Este mundo es privado",
       "hint": "Pide un enlace a su propietario. Si el mundo es tuyo, usa el token del Gateway.",
@@ -3544,6 +3593,7 @@
         "world": "Mundo",
         "cast": "Personajes",
         "play": "Tu rol",
+        "time": "Fecha",
         "keys": "Modelo"
       },
       "world": {
@@ -3561,6 +3611,9 @@
       },
       "play": {
         "title": "Elige tu rol"
+      },
+      "time": {
+        "title": "¿Cuándo empieza la historia?"
       },
       "keys": {
         "title": "Conecta un proveedor de modelos",

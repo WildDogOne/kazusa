@@ -93,7 +93,3 @@ it.each([
       expect(await ask(`${question}mara-vell`, headers)).toBe(403);
   },
 );
-
-it("keeps the system agent's nights to the owner", async () => {
-  expect(await ask("memory/runs?agent=mara-vell", FRIEND)).toBe(403);
-});

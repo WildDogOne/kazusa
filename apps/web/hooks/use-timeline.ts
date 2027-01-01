@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import type {
-  JournalKind,
+  TimelineKind,
   TimelineQuery,
   TimelineResponse,
 } from "@kazusa/client";
@@ -19,7 +19,7 @@ import { useSources } from "@/lib/source/provider";
 
 export interface TimelineFilters {
   readonly actors?: readonly string[];
-  readonly kinds?: readonly JournalKind[];
+  readonly kinds?: readonly TimelineKind[];
   readonly chats?: readonly string[];
   readonly enabled?: boolean;
 }
@@ -135,7 +135,7 @@ export function useTimeline(filters: TimelineFilters) {
 export function useRecentEvents(
   actorId: string,
   limit: number,
-  kinds: readonly JournalKind[],
+  kinds: readonly TimelineKind[],
 ) {
   const { resolved } = useSources();
   const source = resolved.timeline;

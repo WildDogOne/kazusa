@@ -38,7 +38,7 @@ function useRecentActivity(id: string) {
   return {
     isLoading,
     events: events.map((event) => ({
-      seq: event.seq,
+      id: event.id,
       simTime: event.simTime,
       ...recentEventText(event, names, options),
     })),
@@ -64,7 +64,7 @@ export function CharacterRecentSection({ entity }: { entity: EntityRef }) {
         <ol className="flex flex-col gap-1.5">
           {events.map((event) => (
             <li
-              key={event.seq}
+              key={event.id}
               className="flex min-w-0 gap-2.5 text-[0.8125rem]"
             >
               <time

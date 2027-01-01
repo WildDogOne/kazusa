@@ -8,6 +8,7 @@
       "title": "Kazusa {version}で作成",
       "body": "先に<link>Kazusaをアップデート</link>しないと、正しく動かない場合があります。"
     },
+    "explained": "AIが審査しました。<link>内容を見る</link>",
     "cancel": "キャンセル",
     "confirm": "確定",
     "close": "閉じる",
@@ -36,7 +37,9 @@
     "looking": "確認中…",
     "showField": "{label}を表示",
     "decreaseField": "{label}を減らす",
-    "increaseField": "{label}を増やす"
+    "increaseField": "{label}を増やす",
+    "previousMonth": "前の月",
+    "nextMonth": "次の月"
   },
   "time": {
     "today": "今日",
@@ -1341,7 +1344,8 @@
       "task_started": "行動開始",
       "task_delayed": "予定を延長",
       "task_stopped": "中断",
-      "message_sent": "メッセージ",
+      "message_spoken": "対面",
+      "message_texted": "メッセージ",
       "chat_created": "会話開始",
       "chat_renamed": "グループ改名",
       "chat_members_changed": "メンバー変更",
@@ -1353,7 +1357,9 @@
     "presets": {
       "highlights": "ハイライト",
       "activity": "活動",
-      "everything": "すべて"
+      "everything": "すべて",
+      "spoken": "対面",
+      "texted": "メッセージ"
     },
     "search": {
       "clock": "時計",
@@ -1379,7 +1385,7 @@
       "title": "タイムライン",
       "live": "ライブ",
       "searchEvents": "イベントを検索",
-      "detailLevel": "表示レベル",
+      "show": "表示",
       "eventsLabel": "イベント",
       "worldEventsLabel": "ワールドのイベント",
       "newEvents": "{count, plural, other {新しいイベント#件}}",
@@ -1405,7 +1411,7 @@
       "noSearchMatchesTitle": "「{query}」に一致する項目はありません",
       "noSearchMatchesBody": "検索は読み込み済みのイベントを対象にします。別の言葉を試すか、過去の履歴を読み込んでください。",
       "noFilterMatchesTitle": "条件に一致するイベントがありません",
-      "noFilterMatchesBody": "表示レベルを広げるか、別のキャラクターを選んでみてください。",
+      "noFilterMatchesBody": "別のフィルターかキャラクターを選んでみてください。",
       "nothingRecordedTitle": "記録はまだありません",
       "nothingRecordedBody": "キャラクターが行動したり、移動したり、出会ったり、夢を見たりするとここに表示されます。"
     },
@@ -1492,6 +1498,8 @@
     "heard": {
       "othersTalked": "ほかの人が会話",
       "othersTalkedInChats": "{count, plural, other {#件のチャット}}でほかの人が会話",
+      "othersTexted": "ほかの人のメッセージ",
+      "othersTextedInChats": "{count, plural, other {#件のチャット}}にほかの人のメッセージ",
       "showMessages": "{count, plural, other {メッセージを#件表示}}"
     },
     "burst": {
@@ -1611,7 +1619,8 @@
       "empty": "まだフレンドがいません。",
       "showAll": "{count}人すべて表示",
       "showFewer": "表示を減らす",
-      "summaryWithRequests": "{count} · 申請{requests, plural, other {#件}}"
+      "summaryWithRequests": "{count} · 申請{requests, plural, other {#件}}",
+      "edit": "フレンドを編集"
     },
     "stage": {
       "loading": "探しています…",
@@ -1737,6 +1746,7 @@
       "counts": {
         "characters": "{count, plural, other {キャラクター#人}}",
         "concepts": "{count, plural, other {概念#件}}",
+        "stories": "{count, plural, other {出来事#件}}",
         "days": "{count, plural, other {日記#日分}}"
       },
       "keptInMindLabel": "心に留めていること",
@@ -1781,7 +1791,18 @@
       "notSimulated": "シミュレート対象外",
       "noTakeYet": "{name}はこの人のページを持っていますが、一言メモはまだありません。",
       "noMoreWritten": "{by}は{about}についてこれ以上書いていません。",
-      "notSimulatedNoView": "{name}はシミュレート対象外のため、独自の視点を持っていません。"
+      "notSimulatedNoView": "{name}はシミュレート対象外のため、独自の視点を持っていません。",
+      "friends": "フレンド",
+      "notFriends": "フレンドではない",
+      "friendsError": "設定を変更できませんでした",
+      "friendsHow": "メッセージを送れるのはフレンド同士だけです。相手を選ぶと、最初からフレンドにするかどうか設定できます。",
+      "becameFriends": "フレンドになった",
+      "stoppedBeingFriends": "フレンドではなくなった",
+      "friendsByDefault": "最初からフレンド",
+      "defaultHint": "現在のゲームと新しいゲームの両方に反映されます。",
+      "defaultAfterFriends": "現在のゲームでフレンドになったため、新しいゲームにのみ反映されます。",
+      "defaultAfterEnd": "現在のゲームでフレンドではなくなったため、新しいゲームにのみ反映されます。",
+      "defaultAfterRequest": "現在のゲームでフレンド申請があったため、新しいゲームにのみ反映されます。"
     },
     "playAs": {
       "title": "キャラクターとして参加",
@@ -1812,6 +1833,19 @@
         "stopPlaying": "操作をやめて観戦に戻ります。",
         "stopPlayingFrom": "操作をやめて観戦に戻ります。{current}はあなたの行動を振り返ったあと、自律行動に戻ります。"
       }
+    },
+    "activity": {
+      "set": "していることを設定",
+      "change": "していることを変更",
+      "title": "今、何をしていますか？",
+      "description": "変更するか別の場所へ行くまで、ここにいる人に見えます。",
+      "nothing": "なし",
+      "details": "詳細（任意）",
+      "detailsPlaceholder": "パンケーキと2杯目のコーヒー",
+      "detailsHint": "キャラクターには、対面で話している間だけ見えます。",
+      "cancel": "キャンセル",
+      "confirm": "確定",
+      "error": "していることを設定できませんでした"
     },
     "recent": {
       "loading": "読み込み中…",
@@ -2323,7 +2357,6 @@
       "noMatches": "「{query}」に一致する項目はありません。",
       "ownerEmpty": "{owner}のページはまだありません。",
       "worldEmpty": "ページはまだありません。",
-      "nights": "夜の記録",
       "whoseWikiLabel": "表示中のWiki：{label}",
       "readAsPlaceholder": "視点を選ぶ…",
       "nobodyByThatName": "該当する人物はいません。",
@@ -2345,6 +2378,7 @@
       "worldAsItIs": "ワールドの事実",
       "latestDiaryAria": "最新の日記",
       "latestDiaryHeading": "最近の日記",
+      "latestStories": "最近のエピソード",
       "problems": {
         "title": "問題一覧",
         "eyebrow": "すべてのWiki",
@@ -2352,13 +2386,6 @@
         "countFound": "{count}件見つかりました",
         "none": "なし",
         "theWorld": "ワールド"
-      },
-      "nights": {
-        "sheetLabel": "{name}の睡眠ごとの変化",
-        "title": "夜の記録",
-        "description": "毎晩の睡眠で書き換えられた内容です。",
-        "empty": "{name}はまだ一度も眠っていません。",
-        "fileCount": "{count, plural, other {#ファイル}}"
       }
     },
     "worldPage": {
@@ -2505,7 +2532,24 @@
         "startsActiveChangeAriaLabel": "開始時にアクティブなキャラクターを変更",
         "startsActiveCount": "{count, plural, other {#人のキャラクター}}",
         "startsActiveDetail": "それ以外のキャラクターはアクティブにするまで停止したままになります。",
-        "startsActiveDescription": "新しいゲームが始まったときに自律して生活・会話するキャラクターです。"
+        "startsActiveDescription": "新しいゲームが始まったときに自律して生活・会話するキャラクターです。",
+        "startDate": {
+          "label": "開始日",
+          "kinds": {
+            "today": {
+              "label": "今日",
+              "hint": "日付と時刻はプレイヤーの時計に合わせます。"
+            },
+            "year": {
+              "label": "年",
+              "hint": "月日と時刻はプレイヤーの時計に合わせます。"
+            },
+            "date": {
+              "label": "日付",
+              "hint": "時刻はプレイヤーの時計に合わせます。"
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3402,7 +3446,7 @@
       "codeAndSkills": "コードとAIスキルを含みます",
       "includesCode": "コードを含みます",
       "includesSkills": "AIスキルを含みます",
-      "warned": "プレイヤーには、始める前に警告が表示されます。",
+      "warned": "AIの審査による説明がなければ、プレイヤーに警告が表示されます。",
       "yoursFrom": "このワールドは{repository}から来ています",
       "yoursElsewhere": "このワールドはここで始めたものではありません",
       "yours": "自分のワールドの場合だけ公開してください。",
@@ -3508,6 +3552,11 @@
       "worldDefault": "ワールド既定",
       "charactersGroup": "キャラクター"
     },
+    "startTimePicker": {
+      "date": "日付",
+      "time": "時刻",
+      "timeOfDay": "時間帯"
+    },
     "accessGate": {
       "title": "このワールドは非公開です",
       "hint": "所有者にリンクをもらってください。所有者は Gateway トークンを使います。",
@@ -3544,6 +3593,7 @@
         "world": "ワールド",
         "cast": "キャラクター",
         "play": "役割",
+        "time": "日時",
         "keys": "モデル"
       },
       "world": {
@@ -3561,6 +3611,9 @@
       },
       "play": {
         "title": "役割を選んでください"
+      },
+      "time": {
+        "title": "物語はいつ始まる？"
       },
       "keys": {
         "title": "モデルプロバイダーを接続",

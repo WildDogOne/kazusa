@@ -1,6 +1,6 @@
 "use client";
 
-import type { JournalEvent } from "@kazusa/client";
+import { timelineKindOf, type JournalEvent } from "@kazusa/client";
 import {
   BanIcon,
   ClockIcon,
@@ -38,10 +38,12 @@ import {
 } from "@/ui/timeline";
 import { Tooltip } from "@/ui/tooltip";
 import { CharacterAvatar } from "../characters/character-avatar";
+import { chatIcon } from "../entities/chat-meta";
 import { CharacterChip, ChatChip, PlaceChip } from "../entities/chips";
 import { OpenConversationButton, WikiPageChip } from "./chips";
 
 const MAX_ACTORS = 3;
+const TextedIcon = chatIcon("direct");
 
 function ActorList({
   actors,
@@ -211,7 +213,7 @@ export const EventRow = memo(function EventRow({
     });
   const time = fmt.time(event.simTime);
   const dateTime = new Date(event.simTime).toISOString();
-  const key = String(event.seq);
+  const key = event.id;
   const playerInvolved =
     Boolean(player.id) &&
     (event.actors.includes(player.id) ||
@@ -268,7 +270,8 @@ export const EventRow = memo(function EventRow({
         unknown,
         monologue,
       } = event.payload;
-      const formattedDuration = fmt.duration(duration * MINUTE);
+      const formattedDuration =
+        duration === undefined ? undefined : fmt.duration(duration * MINUTE);
       title = (
         <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <ActorList actors={actors} />
@@ -292,15 +295,17 @@ export const EventRow = memo(function EventRow({
           ) : where ? (
             <PlaceChip id={where} quiet />
           ) : null}
-          <Tooltip label={t("events.taskStarted.estimatedTimeLeft")}>
-            <span
-              tabIndex={0}
-              aria-label={formattedDuration}
-              className="cursor-help rounded-md px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
-            >
-              {formattedDuration}
-            </span>
-          </Tooltip>
+          {formattedDuration ? (
+            <Tooltip label={t("events.taskStarted.estimatedTimeLeft")}>
+              <span
+                tabIndex={0}
+                aria-label={formattedDuration}
+                className="cursor-help rounded-md px-1 outline-none hover:bg-ui-tint hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-ui-primary"
+              >
+                {formattedDuration}
+              </span>
+            </Tooltip>
+          ) : null}
         </span>
       );
       if (taskDesc || monologue) {
@@ -774,19 +779,27 @@ export const HeardRow = memo(function HeardRow({
   const chatIds = [
     ...new Set(events.flatMap((event) => (event.chatId ? [event.chatId] : []))),
   ];
+  const texted = events.every(
+    (event) => timelineKindOf(event) === "message.texted",
+  );
   return (
     <ChronicleEntry
-      value={`heard-${events[events.length - 1].seq}`}
+      value={`heard-${events[events.length - 1].id}`}
       time={fmt.time(newest.simTime)}
       dateTime={new Date(newest.simTime).toISOString()}
-      icon={<EarIcon aria-hidden />}
+      icon={texted ? <TextedIcon aria-hidden /> : <EarIcon aria-hidden />}
       variant="quiet"
       enter={enter}
       title={
         <span className="text-ui-soft">
           {chatIds.length > 1
-            ? t("heard.othersTalkedInChats", { count: chatIds.length })
-            : t("heard.othersTalked")}
+            ? t(
+                texted
+                  ? "heard.othersTextedInChats"
+                  : "heard.othersTalkedInChats",
+                { count: chatIds.length },
+              )
+            : t(texted ? "heard.othersTexted" : "heard.othersTalked")}
         </span>
       }
       trailing={
@@ -799,7 +812,7 @@ export const HeardRow = memo(function HeardRow({
           summary={t("heard.showMessages", { count: events.length })}
         >
           {events.map((event, index) => (
-            <Fragment key={event.seq}>
+            <Fragment key={event.id}>
               {event.chatId && event.chatId !== events[index - 1]?.chatId ? (
                 <div>
                   <ChatChip id={event.chatId} />
@@ -871,7 +884,7 @@ export const BurstRow = memo(function BurstRow({
     const speakers = new Set(own.map((event) => event.payload.senderId));
     return (
       <ChronicleEntry
-        value={`burst-${events[events.length - 1].seq}`}
+        value={`burst-${events[events.length - 1].id}`}
         time={time}
         dateTime={dateTime}
         icon={<MessageSquareTextIcon aria-hidden />}
@@ -910,7 +923,7 @@ export const BurstRow = memo(function BurstRow({
               <div className="flex flex-col gap-1 text-[0.8125rem] leading-relaxed">
                 {own.map((event) => (
                   <SaidLine
-                    key={event.seq}
+                    key={event.id}
                     event={event}
                     named={speakers.size > 1}
                     own
@@ -921,7 +934,7 @@ export const BurstRow = memo(function BurstRow({
             {own.length < said.length ? (
               <ChronicleMore summary={t("burst.showConversation")}>
                 {said.map((event) => (
-                  <SaidLine key={event.seq} event={event} />
+                  <SaidLine key={event.id} event={event} />
                 ))}
               </ChronicleMore>
             ) : null}
@@ -936,7 +949,7 @@ export const BurstRow = memo(function BurstRow({
 
   return (
     <ChronicleEntry
-      value={`burst-${events[events.length - 1].seq}`}
+      value={`burst-${events[events.length - 1].id}`}
       time={time}
       dateTime={dateTime}
       icon={<Icon aria-hidden />}
@@ -959,7 +972,7 @@ export const BurstRow = memo(function BurstRow({
         <ChronicleMore summary={t("burst.showActivityNotes", { activity })}>
           {events.map((event) =>
             event.kind === "task.started" ? (
-              <div key={event.seq} className="flex items-baseline gap-2">
+              <div key={event.id} className="flex items-baseline gap-2">
                 <span className="shrink-0 text-xs font-semibold tabular-nums">
                   {fmt.time(event.simTime)}
                 </span>

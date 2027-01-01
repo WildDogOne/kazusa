@@ -366,6 +366,8 @@ export interface Companion {
   readonly name: string;
   /** Their activity's category: what anyone can see them doing. */
   readonly activity?: string;
+  /** What exactly, for whoever is in the same conversation. */
+  readonly doing?: string;
   /** The conversation they are in here, if any. */
   readonly huddle?: string;
 }
@@ -461,7 +463,7 @@ export function renderWhereabouts(
   } else {
     lines.push(
       `With you: ${company
-        .map(({ id, name, activity, huddle }) => {
+        .map(({ id, name, activity, doing, huddle }) => {
           const talking =
             huddle === undefined
               ? []
@@ -469,7 +471,10 @@ export function renderWhereabouts(
                   // No address: `speak` to them joins whatever they're in.
                   huddle === ownHuddle ? "talking with you" : "talking",
                 ];
-          const notes = [...(activity ? [activity] : []), ...talking];
+          const notes = [
+            ...(activity ? [doing ? `${activity}: ${doing}` : activity] : []),
+            ...talking,
+          ];
           return `${personLabel(name, id)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
         })
         .join("; ")}`,

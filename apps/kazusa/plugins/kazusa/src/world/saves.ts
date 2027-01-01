@@ -155,8 +155,8 @@ function readRows(world: string, sql: string): Record<string, unknown>[] {
 }
 
 /**
- * Everyone with a night in Kazusa's `memory` store (`memory/sleep.ts`), by id:
- * the sign every Kazusa leaves of a night it finished. Throws when it can't be
+ * Everyone with a night in the `memory` store, by id, where Kazusa kept each it
+ * finished before days were gone over by their stories. Throws when it can't be
  * read, for nobody to pass as never having slept.
  */
 export const everyoneWhoSlept = (world: string): Set<string> =>
@@ -167,7 +167,7 @@ export const everyoneWhoSlept = (world: string): Set<string> =>
     ).map((row) => String(row.entry_key)),
   );
 
-/** A night's pages before and after it (`SleepRun` in `memory/sleep.ts`). */
+/** A night's pages before and after it, as that store has them. */
 export interface KeptNight {
   readonly preimages: Readonly<Record<string, string | null>>;
   readonly postimages: Readonly<Record<string, string>>;

@@ -1,6 +1,6 @@
 import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import type { useTranslations } from "use-intl";
-import { DAY, HOUR, MINUTE } from "@/lib/time/sim";
+import { DAY, HOUR, MINUTE, simDayStart } from "@/lib/time/sim";
 
 export const SPEEDS = [1, 2, 5, 10, 60] as const;
 
@@ -72,7 +72,7 @@ export function wakersBetween(
       const status = statuses.get(character.id);
       const task = status?.task;
       if (!status?.onstage || status.playedBy || !task) return [];
-      if (task.endAt <= from || task.endAt > to) return [];
+      if (!task.endAt || task.endAt <= from || task.endAt > to) return [];
       return [
         {
           id: character.id,
@@ -107,7 +107,7 @@ export function landingOf(
   if (skip.by === "next") return next ? next.endAt + MINUTE : undefined;
   const match = /^(\d{1,2}):(\d{2})$/.exec(skip.time);
   if (!match) return undefined;
-  const dayStart = now - (now % DAY);
+  const dayStart = simDayStart(now);
   let at = dayStart + Number(match[1]) * HOUR + Number(match[2]) * MINUTE;
   if (at <= now) at += DAY;
   return at;

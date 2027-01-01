@@ -341,8 +341,8 @@ takes effect once your run has ended, so anything that reads the roster still
 sees the old one until then. So do this last, after the final checks, in one go:
 
 1. In `openclaw.json`, under `plugins.entries.kazusa.config`, set
-   `"stage": { "defaultOnstage": false, "cast": ["<your id>"] }` and
-   `"clock": { "speed": 0 }`. Nobody runs until the user chooses.
+   `"stage": { "defaultOnstage": false, "cast": ["<your id>"] }`, and pause the
+   clock (`clock_set_speed` 0). Nobody runs until the user chooses.
 2. Update the project file, and message the user that registering is next.
 3. Add every simulated character to `agents.entries` in one `edit`:
    `"<id>": { "workspace": "./workspaces/<id>" }`.

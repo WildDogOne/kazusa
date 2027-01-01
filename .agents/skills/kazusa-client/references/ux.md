@@ -183,9 +183,7 @@ cast (up to 20 s; past that it answers anyway and the roster catches up).
 **Timeline sidebar (filters):** Following (Everyone / Watchlist, plus any
 specific characters from "Open in Timeline" as removable chips) and Show (one
 checkbox per registered timeline kind; the default set, every kind without
-`hiddenByDefault`, means no `tl.kinds` param). Messages are hidden by default:
-Chats already shows them, and in the stream they drown out what characters do.
-Clear resets everything.
+`hiddenByDefault`, means no `tl.kinds` param). Clear resets everything.
 
 ## 5. Stage: World
 
@@ -417,10 +415,11 @@ Each chat conversation opens inside its dedicated view (`features/chats/`).
   putting back the speed it found exactly (paused included), when turned off, on
   switching to the transcript, on leaving the chat or the page, when the huddle
   ends, or when the speed is changed from the top bar or the scene's own clock
-  controls (then without setting anything back), or when the page comes back
-  from the browser's back-forward cache. A speed it could not set is tried again
-  shortly, and leaving still puts back the speed it found. It is not remembered
-  and not in the link: opening a chat never pauses the world.
+  controls or a save is being loaded (then without setting anything back: a
+  loaded game starts paused), or when the page comes back from the browser's
+  back-forward cache. A speed it could not set is tried again shortly, and
+  leaving still puts back the speed it found. It is not remembered and not in
+  the link: opening a chat never pauses the world.
 - Deep links: `view=chats&chat=<chatId>&msg=<messageId>` scrolls to the message
   and highlights it. Timeline rows link here.
 
@@ -451,8 +450,9 @@ per-character swimlanes**.
 - **Presets:** Activity is the default: all events except clock changes,
   encounters and interrupted activities. It includes ignored/deferred messages
   so a missing reply can be understood without changing filters. Highlights
-  shows activity starts, delays and sleep/dreams. Everything includes every
-  kind.
+  shows activity starts and delays, and the nights of older worlds. Everything
+  includes every kind. Spoken and Texted show only what people say, in person or
+  in text chats.
 - **Data:** `useSWRInfinite` over `GET /kazusa/timeline?before=` (scrolling
   back), plus live `journal` events appended at the tail. Filters map 1:1 to
   query params (`actors`, `kinds`, `chats`). The server filters; the client
@@ -561,6 +561,7 @@ Each item links to the tab that holds the detail:
 | end   | Problems   | `⊗ 43 ⚠ 1` for every wiki, the characters' own included (managers; hidden at 0): Problems   |
 | end   | Failures   | `2 failed`: whose latest turn or decision failed, each opening that character               |
 | end   | You        | "You are <name> at <place>" or "an observer": Play as, and the place                        |
+| end   | Activity   | What you have who you play doing, only while there is something; opens Set activity         |
 | end   | Activities | One total of people thinking, writing or waiting; opens the grouped list, including at zero |
 
 What the machine is short of also shows once as a notice that stays until it's

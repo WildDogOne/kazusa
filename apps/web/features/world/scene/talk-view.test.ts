@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ChatMessage,
   PlacesResponse,
+  SaveRequest,
   StreamEvent,
   WorldResponse,
 } from "@kazusa/client";
@@ -87,6 +88,11 @@ vi.mock("../../../lib/source/observe/http", async (original) => ({
 vi.mock("../../../lib/source/scene/http", async (original) => ({
   ...(await original<typeof import("../../../lib/source/scene/http")>()),
   fetchPortraits: vi.fn(),
+}));
+/** The save or load under way, per test. */
+let saveRequest: SaveRequest | null = null;
+vi.mock("../../../hooks/use-saves", () => ({
+  useSaves: () => ({ request: saveRequest }),
 }));
 /** Whether the viewer may control the clock (reading mode), per test. */
 let canManage = false;
@@ -336,6 +342,7 @@ beforeEach(() => {
   width = 1_000;
   height = 0;
   canManage = false;
+  saveRequest = null;
   window.localStorage.clear();
   resetPreferences();
   TestEventSource.instances = [];
@@ -1487,6 +1494,26 @@ describe("reading mode", () => {
     ).toBeDefined();
     return view;
   }
+
+  it.each([
+    ["load", [0]],
+    ["save", [0, SPEED]],
+  ] as const)(
+    "on a page left during a %s, having held the world for a line, sets %j",
+    async (op, expected) => {
+      await reading();
+      say("alice", "Hello.");
+      await waitFor(() => expect(speeds()).toEqual([0]));
+      saveRequest = { id: "r", op, phase: "stopping", at: 1 };
+      // Drawn again, now with the request.
+      say("alice", "Are you there?");
+      await act(async () => {});
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      expect(speeds()).toEqual(expected);
+    },
+  );
 
   it("is an open book, off by default, offered only to a viewer who may control the clock, left of full screen", async () => {
     canManage = false;

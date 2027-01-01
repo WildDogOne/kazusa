@@ -1,6 +1,6 @@
 "use client";
 
-import type { JournalKind } from "@kazusa/client";
+import type { TimelineKind } from "@kazusa/client";
 import {
   ArrowUpIcon,
   BanIcon,
@@ -9,7 +9,6 @@ import {
   HistoryIcon,
   ListFilterIcon,
   MessageSquareDashedIcon,
-  MessageSquareTextIcon,
   MoonIcon,
   PencilLineIcon,
   PlayIcon,
@@ -50,6 +49,7 @@ import {
   matchesEventQuery,
   presetOfKinds,
   TIMELINE_FACETS,
+  TIMELINE_PRESETS,
   timelineKindsParam,
   type EventNameLookup,
   type TimelineFacetSpec,
@@ -67,6 +67,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { createScrollAreaController, ScrollFeed } from "@/ui/scroll-log";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { Chronicle, ChronicleDay, ChroniclePhase } from "@/ui/timeline";
+import { chatIcon } from "../entities/chat-meta";
 import { BurstRow, EventRow, HeardRow } from "./event-row";
 import { timelineFilterParsers } from "./search-params";
 import { PaneListButton } from "@/ui/pane-nav";
@@ -78,11 +79,12 @@ export const PHASE_ICON: Record<DayPhase, ReactNode> = {
   Evening: <SunsetIcon aria-hidden />,
 };
 
-const KIND_ICONS: Record<JournalKind, LucideIcon> = {
+const KIND_ICONS: Record<TimelineKind, LucideIcon> = {
   "task.started": PlayIcon,
   "task.delayed": TimerResetIcon,
   "task.stopped": BanIcon,
-  "message.sent": MessageSquareTextIcon,
+  "message.spoken": chatIcon("huddle"),
+  "message.texted": chatIcon("direct"),
   "chat.created": UsersRoundIcon,
   "chat.renamed": PencilLineIcon,
   "chat.members_changed": UserCogIcon,
@@ -136,10 +138,13 @@ export function TimelineStage() {
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   const [atTop, setAtTop] = useState(true);
   const [seenSeq, setSeenSeq] = useState(0);
+  // The newest event these filters opened with: only later ones come in as new.
+  const [openedSeq, setOpenedSeq] = useState<number | null>(null);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
     setAtTop(true);
     setSeenSeq(0);
+    setOpenedSeq(null);
   }
   const firstFilterRef = useRef(true);
   useEffect(() => {
@@ -150,13 +155,9 @@ export function TimelineStage() {
     scrollController.scrollToStart();
   }, [filterKey, scrollController]);
 
-  const openedSeqRef = useRef<number | null>(null);
-  if (openedSeqRef.current === null && !timeline.isLoading) {
-    openedSeqRef.current = timeline.events[0]?.seq ?? 0;
-  }
-  const openedSeq = openedSeqRef.current;
-
-  const newest = timeline.events[0]?.seq ?? 0;
+  const newest = timeline.events[0]?.seq ?? -Infinity;
+  if (openedSeq === null && !timeline.isLoading && !timeline.isSwitching)
+    setOpenedSeq(newest);
   const unpaused = useMemo(
     () =>
       atTop
@@ -221,7 +222,7 @@ export function TimelineStage() {
     [atTop, newest, timeline],
   );
 
-  function setKinds(next: readonly JournalKind[]) {
+  function setKinds(next: readonly TimelineKind[]) {
     if (next.length === 0) return false;
     void setParams({ "tl.kinds": timelineKindsParam(next) });
     return true;
@@ -258,7 +259,7 @@ export function TimelineStage() {
       aria-label={t("stage.label")}
       className="@container/stage flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <header className="flex flex-col gap-2.5 border-b border-ui-line px-5 py-3 max-md:px-3.5 @[48rem]/stage:flex-row @[48rem]/stage:items-center @[48rem]/stage:justify-between">
+      <header className="flex flex-col gap-2.5 border-b border-ui-line px-5 py-3 max-md:px-3.5 @[60rem]/stage:flex-row @[60rem]/stage:items-center @[60rem]/stage:justify-between">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="shrink-0 text-[0.9375rem] leading-tight font-extrabold">
             {t("stage.title")}
@@ -292,10 +293,10 @@ export function TimelineStage() {
             onChange={(event) =>
               void setParams({ "tl.q": event.target.value || null })
             }
-            className="h-9 min-w-36 flex-1 bg-ui-ground @[48rem]/stage:w-44 @[48rem]/stage:flex-none"
+            className="h-9 min-w-36 flex-1 bg-ui-ground @[60rem]/stage:w-44 @[60rem]/stage:flex-none"
           />
           <Segmented<TimelinePreset>
-            aria-label={t("stage.detailLevel")}
+            aria-label={t("stage.show")}
             className="@max-[48rem]/stage:order-last @max-[48rem]/stage:flex @max-[48rem]/stage:w-full"
             value={preset}
             onValueChange={(next) => {
@@ -306,15 +307,15 @@ export function TimelineStage() {
               }
             }}
           >
-            <SegmentedItem value="highlights">
-              {t("presets.highlights")}
-            </SegmentedItem>
-            <SegmentedItem value="activity">
-              {t("presets.activity")}
-            </SegmentedItem>
-            <SegmentedItem value="everything">
-              {t("presets.everything")}
-            </SegmentedItem>
+            {TIMELINE_PRESETS.map((value) => (
+              <SegmentedItem
+                key={value}
+                value={value}
+                className="@max-[48rem]/stage:px-2 @max-[48rem]/stage:text-[0.8125rem] @max-[24rem]/stage:flex-auto @max-[24rem]/stage:px-1 @max-[24rem]/stage:tracking-tight"
+              >
+                {t(`presets.${value}`)}
+              </SegmentedItem>
+            ))}
           </Segmented>
           <KindFilterPopover
             effectiveKinds={kinds}
@@ -513,12 +514,12 @@ function KindFilterPopover({
   onToggleSingle,
   onReplaceFacet,
 }: {
-  effectiveKinds: readonly JournalKind[];
+  effectiveKinds: readonly TimelineKind[];
   isCustom: boolean;
-  onToggleSingle: (kind: JournalKind, checked: boolean) => boolean;
+  onToggleSingle: (kind: TimelineKind, checked: boolean) => boolean;
   onReplaceFacet: (
     facet: TimelineFacetSpec,
-    nextInFacet: readonly JournalKind[],
+    nextInFacet: readonly TimelineKind[],
   ) => boolean;
 }) {
   const t = useTranslations("timeline");
@@ -561,7 +562,7 @@ function KindFilterPopover({
         const inFacet = facet.kinds.filter((k) => effectiveKinds.includes(k));
 
         return (
-          <CheckList<JournalKind>
+          <CheckList<TimelineKind>
             key={facet.id}
             label={facetLabel}
             allValues={[...facet.kinds]}

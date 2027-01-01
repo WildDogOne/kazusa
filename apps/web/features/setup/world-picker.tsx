@@ -190,6 +190,11 @@ export function WorldPicker({
   const description =
     world?.description ?? (inView === REPO ? t("repoDescription") : "");
 
+  // Two notices come up under the cards on a phone, which leaves less room.
+  const isTight = worlds.some(
+    ({ includes, newerKazusa }) => includes.length && newerKazusa,
+  );
+
   const card = (
     id: string,
     label: string,
@@ -207,13 +212,16 @@ export function WorldPicker({
         onPointerEnter={() => setHovered(id)}
         onPointerLeave={() => setHovered(null)}
         data-open={open || undefined}
-        className="motion-reduce:transition-none max-sm:aspect-5/6 sm:h-full sm:grow sm:basis-0 sm:transition-[flex-grow] sm:duration-500 sm:ease-[cubic-bezier(0.2,0.9,0.3,1)] sm:data-open:grow-3 sm:motion-reduce:transition-none"
+        className={cx(
+          "motion-reduce:transition-none sm:h-full sm:grow sm:basis-0 sm:transition-[flex-grow] sm:duration-500 sm:ease-[cubic-bezier(0.2,0.9,0.3,1)] sm:data-open:grow-3 sm:motion-reduce:transition-none",
+          isTight ? "max-sm:aspect-square" : "max-sm:aspect-5/6",
+        )}
         frameClassName="shadow-[0_0_90px_-12px_transparent] transition-shadow duration-500 motion-reduce:transition-none group-data-[open]/card:shadow-[0_0_90px_-12px_var(--ui-primary)]"
       >
         <span
           ref={value === id ? showPicked : undefined}
           className={cx(
-            "absolute inset-0 scroll-mb-56 transition-opacity duration-300 motion-reduce:transition-none sm:scroll-mb-0",
+            "absolute inset-0 scroll-mb-64 transition-opacity duration-300 motion-reduce:transition-none sm:scroll-mb-0",
             value && value !== id && !open && "opacity-20",
           )}
         >

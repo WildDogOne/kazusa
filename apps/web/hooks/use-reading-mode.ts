@@ -7,8 +7,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { isRunning } from "@kazusa/client";
 import { useShallow } from "zustand/react/shallow";
 import { readSimNow, useClockActions } from "@/hooks/use-clock";
+import { useSaves } from "@/hooks/use-saves";
 import { useClockStore } from "@/lib/live/clock-state";
 import {
   applySceneEvent,
@@ -48,7 +50,8 @@ export interface ReadingClockSource {
 /**
  * Reading mode's clock (`stepReadingClock`) bound to a clock: while `on`, it
  * follows the lines `waiting`, trying again a little later when a speed it set
- * fails. It lets go (`onTakenBack`) when someone else sets the speed, and when
+ * fails. It lets go (`onTakenBack`) when someone else sets the speed, when a
+ * save is being loaded (`loadingSave`; the loaded game stays paused), and when
  * the page comes back from the back-forward cache, the speed already put back
  * as it was left. Turned off, unmounted or the page left, it puts back the
  * speed it found.
@@ -56,11 +59,13 @@ export interface ReadingClockSource {
 export function useReadingClock({
   on,
   waiting,
+  loadingSave,
   clock,
   onTakenBack,
 }: {
   on: boolean;
   waiting: number;
+  loadingSave: boolean;
   clock: ReadingClockSource;
   onTakenBack: () => void;
 }): { readonly send: () => () => void } {
@@ -126,6 +131,10 @@ export function useReadingClock({
   useEffect(() => {
     if (on) step({ type: "waiting", waiting });
   }, [on, waiting, step]);
+
+  useEffect(() => {
+    if (on && loadingSave) step({ type: "load" });
+  }, [on, loadingSave, step]);
 
   // A speed it did not set (and did not just set) is the clock taken back.
   const last = useRef(clock.speed);
@@ -257,8 +266,8 @@ export interface ReadingMode {
  * waits (`useReadingClock`). Offered only to a viewer who may control the
  * clock; it ends, showing everything that waited and putting back the speed it
  * found, when turned off, when `allowed` turns false (the transcript, an ended
- * huddle) and when the view or the page goes; when someone else sets the speed
- * it ends without putting it back.
+ * huddle) and when the view or the page goes; when someone else sets the speed,
+ * or a save is being loaded, it ends without putting it back.
  */
 export function useReadingMode(
   chatId: string,
@@ -283,9 +292,11 @@ export function useReadingMode(
   );
   const activity = useHuddleActivity(chatId, members);
   const speed = useClockStore((state) => state.clock?.clock.speed);
+  const { request } = useSaves();
   const { send } = useReadingClock({
     on,
     waiting,
+    loadingSave: request?.op === "load" && isRunning(request),
     clock: {
       speed,
       setSpeed: (next, leaving) =>

@@ -7,7 +7,14 @@ import { useAccess } from "@/hooks/use-access";
 import { usePlace, usePlayer } from "@/hooks/use-location";
 import { useSelection } from "@/hooks/use-selection";
 import { useSources } from "@/lib/source/provider";
-import { openPlayDialog, openVisitorWelcome } from "@/lib/state/ui-store";
+import { useActivityText } from "@/hooks/use-activity-label";
+import { useMyActivity } from "@/hooks/use-my-activity";
+import { taskIcon } from "@/lib/state/task-icon";
+import {
+  openActivityDialog,
+  openPlayDialog,
+  openVisitorWelcome,
+} from "@/lib/state/ui-store";
 import { Tooltip } from "@/ui/tooltip";
 import { STATUS_LINK } from "./look";
 
@@ -82,5 +89,28 @@ export function YouAreItem() {
           })
         : t.rich("withoutPlace", { name: you.name, who })}
     </span>
+  );
+}
+
+/**
+ * What they have who they play doing, only while there is something: it stands
+ * until they change it, so it's easy to forget.
+ */
+export function MyActivityItem() {
+  const t = useTranslations("characters.activity");
+  const { activity, change } = useMyActivity();
+  const activityText = useActivityText();
+  if (!activity || !change) return null;
+  const Icon = taskIcon(activity.type);
+  return (
+    <Tooltip label={t("change")}>
+      <TextButton
+        className={`${STATUS_LINK} max-w-64 min-w-0`}
+        onClick={openActivityDialog}
+      >
+        <Icon aria-hidden />
+        <span className="truncate">{activityText(activity)}</span>
+      </TextButton>
+    </Tooltip>
   );
 }

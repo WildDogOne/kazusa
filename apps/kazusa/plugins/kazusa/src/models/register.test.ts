@@ -2,12 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { resetStateCaches } from "../state.ts";
 import { ensureInOwnCatalog } from "./own-catalog.ts";
+import { modelsReady, onceModelsReady, resetModelsReady } from "./ready.ts";
 import { registerModels } from "./register.ts";
 import type { ModelSelection } from "./selection.ts";
 
 vi.mock("./own-catalog.ts", () => ({
   ensureInOwnCatalog: vi.fn(async () => undefined),
 }));
+
+// Fake timers leave Node's own promise timers alone.
+vi.mock("node:timers/promises", () => {
+  const setTimeout = (ms: number) =>
+    new Promise<void>((resolve) => {
+      globalThis.setTimeout(resolve, ms);
+    });
+  return { default: { setTimeout }, setTimeout };
+});
 
 type Hook = (event: unknown, ctx: { sessionKey?: string }) => Promise<unknown>;
 
@@ -45,7 +55,10 @@ function setup(
           register: vi.fn(async (key: string, value: ModelSelection) => {
             agents[key] = value;
           }),
-          entries: async () => [],
+          entries: async () => [
+            { key: "world", value: selected },
+            ...Object.entries(agents).map(([key, value]) => ({ key, value })),
+          ],
         }),
       },
     },
@@ -54,7 +67,10 @@ function setup(
   return Object.assign(hooks.before_model_resolve, { hooks, logger, models });
 }
 
-beforeEach(resetStateCaches);
+beforeEach(() => {
+  resetStateCaches();
+  resetModelsReady();
+});
 describe("registerModels", () => {
   it("runs brain turns on the picked model", async () => {
     const hook = setup({ model: "openrouter/anthropic/claude-opus" });
@@ -280,6 +296,91 @@ describe("registerModels", () => {
     expect(call).toHaveBeenCalledWith("models.list", {
       agentId: "arona",
       view: "all",
+    });
+    vi.useRealTimers();
+  });
+
+  it("is ready once a picked model's provider has answered", async () => {
+    vi.useFakeTimers();
+    const served = (provider: string, id: string, name: string) => ({
+      id,
+      name,
+      provider,
+      available: true,
+    });
+    const openrp = [
+      served("openrp", "venice/google-gemma-4-31b-it", "Gemma 4 31B"),
+      served("openrp", "zai/glm-5.3", "GLM 5.3"),
+    ];
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce({ models: openrp, pendingProviders: ["venice"] })
+      .mockResolvedValue({
+        models: [...openrp, served("venice", "qwen3", "Qwen 3")],
+      });
+    const hook = setup(
+      {},
+      { "agent:arona": { model: "venice/qwen3" } },
+      { agents: { entries: { arona: {} } } },
+      call,
+    );
+    const run = vi.fn();
+    onceModelsReady(run);
+    await hook.hooks.gateway_start?.({}, {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(modelsReady()).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(modelsReady()).toBe(true);
+    expect(run).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it("is ready in the end when the catalog can't be read", async () => {
+    vi.useFakeTimers();
+    const call = vi.fn().mockRejectedValue(new Error("Retry the request."));
+    const hook = setup({}, {}, { agents: { entries: { arona: {} } } }, call);
+    await hook.hooks.gateway_start?.({}, {});
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(modelsReady()).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(modelsReady()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("is ready after a minute when the catalog doesn't answer, and still takes it later", async () => {
+    vi.useFakeTimers();
+    let answer: (payload: unknown) => void = () => {};
+    const call = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const hook = setup({}, {}, { agents: { entries: { arona: {} } } }, call);
+    await hook.hooks.gateway_start?.({}, {});
+    // Held by the start's read too.
+    const turn = hook({}, { sessionKey: "agent:arona:brain" });
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(modelsReady()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(modelsReady()).toBe(true);
+    expect(await turn).toBeUndefined();
+    answer({
+      models: [
+        {
+          id: "zai/glm-5.3-flash",
+          name: "GLM-5.3-Flash",
+          provider: "openrp",
+          available: true,
+        },
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await hook({}, { sessionKey: "agent:arona:brain" })).toEqual({
+      providerOverride: "openrp",
+      modelOverride: "zai/glm-5.3-flash",
     });
     vi.useRealTimers();
   });

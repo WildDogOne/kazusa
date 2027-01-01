@@ -1,9 +1,13 @@
 import path from "node:path";
 import YAML from "yaml";
 import { z } from "zod";
+import { type Said, saidIn } from "./said.ts";
 
-/** A character, everything else, or a day of a character's diary. */
-export type PageKind = "person" | "concept" | "day";
+/**
+ * A character, everything else, or in a character's own wiki a day of their
+ * diary or something that happened to them.
+ */
+export type PageKind = "person" | "concept" | "day" | "story";
 export type Certainty = "sure" | "think so" | "suspect" | "doubt it";
 /** How well a group knows a page: who has heard of it, knows it, or is close. */
 export type Level = "heard of" | "knows" | "close";
@@ -90,6 +94,8 @@ export interface Page {
   readonly parent?: string;
   readonly home?: string;
   readonly relation?: string;
+  /** On a character's own page: whether the two start as friends (`friends.ts`). */
+  readonly friends?: boolean;
   /** How they came to know it: `always known`, or `seen it`, `told by …`. */
   readonly learned?: string;
   /**
@@ -99,6 +105,11 @@ export interface Page {
   readonly personId?: string;
   readonly seen?: string;
   readonly touched: readonly string[];
+  /** On a page of their own: what was said that it comes from. */
+  readonly said: readonly Said[];
+  /** On a story: the day it began, and how strong a memory it was then. */
+  readonly date?: string;
+  readonly strength?: number;
   /** Every page it links to, in any part. */
   readonly links: readonly string[];
   readonly linksAt: TieredLinks;
@@ -111,6 +122,16 @@ export interface Group {
   readonly ref: string;
   readonly level: Level;
 }
+
+/** The section of a story's page that links it with others. */
+export const LINKED = "Linked stories";
+/** The section of a person's page on how things are between them now. */
+export const LATELY = "Lately";
+/**
+ * The section of a thing's page with a line for each single one of its kind
+ * they came across.
+ */
+export const ONES = "The ones I know";
 
 /** The group every character is in. */
 export const EVERYONE = "everyone";
@@ -200,10 +221,14 @@ const FRONTMATTER = z.looseObject({
   parent: text,
   home: text,
   relation: text,
+  friends: z.boolean().optional().catch(undefined),
   learned: text,
   peer_id: text,
   seen: text,
   touched: texts,
+  said: texts,
+  date: text,
+  strength: z.number().min(0).max(100).optional().catch(undefined),
   connections: z.array(z.looseObject({ to: z.string() })).optional(),
 });
 const PERSON_FRONTMATTER = FRONTMATTER.extend({
@@ -258,6 +283,12 @@ export function firstSentence(value: string): string {
   return flat.match(/^.+?[.!?。！？](?=\s|$)/u)?.[0] ?? flat;
 }
 
+export const paragraphsOf = (text: string): string[] =>
+  text
+    .split(/\r?\n\s*\r?\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+
 /** Non-empty lines, each wrapped bullet joined back into one line. */
 function bulletLines(body: string): string[] {
   const lines: string[] = [];
@@ -286,6 +317,7 @@ function everyoneOf(list: readonly Group[]): { everyone?: Level } {
 export function pageKind(relative: string): PageKind {
   const parts = relative.split(/[\\/]/);
   if (parts[0] === "days") return "day";
+  if (parts[0] === "stories") return "story";
   if (parts[0] === "characters") return "person";
   if (parts[0] === "entities" && parts[1] === "characters") return "person";
   return "concept";
@@ -503,10 +535,16 @@ export function parsePage(raw: string, relative: string): Page {
     ...(data.parent ? { parent: data.parent } : {}),
     ...(data.home ? { home: data.home } : {}),
     ...(data.relation ? { relation: data.relation } : {}),
+    ...(data.friends === undefined ? {} : { friends: data.friends }),
     ...(data.learned ? { learned: data.learned } : {}),
     ...(data.peer_id && data.peer_id !== id ? { personId: data.peer_id } : {}),
     ...(data.seen ? { seen: data.seen } : {}),
     touched: data.touched ?? [],
+    said: saidIn(data.said ?? []),
+    ...(kind === "story" && data.date ? { date: data.date } : {}),
+    ...(kind === "story" && data.strength !== undefined
+      ? { strength: data.strength }
+      : {}),
     links: [...links],
     linksAt,
     problems,

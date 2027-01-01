@@ -15,6 +15,8 @@ interface UiState {
   /** The Play as dialog. */
   /** `pick`: who the dialog starts on, instead of whoever is played now. */
   readonly playDialog: { readonly open: boolean; readonly pick?: string };
+  /** What the character you play is doing. */
+  readonly activityDialog: { readonly open: boolean };
   /** Who of the whole cast is active. */
   readonly castDialog: { readonly open: boolean };
   /** Context settings go to how many think at once, once they show. */
@@ -44,6 +46,7 @@ export const useUiStore = create<UiState>()(() => ({
   inspectorTabs: {},
   inspectorTab: "character",
   playDialog: { open: false },
+  activityDialog: { open: false },
   castDialog: { open: false },
   thinkingLimitRequested: false,
   visitorWelcome: { open: false },
@@ -106,6 +109,14 @@ export function openPlayDialog(pick?: string): void {
 
 export function closePlayDialog(): void {
   useUiStore.setState({ playDialog: { open: false } });
+}
+
+export function openActivityDialog(): void {
+  useUiStore.setState({ activityDialog: { open: true } });
+}
+
+export function closeActivityDialog(): void {
+  useUiStore.setState({ activityDialog: { open: false } });
 }
 
 export function openCastDialog(): void {

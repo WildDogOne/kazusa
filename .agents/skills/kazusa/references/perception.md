@@ -715,12 +715,11 @@ they were doing, over time, until they decide otherwise.
 The idle supervisor (`taskman/supervisor.ts`) runs every 60 real seconds
 (`taskman.supervisor.intervalMs`) and wakes up to two characters a tick
 (`maxAgentsPerTick`). It skips a paused clock, offstage characters, a thinking
-brain, an activity still under way and minor characters whose next turn isn't
-due (§12.3). Everyone else gets `idleWake`: a `task-idle:<id>:<sim time>`
-stimulus that is delivered without asking Jev and is dropped as stale once a new
-activity starts. Queued items don't skip a check-in; picking up the phone shows
-them too. One check-in waits at a time: asking again re-offers the one already
-queued.
+brain and an activity still under way. Everyone else gets `idleWake`: a
+`task-idle:<id>:<sim time>` stimulus that is delivered without asking Jev and is
+dropped as stale once a new activity starts. Queued items don't skip a check-in;
+picking up the phone shows them too. One check-in waits at a time: asking again
+re-offers the one already queued.
 
 **Stopped.** A run that ends in an error or is aborted (run limit, provider
 failure, shutdown), and a handoff that fails, set `stopped`, which holds the
@@ -953,9 +952,8 @@ survive restarts; `recover()` and the next drain re-arm the timer.
 ### 12.3 Minor characters
 
 A character no player has written to for a while is **minor**: they keep living,
-but think at most once every so often. It saves tokens where nobody is looking.
-On v8's public world, with 162 of 172 characters minor, replaying a day gave 55%
-fewer turns and 61% fewer Jev calls.
+but others interrupt them at most once every so often. It saves tokens where
+nobody is looking.
 
 - `Pace` (`perception/pace.ts`), kept with the character's perception state,
   holds `playerAt` (a player last wrote something they heard, in private, in a
@@ -966,10 +964,13 @@ fewer turns and 61% fewer Jev calls.
   `slowAfterHours` (6 by default, or `"never"`) and `slowTurnMinutes` (90), both
   in world time. A character met for the first time starts at full pace.
 - **What waits**: anything else that reaches them is queued as `QUEUE_NEXT`
-  until that turn, without asking Jev, and read together then. That includes the
-  end of their activity, so the idle supervisor skips them (`BrainState.waits`).
-  Unread lines of a conversation in person still go stale after
-  `staleChatterMs`, all but its newest.
+  until that turn, without asking Jev, and read together then. Unread lines of a
+  conversation in person still go stale after `staleChatterMs`, all but its
+  newest.
+- **What never waits**: the end of their activity, and a check-in without one
+  (§8.6). They choose what to do next at once, as anyone does, and what waited
+  comes with that turn. When it had to wait too, 64 of v8's 172 characters stood
+  idle at one moment, for up to 71 minutes.
 - **What gets through** (`PendingItem.prompt`), judged as usual: a player's
   message, one from a character who isn't minor, and the first 10 lines of an
   in-person conversation (`OPENING_LINES`), so people who meet still talk.

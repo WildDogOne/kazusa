@@ -1,5 +1,11 @@
 import type { ClockHold } from "@kazusa/client";
 
+/**
+ * Before any sim time there can be, for what hasn't happened yet. Not 0: a
+ * world may start long before 1970, below it.
+ */
+export const NEVER = -8_640_000_000_000_000;
+
 /** Snapshot of the simulation clock at a specific moment. */
 export interface ClockSnapshot {
   /** Epoch timestamp in milliseconds. */

@@ -1,11 +1,9 @@
 import {
-  MemoryRunsResponseSchema,
   WikiEditResultSchema,
   WikiLintResponseSchema,
   WikiListResponseSchema,
   WikiPageResponseSchema,
   WikiSourceResponseSchema,
-  type MemoryRunsResponse,
   type WikiLintResponse,
   type WikiListResponse,
   type WikiDeletePayload,
@@ -37,15 +35,6 @@ export async function fetchWikiPage(
 export async function fetchWikiLint(): Promise<WikiLintResponse> {
   const data = await request<unknown>(buildUrl("/kazusa/wiki/lint"));
   return WikiLintResponseSchema.parse(data);
-}
-
-export async function fetchMemoryRuns(
-  agent: string,
-): Promise<MemoryRunsResponse> {
-  const data = await request<unknown>(
-    buildUrl("/kazusa/memory/runs", { agent }),
-  );
-  return MemoryRunsResponseSchema.parse(data);
 }
 
 export async function fetchWikiSource(

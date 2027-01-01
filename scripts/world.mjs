@@ -108,6 +108,7 @@ import {
   releasedAt,
   releasePage,
   SENT,
+  setExplained,
   setMovedFrom,
   setRegistryEntry,
   STARTER_ORIGIN,
@@ -164,6 +165,21 @@ const registryOrigins = (root) =>
   readSourcesFile(root).registries ??
   [];
 
+/** Whether this copy asks the registry at `origin`. */
+const isAsked = (root, origin) =>
+  registryOrigins(root).some((one) => URL.parse(one)?.origin === origin);
+
+/**
+ * A world as the registry at `origin` has it. Any site can be a registry and
+ * say that it explained what a world does, so only one this copy asks is
+ * believed.
+ */
+const fromRegistry = (root, origin, world) => ({
+  ...world,
+  explained: isAsked(root, origin) ? world.explained : null,
+  registry: origin,
+});
+
 /** The registries this copy asks that answer, in the order it names them. */
 async function readRegistries(root, signal) {
   const found = await Promise.all(
@@ -179,11 +195,12 @@ const REGISTRY_CARDS = 4;
 const REGISTRIES_MS = 5000;
 
 /** A registry's version, as the release it is here. */
-const releaseOf = ({ version, commit, madeWith }) => ({
+const releaseOf = ({ version, commit, madeWith, explained }) => ({
   tag: `v${version}`,
   version,
   commit,
   madeWith,
+  explained,
 });
 
 function gitOrFail(root) {
@@ -305,6 +322,7 @@ const asListed = (world) => ({
   downloaded: false,
   ...(world.cover ? { cover: world.cover } : {}),
   includes: world.includes,
+  ...(world.explained ? { explained: world.explained } : {}),
   package: {
     name: world.id,
     displayName: world.name,
@@ -528,7 +546,7 @@ async function findRegistryWorld(root, address, signal) {
   const registry = await findRegistry(origin, signal);
   if (!registry) {
     // Taken for a repository, its files wouldn't be checked.
-    if (registryOrigins(root).some((one) => URL.parse(one)?.origin === origin))
+    if (isAsked(root, origin))
       throw new Error(`Couldn't reach ${new URL(origin).host}.`);
     return undefined;
   }
@@ -536,7 +554,7 @@ async function findRegistryWorld(root, address, signal) {
   // Its host may hold repositories too.
   if (!world && address.endsWith(".git")) return undefined;
   if (!world) throw new Error("That world isn't available.");
-  return { ...world, registry: registry.origin };
+  return fromRegistry(root, registry.origin, world);
 }
 
 /**
@@ -547,6 +565,7 @@ async function cloneRegistryWorld(bin, world, into, report, signal) {
   mkdirSync(into);
   const git = initWorld(bin, into, world.repository);
   const release = releaseOf(world);
+  setExplained(git, release.commit, release.explained);
   await fetchReleased(
     bin,
     into,
@@ -617,8 +636,15 @@ export async function cloneWorld(root, picked, report, signal) {
     if (
       !registered ||
       (entry?.registry === registered.registry && entry.world === registered.id)
-    )
+    ) {
+      if (registered)
+        setExplained(
+          repoGit(bin, world),
+          registered.commit,
+          registered.explained,
+        );
       return here();
+    }
   }
   if (starter && clonedFrom(bin, world) === STARTER_ORIGIN) return id;
   if (existsSync(path.join(world, "openclaw.json")))
@@ -747,7 +773,7 @@ async function findMoved(root, git) {
   if (sending) {
     const registry = await findRegistry(sending.registry);
     const world = await registry?.world(sending.world).catch(() => undefined);
-    if (world) return { ...world, registry: sending.registry };
+    if (world) return fromRegistry(root, sending.registry, world);
   }
   const address = movedTo(git);
   if (!address || !isAddress(address)) return undefined;
@@ -773,7 +799,11 @@ async function newestRelease(root, bin, git, url) {
   const world = await registry.world(entry.world);
   const newest = newestKnown(git, world);
   if (world && newest === world)
-    return { url: world.repository, registered: true, ...releaseOf(world) };
+    return {
+      url: world.repository,
+      registered: true,
+      ...releaseOf(fromRegistry(root, registry.origin, world)),
+    };
   return newest && { ...newest, registered: true };
 }
 
@@ -795,6 +825,12 @@ export async function checkLiveWorld(root) {
   const current = { commit: head, version: versionOf(git) ?? null };
   const release = await newestRelease(root, bin, git, url);
   if (!release) return { checked: true, current, latest: null, newer: false };
+  try {
+    // It may be here already, from before anybody explained it.
+    setExplained(git, release.commit, release.explained);
+  } catch {
+    // Git's config is locked for now. The next check says it again.
+  }
   // Newer by version when the world stands on one: a release tag moved to
   // another commit (a re-release, a local dry run) is not a new version, and
   // couldn't be fetched over the tag here anyway.
@@ -856,8 +892,10 @@ export async function downloadLiveWorld(root, report) {
   const git = repoGit(bin, world);
   const release = await newestRelease(root, bin, git, url);
   if (!release) throw new Error("The creator hasn't released anything yet.");
-  if (!release.moved && downloaded(git, release)) return;
   clearLocks(world);
+  // First, so nobody is warned of it for a moment once it's here.
+  setExplained(git, release.commit, release.explained);
+  if (!release.moved && downloaded(git, release)) return;
   const tag = `refs/tags/${release.tag}`;
   try {
     if (release.registered) await fetchReleased(bin, world, release, report);

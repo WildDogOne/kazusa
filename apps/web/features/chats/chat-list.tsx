@@ -126,8 +126,8 @@ export function ChatList({ onNavigated }: { onNavigated?: () => void }) {
     )
     .sort(
       (a, b) =>
-        (b.chat.lastMessage?.timestamp ?? 0) -
-        (a.chat.lastMessage?.timestamp ?? 0),
+        (b.chat.lastMessage?.timestamp ?? -Infinity) -
+        (a.chat.lastMessage?.timestamp ?? -Infinity),
     );
 
   function open(chat: ChatInfo) {

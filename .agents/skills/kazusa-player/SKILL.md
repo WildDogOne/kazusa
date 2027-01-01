@@ -23,10 +23,10 @@ at the bottom. Hovering an icon shows its name.
 
 ## Getting started (the first answer most players need)
 
-1. **Start time.** The world starts paused, and nobody thinks or replies while
-   it's paused (you, the console, still do). Press the play button by the clock
-   in the middle of the top bar (**Resume time**). Click the date to pick a
-   **Speed**.
+1. **Start time.** The world starts paused every time Kazusa starts, and nobody
+   thinks or replies while it's paused (you, the console, still do). Press the
+   play button by the clock in the middle of the top bar (**Resume time**).
+   Click the date to pick a **Speed**.
 2. **Find someone to talk to.** Open **Characters**, pick someone's card, press
    **Message**. That starts a chat with them, wherever they are. No **Message**
    button? They're watching as **Observer**: pick someone to play first (click
@@ -67,6 +67,12 @@ Check these in order:
   everywhere, but can message nobody except the console. To talk to characters
   or move around, pick someone to play.
 - Someone already played by another person can't be picked.
+- To say what you're doing (sleeping, eating or anything else this world has):
+  **Set activity** in your own panel, or in **Menu** on a phone. Details are
+  optional. Characters at the same place see the kind of thing it is; those
+  talking with you in person see the details too, and so does anyone watching
+  the world in the app. It stays until you change it, go to another place or
+  stop playing. **Nothing** clears it.
 
 ## Talking
 
@@ -77,7 +83,11 @@ Check these in order:
   With anyone else, their chat shows **Add friend** in place of the message box,
   and they decide whether to say yes. Talking in person needs no friendship.
   **Friends** on a character's card shows their friends and open requests, and
-  **⋯ → Delete friend** ends one without telling them.
+  **⋯ → Delete friend** ends one without telling them. The world's owner can
+  choose whether any two who know each other start as friends, such as enemies:
+  **Edit friends** there, open the other person, and use **Friends by default**.
+  It changes them now too, unless they made or ended the friendship in play, or
+  one has asked the other.
 - **Group chats:** **New chat**, tick several friends, give a **Group name** if
   you like.
 - **In person:** when you're at the same place as them, their card shows **Talk

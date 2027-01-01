@@ -29,6 +29,7 @@
     "people": "Personaje",
     "groups": "Grupo",
     "concepts": "Concepto",
+    "stories": "Historia",
     "days": "Día de diario"
   },
   "missingPage": "Todavía no existe la página {id}",
@@ -39,6 +40,7 @@
     "people": "Personajes",
     "groups": "Grupos",
     "concepts": "Conceptos",
+    "stories": "Historias",
     "days": "Diario"
   },
   "alsoA": "También es: {kinds}",
@@ -47,6 +49,7 @@
     "people": "personaje",
     "groups": "grupo",
     "concepts": "concepto",
+    "stories": "historia",
     "days": "día de diario"
   },
   "pagesLabel": "Páginas",

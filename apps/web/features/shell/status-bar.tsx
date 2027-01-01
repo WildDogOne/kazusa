@@ -11,7 +11,7 @@ import { HoldItem } from "./status/hold";
 import { MachineItem } from "./status/machine";
 import { ProblemsItem } from "./status/problems";
 import { UpdateItem } from "./status/update";
-import { YouAreItem } from "./status/you-are";
+import { MyActivityItem, YouAreItem } from "./status/you-are";
 
 /** Which signals this viewer gets; shared with the phone's More sheet. */
 export function useStatusAccess() {
@@ -63,6 +63,9 @@ export function StatusBar({ className }: { className?: string }) {
         <div>{show.failures ? <FailuresItem /> : null}</div>
         <div className="min-w-0">
           <YouAreItem />
+        </div>
+        <div className="min-w-0">
+          <MyActivityItem />
         </div>
         <div>{show.activity ? <ActivityItem /> : null}</div>
       </div>

@@ -16,8 +16,12 @@ function setup(playing: { id: string; name: string } | undefined) {
     friends: new Set(["ako"]),
     incoming: new Set(["iori"]),
     outgoing: new Set<string>(),
+    starting: new Set(["ako"]),
+    settled: new Set(["iori"]),
+    ended: new Set<string>(),
   }));
   const manageFriend = vi.fn<Messaging["manageFriend"]>(async () => "asked");
+  const setStartingFriends = vi.fn<Messaging["setStartingFriends"]>();
   registerMessagingHttp(
     {
       config: { gateway: { auth: { token: "token" } } },
@@ -34,7 +38,7 @@ function setup(playing: { id: string; name: string } | undefined) {
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       registerHttpRoute: (route: Route) => routes.set(route.path, route),
     } as unknown as OpenClawPluginApi,
-    { friendsOf, manageFriend } as unknown as Messaging,
+    { friendsOf, manageFriend, setStartingFriends } as unknown as Messaging,
     vi.fn(),
     {
       operator: { id: "operator", name: "Sensei" },
@@ -64,7 +68,7 @@ function setup(playing: { id: string; name: string } | undefined) {
     await route.handler(req, res);
     return { status: res.statusCode, body: JSON.parse(sent) as unknown };
   };
-  return { call, friendsOf, manageFriend };
+  return { call, friendsOf, manageFriend, setStartingFriends };
 }
 
 describe("friends routes", () => {
@@ -72,7 +76,14 @@ describe("friends routes", () => {
     const h = setup(undefined);
     expect(await h.call("/kazusa/friends?character=hina", "GET")).toEqual({
       status: 200,
-      body: { friends: ["ako"], incoming: ["iori"], outgoing: [] },
+      body: {
+        friends: ["ako"],
+        incoming: ["iori"],
+        outgoing: [],
+        starting: ["ako"],
+        settled: ["iori"],
+        ended: [],
+      },
     });
     expect(h.friendsOf).toHaveBeenCalledWith("hina", ["hina", "ako", "iori"]);
   });
@@ -110,5 +121,16 @@ describe("friends routes", () => {
     });
     expect(status).toBe(409);
     expect(h.manageFriend).not.toHaveBeenCalled();
+  });
+
+  it("lets the owner say how a pair starts while only watching, among the cast", async () => {
+    const h = setup(undefined);
+    const set = (pair: string[]) =>
+      h.call("/kazusa/friends/start", "POST", { pair, friends: false });
+    expect((await set(["hina", "iori"])).status).toBe(200);
+    expect(h.setStartingFriends).toHaveBeenCalledWith("hina", "iori", false);
+    for (const pair of [["hina", "arona"], ["hina", "hina"], ["hina"]])
+      expect((await set(pair)).status).toBeGreaterThanOrEqual(400);
+    expect(h.setStartingFriends).toHaveBeenCalledTimes(1);
   });
 });

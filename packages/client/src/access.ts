@@ -111,8 +111,6 @@ export function readPerson(value: unknown): Person | undefined {
 export interface RoutePolicy {
   readonly method: "GET" | "POST";
   readonly permission: Permission;
-  /** Whether the browser's Next proxy exposes this plugin route. */
-  readonly proxy: boolean;
   /**
    * The body is a picture's bytes, at most this many, sent on with its own
    * `Content-Type`.
@@ -123,9 +121,8 @@ export interface RoutePolicy {
 function policy(
   method: RoutePolicy["method"],
   permission: Permission,
-  proxy = true,
 ): RoutePolicy {
-  return { method, permission, proxy };
+  return { method, permission };
 }
 
 /** The most bytes a picture sent into a chat may have. */
@@ -153,7 +150,7 @@ const upload = (permission: Permission, maxBytes: number): RoutePolicy => ({
   upload: maxBytes,
 });
 
-/** Every plugin HTTP route needs an explicit policy, including private routes. */
+/** Every plugin HTTP route needs an explicit policy. */
 export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["world", policy("GET", "observe")],
   ["clock", policy("POST", "manage")],
@@ -177,6 +174,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["chats/open", policy("POST", "play")],
   ["friends", policy("GET", "observe")],
   ["friends/manage", policy("POST", "play")],
+  ["friends/start", policy("POST", "manage")],
   ["bridges", policy("GET", "manage")],
   ["bridges/token", policy("POST", "manage")],
   ["bridges/link", policy("POST", "manage")],
@@ -195,6 +193,7 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["locations", policy("GET", "observe")],
   ["move", policy("POST", "play")],
   ["player", policy("POST", "play")],
+  ["player/activity", policy("POST", "play")],
   // Ends someone else's play: their character goes back to their own model.
   ["player/release", policy("POST", "manage")],
   ["character/stage", policy("POST", "manage")],
@@ -221,8 +220,6 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["thinking", policy("POST", "manage")],
   ["models/decision", policy("GET", "manage")],
   ["models/decision/select", policy("POST", "manage")],
-  ["models/night", policy("GET", "manage")],
-  ["models/night/select", policy("POST", "manage")],
   ["models/embedding", policy("GET", "manage")],
   ["models/embedding/select", policy("POST", "manage")],
   ["models/picture", policy("GET", "manage")],
@@ -255,7 +252,6 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["wiki/source", policy("GET", "observe")],
   ["wiki/save", policy("POST", "manage")],
   ["wiki/delete", policy("POST", "manage")],
-  ["memory/runs", policy("GET", "observe")],
   ["wiki/form", policy("GET", "manage")],
   // Who knows a page how well: shown on the page itself, to anyone reading it.
   ["wiki/reach", policy("GET", "observe")],
@@ -267,5 +263,4 @@ export const KAZUSA_ROUTES: ReadonlyMap<string, RoutePolicy> = new Map([
   ["wiki/picture/remove", policy("POST", "manage")],
   ["wiki/stickers/save", policy("POST", "manage")],
   ["wiki/backdrops", policy("GET", "manage")],
-  ["memory/consolidate", policy("POST", "manage", false)],
 ]);

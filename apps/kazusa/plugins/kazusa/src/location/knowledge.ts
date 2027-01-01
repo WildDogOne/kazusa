@@ -61,8 +61,8 @@ export async function readPlaceCards(
 
 /**
  * Starts a card for a place the character has taken in, once they move on to
- * their next activity there. The character, or sleep consolidation, writes what
- * they make of it; an existing card is never touched.
+ * their next activity there. The character, or what they learn, says what they
+ * make of it; an existing card is never touched.
  */
 export async function writePlaceStub(
   workspaceDir: string,

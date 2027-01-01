@@ -961,6 +961,29 @@ describe("Bridge pictures", () => {
     expect(discord.transport.remove).not.toHaveBeenCalled();
   });
 
+  it("says in the log when a sticker can't be drawn, and posts what comes next", async () => {
+    const h = setup();
+    const discord = fakeTransport();
+    const bridge = new Bridge({ ...h.deps, stickerOf: async () => undefined });
+    bridge.setLinks(
+      new Map([["group:office", { platform: "discord", channelId: "111" }]]),
+    );
+    await bridge.connect(discord.transport);
+    bridge.outgoing({
+      type: "message",
+      delivery: delivery({
+        params: { type: "sticker", sticker: { name: "happy", v: "1" } },
+      }),
+    });
+    bridge.outgoing({ type: "message", delivery: delivery({ id: "m2" }) });
+    await vi.waitFor(() =>
+      expect(discord.transport.post).toHaveBeenCalledTimes(1),
+    );
+    expect(h.warn.mock.calls).toEqual([
+      [expect.stringContaining(`Hina's sticker "happy"`)],
+    ]);
+  });
+
   it("shows a sent picture on the platform as its file", async () => {
     await keep(4);
     expect(

@@ -8,7 +8,7 @@ import { EVERYONE, levelOf, type Level, type PageKind } from "./page.ts";
  * those close to it know, and on a character's own page what only they know).
  * The last two are Markdown whose `## Title` lines start each topic, which is
  * how the page keeps them. Fields Kazusa keeps but the form doesn't show (a
- * place's map and connections, what sleep writes) stay as they were; anything
+ * place's map and connections, what their stories write) stay as they were; anything
  * else is the author's own, shown so it can be moved into the text.
  */
 
@@ -53,11 +53,19 @@ const PLACE_FIELDS = [
 const hasOwnVoice = ({ kind, personal }: PageSpot): boolean =>
   kind === "person" && !personal;
 
-/** Read by Kazusa, set elsewhere (the map, a night's sleep): kept as written. */
+/**
+ * Read by Kazusa, set elsewhere (the map, their stories, who starts as
+ * friends): kept as written.
+ */
 const KEPT = new Set([
   "seen",
   "touched",
+  "said",
+  "date",
+  "strength",
   "peer_id",
+  "friends",
+  "learned",
   // Deprecated: kept as written until the world is upgraded (`legacy.ts`).
   "groups",
   "renown",

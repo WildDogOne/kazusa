@@ -228,7 +228,7 @@ export function ownChanges(
   });
 }
 
-/** States a night's sleep reviews: how the day left them. */
+/** States reviewed when a character looks back: how it left them. */
 function reviewed(catalog: StatCatalog): StatDefinition[] {
   return catalog.filter(
     (stat) => stat.on !== "world" && stat.changedBy === "reviewed",
@@ -236,7 +236,7 @@ function reviewed(catalog: StatCatalog): StatDefinition[] {
 }
 
 /**
- * What a sleeping character is shown of the states their sleep reviews: what
+ * What a character is shown of the states reviewed as they go over a day: what
  * each is, where their own stand, and where those toward each person of the day
  * stand. Nothing when the world has none to review.
  */
@@ -286,9 +286,9 @@ const REVIEW = z.object({
 });
 
 /**
- * What a night's `states` change: only states sleep reviews, toward people of
- * the day, with a value the state can hold that differs from where it stands.
- * The rest is dropped.
+ * What a day's `states` change: only states reviewed then, toward people of the
+ * day, with a value the state can hold that differs from where it stands. The
+ * rest is dropped.
  */
 export function reviewedChanges(
   catalog: StatCatalog,

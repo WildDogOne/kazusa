@@ -52,7 +52,7 @@ function call(
 describe("Kazusa browser proxy", () => {
   it("denies every visitor mutation and operational read before forwarding", async () => {
     for (const [path, policy] of KAZUSA_ROUTES) {
-      if (!policy.proxy || policy.permission === "observe") continue;
+      if (policy.permission === "observe") continue;
       const response = await call(path, policy.method, {
         "x-kazusa-role": "owner",
         Authorization: "Bearer attacker",
@@ -299,9 +299,8 @@ describe("Kazusa browser proxy", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
-  it("refuses unknown/private routes, wrong methods, and missing configuration", async () => {
-    for (const path of ["unknown", "memory/consolidate"])
-      expect((await call(path)).status).toBe(404);
+  it("refuses unknown routes, wrong methods, and missing configuration", async () => {
+    expect((await call("unknown")).status).toBe(404);
     expect((await call("clock")).status).toBe(405);
     vi.stubEnv("OPENCLAW_GATEWAY_TOKEN", undefined);
     expect((await call("world")).status).toBe(503);

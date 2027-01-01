@@ -106,16 +106,19 @@ export function AcquaintanceCard({
   );
 }
 
-/** Two `Opinion`s side by side, and where to go from them. */
+/** Two `Opinion`s side by side, what the two are, and where to go from them. */
 export function Opinions({
+  start,
   children,
   end,
 }: {
+  start?: ReactNode;
   children: ReactNode;
   end?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-3 px-3.5 pb-3.5 motion-safe:animate-ui-enter">
+      {start}
       <div className="grid gap-3 md:grid-cols-2">{children}</div>
       {end}
     </div>

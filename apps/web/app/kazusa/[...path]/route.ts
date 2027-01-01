@@ -64,7 +64,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
     );
   }
   const policy = KAZUSA_ROUTES.get(route);
-  if (!policy?.proxy)
+  if (!policy)
     return Response.json({ error: "Unknown Kazusa route." }, { status: 404 });
   const { method, permission } = policy;
   if (request.method !== method)

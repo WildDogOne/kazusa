@@ -25,7 +25,7 @@ describe("wikiPatch", () => {
     });
   });
 
-  it("names a page not written yet, and opens a character's nights", () => {
+  it("names a page not written yet, and opens the problems", () => {
     expect(
       wikiPatch("riko", { edit: "world", kind: "person", name: "Riko" }),
     ).toMatchObject({
@@ -33,9 +33,9 @@ describe("wikiPatch", () => {
       "wiki.kind": "person",
       "wiki.name": "Riko",
     });
-    expect(wikiPatch(null, { agent: "hina", tab: "nights" })).toMatchObject({
+    expect(wikiPatch(null, { agent: "hina", tab: "lint" })).toMatchObject({
       "wiki.agent": "hina",
-      "wiki.tab": "nights",
+      "wiki.tab": "lint",
       "wiki.page": null,
     });
   });

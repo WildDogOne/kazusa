@@ -22,22 +22,33 @@ import {
 import {
   createModelSelection,
   openModelStore,
+  pickedProviders,
   splitModelRef,
   type ModelSelectionStore,
 } from "./selection.ts";
 import { ensureInOwnCatalog } from "./own-catalog.ts";
+import { modelsLoading } from "./ready.ts";
 import { createStartingModel, startingModel } from "./starting.ts";
 
 /**
  * Re-reads of the catalog at Gateway start, until a chat model is served, and
- * the console's while a provider is still pending: a new world's catalog fills
- * in over the first seconds, and a big one's first reads can fail outright
- * ("Chat metadata access changed while preparing its metadata. Retry the
- * request.", 145 agents). About 15 s in all, and a first turn waits for it.
- * Asking with `refresh: true` instead stopped the whole process tree through
- * `callGatewayFromCli` (both seen live, 2026-11-04).
+ * while the provider of the console's or of a picked model is still pending: a
+ * new world's catalog fills in over the first seconds, and a big one's first
+ * reads can fail outright ("Chat metadata access changed while preparing its
+ * metadata. Retry the request.", 145 agents). About 15 s in all when each read
+ * answers at once, and no model is called before it is over (`ready.ts`) or
+ * `START_LIMIT_MS` has passed. Asking with `refresh: true` instead stopped the
+ * whole process tree through `callGatewayFromCli` (both seen live,
+ * 2026-11-04).
  */
 const START_RETRY_MS = [0, 1000, 2000, 4000, 8000];
+
+/**
+ * How long a start waits for the catalog, reads that don't answer included: as
+ * long as one of them may take (`adminCall`). All of them hanging would hold
+ * every turn for five minutes.
+ */
+const START_LIMIT_MS = 60_000;
 
 export interface Models extends ModelSelectionStore {
   /**
@@ -48,13 +59,6 @@ export interface Models extends ModelSelectionStore {
   readonly model: (agentId: string) => Promise<string | undefined>;
   /** The world's chat model: picked, else the starting model. */
   readonly worldModel: () => Promise<string | undefined>;
-  /**
-   * A model a turn runs instead of the character's own, set once memory is up:
-   * the night model while a night is gone over (`sleep.ts`).
-   */
-  readonly instead: {
-    current?: (agentId: string) => Promise<string | undefined>;
-  };
 }
 
 /**
@@ -83,10 +87,7 @@ export function registerModels(
     return Boolean(ref && providerKeyConfigured(api, ref.provider));
   };
 
-  const instead: Models["instead"] = {};
   const model = async (agentId: string): Promise<string | undefined> => {
-    const night = await instead.current?.(agentId);
-    if (night && isConfigured(night)) return night;
     const config = currentConfig(api);
     const override = (await selection.overrides(agentId)).model;
     if (override && isConfigured(override)) return override;
@@ -142,7 +143,11 @@ export function registerModels(
   // Keys may have changed while the Gateway was down. No request is in scope
   // here, so ask as the CLI does, like Settings' key routes.
   const call = overrides.call ?? adminCall(api);
-  const catalogAtStart = async (agentId: string): Promise<ModelOption[]> => {
+  const catalogAtStart = async (
+    agentId: string,
+    onRead: (models: ModelOption[]) => void,
+  ): Promise<ModelOption[]> => {
+    const picked = await pickedProviders(store);
     let models: ModelOption[] = [];
     let failure: Error | undefined;
     for (const wait of START_RETRY_MS) {
@@ -151,6 +156,7 @@ export function registerModels(
       try {
         const payload = await call("models.list", { agentId, view: "all" });
         models = catalogModels(payload);
+        onRead(models);
         pending = pendingProviders(payload);
         failure = undefined;
       } catch (error) {
@@ -161,7 +167,8 @@ export function registerModels(
       // whose providers serve none of it doesn't wait.
       if (
         startingModel(models, config) &&
-        (startingModel(models, config, "console") || !pending.length)
+        (startingModel(models, config, "console") || !pending.length) &&
+        !pending.some((provider) => picked.has(provider))
       )
         break;
     }
@@ -170,19 +177,39 @@ export function registerModels(
     return models;
   };
   api.on("gateway_start", () => {
+    const loaded = modelsLoading();
     inBackground(
       api,
       async () => {
-        const agentId = listAgentIds(currentConfig(api))[0];
-        if (!agentId) return;
-        const models = catalogAtStart(agentId);
-        const [ref, consoleRef] = await Promise.all([
-          starting.updateFrom(models),
-          consoleStarting.updateFrom(models),
+        let reading: Promise<ModelOption[]>;
+        try {
+          const agentId = listAgentIds(currentConfig(api))[0];
+          if (!agentId) return;
+          let read: ModelOption[] = [];
+          reading = catalogAtStart(agentId, (models) => {
+            read = models;
+          });
+          // Out of time: what was read so far, else the model it had before.
+          const models = Promise.race([
+            reading,
+            sleep(START_LIMIT_MS, undefined, { ref: false }).then(() => read),
+          ]);
+          const [ref, consoleRef] = await Promise.all([
+            starting.updateFrom(models),
+            consoleStarting.updateFrom(models),
+          ]);
+          api.logger.info(
+            `Starting model: ${ref ?? "none of models.chat is served; OpenClaw's primary runs"}. Console: ${consoleRef ?? "none of models.console is served; it follows the world"}.`,
+          );
+        } finally {
+          loaded();
+        }
+        // Read after the limit, it still counts; in time, it changes nothing.
+        const models = await reading;
+        await Promise.all([
+          starting.update(models),
+          consoleStarting.update(models),
         ]);
-        api.logger.info(
-          `Starting model: ${ref ?? "none of models.chat is served; OpenClaw's primary runs"}. Console: ${consoleRef ?? "none of models.console is served; it follows the world"}.`,
-        );
       },
       (error) =>
         api.logger.warn(
@@ -205,7 +232,6 @@ export function registerModels(
         });
       return picked;
     },
-    instead,
     worldModel: async () =>
       (await selection.read()).model ??
       unpickedModel(currentConfig(api), undefined, await starting.current()),

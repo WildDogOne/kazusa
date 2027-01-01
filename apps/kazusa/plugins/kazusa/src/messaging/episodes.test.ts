@@ -974,6 +974,59 @@ describe("episode links (§5)", () => {
     expect(found).toEqual(["the Cape Ise keeper retired"]);
   });
 
+  it("brings what was said that a page comes from, as far as they heard it", async () => {
+    const trio = ["alice", "bob", "carol"];
+    const store = await storeOf([
+      ...filler(trio, 6),
+      said("bob", "direct:ab", ["alice", "bob"], -30 * 60, "the code is 7391"),
+      said(
+        "bob",
+        "direct:ab",
+        ["alice", "bob"],
+        -3 * 60,
+        "hide it in the cake",
+      ),
+    ]);
+    store.closeQuiet(T0 + 2 * HOUR);
+    const at = (text: string) => {
+      const line = store
+        .since(0, 99)
+        .find(({ params }) => JSON.stringify(params).includes(text))!;
+      return {
+        chatId: line.chatId,
+        from: line.sequence,
+        to: line.sequence,
+      };
+    };
+    const query = {
+      texts: ["how did the heist go"],
+      pages: [{ id: "heist", names: [], said: [at("7391"), at("cake")] }],
+      limits: linksOnly,
+    };
+    expect(lineTexts(findEpisodes(store, "alice", query)).sort()).toEqual([
+      "hide it in the cake",
+      "the code is 7391",
+    ]);
+    expect(findEpisodes(store, "carol", query)).toEqual([]);
+    // What lies between the ends of a long stretch is part of it.
+    const [first, last] = [at("7391"), at("cake")];
+    expect(
+      store
+        .chunksOver({ ...first, from: first.from - 1, to: last.to + 9 })
+        .map(({ firstSequence }) => firstSequence),
+    ).toEqual([first.from, last.from]);
+    expect(store.chunksOver({ ...first, to: last.from - 1 })).toHaveLength(1);
+    expect(store.chunksOver(last)).toHaveLength(1);
+    // A chat deleted since brings nothing.
+    const gone = { chatId: "huddle:gone", from: 1, to: 2 };
+    expect(
+      findEpisodes(store, "alice", {
+        ...query,
+        pages: [{ id: "heist", names: [], said: [gone] }],
+      }),
+    ).toEqual([]);
+  });
+
   it("finds the conversation a note came from: that day, with who told it", async () => {
     const trio = ["alice", "bob", "carol"];
     const store = await storeOf([

@@ -80,6 +80,8 @@ export function registerClockHttp(
     readonly worldDir?: string;
     /** Everyone who plays, and whom; else nobody's played. */
     readonly players?: Players;
+    /** The kinds of activity this world has. */
+    readonly activities?: () => string[];
     /** The system agent: who it is in its chat, and its own agent. */
     readonly console?: () => WorldMeta["console"];
     /** Someone set the clock running from the client: pressed play. */
@@ -104,6 +106,7 @@ export function registerClockHttp(
           visitorNote: named.visitorNote,
           package: credit,
           update: availableUpdate(options?.worldDir ?? process.cwd()),
+          activities: options?.activities?.(),
         };
 
     const capabilities: Partial<Record<Domain, Capability>> =

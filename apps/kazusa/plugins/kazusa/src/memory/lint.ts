@@ -182,7 +182,12 @@ export function lintPersonal(
       findings.push({ level: "warning", page: label, message: problem });
     const long = lengthWarning(page, false);
     if (long) findings.push({ level: "warning", page: label, message: long });
-    if ((page.kind === "person" || page.place) && !world.pages.has(page.id))
+    // A visitor has no page in the world, and is told by their id elsewhere.
+    if (
+      (page.kind === "person" || page.place) &&
+      !page.personId &&
+      !world.pages.has(page.id)
+    )
       findings.push({
         level: "warning",
         page: label,

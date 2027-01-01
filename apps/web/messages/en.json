@@ -8,6 +8,7 @@
       "title": "Made with Kazusa {version}",
       "body": "<link>Update Kazusa</link> first, or it may not work right."
     },
+    "explained": "Reviewed by AI. <link>See what it does</link>",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "close": "Close",
@@ -36,7 +37,9 @@
     "looking": "Looking…",
     "showField": "Show {label}",
     "decreaseField": "Decrease {label}",
-    "increaseField": "Increase {label}"
+    "increaseField": "Increase {label}",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   },
   "time": {
     "today": "Today",
@@ -1341,7 +1344,8 @@
       "task_started": "Started",
       "task_delayed": "Stayed longer",
       "task_stopped": "Interrupted",
-      "message_sent": "Messages",
+      "message_spoken": "Spoken",
+      "message_texted": "Texted",
       "chat_created": "New talk",
       "chat_renamed": "Renamed",
       "chat_members_changed": "Members changed",
@@ -1353,7 +1357,9 @@
     "presets": {
       "highlights": "Highlights",
       "activity": "Activity",
-      "everything": "Everything"
+      "everything": "Everything",
+      "spoken": "Spoken",
+      "texted": "Texted"
     },
     "search": {
       "clock": "clock",
@@ -1379,7 +1385,7 @@
       "title": "Timeline",
       "live": "Live",
       "searchEvents": "Search events",
-      "detailLevel": "Detail level",
+      "show": "Show",
       "eventsLabel": "Events",
       "worldEventsLabel": "World events",
       "newEvents": "{count, plural, one {# new event} other {# new events}}",
@@ -1405,7 +1411,7 @@
       "noSearchMatchesTitle": "Nothing matches “{query}”",
       "noSearchMatchesBody": "Search checks loaded events. Try another word or load earlier history.",
       "noFilterMatchesTitle": "No events match these filters",
-      "noFilterMatchesBody": "Try widening the detail level or picking another person.",
+      "noFilterMatchesBody": "Try another filter or person.",
       "nothingRecordedTitle": "Nothing recorded yet",
       "nothingRecordedBody": "Events appear here as characters act, travel, meet, and dream."
     },
@@ -1492,6 +1498,8 @@
     "heard": {
       "othersTalked": "Others talked",
       "othersTalkedInChats": "Others talked in {count, plural, one {# chat} other {# chats}}",
+      "othersTexted": "Others texted",
+      "othersTextedInChats": "Others texted in {count, plural, one {# chat} other {# chats}}",
       "showMessages": "{count, plural, one {Show # message} other {Show # messages}}"
     },
     "burst": {
@@ -1611,7 +1619,8 @@
       "empty": "No friends yet.",
       "showAll": "Show all {count}",
       "showFewer": "Show fewer",
-      "summaryWithRequests": "{count} · {requests, plural, one {# request} other {# requests}}"
+      "summaryWithRequests": "{count} · {requests, plural, one {# request} other {# requests}}",
+      "edit": "Edit friends"
     },
     "stage": {
       "loading": "Finding them…",
@@ -1737,6 +1746,7 @@
       "counts": {
         "characters": "{count, plural, one {# character} other {# characters}}",
         "concepts": "{count, plural, one {# concept} other {# concepts}}",
+        "stories": "{count, plural, one {# story} other {# stories}}",
         "days": "{count, plural, one {# day in a diary} other {# days in a diary}}"
       },
       "keptInMindLabel": "Kept in mind",
@@ -1781,7 +1791,18 @@
       "notSimulated": "Not simulated",
       "noTakeYet": "{name} keeps a page on them, with no line about them yet.",
       "noMoreWritten": "{by} has no more written on {about}.",
-      "notSimulatedNoView": "{name} isn't simulated, so has no view of their own."
+      "notSimulatedNoView": "{name} isn't simulated, so has no view of their own.",
+      "friends": "Friends",
+      "notFriends": "Not friends",
+      "friendsError": "Couldn't change the default",
+      "friendsHow": "Only friends can text each other. Pick someone to set the default.",
+      "becameFriends": "Now friends",
+      "stoppedBeingFriends": "No longer friends",
+      "friendsByDefault": "Friends by default",
+      "defaultHint": "Affects this game and new ones.",
+      "defaultAfterFriends": "They became friends in this game, so this only affects new games.",
+      "defaultAfterEnd": "They stopped being friends in this game, so this only affects new games.",
+      "defaultAfterRequest": "There's been a friend request in this game, so this only affects new games."
     },
     "playAs": {
       "title": "Play as character",
@@ -1812,6 +1833,19 @@
         "stopPlaying": "You stop playing and watch.",
         "stopPlayingFrom": "You stop playing and watch. {current} goes back to thinking for themselves, after looking back on what you did as them."
       }
+    },
+    "activity": {
+      "set": "Set activity",
+      "change": "Change activity",
+      "title": "What are you doing?",
+      "description": "People here see it until you change it or go elsewhere.",
+      "nothing": "Nothing",
+      "details": "Details (optional)",
+      "detailsPlaceholder": "Pancakes and a second coffee",
+      "detailsHint": "Characters see this only while talking with you in person.",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "error": "Couldn't set your activity"
     },
     "recent": {
       "loading": "Loading…",
@@ -2323,7 +2357,6 @@
       "noMatches": "Nothing matches “{query}”.",
       "ownerEmpty": "{owner} has no pages yet.",
       "worldEmpty": "No pages yet.",
-      "nights": "Nights",
       "whoseWikiLabel": "Whose wiki: {label}",
       "readAsPlaceholder": "Read as…",
       "nobodyByThatName": "Nobody by that name.",
@@ -2345,6 +2378,7 @@
       "worldAsItIs": "The world as it is",
       "latestDiaryAria": "Latest diary days",
       "latestDiaryHeading": "Latest in the diary",
+      "latestStories": "Latest stories",
       "problems": {
         "title": "Problems",
         "eyebrow": "Every wiki",
@@ -2352,13 +2386,6 @@
         "countFound": "{count} found",
         "none": "None",
         "theWorld": "The world"
-      },
-      "nights": {
-        "sheetLabel": "What each night changed for {name}",
-        "title": "Nights",
-        "description": "What each night's sleep rewrote.",
-        "empty": "{name} hasn't slept on anything yet.",
-        "fileCount": "{count, plural, one {# file} other {# files}}"
       }
     },
     "worldPage": {
@@ -2505,7 +2532,24 @@
         "startsActiveChangeAriaLabel": "Change starts active",
         "startsActiveCount": "{count, plural, one {# character} other {# characters}}",
         "startsActiveDetail": "The rest stay inactive until you make them active.",
-        "startsActiveDescription": "Who lives and talks on their own when a new game starts."
+        "startsActiveDescription": "Who lives and talks on their own when a new game starts.",
+        "startDate": {
+          "label": "Starts on",
+          "kinds": {
+            "today": {
+              "label": "Today",
+              "hint": "The date and time come from the player's clock."
+            },
+            "year": {
+              "label": "Year",
+              "hint": "The month, day and time come from the player's clock."
+            },
+            "date": {
+              "label": "Date",
+              "hint": "The time comes from the player's clock."
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3468,7 +3512,7 @@
       "codeAndSkills": "Includes code and AI skills",
       "includesCode": "Includes code",
       "includesSkills": "Includes AI skills",
-      "warned": "Players are warned before they start your world.",
+      "warned": "Players are warned unless an AI review explains it.",
       "yoursFrom": "This world came from {repository}",
       "yoursElsewhere": "This world wasn't started here",
       "yours": "Only publish it if it's yours.",
@@ -3574,6 +3618,11 @@
       "worldDefault": "World default",
       "charactersGroup": "Characters"
     },
+    "startTimePicker": {
+      "date": "Date",
+      "time": "Time",
+      "timeOfDay": "Time of day"
+    },
     "accessGate": {
       "title": "This world is private",
       "hint": "Ask the owner for a link. If you own this world, use the Gateway token.",
@@ -3610,6 +3659,7 @@
         "world": "World",
         "cast": "Characters",
         "play": "Your role",
+        "time": "Time",
         "keys": "Model"
       },
       "world": {
@@ -3627,6 +3677,9 @@
       },
       "play": {
         "title": "Choose your role"
+      },
+      "time": {
+        "title": "When does the story begin?"
       },
       "keys": {
         "title": "Connect a model provider",

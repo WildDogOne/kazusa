@@ -271,9 +271,18 @@ world (`user:`, `guest:`) are exempt. Whoever a person plays is held to it like
 anyone.
 
 - **Who starts as friends:** a pair with no record is friends when each has a
-  page on the other with `learned: always known` (`Memory.alwaysKnew`). Nothing
-  is seeded, so it holds for characters added later too. Someone met in play has
-  to be added.
+  page on the other with `learned: always known`, unless `friends` on either
+  page says otherwise: `false` on one is enough, else `true` on one is
+  (`Memory.startingFriends`). Nothing is seeded, so it holds for characters
+  added later too. Someone met in play has to be added.
+- **Changing it:** **Friends by default** on a pair in a character's
+  Relationships tab (`POST /kazusa/friends/start`, `manage`) writes `friends` on
+  the pages they have on each other, and on those kept as they started
+  (`.start/`), so it is published too. Pages say how they start and the record
+  what came of it in play, so a pair with a record stays as it is, and the card
+  and the switch say so. Play never writes `friends`: a world update then brings
+  the creator's to pages this world didn't set it on. A page edited by hand
+  counts within a minute.
 - **`manage_friend`** `add` sends a request, or says yes to theirs; `delete`
   ends a friendship, turns a request down or takes yours back. A request and a
   yes can carry a `message`. A request stays open until it is answered or taken
@@ -779,6 +788,11 @@ audiences, ledger copies and notifications are unchanged per bubble.
   steer landed only after the next send (live, 1-11 minutes of typing blind).
   With `atPause`, a line being said aloud is finished first (`yielding`), then
   the send stops.
+- **Everyone gone.** A conversation in person can end while someone is still
+  talking in it: the other turns away, or leaves. `speak` then answers as an
+  interrupted send does, with who went as its own text
+  (`kazusa-results#turned-away`, or the `aloud-gone` ones when they left the
+  place). It is never an error: what was said until then was heard.
 - **On screen.** A text arriving in the chat a send is typing into uses a
   shorter burst window (2.5 s, or 5 s while the peer is still typing) and is
   judged by Jev with `currentSpeech` (`medium`, `state`, `said`, `unsaid`). Only

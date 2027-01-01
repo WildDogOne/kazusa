@@ -177,6 +177,8 @@ export interface SpeechResult {
   readonly meanwhile?: string;
   /** Who they named but didn't reach: in another conversation. */
   readonly unheard?: string;
+  /** Who went before they finished, which ended the conversation. */
+  readonly ended?: string;
 }
 
 /**
@@ -1112,6 +1114,14 @@ export class Messaging {
     return change;
   }
 
+  /** Whoever runs the world says whether two characters start as friends. */
+  setStartingFriends(a: string, b: string, areFriends: boolean): void {
+    const { friends } = this.deps;
+    if (!friends) throw new Error("This world has no friend lists.");
+    friends.setStart(a, b, areFriends);
+    this.deps.friendsChanged?.([a, b]);
+  }
+
   /** `id`'s friends and open requests, among `others`. */
   async friendsOf(id: string, others: readonly string[]): Promise<FriendList> {
     return (
@@ -1119,6 +1129,9 @@ export class Messaging {
         friends: others.filter((other) => other !== id),
         incoming: [],
         outgoing: [],
+        starting: [],
+        settled: [],
+        ended: [],
       }
     );
   }
@@ -1672,6 +1685,14 @@ export class Messaging {
     return this.deps.store.lastName(id);
   }
 
+  /** The visitor a character means by a name or id, if one wrote to them. */
+  visitorNamed(
+    agentId: string,
+    name: string,
+  ): { readonly id: string; readonly name: string } | undefined {
+    return this.deps.store.visitorNamed(agentId, name);
+  }
+
   /**
    * Where someone stands, required for anything said aloud. On the way, only to
    * themselves (`alone`): said on the trip, where nobody else is.
@@ -1886,6 +1907,32 @@ export class Messaging {
           place: gone.toward,
         })
       : this.refusal("aloud-gone", sender, { who: other });
+  }
+
+  /**
+   * Why a conversation ended while they were still talking in it: who turned
+   * away, or, with nobody of it left here, where they went.
+   */
+  private async wentBeforeTheEnd(
+    sender: string,
+    listeners: readonly string[],
+  ): Promise<string | undefined> {
+    const last = listeners.at(-1);
+    if (last === undefined) return undefined;
+    const placeOf = async (who: string) =>
+      (await this.deps.placeOf?.(who))?.placeId;
+    const here = await placeOf(sender);
+    const places = await Promise.all(listeners.map(placeOf));
+    // Two people on their way are nowhere, not in one place.
+    const stayed = listeners.filter(
+      (_, at) => here !== undefined && places[at] === here,
+    );
+    if (stayed.length)
+      return this.refusal("turned-away", sender, {
+        who: await this.namesOf(stayed),
+      });
+    this.goneNow.set(sender, (await this.deps.justLeft?.(sender)) ?? []);
+    return this.notHere(sender, last);
   }
 
   /** Members by when they joined, with `joining` joining now. */
@@ -2508,6 +2555,10 @@ export class Messaging {
       | undefined;
     /** A line cut off partway: what was heard of it. */
     let cut: string | undefined;
+    /** Who hears them, as of the latest line. */
+    let listeners: readonly string[] = [];
+    /** The conversation ended before they were done. */
+    let over = false;
     // A stopping Gateway, or the speaker leaving, lets the rest go at once.
     const released = AbortSignal.any([
       this.deps.release ?? shutdownSignal(),
@@ -2579,6 +2630,7 @@ export class Messaging {
           const sessionKey = chatSummary(chat, sender).sessionKey;
           address = { sessionKey };
           bubble = to(address);
+          listeners = chat.members.filter((member) => member !== sender);
           // Attention knows where it goes while it is being composed.
           speech.sessionKey = sessionKey;
           // A restart sends the rest there too, as the first was sent.
@@ -2697,6 +2749,7 @@ export class Messaging {
             ...(voice ? { voice } : {}),
           }),
         );
+        listeners = sent.at(-1)?.recipients ?? [];
         speech.sessionKey = sent[0].sessionKey;
         address = { sessionKey: sent[0].sessionKey };
         if (saying?.medium === "speaking")
@@ -2707,18 +2760,14 @@ export class Messaging {
         if (speech.yielding) break;
       }
     } catch (error) {
-      if (!speech.controller.signal.aborted && !abortSignal?.aborted) {
-        // The talk ended under them after some lines were out (the other of
-        // a pair turned away): those were heard, the rest is unsaid. As a bare
-        // refusal Arona took it that nothing was said and said all of it again,
-        // the first line twice (live, 2026-12-24).
-        if (!(error instanceof ConversationOver) || !sent.length) throw error;
-        const ended = this.refusal("talk-ended", sender);
-        speech.meanwhile =
-          speech.meanwhile === undefined
-            ? ended
-            : `${speech.meanwhile}\n\n${ended}`;
-      }
+      // Over since they began: what they said was heard, so this is no failure.
+      // Told as one, characters said it all again (live, Arona, 2026-12-30).
+      over =
+        live &&
+        error instanceof ConversationOver &&
+        (saying !== undefined || sent.length > 0);
+      if (!over && !speech.controller.signal.aborted && !abortSignal?.aborted)
+        throw error;
       // Stopped mid-line by what they heard: the words already out were heard.
       // A text stopped while typing is never sent.
       if (saying?.medium === "speaking" && speech.controller.signal.aborted) {
@@ -2778,7 +2827,16 @@ export class Messaging {
     const unsaid = bubbles.slice(whole).map(readAs);
     const unheard = this.unheardBy.get(sender) ?? [];
     this.unheardBy.delete(sender);
+    const ended = over
+      ? await this.wentBeforeTheEnd(sender, listeners).catch(
+          (error: unknown) => {
+            this.warn(error);
+            return undefined;
+          },
+        )
+      : undefined;
     return {
+      ...(ended === undefined ? {} : { ended }),
       ...(unheard.length
         ? {
             unheard: this.refusal("aloud-unheard", sender, {

@@ -69,7 +69,7 @@ export function Desires({ id }: { id: string }) {
   const showAll = useSectionOpen(SHOW_ALL, false);
   const offstage = status?.onstage === false;
 
-  if (!config || now <= 0) {
+  if (!config || now === 0) {
     return (
       <DetailSection title={t("title")}>
         <ul className={GRID} aria-busy="true">
@@ -88,7 +88,7 @@ export function Desires({ id }: { id: string }) {
   // Offstage, their body waits: levels stand where they were when they left.
   const at = Math.max(
     offstage ? (status.offstageSince ?? now) : now,
-    record?.anchorAt ?? 0,
+    record?.anchorAt ?? -Infinity,
   );
   const notable = config.catalog.filter((d) =>
     isNotable(config, record, d, at, offstage),

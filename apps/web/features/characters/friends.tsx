@@ -1,16 +1,31 @@
 "use client";
 
 import type { CharacterSummary } from "@kazusa/client";
+import { PencilIcon } from "lucide-react";
+import { parseAsString, useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
+import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
 import { useFriends } from "@/hooks/use-friends";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useSelection } from "@/hooks/use-selection";
 import { useSources } from "@/lib/source/provider";
 import type { EntityRef } from "@/lib/state/entity-ref";
 import { Button } from "@/ui/button";
 import { Note } from "@/ui/note";
 import { FriendAnswer } from "../chats/friend-gate";
+import { wikiParsers } from "../wiki/search-params";
 import { PersonChip } from "./person-chip";
+import { charactersParsers, profilePatch } from "./search-params";
+
+const OPENS = {
+  view: parseAsString,
+  ...charactersParsers,
+  "wiki.part": wikiParsers["wiki.part"],
+  "wiki.edit": wikiParsers["wiki.edit"],
+  "wiki.raw": wikiParsers["wiki.raw"],
+};
 
 /** Rows of faces to start with; the rest open in place. */
 const SHOWN = 12;
@@ -84,7 +99,37 @@ export function CharacterFriendsSection({ entity }: { entity: EntityRef }) {
       ) : (
         <Note>{t("empty")}</Note>
       )}
+      <EditFriends id={entity.id} />
     </div>
+  );
+}
+
+/** To their Relationships, where each pair is set. */
+function EditFriends({ id }: { id: string }) {
+  const t = useTranslations("characters.friends");
+  const { canManage } = useAccess();
+  const [params, setParams] = useQueryStates(OPENS);
+  const [, select] = useSelection();
+  const docked = useMediaQuery("(min-width: 1280px)");
+  const there =
+    params.view === "characters" &&
+    params.character === id &&
+    params["wiki.part"] === "people";
+  if (!canManage || there) return null;
+  return (
+    <Button
+      tone="soft"
+      size="sm"
+      className="self-start"
+      icon={<PencilIcon aria-hidden />}
+      onClick={() => {
+        void setParams({ ...profilePatch(id), "wiki.part": "people" });
+        // Closes the sheet this is in, which would cover them.
+        if (!docked) void select(null);
+      }}
+    >
+      {t("edit")}
+    </Button>
   );
 }
 

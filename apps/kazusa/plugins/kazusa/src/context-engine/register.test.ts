@@ -345,6 +345,7 @@ describe("Native context-engine registration", () => {
       // here is in With you, so not in People you know.
       // Earlier episodes come to mind as well: the last three days, fading.
       {
+        turn: true,
         maxTokens: 8000,
         rosterLimit: 20,
         exclude: ["bob", "club_room"],

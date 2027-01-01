@@ -3,6 +3,7 @@ import type { JournalEvent } from "@kazusa/client";
 import { mergeTail, mergeNewestFirst } from "./journal";
 
 const event = (seq: number): JournalEvent => ({
+  id: String(seq),
   seq,
   simTime: seq * 1000,
   kind: "clock.changed",
@@ -26,5 +27,10 @@ describe("journal tail", () => {
       [event(10), event(8), event(7)],
     );
     expect(merged.map((e) => e.seq)).toEqual([10, 9, 8, 7]);
+  });
+  it("shows both of two events that share a place in the order", () => {
+    const other = { ...event(9), id: "other" };
+    expect(mergeTail([event(9)], [other])).toHaveLength(2);
+    expect(mergeNewestFirst([event(9)], [other, event(9)])).toHaveLength(2);
   });
 });

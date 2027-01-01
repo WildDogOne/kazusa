@@ -11,7 +11,10 @@ import { useSelection } from "@/hooks/use-selection";
 import { useFormatters } from "@/lib/i18n/format";
 import { placeName } from "@kazusa/pages/map";
 import { positionAt } from "@/lib/location/positions";
-import { useActivityLabel } from "@/hooks/use-activity-label";
+import { useActivityLabel, useActivityText } from "@/hooks/use-activity-label";
+import { useMyActivity } from "@/hooks/use-my-activity";
+import { openActivityDialog } from "@/lib/state/ui-store";
+import { Button } from "@/ui/button";
 import { taskIcon } from "@/lib/state/task-icon";
 import { formatSimTime, progress } from "@/lib/time/sim";
 import { cx } from "@/ui/cx";
@@ -25,9 +28,12 @@ import { PersonChip } from "./person-chip";
 export function RightNow({
   character,
   company,
+  yours = false,
 }: {
   character: CharacterSummary;
   company: readonly CharacterSummary[];
+  /** The one you play: you say what they're doing. */
+  yours?: boolean;
 }) {
   const t = useTranslations("characters.rightNow");
   const fmt = useFormatters();
@@ -38,7 +44,9 @@ export function RightNow({
   const record = useLocationRecord(character.id);
   const now = useSimNow();
   const [, select] = useSelection();
-  const position = record && now > 0 ? positionAt(record, now) : undefined;
+  const { change } = useMyActivity();
+  const tActivity = useTranslations("characters.activity");
+  const position = record && now !== 0 ? positionAt(record, now) : undefined;
   const task = status?.task;
 
   const empty =
@@ -55,7 +63,16 @@ export function RightNow({
         : null;
 
   return (
-    <DetailSection title={t("title")}>
+    <DetailSection
+      title={t("title")}
+      action={
+        yours && change ? (
+          <Button tone="link" size="sm" onClick={openActivityDialog}>
+            {tActivity(task ? "change" : "set")}
+          </Button>
+        ) : null
+      }
+    >
       {empty ? (
         <p className="text-[0.8125rem] text-ui-soft">{empty}</p>
       ) : (
@@ -90,7 +107,7 @@ export function RightNow({
               <Line
                 icon={<MapPinIcon />}
                 trailing={
-                  position.since > 0
+                  position.since !== 0
                     ? t("durationHere", {
                         duration: fmt.duration(
                           Math.max(0, now - position.since),
@@ -175,19 +192,20 @@ function Task({ task, now }: { task: TaskSummary; now: number }) {
   const t = useTranslations("characters.rightNow");
   const fmt = useFormatters();
   const activityLabel = useActivityLabel();
+  const activityText = useActivityText();
   const [expanded, setExpanded] = useState(false);
   const Icon = taskIcon(task.type);
-  const fraction = now > 0 ? progress(task.startedAt, task.endAt, now) : 0;
-  const span = `${formatSimTime(task.startedAt)}–${formatSimTime(task.endAt)}`;
   return (
     <div className="flex flex-col gap-1.5">
       <Line
         icon={<Icon />}
         label={activityLabel(task.type, true)}
         trailing={
-          now > 0 && task.endAt > now
-            ? t("timeLeft", { duration: fmt.duration(task.endAt - now) })
-            : t("due")
+          task.endAt === undefined
+            ? undefined
+            : now !== 0 && task.endAt > now
+              ? t("timeLeft", { duration: fmt.duration(task.endAt - now) })
+              : t("due")
         }
       >
         <button
@@ -199,22 +217,41 @@ function Task({ task, now }: { task: TaskSummary; now: number }) {
             !expanded && "line-clamp-2",
           )}
         >
-          {task.description}
+          {activityText(task)}
         </button>
       </Line>
+      {task.endAt === undefined ? null : (
+        <TaskProgress startedAt={task.startedAt} endAt={task.endAt} now={now} />
+      )}
+    </div>
+  );
+}
+
+function TaskProgress({
+  startedAt,
+  endAt,
+  now,
+}: {
+  startedAt: number;
+  endAt: number;
+  now: number;
+}) {
+  const t = useTranslations("characters.rightNow");
+  const fraction = now !== 0 ? progress(startedAt, endAt, now) : 0;
+  const span = `${formatSimTime(startedAt)}–${formatSimTime(endAt)}`;
+  return (
+    <div
+      className="ms-6.5 h-1 overflow-hidden rounded-full bg-ui-tint"
+      role="progressbar"
+      aria-label={t("taskProgress", { span })}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(fraction * 100)}
+    >
       <div
-        className="ms-6.5 h-1 overflow-hidden rounded-full bg-ui-tint"
-        role="progressbar"
-        aria-label={t("taskProgress", { span })}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(fraction * 100)}
-      >
-        <div
-          className="h-full rounded-full bg-ui-primary transition-[width] duration-700 motion-reduce:transition-none"
-          style={{ width: `${fraction * 100}%` }}
-        />
-      </div>
+        className="h-full rounded-full bg-ui-primary transition-[width] duration-700 motion-reduce:transition-none"
+        style={{ width: `${fraction * 100}%` }}
+      />
     </div>
   );
 }

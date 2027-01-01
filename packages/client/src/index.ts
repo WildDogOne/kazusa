@@ -306,6 +306,12 @@ export const FriendsResponseSchema = z.object({
   incoming: z.array(z.string()),
   /** They asked. */
   outgoing: z.array(z.string()),
+  /** Who they start as friends with, whatever came of it in play. */
+  starting: z.array(z.string()),
+  /** Who play has a say on, so how they start no longer changes them now. */
+  settled: z.array(z.string()),
+  /** Who was a friend until one of them ended it. */
+  ended: z.array(z.string()),
 });
 export type FriendsResponse = z.infer<typeof FriendsResponseSchema>;
 
@@ -332,6 +338,17 @@ export const ManageFriendResponseSchema = z.object({
   ]),
 });
 export type ManageFriendResponse = z.infer<typeof ManageFriendResponseSchema>;
+
+/** POST /kazusa/friends/start: whether two characters start as friends. */
+export const StartingFriendsPayloadSchema = z.object({
+  pair: z
+    .tuple([z.string().min(1), z.string().min(1)])
+    .refine(([a, b]) => a !== b),
+  friends: z.boolean(),
+});
+export type StartingFriendsPayload = z.infer<
+  typeof StartingFriendsPayloadSchema
+>;
 
 /** POST /kazusa/chats/settings: the owner's settings for a group. */
 export const ChatSettingsPayloadSchema = z.object({
@@ -573,6 +590,11 @@ export const WorldMetaSchema = z.object({
   accent: z.string().optional(),
   visitorNote: VisitorNoteSchema.optional(),
   /**
+   * The kinds of activity this world has (`taskman.categories`), in its own
+   * order.
+   */
+  activities: z.array(z.string()).optional(),
+  /**
    * Who made the world and where it lives, from the world's npm-style
    * `package.json` (`displayName` or `name`, `version`, `author`'s name,
    * `homepage`). Absent for a world without one. Shared screenshots credit it.
@@ -603,6 +625,8 @@ export const WorldMetaSchema = z.object({
       url: z.string().optional(),
       /** Whether it changes code or skills the world brings. */
       changes: z.array(z.enum(["code", "skills"])).optional(),
+      /** The page that explains its code and skills, once an AI reviewed them. */
+      explained: z.string().optional(),
       /** The Kazusa it was published with, when it says. */
       madeWith: z.string().optional(),
     })
@@ -644,6 +668,16 @@ export const WorldPluginsSchema = z.object({
     )
     .optional(),
 });
+
+/**
+ * The day a new game starts on: a date (`2031-04-08`), or only its year
+ * (`2031`), which leaves the day to the player's own calendar. Never the time:
+ * that is always the player's.
+ */
+export const StartDateSchema = z
+  .union([z.string().regex(/^\d{4}$/), z.iso.date()])
+  // No calendar has a year 0, and the date fields can't show it.
+  .refine((day) => !day.startsWith("0000"));
 
 export const WorldPackageSchema = z.looseObject({
   /** Npm's name: a lowercase slug, and the world's lasting identity. */
@@ -701,6 +735,8 @@ export const WorldPackageSchema = z.looseObject({
      * another, or nobody). Saved as `config.user.defaultCharacter`.
      */
     defaultUserCharacter: z.string().optional(),
+    /** What the setup guide's Time step opens on; absent, the player's today. */
+    defaultStartDate: StartDateSchema.optional().catch(undefined),
     /** Place ids the creator renamed, `{ "old_id": "new_id" }`, for updates. */
     renames: z.record(z.string(), z.string()).optional(),
     /**
@@ -1285,32 +1321,6 @@ export type DecisionModelSelectPayload = z.infer<
 >;
 
 /**
- * GET /kazusa/models/night: who goes over the day at night and writes what
- * characters remember, among the catalog's chat models. It runs as a turn of
- * its own after the one that puts them to bed. Without `current`, each goes
- * over the day on their own model in that bedtime run. `fallback` is the plugin
- * config's `memory.sleep.model`, what runs while nothing is picked. Kept in
- * Kazusa's selection, not `openclaw.json`.
- */
-export const NightModelsResponseSchema = z.object({
-  current: z.string().optional(),
-  fallback: z.string().optional(),
-  options: z.array(RoleModelOptionSchema),
-});
-export type NightModelsResponse = z.infer<typeof NightModelsResponseSchema>;
-
-/**
- * POST /kazusa/models/night/select. `MODEL_OFF` picks none: nights on their own
- * model, even with a `fallback` configured.
- */
-export const NightModelSelectPayloadSchema = z.object({
-  ref: z.string().min(1).max(300),
-});
-export type NightModelSelectPayload = z.infer<
-  typeof NightModelSelectPayloadSchema
->;
-
-/**
  * GET /kazusa/models/picture: who describes the pictures people send, among the
  * catalog's models that take pictures. Without `current`, nobody can send one.
  * Kept in Kazusa's selection, not `openclaw.json`.
@@ -1609,6 +1619,8 @@ export const GeneralSettingsSchema = z.object({
   defaultGroups: z.array(z.string()),
   /** Who else starts active in a new game. */
   defaultCharacters: z.array(z.string()),
+  /** The day a new game starts on; `null`, the player's own. */
+  defaultStartDate: StartDateSchema.nullable(),
   /**
    * The world's pictures that exist, each by its version, for `GET
    * /kazusa/general/picture?kind=&v=`: `kazusa.cover` and `kazusa.avatar`.
@@ -1769,7 +1781,10 @@ export const SimulationSettingsSchema = z.object({
    * down; `"never"` keeps everyone at full pace.
    */
   slowAfterHours: z.union([z.number().min(1).max(720), z.literal("never")]),
-  /** World minutes between a slowed character's turns, at the least. */
+  /**
+   * World minutes after a slowed character's turn before what waits wakes them.
+   * The end of an activity never waits.
+   */
   slowTurnMinutes: z.number().int().min(10).max(720),
   /** The shortest activity anyone can start, in world minutes. */
   minActivityMinutes: z.number().min(1),
@@ -1807,13 +1822,21 @@ export type SimulationSettingsSavePayload = z.infer<
 export const CharacterKindSchema = z.enum(["agent", "npc"]);
 export type CharacterKind = z.infer<typeof CharacterKindSchema>;
 
-/** Taskman `ActiveTask`, with ISO times converted to epoch-ms sim time. */
+/** How much a person may write about what they are doing. */
+export const ACTIVITY_MAX_CHARS = 200;
+
+/**
+ * What someone is doing: Taskman's `ActiveTask`, with ISO times converted to
+ * epoch-ms sim time, or what the person playing them says.
+ */
 export const TaskSummarySchema = z.object({
   id: z.string(),
   type: z.string(),
-  description: z.string(),
+  /** Absent when a person playing them named only the kind. */
+  description: z.string().optional(),
   startedAt: z.number(),
-  endAt: z.number(),
+  /** Absent for a person's: it stands until they say otherwise. */
+  endAt: z.number().optional(),
 });
 export type TaskSummary = z.infer<typeof TaskSummarySchema>;
 
@@ -1995,7 +2018,8 @@ export const CharacterStatusSchema = z.object({
   offstageSince: z.number().optional(),
   /**
    * The person playing them (`user:<id>`), while one does. They are onstage but
-   * think nothing of their own: no activity, desires holding still.
+   * think nothing of their own: desires hold still, and `task` is what the
+   * person says they are doing.
    */
   playedBy: z.string().optional(),
   /** Why the latest run failed, until one gets through. */
@@ -2079,6 +2103,33 @@ export const PlayResponseSchema = z.object({
   player: ActorSchema.nullable(),
 });
 export type PlayResponse = z.infer<typeof PlayResponseSchema>;
+
+/**
+ * POST /kazusa/player/activity. What the character they play is doing, or
+ * `null` for nothing in particular. Going somewhere else ends it too.
+ */
+export const PlayedActivityPayloadSchema = z.object({
+  activity: z
+    .object({
+      /** One of the world's `activities`. */
+      type: z.string(),
+      description: z
+        .string()
+        .max(ACTIVITY_MAX_CHARS)
+        // One line: it goes inside one that others read.
+        .transform((text) => text.replace(/\s+/gu, " ").trim() || undefined)
+        .optional(),
+    })
+    .nullable(),
+});
+export type PlayedActivityPayload = z.input<typeof PlayedActivityPayloadSchema>;
+
+export const PlayedActivityResponseSchema = z.object({
+  status: CharacterStatusSchema,
+});
+export type PlayedActivityResponse = z.infer<
+  typeof PlayedActivityResponseSchema
+>;
 
 /** POST /kazusa/player/release. Ends whoever's play of this character. */
 export const ReleasePayloadSchema = z.object({
@@ -2526,8 +2577,14 @@ export type BackdropQuery = z.infer<typeof BackdropQuerySchema>;
 /* ========================================================================== */
 
 const JournalBase = {
-  /** Orders events: sim time first, stable for the same event live and reread. */
-  seq: z.number().int().nonnegative(),
+  /** What tells one event from another, the same live and reread. */
+  id: z.string(),
+  /**
+   * Orders events: sim time first, stable for the same event live and reread.
+   * Two events can share one. Negative before 1970, and past what `int()` takes
+   * centuries from it.
+   */
+  seq: z.number(),
   /** Epoch-ms sim time at the mutation. */
   simTime: z.number(),
   /** Character ids involved (filter key). */
@@ -2542,10 +2599,11 @@ export const TaskStartedEventSchema = z.object({
   payload: z.object({
     taskId: z.string(),
     type: z.string(),
-    description: z.string(),
-    /** Minutes. */
-    duration: z.number(),
-    endAt: z.number(),
+    /** Absent when a person playing them named only the kind. */
+    description: z.string().optional(),
+    /** Minutes. Absent, with `endAt`, for a person's: it has no planned end. */
+    duration: z.number().optional(),
+    endAt: z.number().optional(),
     summary: z.string().optional(),
     monologue: z.string().optional(),
     replacedTaskId: z.string().optional(),
@@ -2576,14 +2634,17 @@ export const TaskDelayedEventSchema = z.object({
   }),
 });
 
-/** A person took the character over and their activity stopped there. */
+/**
+ * An activity stopped where it was: a person took the character over, or ended
+ * what they had them doing.
+ */
 export const TaskStoppedEventSchema = z.object({
   ...JournalBase,
   kind: z.literal("task.stopped"),
   payload: z.object({
     taskId: z.string(),
     type: z.string(),
-    description: z.string(),
+    description: z.string().optional(),
   }),
 });
 
@@ -2739,6 +2800,27 @@ export const JOURNAL_KINDS = JournalEventSchema.options.map<JournalKind>(
 );
 
 /**
+ * What the timeline filters by: the journal's kinds, with messages told apart
+ * by how they were said, in person or in a text chat.
+ */
+export const TIMELINE_KINDS = [
+  ...JOURNAL_KINDS.filter((kind) => kind !== "message.sent"),
+  "message.spoken",
+  "message.texted",
+] as const;
+export type TimelineKind = (typeof TIMELINE_KINDS)[number];
+
+export function timelineKindOf(event: {
+  readonly kind: JournalKind;
+  readonly chatId?: string;
+}): TimelineKind {
+  if (event.kind !== "message.sent") return event.kind;
+  return event.chatId?.startsWith("huddle:")
+    ? "message.spoken"
+    : "message.texted";
+}
+
+/**
  * GET /kazusa/timeline. List params are comma-separated on the wire. `before`
  * pages newest-first; `after` returns ascending for gap catch-up.
  */
@@ -2747,9 +2829,7 @@ export const TimelineQuerySchema = z.object({
   after: z.number().int().optional(),
   limit: z.number().int().positive().max(500).optional(),
   actors: z.array(z.string()).optional(),
-  kinds: z
-    .array(z.enum(JOURNAL_KINDS as [JournalKind, ...JournalKind[]]))
-    .optional(),
+  kinds: z.array(z.enum(TIMELINE_KINDS)).optional(),
   chats: z.array(z.string()).optional(),
 });
 export type TimelineQuery = z.infer<typeof TimelineQuerySchema>;
@@ -2920,7 +3000,7 @@ export function parseStreamEvent(raw: unknown): StreamEvent | null {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Read model: wiki (GET /kazusa/wiki, /wiki/page, /wiki/lint, /memory/runs)  */
+/* Read model: wiki (GET /kazusa/wiki, /wiki/page, /wiki/lint)                */
 /* -------------------------------------------------------------------------- */
 
 export const WikiListItemSchema = z.object({
@@ -3075,21 +3155,3 @@ export const WikiLintResponseSchema = z.object({
   ),
 });
 export type WikiLintResponse = z.infer<typeof WikiLintResponseSchema>;
-
-/** Sleep passes, newest first, with each file before and after. */
-export const MemoryRunsResponseSchema = z.object({
-  runs: z.array(
-    z.object({
-      id: z.string(),
-      at: z.number(),
-      files: z.array(
-        z.object({
-          path: z.string(),
-          before: z.string().nullable(),
-          after: z.string().nullable(),
-        }),
-      ),
-    }),
-  ),
-});
-export type MemoryRunsResponse = z.infer<typeof MemoryRunsResponseSchema>;

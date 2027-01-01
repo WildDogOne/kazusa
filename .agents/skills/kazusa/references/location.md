@@ -99,7 +99,8 @@ deferred (§5).
     (memory's familiarity), capped by `location.listLimit`, never what Around
     you or On your mind already shows;
   - **With you**: people they have noticed here and their own huddle's members,
-    with activity and huddle address;
+    with the kind of activity and huddle address, and in their own huddle what
+    exactly it is;
   - or, on the way: "On your way from … to …; near … now. Arriving …".
 - **Sightings** arrive as interruptions under "Seen around you": "You see Airi
   `airi-kurimura` and Natsu `natsu-yutori`, talking (chat:huddle:…) here.",
@@ -266,9 +267,10 @@ and by those coming once they are in.
 - **Played trips**: a played character has no lease, so for now they go straight
   there (`POST /kazusa/move`, the same `place()` as the operator's
   `location.place`): those there may notice them come in, and leaving takes them
-  out of their huddles. Speaking aloud (`/kazusa/send` with `aloud`) then turns
-  to the people addressed the way `speak` does. Walking (a trip without a lease,
-  settled by a timer or the next request) is still open.
+  out of their huddles, and ends what the person said they were doing. Speaking
+  aloud (`/kazusa/send` with `aloud`) then turns to the people addressed the way
+  `speak` does. Walking (a trip without a lease, settled by a timer or the next
+  request) is still open.
 - **Walking together**: sharing a trip and talking on the way.
 - **Client**: place tree, in-transit, place inspector, huddle threads, map
   renderer, Player lens, an SSE `location` event, and the `location.noticed`

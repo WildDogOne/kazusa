@@ -1,6 +1,10 @@
 "use client";
 
-import type { FriendsResponse, ManageFriendPayload } from "@kazusa/client";
+import type {
+  FriendsResponse,
+  ManageFriendPayload,
+  StartingFriendsPayload,
+} from "@kazusa/client";
 import { useCallback } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useCharacters } from "@/hooks/use-characters";
@@ -9,6 +13,7 @@ import {
   friendsKey,
   isFriendsKey,
   manageFriend,
+  setStartingFriends,
 } from "@/lib/source/friends/http";
 import { useSources } from "@/lib/source/provider";
 
@@ -43,6 +48,17 @@ export function useFriendship(): (other: string) => Friendship | undefined {
       return data.outgoing.includes(other) ? "outgoing" : "none";
     },
     [data, byId, player.id],
+  );
+}
+
+export function useSetStartingFriends() {
+  const { mutate } = useSWRConfig();
+  return useCallback(
+    async (payload: StartingFriendsPayload) => {
+      await setStartingFriends(payload);
+      await mutate(isFriendsKey(payload.pair));
+    },
+    [mutate],
   );
 }
 

@@ -27,8 +27,7 @@ describe("viewer access", () => {
     }
   });
 
-  it("does not expose operator-only routes or treat all GETs as public", () => {
-    expect(KAZUSA_ROUTES.get("memory/consolidate")?.proxy).toBe(false);
+  it("does not treat all GETs as public", () => {
     for (const path of [
       "providers",
       "models",

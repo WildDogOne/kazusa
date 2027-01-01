@@ -1,5 +1,7 @@
 import { formatCompany, type Company } from "../messaging/company.ts";
 import { currentConfig } from "../current-config.ts";
+import { randomUUID } from "node:crypto";
+import type { JournalEventOf } from "@kazusa/client";
 import type {
   OpenClawPluginApi,
   OpenClawPluginToolContext,
@@ -35,7 +37,7 @@ import { describeTool, pluginSkillText } from "../skill-text.ts";
 import type { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { withJournalSeq } from "../realtime.ts";
 import type { Perception } from "../perception/perception.ts";
-import type { Stage } from "../stage/stage.ts";
+import type { PlayedActivity, Stage } from "../stage/stage.ts";
 import { sharedSupervisorCell, startIdleSupervisor } from "./supervisor.ts";
 import { executeDelayTask, executeStartTask } from "./taskman.ts";
 import { createWakeSchedule, type WakeSchedule } from "./wakes.ts";
@@ -130,9 +132,9 @@ export function resetTaskWakes(): void {
 
 export interface TaskmanService {
   readonly store: TaskStore;
-  onTaskChange(
-    listener: (agentId: string, task: ActiveTask) => void,
-  ): () => void;
+  /** The kinds of activity this world has. */
+  readonly categories: string[];
+  onTaskChange(listener: (agentId: string) => void): () => void;
   attachSupervisor(perception: Perception): () => void;
   /** Re-reads one character's wake from their lease and stage. */
   reschedule(agentId: string): Promise<void>;
@@ -147,6 +149,21 @@ export interface TaskmanService {
    * activity under way.
    */
   redescribe(agentId: string, description: string, at: number): Promise<void>;
+  /**
+   * What the person playing someone has them doing from now, or nothing in
+   * particular: shown to the others and kept in their log. No lease, so no
+   * wake.
+   */
+  setPlayed(
+    agentId: string,
+    activity: Pick<PlayedActivity, "type" | "description"> | undefined,
+  ): Promise<void>;
+  /** Logs that what a person had them doing is over. */
+  finishPlayed(
+    agentId: string,
+    activity: PlayedActivity,
+    at: number,
+  ): Promise<void>;
   /**
    * What waking someone at the end of their activity does. The oldest live
    * registration's is used; returns a disposer.
@@ -169,7 +186,7 @@ export function registerTaskman(
      * Only characters their own model plays have a wake: none offstage or while
      * a person plays them. Absent: everyone is simulated.
      */
-    readonly stage?: Pick<Stage, "isSimulated" | "simulated">;
+    readonly stage?: Pick<Stage, "isSimulated" | "simulated" | "setActivity">;
     /** Who they talked with between two sim times (`Messaging.company`). */
     readonly company?: (
       agentId: string,
@@ -213,13 +230,11 @@ export function registerTaskman(
       return extension.required.filter((name) => name in parameters);
     });
   const store = openTaskStore(api);
-  const taskChangeListeners = new Set<
-    (agentId: string, task: ActiveTask) => void
-  >();
-  const notifyTaskChange = (agentId: string, task: ActiveTask) => {
+  const taskChangeListeners = new Set<(agentId: string) => void>();
+  const notifyTaskChange = (agentId: string) => {
     for (const listener of taskChangeListeners) {
       try {
-        listener(agentId, task);
+        listener(agentId);
       } catch {
         // Ignore listener error
       }
@@ -443,7 +458,7 @@ export function registerTaskman(
       if (result.success && result.task) {
         const agentId = toolContext?.agentId ?? "main";
         await synchronize(agentId);
-        notifyTaskChange(agentId, result.task);
+        notifyTaskChange(agentId);
         deps.broadcaster?.broadcast({
           type: "journal",
           event: withJournalSeq({
@@ -454,12 +469,11 @@ export function registerTaskman(
           }),
         });
       }
-      const aside = result.success ? result.aside : undefined;
       return {
         content: [
           {
             type: "text",
-            text: aside ? `${result.message}\n\n${aside}` : result.message,
+            text: result.message,
           },
         ],
         details: result,
@@ -516,7 +530,7 @@ export function registerTaskman(
       ) {
         const agentId = toolContext?.agentId ?? "main";
         await synchronize(agentId);
-        notifyTaskChange(agentId, result.task);
+        notifyTaskChange(agentId);
         deps.broadcaster?.broadcast({
           type: "journal",
           event: withJournalSeq({
@@ -534,8 +548,84 @@ export function registerTaskman(
     },
   }));
 
+  /** One row of what a person has someone doing, logged and sent live. */
+  const logPlayed = async (
+    agentId: string,
+    at: number,
+    lines: string,
+    metadata:
+      | Pick<JournalEventOf<"task.started">, "kind" | "payload">
+      | Pick<JournalEventOf<"task.stopped">, "kind" | "payload">,
+  ): Promise<void> => {
+    await appendLedgerEntry(api, {
+      agentId,
+      stream: "tasks",
+      text: lines,
+      timestamp: at,
+      metadata,
+    });
+    deps.broadcaster?.broadcast({
+      type: "journal",
+      event: withJournalSeq({ simTime: at, actors: [agentId], ...metadata }),
+    });
+  };
+  const finishPlayed: TaskmanService["finishPlayed"] = (
+    agentId,
+    { id, type, description },
+    at,
+  ) =>
+    logPlayed(
+      agentId,
+      at,
+      text("kazusa-results#ledger-finished", { type }, { agentId }),
+      { kind: "task.stopped", payload: { taskId: id, type, description } },
+    );
+
   return {
     store,
+    categories: config.categories,
+    finishPlayed,
+    async setPlayed(agentId, activity) {
+      if (!deps.stage) throw new Error("Nobody is played here.");
+      if (activity && !config.categories.includes(activity.type))
+        throw new Error(`This world has no activity "${activity.type}".`);
+      await clock.init();
+      const at = clock.time();
+      const next: PlayedActivity | undefined = activity && {
+        id: randomUUID(),
+        type: activity.type,
+        // The stage's store refuses a field that is there but undefined.
+        ...(activity.description ? { description: activity.description } : {}),
+        startedAt: at,
+      };
+      const before = (await deps.stage.setActivity(agentId, next))?.activity;
+      if (!next && !before) return;
+      notifyTaskChange(agentId);
+      if (!next) return await finishPlayed(agentId, before!, at);
+      const { id, type, description } = next;
+      const say = (section: string, values: Record<string, string>) =>
+        text(`kazusa-results#${section}`, values, { agentId });
+      await logPlayed(
+        agentId,
+        at,
+        [
+          [
+            ...(before ? [say("ledger-finished", { type: before.type })] : []),
+            say("ledger-started", { type }),
+          ].join(" "),
+          ...(description ? [say("ledger-now", { description })] : []),
+        ].join("\n"),
+        {
+          kind: "task.started",
+          payload: {
+            taskId: id,
+            type,
+            description,
+            ...(before ? { replacedTaskId: before.id } : {}),
+          },
+        },
+      );
+    },
     onTaskChange(listener) {
       taskChangeListeners.add(listener);
       return () => {
@@ -588,7 +678,7 @@ export function registerTaskman(
       // next try stops it with its row.
       await store.register(agentId, ended);
       await synchronize(agentId);
-      notifyTaskChange(agentId, ended);
+      notifyTaskChange(agentId);
       deps.broadcaster?.broadcast({
         type: "journal",
         event: withJournalSeq({
@@ -624,7 +714,7 @@ export function registerTaskman(
         describedAt: new Date(at).toISOString(),
       };
       await store.register(agentId, redescribed);
-      notifyTaskChange(agentId, redescribed);
+      notifyTaskChange(agentId);
     },
     wakeWith(wake) {
       const handler = { wake, live: () => standing(api) };

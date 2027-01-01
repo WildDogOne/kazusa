@@ -91,7 +91,7 @@ export interface StatsService {
     here: readonly string[],
     prompt: string,
   ) => Promise<string | undefined>;
-  /** States a night's sleep reviews, among the people of the day. */
+  /** States reviewed as they go over a day, among the people in it. */
   readonly review: {
     readonly text: (
       agentId: string,

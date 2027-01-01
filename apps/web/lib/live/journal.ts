@@ -8,9 +8,9 @@ export function mergeTail(
   events: readonly JournalEvent[],
   limit = TAIL_LIMIT,
 ): readonly JournalEvent[] {
-  const unique = new Map(tail.map((event) => [event.seq, event]));
+  const unique = new Map(tail.map((event) => [event.id, event]));
   for (const event of events) {
-    if (!unique.has(event.seq)) unique.set(event.seq, event);
+    if (!unique.has(event.id)) unique.set(event.id, event);
   }
   if (unique.size === tail.length) return tail;
   return [...unique.values()].sort((a, b) => a.seq - b.seq).slice(-limit);
@@ -18,23 +18,23 @@ export function mergeTail(
 
 /**
  * Merges tail (ascending) and history pages (newest-first) into newest-first,
- * unique by seq.
+ * each event once.
  */
 export function mergeNewestFirst(
   tail: readonly JournalEvent[],
   history: readonly JournalEvent[],
 ) {
-  const seen = new Set<number>();
+  const seen = new Set<string>();
   const merged: JournalEvent[] = [];
   for (let index = tail.length - 1; index >= 0; index -= 1) {
     const event = tail[index];
-    if (seen.has(event.seq)) continue;
-    seen.add(event.seq);
+    if (seen.has(event.id)) continue;
+    seen.add(event.id);
     merged.push(event);
   }
   for (const event of history) {
-    if (seen.has(event.seq)) continue;
-    seen.add(event.seq);
+    if (seen.has(event.id)) continue;
+    seen.add(event.id);
     merged.push(event);
   }
   return merged.sort((a, b) => b.seq - a.seq);

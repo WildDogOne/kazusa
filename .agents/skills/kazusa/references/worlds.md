@@ -29,6 +29,7 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
     "systemAgent": "arona",
     "defaultGroup": "After-School Sweets Club",
     "defaultUserCharacter": "sensei",
+    "defaultStartDate": "2031",
     "renames": { "black_market": "black_market_district" },
     "config": {
       "welcome": ["…"],
@@ -59,6 +60,7 @@ npm's own fields say what the world is; everything Kazusa needs sits under one
 | `kazusa.language`             | What characters speak and write (Settings → General), as a code such as `zh-Hans`.                                                                                                |
 | `kazusa.defaultGroup`         | The group the setup guide picks to start with: a value of one of the world's anchors.                                                                                             |
 | `kazusa.defaultUserCharacter` | The character the setup guide picks for the person to play (they can pick another, or nobody).                                                                                    |
+| `kazusa.defaultStartDate`     | The day the setup guide opens a new game's start on (Settings → General): `2031-04-08`, or `2031` for the player's own day in that year. The time is always the player's own.     |
 | `kazusa.renames`              | Place and concept ids the creator renamed, `{ "old_id": "new_id" }`, so copies follow on update.                                                                                  |
 | `kazusa.movedTo`              | The page at a registry a repository's world went to; copies follow it ([registry](registry.md#worlds-already-on-github)).                                                         |
 | `kazusa.config`               | Merged into the plugin's config (`openclaw.json`) once, at setup. Later edits here don't reach a world. Must name the operator: `user: { id: "user:<name>", name }` (no default). |
@@ -264,40 +266,41 @@ chats, diaries, saves and keys. `package.json` is written anew
 (`releaseManifest`), and pictures lose what their files say of how they were
 made (where a photo was taken, the words an image model was given).
 
-**What play has written in never goes.** A night rewrites a character's own
-pages, so before their first night changes anything, `MEMORY.md` and `wiki/` are
-copied to `workspaces/<id>/.start/` (`keepStart` in `memory/sleep.ts`), and that
-is what goes, without what they noted by day. Nothing else reads it, and saves
+**What play has written in never goes.** Looking back changes a character's own
+pages, so before the first time, `MEMORY.md` and `wiki/` are copied to
+`workspaces/<id>/.start/` (`keepStart` in `memory/register.ts`), and that is
+what goes, without what they noted by day. Nothing else reads it, and saves
 carry it. It wins over the last published version, since the creator may have
 changed them after that one, or in `.start/` itself. An update with other
 memories for them, published from another machine, deletes the copy
 (`dropOldStarts`), and they go as that version has them. An empty diary stays,
 which says they slept.
 
-For who slept in a Kazusa that made none, `.start/` is put together at the next
+A Kazusa from before stories went over a day at night, in the turn that goes to
+bed. For who slept in one that made none, `.start/` is put together at the next
 start (`recoverStarts` in `world/starts.ts`), in a world from the starter that
-isn't at a registry yet. The `memory` store has each page as it was before a
-night, so the first night's are how they started. Only where that's certain:
-fewer nights than the 7 it keeps, as many as their transcript has turns that
-went over a day (one more is a night cut short, which isn't kept), no such call
-without a result (Kazusa was killed before it came), and no page under another
-name with what a night wrote, as after a rename. A page deleted since stays
-deleted; other edits to a page a night changed don't go. On a copy of v8, that
-was all 18 characters with fewer than 7 nights, and all 846 of their pages were
-as their creator wrote them.
+isn't at a registry yet and has no stories of theirs. The `memory` store has
+each page as it was before a night, so the first night's are how they started.
+Only where that's certain: fewer nights than the 7 it keeps, as many as their
+transcript has turns that went over a day (one more is a night cut short, which
+isn't kept), no such call without a result (Kazusa was killed before it came),
+and no page under another name with what a night wrote, as after a rename. A
+page deleted since stays deleted; other edits to a page a night changed don't
+go. On a copy of v8, that was all 18 characters with fewer than 7 nights, and
+all 846 of their pages were as their creator wrote them.
 
 Anyone else who slept without `.start/` has a night in the `memory` store, or
-`wiki/days`, or, if that night was cut short, a `reflect` that ran in their
-transcript (`wentOverADay`; by day it refuses). Their pages are withheld
-(`withheld`, `withEarlier`): they go out as the last published version had them,
-or the starter, else with nothing, which the page says before it's published
-(`blank`). The character the creator plays is a character like any other: their
-page goes, `defaultUserCharacter` keeps naming them, and the next person starts
-as themselves until they pick them. The page of "Player" that the starter once
-had stays behind until somebody writes on it. Someone left with nothing goes
-with a new `MEMORY.md` holding only their name, since a folder is what puts them
-in the cast. The World Wiki goes as it is now, with what characters added, so
-the page asks its creator to look it over.
+`wiki/days` or `wiki/stories`, or, if that night was cut short, a `reflect` that
+ran in their transcript (`wentOverADay`; by day it refuses). Their pages are
+withheld (`withheld`, `withEarlier`): they go out as the last published version
+had them, or the starter, else with nothing, which the page says before it's
+published (`blank`). The character the creator plays is a character like any
+other: their page goes, `defaultUserCharacter` keeps naming them, and the next
+person starts as themselves until they pick them. The page of "Player" that the
+starter once had stays behind until somebody writes on it. Someone left with
+nothing goes with a new `MEMORY.md` holding only their name, since a folder is
+what puts them in the cast. The World Wiki goes as it is now, with what
+characters added, so the page asks its creator to look it over.
 
 Its creator can choose to send what everyone knows now instead (`current`,
 "Publish current memories" on the page, shown once anyone slept, off again for
@@ -375,13 +378,13 @@ the checkpoint that captured it.
 ### 4.3 Published means text; SQLite never leaves the machine
 
 Worlds and checkpoints, everything pushed, are text only. Long-term memory is
-already text (`MEMORY.md`, the personal wiki, `days/`), and sleep turns the
-day's records into it. So cutting a checkpoint first consolidates every
-character (`memory_consolidate`), after which `.state/` holds only mechanics:
+already text (`MEMORY.md`, the personal wiki), and stories turn what was said
+into it. So a checkpoint is cut after they have caught up, and `.state/` then
+holds only mechanics:
 
 | In `.state/`                     | A text checkpoint instead                                                                                |
 | :------------------------------- | :------------------------------------------------------------------------------------------------------- |
-| Records (`:tasks`, chat ledgers) | Consolidated into day pages, `told by` notes, open threads and plans: the gist, not the wording.         |
+| Records (`:tasks`, chat ledgers) | Stories, how things stand with people, lessons and plans: the gist, not the wording.                     |
 | Chats and groups                 | Left out at first. Later, optional `chats/<id>.md` imported into the chat store at start.                |
 | Clock, positions                 | `scene.json` in the checkpoint (`clock.startAt` exists); no position means home.                         |
 | Current activities               | None: the idle check-in has everyone orient themselves, a new world's cold start.                        |
@@ -573,15 +576,16 @@ in a chat updates without one. That save is the only undo of an update (§4.7):
   full stop would (its stdin lifeline: running turns finish, anything frozen on
   the paused clock lets go), saves, starts it again (with every start-up step,
   since a loaded save's config is from then) and puts the old speed back. A load
-  starts it paused (`KAZUSA_START_PAUSED`, read by the clock). Done means
-  Kazusa's routes answer, not just the port: about 20 s on a small world. The
-  frontend stays up throughout. Requests are picked up once the Gateway has
-  started; one that Kazusa stopped in the middle of is finished at the next
-  start (a load or save done again) or marked failed. A load that fails after it
-  began replacing files stops Kazusa rather than run half one game and half
-  another; the next start loads it again. Done only once the world answers;
-  otherwise failed. Never copy a database from outside a running Gateway: its
-  own checkpoints write the main file while the copy reads it.
+  leaves it paused, as every start is, and drops why the saved clock was held
+  (`KAZUSA_LOADED_SAVE`, read by the clock). Done means Kazusa's routes answer,
+  not just the port: about 20 s on a small world. The frontend stays up
+  throughout. Requests are picked up once the Gateway has started; one that
+  Kazusa stopped in the middle of is finished at the next start (a load or save
+  done again) or marked failed. A load that fails after it began replacing files
+  stops Kazusa rather than run half one game and half another; the next start
+  loads it again. Done only once the world answers; otherwise failed. Never copy
+  a database from outside a running Gateway: its own checkpoints write the main
+  file while the copy reads it.
 - **Before committing**: the Gateway exited with code 0 (otherwise nothing is
   saved or loaded); every leftover `-wal` is checkpointed
   (`PRAGMA wal_checkpoint(TRUNCATE)` through `node:sqlite`). `-wal`, `-shm` and

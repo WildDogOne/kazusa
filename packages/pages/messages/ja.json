@@ -29,6 +29,7 @@
     "people": "キャラクター",
     "groups": "グループ",
     "concepts": "概念",
+    "stories": "出来事",
     "days": "日記"
   },
   "missingPage": "「{id}」というページはまだありません",
@@ -39,6 +40,7 @@
     "people": "キャラクター",
     "groups": "グループ",
     "concepts": "概念",
+    "stories": "出来事",
     "days": "日記"
   },
   "alsoA": "{kinds}としても登録",
@@ -47,6 +49,7 @@
     "people": "キャラクター",
     "groups": "グループ",
     "concepts": "概念",
+    "stories": "出来事",
     "days": "日記"
   },
   "pagesLabel": "ページ",

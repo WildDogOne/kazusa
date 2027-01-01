@@ -44,8 +44,9 @@ const HOUR_MS = 3_600_000;
 /** A use a moment ago counts as a minute old, not as infinitely strong. */
 const MIN_AGE_HOURS = 1 / 60;
 
-/** The page id an entity has in a wiki: the player's without `user:`. */
-export const pageIdOf = (id: string): string => id.replace(/^user:/, "");
+/** The page id someone has in a wiki: an outsider's without `user:`/`guest:`. */
+export const pageIdOf = (id: string): string =>
+  id.replace(/^(?:user|guest):/, "");
 
 /** A chat this small is people you talk with, not an audience you post to. */
 const FAMILIAR_CHAT_SIZE = 6;
@@ -121,6 +122,85 @@ export function activation(uses: Uses, now: number, decay: number): number {
   return Math.log(sum);
 }
 
+/** At this starting strength a story is worth one use of its day. */
+const ONE_USE = 15;
+/** Every this many points more, it stays as easy to recall ten times as long. */
+const TENFOLD = 25;
+
+/**
+ * How easily a story comes to mind at `now`, on the scale of `activation`: what
+ * happened counts as many uses as it was strong, and every time it came to mind
+ * since (`uses`) as one more. So a big day stays for months, a small one goes
+ * in days unless it is thought of again, and one thought of often stays.
+ */
+export function storyActivation(
+  page: Pick<Page, "date" | "seen" | "strength">,
+  uses: Uses | undefined,
+  now: number,
+  decay: number,
+): number {
+  // Since the last of it happened (`seen`), however long ago it began.
+  const last = page.seen ?? page.date ?? "";
+  const at = Date.parse(`${last.slice(0, 10)}T12:00:00Z`);
+  // An undated one (written by hand) is as if it happened a day ago.
+  const age = Math.max(1, Number.isNaN(at) ? 24 : (now - at) / HOUR_MS);
+  const weight =
+    10 ** ((decay * ((page.strength ?? ONE_USE) - ONE_USE)) / TENFOLD);
+  return Math.log(
+    weight * age ** -decay +
+      (uses ? Math.exp(activation(uses, now, decay)) : 0),
+  );
+}
+
+/** What the first time a story is recalled adds to how much it stands out. */
+const RECALLED = 5;
+/** And all the times it was, together at most. */
+const RECALLED_MOST = 20;
+/** Stories someone with few of them has in full, all the same. */
+const FEWEST_WHOLE = 3;
+
+/**
+ * Which of their stories they still have in full: about a third, the ones that
+ * stand out most among their own, by how strong they were and how often they
+ * came back to it since, as long as they don't fade behind the others (`ease`).
+ * Against a fixed line someone busy has nearly all in full, and someone quiet
+ * none.
+ */
+export function wholeStories(
+  stories: readonly Pick<Page, "id" | "strength">[],
+  record: FamiliarityRecord,
+  ease: ReadonlyMap<string, number>,
+): ReadonlySet<string> {
+  const most = Math.max(FEWEST_WHOLE, Math.ceil(stories.length / 3));
+  const top = (value: (one: (typeof stories)[number]) => number) =>
+    stories
+      .map((one) => ({ id: one.id, value: value(one) }))
+      .sort((a, b) => b.value - a.value || b.id.localeCompare(a.id))
+      .slice(0, most)
+      .map(({ id }) => id);
+  const big = new Set(
+    top(
+      ({ id, strength = 0 }) =>
+        strength +
+        Math.min(
+          RECALLED_MOST,
+          RECALLED * Math.log2(1 + (record[id]?.count ?? 0)),
+        ),
+    ),
+  );
+  return new Set(
+    top(({ id }) => ease.get(id) ?? -Infinity).filter((id) => big.has(id)),
+  );
+}
+
+/** What of their stories is there to come to mind. */
+export interface StoriesInMind {
+  /** How easily each does, by page id. */
+  readonly ease: ReadonlyMap<string, number>;
+  /** Those they still have in full (`wholeStories`). */
+  readonly whole: ReadonlySet<string>;
+}
+
 /**
  * When their own page last moved (seen, or its newest note), as one use: so a
  * world with no history yet still ranks what they last touched first.
@@ -142,8 +222,6 @@ export interface FamiliarityService {
     ids: readonly string[],
     at: number,
   ) => Promise<void>;
-  /** What they did something with since `since`, latest first, by page id. */
-  readonly since: (agentId: string, since: number) => Promise<string[]>;
   /**
    * How familiar each thing is at `now`, by page id: everything they used, and
    * their own pages by when they last moved. Unknown ids are absent.
@@ -153,6 +231,11 @@ export interface FamiliarityService {
     now: number,
     pages: Iterable<Page>,
   ) => Promise<ReadonlyMap<string, number>>;
+  readonly stories: (
+    agentId: string,
+    now: number,
+    pages: Iterable<Page>,
+  ) => Promise<StoriesInMind>;
 }
 
 // Plugin registrations share the retained store, so serialize their writes too.
@@ -176,15 +259,6 @@ export function createFamiliarity(
           if (id !== pageIdOf(agentId)) after = withUse(after, id, at, config);
         if (after !== before) await records.register(agentId, after);
       }),
-    // A use within the hour of the last is not written down (`withUse`), so
-    // one kept up to an hour before `since` may stand for a later one: better
-    // gone over twice than missed.
-    since: async (agentId, since) =>
-      Object.entries((await records.lookup(agentId)) ?? {})
-        .map(([id, uses]) => [id, uses.recent.at(-1) ?? uses.first] as const)
-        .filter(([, at]) => at > since - HOUR_MS)
-        .sort((a, b) => b[1] - a[1])
-        .map(([id]) => id),
     scores: async (agentId, now, pages) => {
       const record = (await records.lookup(agentId)) ?? {};
       const latest = new Map<string, number>();
@@ -202,6 +276,18 @@ export function createFamiliarity(
         if (own) scores.set(id, activation(own, now, config.decay));
       }
       return scores;
+    },
+    stories: async (agentId, now, pages) => {
+      const stories = [...pages].filter((page) => page.kind === "story");
+      if (!stories.length) return { ease: new Map(), whole: new Set() };
+      const record = (await records.lookup(agentId)) ?? {};
+      const ease = new Map(
+        stories.map((page) => [
+          page.id,
+          storyActivation(page, record[page.id], now, config.decay),
+        ]),
+      );
+      return { ease, whole: wholeStories(stories, record, ease) };
     },
   };
 }

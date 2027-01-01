@@ -483,7 +483,7 @@ async function carryOut(request) {
     await clearTraces();
   }
   if (stopped && !stopping) {
-    startGateway({ paused: request.op === "load" });
+    startGateway({ loadedSave: request.op === "load" });
     // Up once Kazusa's own routes answer, not just the port: the page that
     // asked reloads or refetches then. A few minutes at most.
     const resume =
@@ -699,7 +699,7 @@ while (!stopping && !(existsSync(CONFIG) && isClone(WORLD)))
  * Brings this world's config up to this Kazusa and starts the Gateway: at
  * start, and again after a save or load (a save's config is from then).
  */
-function startGateway({ paused = false } = {}) {
+function startGateway({ loadedSave = false } = {}) {
   gatewayStarted = true;
   refreshPluginBundle();
   try {
@@ -771,7 +771,7 @@ function startGateway({ paused = false } = {}) {
       OPENCLAW_CONFIG_PATH: "./openclaw.json",
       OPENCLAW_STATE_DIR: "./.state",
       OPENCLAW_GATEWAY_HOST_LIFELINE: "stdin",
-      ...(paused ? { KAZUSA_START_PAUSED: "1" } : {}),
+      ...(loadedSave ? { KAZUSA_LOADED_SAVE: "1" } : {}),
     },
   });
 }
@@ -786,7 +786,7 @@ if (!stopping) {
   // Starting over sets the old world's `.state/` aside, the token with it; the
   // frontend already has this one.
   gatewayToken(token);
-  const paused = finishCutShort();
+  const loadedSave = finishCutShort();
   // A world that never ran: its beginning fills the autosave slot.
   try {
     const git = worldGit(WORLD);
@@ -796,5 +796,5 @@ if (!stopping) {
     console.warn(`Couldn't autosave the world's start: ${error.message}`);
   }
   await clearTraces();
-  if (!stopping) startGateway({ paused });
+  if (!stopping) startGateway({ loadedSave });
 }

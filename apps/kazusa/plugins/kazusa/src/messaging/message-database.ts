@@ -81,6 +81,8 @@ export interface LogWindow {
   readonly actors?: readonly string[];
   /** No message one of these sent or received. */
   readonly without?: readonly string[];
+  /** Only messages said in person, or only those sent in a text chat. */
+  readonly said?: "spoken" | "texted";
 }
 
 /** A message a search found, with how well its words matched. */
@@ -205,6 +207,8 @@ export interface MessageStore {
   ): Promise<void>;
   /** The highest acceptance sequence so far; 0 before the first message. */
   lastSequence(): number;
+  /** The next `limit` messages accepted after this sequence, oldest first. */
+  since(sequence: number, limit: number): MessageDelivery[];
   /** Messages some copy of which is unfinished, in acceptance order. */
   unsettled(): MessageDelivery[];
   /**
@@ -266,6 +270,14 @@ export interface MessageStore {
   companyOf(participant: string): string[];
   /** The name `sender` last spoke under. */
   lastName(sender: string): string | undefined;
+  /**
+   * The visitor who wrote to `participant` under `name` last, or whose id it is
+   * (`guest:<id>`), by the name they last used.
+   */
+  visitorNamed(
+    participant: string,
+    name: string,
+  ): { readonly id: string; readonly name: string } | undefined;
   /** Whether both received one same message in the chat from `since` on. */
   together(
     participants: readonly [string, string],
@@ -335,6 +347,12 @@ export interface MessageStore {
     message: Pick<MessageDelivery, "chatId" | "sequence">,
     options?: { readonly open?: boolean },
   ): Chunk | undefined;
+  /** Every chunk with any of this stretch of a chat, the open one too. */
+  chunksOver(stretch: {
+    readonly chatId: string;
+    readonly from: number;
+    readonly to: number;
+  }): Chunk[];
   /**
    * Closed chunks `participant` heard whose text matches the FTS5 query
    * `match`, best first. A chunk counts only when they took in (received and
@@ -866,6 +884,10 @@ function createStore({
   const maxSequence = db.prepare(
     "SELECT coalesce(max(sequence), 0) AS n FROM messages",
   );
+  const accepted = db.prepare(
+    `SELECT ${MESSAGE} FROM ${FROM}
+     WHERE m.sequence > ? ORDER BY m.sequence, m.id LIMIT ?`,
+  );
   const unfinished = db.prepare(
     `SELECT ${MESSAGE} FROM unsettled u JOIN messages m ON m.n = u.n ${CHAT}
      ORDER BY m.sequence, m.id`,
@@ -1057,11 +1079,33 @@ function createStore({
      WHERE k.chat = ? AND k.closed IS NOT NULL
      ORDER BY k.last_sequence DESC LIMIT 1`,
   );
-  const holding = db.prepare(
+  // Closed and open apart: each has its own index, and an OR would use neither.
+  const [holding, openHolding] = ["IS NOT NULL", "IS NULL"].map((closed) =>
+    db.prepare(
+      `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
+       WHERE k.chat = :chat AND k.closed ${closed}
+         AND k.last_sequence >= :sequence AND k.first_sequence <= :sequence
+       ORDER BY k.last_sequence DESC LIMIT 1`,
+    ),
+  );
+  // The first that ends at or after `to` holds it, and so may the next few, by
+  // the lines they share: later ones are never read.
+  const closedOver = db.prepare(
     `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
-     WHERE k.chat = :chat AND (k.closed IS NOT NULL OR :open)
-       AND k.last_sequence >= :sequence AND k.first_sequence <= :sequence
-     ORDER BY k.last_sequence DESC LIMIT 1`,
+     WHERE k.chat = :chat AND k.closed IS NOT NULL
+       AND k.last_sequence BETWEEN :from AND ifnull(
+         (SELECT max(last_sequence) FROM (
+            SELECT last_sequence FROM chunks
+            WHERE chat = :chat AND closed IS NOT NULL AND last_sequence >= :to
+            ORDER BY last_sequence LIMIT ${CHUNK_OVERLAP + 1})),
+         :to)
+       AND k.first_sequence <= :to
+     ORDER BY k.last_sequence`,
+  );
+  const openOver = db.prepare(
+    `SELECT ${CHUNK} FROM chunks k JOIN chats c ON c.n = k.chat
+     WHERE k.chat = :chat AND k.closed IS NULL
+       AND k.last_sequence >= :from AND k.first_sequence <= :to`,
   );
   // Took in at least half its lines: received, with no `unread` row.
   const HALF = `2 * (SELECT count(*) FROM received r
@@ -1098,6 +1142,30 @@ function createStore({
   const named = db.prepare(
     `SELECT sender_name AS name FROM messages
      WHERE sender = ? ORDER BY timestamp DESC LIMIT 1`,
+  );
+  // An id is only ever that visitor, whatever another calls themself.
+  // From one visitor to the next by index: reading all their messages for a
+  // name took 110 ms of the main thread (41,000 messages, 2026-12-28).
+  const visitorsCalled = db.prepare(
+    `WITH RECURSIVE visitor(id) AS (
+       SELECT min(sender) FROM messages
+         WHERE sender >= 'guest:' AND sender < 'guest;'
+       UNION ALL
+       SELECT (SELECT min(sender) FROM messages
+         WHERE sender > visitor.id AND sender < 'guest;')
+       FROM visitor WHERE visitor.id IS NOT NULL)
+     SELECT m.sender AS id, m.sender_name AS name
+     FROM visitor JOIN messages m ON m.n = (
+       SELECT n FROM messages WHERE sender = visitor.id
+       ORDER BY timestamp DESC LIMIT 1)
+     WHERE m.sender = :name
+       OR (m.sender_name = :name COLLATE NOCASE AND :name NOT LIKE 'guest:%')`,
+  );
+  const heardThemLast = db.prepare(
+    `SELECT m.n FROM messages m CROSS JOIN received r
+     WHERE m.sender = :id AND r.participant = :who AND r.chat = m.chat
+       AND r.sequence = m.sequence AND r.n = m.n
+     ORDER BY m.timestamp DESC LIMIT 1`,
   );
   const vectorsHeard = db.prepare(
     `SELECT ${CHUNK}, v.vector FROM chunk_audience a
@@ -1440,6 +1508,7 @@ function createStore({
     limit,
     actors,
     without,
+    said,
   }: LogWindow): MessageDelivery[] {
     const range = [
       before === undefined ? "" : "AND m.timestamp < :before",
@@ -1464,6 +1533,11 @@ function createStore({
                          WHERE r.participant IN (SELECT value FROM json_each(:without))
                          ${received})`
       : "";
+    // `+` keeps the time index: by chat, it sorts every spoken line first.
+    const how = said
+      ? `AND +m.chat ${said === "spoken" ? "IN" : "NOT IN"}
+         (SELECT n FROM chats WHERE chat_id GLOB 'huddle:*')`
+      : "";
     const params = {
       ...(before === undefined ? {} : { before }),
       ...(after === undefined ? {} : { after }),
@@ -1472,7 +1546,7 @@ function createStore({
     };
     const newest = db
       .prepare(
-        `SELECT m.timestamp FROM messages m WHERE 1 ${range} ${who} ${notWho}
+        `SELECT m.timestamp FROM messages m WHERE 1 ${range} ${who} ${notWho} ${how}
          ORDER BY m.timestamp DESC LIMIT 1 OFFSET :skip`,
       )
       .get({ ...params, skip: Math.max(0, limit - 1) }) as
@@ -1484,7 +1558,7 @@ function createStore({
     return (
       db
         .prepare(
-          `SELECT ${MESSAGE} FROM ${FROM} WHERE 1 ${range} ${who} ${notWho} ${floor}
+          `SELECT ${MESSAGE} FROM ${FROM} WHERE 1 ${range} ${who} ${notWho} ${how} ${floor}
            ORDER BY m.timestamp DESC, m.sequence DESC`,
         )
         .all(params) as unknown as MessageRow[]
@@ -1506,6 +1580,8 @@ function createStore({
         });
       }),
     lastSequence: () => (maxSequence.get() as { n: number }).n,
+    since: (sequence, limit) =>
+      (accepted.all(sequence, limit) as unknown as MessageRow[]).map(decode),
     unsettled: () => (unfinished.all() as unknown as MessageRow[]).map(decode),
     // Their last line in the chat, then everything they received after it:
     // three index reads, however long the chat.
@@ -1627,6 +1703,13 @@ function createStore({
       ),
     lastName: (sender) =>
       (named.get(sender) as { name: string } | undefined)?.name,
+    visitorNamed: (participant, name) =>
+      (visitorsCalled.all({ name }) as { id: string; name: string }[])
+        .flatMap((visitor) => {
+          const heard = heardThemLast.get({ id: visitor.id, who: participant });
+          return heard ? [{ visitor, n: heard.n as number }] : [];
+        })
+        .sort((a, b) => b.n - a.n)[0]?.visitor,
     together([one, other], chatId, since) {
       const chat = numberOf(chatId);
       return (
@@ -1711,15 +1794,18 @@ function createStore({
     },
     chunkHolding: ({ chatId, sequence }, options) => {
       const chat = numberOf(chatId);
-      const row =
-        chat === undefined
-          ? undefined
-          : (holding.get({
-              chat,
-              sequence,
-              open: options?.open ? 1 : 0,
-            }) as ChunkRow | undefined);
+      if (chat === undefined) return undefined;
+      // A chat's open chunk is its newest.
+      const row = ((options?.open && openHolding.get({ chat, sequence })) ||
+        holding.get({ chat, sequence })) as ChunkRow | undefined;
       return row ? chunkOf(row) : undefined;
+    },
+    chunksOver({ chatId, from, to }) {
+      const chat = numberOf(chatId);
+      if (chat === undefined) return [];
+      return [closedOver, openOver].flatMap((over) =>
+        (over.all({ chat, from, to }) as unknown as ChunkRow[]).map(chunkOf),
+      );
     },
     findChunks: (participant, match, { limit, since, hidden, withoutVector }) =>
       tiered(

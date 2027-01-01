@@ -184,12 +184,9 @@ describe("what counts", () => {
   });
 
   it("names a run's purpose by what started it", () => {
-    expect(purposeOf(["agent:a:chat:huddle:x"], true)).toBe("night");
-    expect(purposeOf(["agent:a:tasks", "agent:a:chat:direct:b"], false)).toBe(
-      "chat",
-    );
-    expect(purposeOf(["agent:a:tasks"], false)).toBe("task");
-    expect(purposeOf([], false)).toBe("idle");
+    expect(purposeOf(["agent:a:tasks", "agent:a:chat:direct:b"])).toBe("chat");
+    expect(purposeOf(["agent:a:tasks"])).toBe("task");
+    expect(purposeOf([])).toBe("idle");
   });
 
   it("is off unless asked for", () => {
@@ -233,7 +230,6 @@ describe("registering", () => {
       clock: new Clock(),
       worldWiki: wiki,
       runInput: async () => ({ keys: [], sessionKeys: [] }),
-      night: () => undefined,
       answering: () => undefined,
     } as unknown as RecorderDeps;
     try {

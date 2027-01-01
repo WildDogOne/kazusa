@@ -39,11 +39,8 @@ const ACTIVITY_TOOLS: ReadonlySet<string> = new Set([
   "delay_task",
 ]);
 
-/**
- * Never refused near the end either: keeping what they learned. A daytime
- * `reflect` refuses itself, and the hard limits still end the run.
- */
-const MEMORY_TOOLS: ReadonlySet<string> = new Set(["reflect", "remember"]);
+/** Never refused near the end either: keeping what can't wait. */
+const MEMORY_TOOL = "remember";
 
 /**
  * What still runs once a run's context is nearly full, besides speaking: saving
@@ -95,8 +92,7 @@ export function brainRunLimits(
 interface BrainRun {
   readonly agentId: string;
   readonly controller: AbortController;
-  /** Grows once when the run takes on a night's sleep (`roomForSleep`). */
-  limits: RunLimits;
+  readonly limits: RunLimits;
   /** Time spent in model calls that have ended, as the host measured them. */
   thoughtMs: number;
   /** Model calls under way, by call id: when each started. */
@@ -221,36 +217,6 @@ export function beginBrainRun(
       if (!state.models.size) state.dispose();
     },
   };
-}
-
-/**
- * A run that goes to sleep also goes over the day (`memory/sleep.ts`): a view
- * or two, a few notes, the day itself. That is more calls than a moment's
- * reaction, so the run under way gets this much more, once.
- */
-const SLEEP_ROOM: RunLimits = {
-  maxModelCalls: 8,
-  maxToolCalls: 24,
-  maxThinkingSeconds: 240,
-};
-const SLEPT = Symbol.for("kazusa.brain.run-limit-sleep");
-function sleptRuns(): WeakSet<BrainRun> {
-  const scope = globalThis as { [SLEPT]?: WeakSet<BrainRun> };
-  return (scope[SLEPT] ??= new WeakSet<BrainRun>());
-}
-
-export function roomForSleep(agentId: string): void {
-  const runId = currentBrainRun(agentId);
-  const run = runId ? activeRuns().get(runId) : undefined;
-  if (!run || sleptRuns().has(run)) return;
-  sleptRuns().add(run);
-  run.limits = {
-    maxModelCalls: run.limits.maxModelCalls + SLEEP_ROOM.maxModelCalls,
-    maxToolCalls: run.limits.maxToolCalls + SLEEP_ROOM.maxToolCalls,
-    maxThinkingSeconds:
-      run.limits.maxThinkingSeconds + SLEEP_ROOM.maxThinkingSeconds,
-  };
-  armExpiry(run);
 }
 
 /**
@@ -398,7 +364,7 @@ export function registerBrainRunLimits(
       state.fullBuilds <= HAND_OVER_ASKS &&
       !SPEECH_TOOLS.has(event.toolName) &&
       !SAVE_TOOLS.has(event.toolName) &&
-      !MEMORY_TOOLS.has(event.toolName)
+      event.toolName !== MEMORY_TOOL
     )
       return refuse("context-full", ctx.agentId);
     if (ctx.agentId) {
@@ -439,8 +405,7 @@ export function registerBrainRunLimits(
       !SPEECH_TOOLS.has(event.toolName) &&
       !ACTIVITY_TOOLS.has(event.toolName) &&
       !leaving &&
-      // v6: 295 refused night notes told sleepers they could still speak.
-      !MEMORY_TOOLS.has(event.toolName) &&
+      event.toolName !== MEMORY_TOOL &&
       (state.tools.size >= maxToolCalls ||
         state.models.size >= maxModelCalls - WRAP_UP_MODEL_CALLS ||
         thinkingMs(state) >= maxThinkingSeconds * 1000 * WRAP_UP_TIME_SHARE)

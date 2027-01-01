@@ -8,6 +8,7 @@
       "title": "使用 Kazusa {version} 制作",
       "body": "请先<link>更新 Kazusa</link>，否则可能无法正常运行。"
     },
+    "explained": "已由 AI 审核。<link>查看它做什么</link>",
     "cancel": "取消",
     "confirm": "确认",
     "close": "关闭",
@@ -36,7 +37,9 @@
     "looking": "正在查看…",
     "showField": "显示{label}",
     "decreaseField": "减少{label}",
-    "increaseField": "增加{label}"
+    "increaseField": "增加{label}",
+    "previousMonth": "上个月",
+    "nextMonth": "下个月"
   },
   "time": {
     "today": "今天",
@@ -1341,7 +1344,8 @@
       "task_started": "开始活动",
       "task_delayed": "延长活动",
       "task_stopped": "中断活动",
-      "message_sent": "消息",
+      "message_spoken": "当面",
+      "message_texted": "消息",
       "chat_created": "新对话",
       "chat_renamed": "重命名",
       "chat_members_changed": "成员变动",
@@ -1353,7 +1357,9 @@
     "presets": {
       "highlights": "精选",
       "activity": "动态",
-      "everything": "全部"
+      "everything": "全部",
+      "spoken": "当面",
+      "texted": "消息"
     },
     "search": {
       "clock": "时钟",
@@ -1379,7 +1385,7 @@
       "title": "时间线",
       "live": "实时",
       "searchEvents": "搜索事件",
-      "detailLevel": "详细程度",
+      "show": "显示",
       "eventsLabel": "事件",
       "worldEventsLabel": "世界事件",
       "newEvents": "{count, plural, other {# 条新事件}}",
@@ -1405,7 +1411,7 @@
       "noSearchMatchesTitle": "找不到“{query}”",
       "noSearchMatchesBody": "搜索仅检查已加载的事件。试试换个词，或加载更早的历史记录。",
       "noFilterMatchesTitle": "没有符合筛选条件的事件",
-      "noFilterMatchesBody": "试试提高详细程度，或切换其他角色。",
+      "noFilterMatchesBody": "试试其他筛选条件或角色。",
       "nothingRecordedTitle": "尚无记录",
       "nothingRecordedBody": "角色行动、出行、相遇或做梦时，事件会陆续出现在这里。"
     },
@@ -1492,6 +1498,8 @@
     "heard": {
       "othersTalked": "其他人的交谈",
       "othersTalkedInChats": "其他人在 {count, plural, other {# 个聊天}}中交谈",
+      "othersTexted": "其他人发的消息",
+      "othersTextedInChats": "其他人在 {count, plural, other {# 个聊天}}中发的消息",
       "showMessages": "查看 {count, plural, other {# 条消息}}"
     },
     "burst": {
@@ -1611,7 +1619,8 @@
       "empty": "还没有好友。",
       "showAll": "显示全部 {count} 人",
       "showFewer": "收起",
-      "summaryWithRequests": "{count} · {requests, plural, other {# 个申请}}"
+      "summaryWithRequests": "{count} · {requests, plural, other {# 个申请}}",
+      "edit": "编辑好友"
     },
     "stage": {
       "loading": "正在查找…",
@@ -1737,6 +1746,7 @@
       "counts": {
         "characters": "{count, plural, other {# 位角色}}",
         "concepts": "{count, plural, other {# 个概念}}",
+        "stories": "{count, plural, other {# 个故事}}",
         "days": "{count, plural, other {# 篇日记}}"
       },
       "keptInMindLabel": "记在心里",
@@ -1781,7 +1791,18 @@
       "notSimulated": "未模拟",
       "noTakeYet": "{name} 为对方建了页面，但还没写下评价。",
       "noMoreWritten": "{by} 没有写下更多关于 {about} 的内容。",
-      "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。"
+      "notSimulatedNoView": "{name} 未参与模拟，没有自己的看法。",
+      "friends": "好友",
+      "notFriends": "非好友",
+      "friendsError": "无法更改默认设置",
+      "friendsHow": "仅好友可互发消息。点击角色可设置是否默认为好友。",
+      "becameFriends": "已成为好友",
+      "stoppedBeingFriends": "不再是好友",
+      "friendsByDefault": "默认为好友",
+      "defaultHint": "对当前游戏及新游戏生效。",
+      "defaultAfterFriends": "对方当前游戏已经成为好友，改动仅限于新游戏生效。",
+      "defaultAfterEnd": "对方当前游戏已经不再是好友，改动仅限于新游戏生效。",
+      "defaultAfterRequest": "当前游戏已经有过好友申请，改动仅限于新游戏生效。"
     },
     "playAs": {
       "title": "扮演角色",
@@ -1812,6 +1833,19 @@
         "stopPlaying": "你将结束扮演，转为旁观。",
         "stopPlayingFrom": "你将结束扮演，转为旁观。{current} 在回顾你代为做过的事后，会恢复自主思考。"
       }
+    },
+    "activity": {
+      "set": "设置活动",
+      "change": "更改活动",
+      "title": "你在做什么？",
+      "description": "这里的人都能看到，直到你更改或离开这里。",
+      "nothing": "无",
+      "details": "详情（可选）",
+      "detailsPlaceholder": "松饼，再来一杯咖啡",
+      "detailsHint": "角色只有在和你当面交谈时才能看到。",
+      "cancel": "取消",
+      "confirm": "确认",
+      "error": "无法设置你的活动"
     },
     "recent": {
       "loading": "加载中…",
@@ -2323,7 +2357,6 @@
       "noMatches": "没有匹配“{query}”的结果。",
       "ownerEmpty": "{owner} 还没有任何页面。",
       "worldEmpty": "还没有任何页面。",
-      "nights": "夜间记录",
       "whoseWikiLabel": "当前百科：{label}",
       "readAsPlaceholder": "以某人视角阅读…",
       "nobodyByThatName": "找不到叫这个名字的角色。",
@@ -2345,6 +2378,7 @@
       "worldAsItIs": "世界的真实设定",
       "latestDiaryAria": "最近几篇日记",
       "latestDiaryHeading": "最近日记",
+      "latestStories": "最近的故事",
       "problems": {
         "title": "问题列表",
         "eyebrow": "全部百科",
@@ -2352,13 +2386,6 @@
         "countFound": "发现 {count} 处",
         "none": "无",
         "theWorld": "世界百科"
-      },
-      "nights": {
-        "sheetLabel": "{name} 每晚的记忆变化",
-        "title": "夜间记录",
-        "description": "记录每晚睡眠时整理重写的内容。",
-        "empty": "{name} 还没有经历过夜间整理。",
-        "fileCount": "{count, plural, other {# 个文件}}"
       }
     },
     "worldPage": {
@@ -2505,7 +2532,24 @@
         "startsActiveChangeAriaLabel": "更改初始登场角色",
         "startsActiveCount": "{count, plural, other {# 位角色}}",
         "startsActiveDetail": "其余角色保持退场，直到你手动让他们登场。",
-        "startsActiveDescription": "新游戏开始时就会自主生活和交谈的角色。"
+        "startsActiveDescription": "新游戏开始时就会自主生活和交谈的角色。",
+        "startDate": {
+          "label": "开局日期",
+          "kinds": {
+            "today": {
+              "label": "今天",
+              "hint": "日期和时间取自玩家的时钟。"
+            },
+            "year": {
+              "label": "年份",
+              "hint": "月日和时间取自玩家的时钟。"
+            },
+            "date": {
+              "label": "日期",
+              "hint": "时间取自玩家的时钟。"
+            }
+          }
+        }
       }
     },
     "models": {
@@ -3402,7 +3446,7 @@
       "codeAndSkills": "包含代码和 AI 技能",
       "includesCode": "包含代码",
       "includesSkills": "包含 AI 技能",
-      "warned": "玩家开始你的世界前会看到提醒。",
+      "warned": "如果没有 AI 审核说明，玩家会看到警告。",
       "yoursFrom": "这个世界来自 {repository}",
       "yoursElsewhere": "这个世界不是在这里创建的",
       "yours": "只有它是你的作品时才能发布。",
@@ -3508,6 +3552,11 @@
       "worldDefault": "世界默认",
       "charactersGroup": "角色"
     },
+    "startTimePicker": {
+      "date": "日期",
+      "time": "时间",
+      "timeOfDay": "一天中的时间"
+    },
     "accessGate": {
       "title": "这个世界是私密的",
       "hint": "请向所有者索取链接。如果这是你的世界，请使用 Gateway Token。",
@@ -3544,6 +3593,7 @@
         "world": "世界",
         "cast": "角色",
         "play": "你的身份",
+        "time": "时间",
         "keys": "模型"
       },
       "world": {
@@ -3561,6 +3611,9 @@
       },
       "play": {
         "title": "选择你的身份"
+      },
+      "time": {
+        "title": "故事从什么时候开始？"
       },
       "keys": {
         "title": "连接模型服务商",

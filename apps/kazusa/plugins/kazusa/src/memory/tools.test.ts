@@ -92,6 +92,63 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+describe("who starts as friends", () => {
+  const write = (from: string, about: string, front: string) => {
+    const folder = path.join(root, "agents", from, "characters");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      path.join(folder, `${about}.md`),
+      `---\nname: ${about}\n${front}\n---\n\n# ${about}\n`,
+    );
+  };
+  const service = () =>
+    registerMemory(api as never, { clock: { time: () => NOW } });
+
+  it("is those who have always known each other, unless a page says otherwise", () => {
+    const known = "learned: always known";
+    write("ann/wiki", "bo", known);
+    write("bo/wiki", "ann", known);
+    write("ann/wiki", "cy", `relation: enemy\n${known}\nfriends: false`);
+    write("cy/wiki", "ann", `${known}\nfriends: true`);
+    write("ann/wiki", "di", known);
+    write("ann/wiki", "ed", "learned: told by bo\nfriends: true");
+    const { are } = service().startingFriends;
+    expect(are("ann", "bo")).toBe(true);
+    expect(are("ann", "cy")).toBe(false);
+    expect(are("cy", "ann")).toBe(false);
+    // One side has a page.
+    expect(are("ann", "di")).toBe(false);
+    expect(are("ed", "ann")).toBe(true);
+    expect(are("bo", "cy")).toBe(false);
+  });
+
+  it("is written on both pages, and on how each started", () => {
+    write("ann/wiki", "bo", "relation: enemy\nlearned: always known");
+    write("bo/wiki", "ann", "learned: always known");
+    write("bo/.start/wiki", "ann", "learned: always known");
+    const { are, set } = service().startingFriends;
+    // The Gateway registers more than once.
+    const another = service().startingFriends;
+    expect(another.are("ann", "bo")).toBe(true);
+    set("ann", "bo", false);
+    expect(are("ann", "bo")).toBe(false);
+    expect(another.are("ann", "bo")).toBe(false);
+    for (const file of ["ann/wiki/characters/bo", "bo/wiki/characters/ann"])
+      expect(
+        readFileSync(path.join(root, "agents", `${file}.md`), "utf8"),
+      ).toContain("learned: always known\nfriends: false\n---");
+    expect(
+      readFileSync(
+        path.join(root, "agents/bo/.start/wiki/characters/ann.md"),
+        "utf8",
+      ),
+    ).toContain("friends: false");
+    set("bo", "ann", true);
+    expect(are("ann", "bo")).toBe(true);
+    expect(() => set("ann", "zed", true)).toThrow("don't know each other");
+  });
+});
+
 describe("deleting a page", () => {
   it("takes its links out of how characters started too", () => {
     const service = registerMemory(api as never, {
@@ -238,7 +295,7 @@ describe("recall", () => {
       {
         agentId: "mara-vell",
         query: expect.objectContaining({
-          speakers: ["hope-marrow", "user:hope-marrow"],
+          speakers: ["hope-marrow", "user:hope-marrow", "guest:hope-marrow"],
         }),
       },
     ]);
@@ -354,6 +411,53 @@ describe("passive recall", () => {
   });
 });
 
+describe("embedding in the background", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("waits for the models however it is asked for, then does it once", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const { input } = JSON.parse(init.body) as { input: string[] };
+        asked.push(...input);
+        return new Response(
+          JSON.stringify({
+            data: input.map((_, index) => ({ index, embedding: [1, 0] })),
+          }),
+        );
+      }),
+    );
+    const runtime = (api as { runtime: Record<string, unknown> }).runtime;
+    const waiting: Array<() => void> = [];
+    const service = registerMemory(
+      {
+        ...(api as object),
+        runtime: {
+          ...runtime,
+          modelAuth: {
+            isProviderApiKeyConfigured: () => true,
+            resolveApiKeyForProvider: async () => ({ apiKey: "test-key" }),
+          },
+        },
+      } as never,
+      {
+        clock: { time: () => NOW },
+        onceModelsReady: (run) => waiting.push(run),
+      },
+    );
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+    service.fillIn();
+    service.fillIn();
+    await settled();
+    expect(asked).toEqual([]);
+    for (const run of waiting) run();
+    await vi.waitFor(() => expect(asked).not.toEqual([]));
+    await settled();
+    expect(new Set(asked).size).toBe(asked.length);
+  });
+});
+
 describe("a turn's query embeddings", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -464,6 +568,25 @@ describe("remember", () => {
     const notes = page("mara-vell", "characters/tobin-vell.md");
     expect(notes).toMatch(
       /- 2026-03-10 \(seen it, sure\): He looks thin\.\n- 2026-03-08/,
+    );
+  });
+
+  it("keeps how they started before their first note, for publishing", async () => {
+    rmSync(path.join(root, "agents/mara-vell/wiki/days"), {
+      recursive: true,
+      force: true,
+    });
+    await call("remember", "mara-vell", {
+      about: "Tobin",
+      note: "He looks thin.",
+    });
+    await call("remember", "mara-vell", { about: "me", note: "Buy flour." });
+    const start = path.join(root, "agents/mara-vell/.start");
+    expect(
+      readFileSync(path.join(start, "wiki/characters/tobin-vell.md"), "utf8"),
+    ).not.toContain("He looks thin.");
+    expect(readFileSync(path.join(start, "MEMORY.md"), "utf8")).not.toContain(
+      "Buy flour.",
     );
   });
 
@@ -585,7 +708,7 @@ describe("tool schemas", () => {
         "utf8",
       ),
     );
-    for (const name of ["recall", "reflect", "remember"]) {
+    for (const name of ["recall", "remember"]) {
       const factory = factories.get(name) as
         Tool | ((context: { agentId: string }) => Tool);
       const tool = (

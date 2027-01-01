@@ -67,6 +67,40 @@ describe("stage", () => {
     expect(await stage.playing("user:sensei")).toBeUndefined();
   });
 
+  it("keeps what a person has them doing until it changes", async () => {
+    const stage = createStage(memoryStore(), {
+      defaultOnstage: true,
+      cast: [],
+    });
+    const eating = { id: "a1", type: "eating", startedAt: T0 };
+    await expect(stage.setActivity("airi", eating)).rejects.toThrow(/played/);
+    await stage.setPlayer("airi", SENSEI, T0);
+    expect((await stage.setActivity("airi", eating))?.activity).toBeUndefined();
+    expect(await stage.lookup("airi")).toMatchObject({
+      playedBy: SENSEI.id,
+      activity: eating,
+    });
+    expect((await stage.setActivity("airi", undefined))?.activity).toEqual(
+      eating,
+    );
+    expect(await stage.lookup("airi")).not.toHaveProperty("activity");
+  });
+
+  it("leaves nobody played by someone who stopped while saying what they do", async () => {
+    const stage = createStage(memoryStore(), {
+      defaultOnstage: true,
+      cast: [],
+    });
+    const eating = { id: "a1", type: "eating", startedAt: T0 };
+    await stage.setPlayer("airi", SENSEI, T0);
+    const [, said] = await Promise.allSettled([
+      stage.setPlayer("airi", undefined, T0),
+      stage.setActivity("airi", eating),
+    ]);
+    expect(said.status).toBe("rejected");
+    expect(await stage.isSimulated("airi")).toBe(true);
+  });
+
   it("finds who plays whom from the records, once", async () => {
     const store = memoryStore();
     await store.register("airi", {
@@ -190,6 +224,9 @@ describe("playControl", () => {
       endActivity: async (id, at) => {
         calls.push(`end ${id} ${at}`);
       },
+      finishActivity: async (id, { type }, at) => {
+        calls.push(`finish ${type} ${id} ${at}`);
+      },
       reschedule: async (id) => {
         calls.push(`reschedule ${id} ${String(await stage.isSimulated(id))}`);
       },
@@ -199,8 +236,8 @@ describe("playControl", () => {
       drain: async (id) => {
         calls.push(`drain ${id}`);
       },
-      handBack: async (id, since) => {
-        calls.push(`hand back ${id} ${since}`);
+      handBack: async (id) => {
+        calls.push(`hand back ${id}`);
       },
       changed: () => {
         calls.push("changed");
@@ -237,13 +274,31 @@ describe("playControl", () => {
     expect(h.calls).toEqual([
       `desires airi ${T0}->${T0 + HOUR}`,
       "reschedule airi true",
-      `hand back airi ${T0}`,
+      `hand back airi`,
       "stop natsu",
       `end natsu ${T0 + HOUR}`,
       "reschedule natsu false",
       "drain natsu",
       "changed",
     ]);
+  });
+
+  it("finishes what the person had them doing before handing back", async () => {
+    const h = setup();
+    await h.play(SENSEI, "airi");
+    await h.stage.setActivity("airi", {
+      id: "a1",
+      type: "eating",
+      startedAt: T0,
+    });
+    h.calls.length = 0;
+    h.advance(HOUR);
+    await h.play(SENSEI, undefined);
+    expect(h.calls[0]).toBe(`finish eating airi ${T0 + HOUR}`);
+    expect(h.calls).toContain("hand back airi");
+    // The next play starts with nothing.
+    await h.play(SENSEI, "airi");
+    expect((await h.stage.lookup("airi"))?.activity).toBeUndefined();
   });
 
   it("watches: hands back and plays nobody", async () => {
@@ -296,6 +351,7 @@ describe("playControl", () => {
       endActivity: async () => {
         throw new Error("database still starting");
       },
+      finishActivity: async () => {},
       reschedule: async (id) => {
         calls.push(`reschedule ${id}`);
       },

@@ -19,9 +19,11 @@ import {
   type CharacterPastResponse,
   type CharacterCreateResponse,
   type WikiEditResult,
+  PlayedActivityPayloadSchema,
   PlayPayloadSchema,
   ReleasePayloadSchema,
   type PlayResponse,
+  type PlayedActivityResponse,
   StagePayloadSchema,
   type StageResponse,
 } from "@kazusa/client";
@@ -53,7 +55,7 @@ import {
   sendJson,
   type RouteRegistrar,
 } from "../http/helpers.ts";
-import type { Players } from "../player.ts";
+import { WatchingError, type Players } from "../player.ts";
 import type { Absence } from "../stage/absence.ts";
 import type { MemoryService } from "../memory/register.ts";
 
@@ -173,9 +175,10 @@ export async function resolveCharacterStatus(
   const decisionFailure = decisionFailures().of(agentId);
 
   return {
-    // A person playing them does what they do, with no activity of record.
-    task:
-      task && !playedBy
+    // Played, only what the person says they are doing.
+    task: playedBy
+      ? stageRecord.activity
+      : task
         ? {
             id: task.id,
             type: task.type,
@@ -376,6 +379,21 @@ export function registerCharactersHttp(
       for (const id of new Set([before?.id, after?.id]))
         if (id) await broadcastStatus(id);
       sendJson(res, 200, { player: after ?? null } satisfies PlayResponse);
+    });
+  });
+
+  // What the character they play is doing, for the others there to see.
+  route("player/activity", "POST", async (req, res, viewer) => {
+    const { activity } = PlayedActivityPayloadSchema.parse(
+      await readJsonBody(req),
+    );
+    await changes.enqueue("cast", async () => {
+      const actor = await players.of(viewer).playing();
+      if (!actor) throw new WatchingError();
+      await deps.taskman.setPlayed(actor.id, activity ?? undefined);
+      sendJson(res, 200, {
+        status: await resolveCharacterStatus(actor.id, statusDeps),
+      } satisfies PlayedActivityResponse);
     });
   });
 

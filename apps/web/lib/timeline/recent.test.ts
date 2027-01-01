@@ -28,7 +28,7 @@ const names = {
   characterName: (id: string) => id,
   placeName: (id: string) => id,
 };
-const base = { seq: 1, simTime: 0, actors: ["Alice"] };
+const base = { id: "1", seq: 1, simTime: 0, actors: ["Alice"] };
 
 it("includes attention decisions without filling Recent with sent messages or dreams", () => {
   expect(RECENT_KINDS).toContain("attention.decided");

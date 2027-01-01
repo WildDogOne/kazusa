@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { JournalEventSchema } from "@kazusa/client";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import {
   readSessionTranscriptCatalogPage,
@@ -449,13 +450,13 @@ describe("registerTimelineHttp", () => {
     const log = vi.fn(async (window: LogWindow) => store.log(window));
     registerTimelineHttp(api, { clock: createMockClock(), messages: log });
 
-    const page = async (before?: number) => {
+    const page = async (before?: number, kinds = "message.texted") => {
       let body = "{}";
       await routes["/kazusa/timeline"]?.(
         {
           method: "GET",
           headers: { authorization: "Bearer test-service-token" },
-          url: `/kazusa/timeline?kinds=message.sent&limit=10${before ? `&before=${before}` : ""}`,
+          url: `/kazusa/timeline?kinds=${kinds}&limit=10${before ? `&before=${before}` : ""}`,
         },
         {
           writeHead: vi.fn(),
@@ -486,6 +487,29 @@ describe("registerTimelineHttp", () => {
     expect(log.mock.calls.map(([window]) => window.limit)).toEqual([
       11, 11, 11,
     ]);
+
+    // Text chats busier than any talk don't crowd spoken lines off the page.
+    for (let sequence = 26; sequence <= 28; sequence++)
+      await store.register(`m${sequence}`, {
+        id: `m${sequence}`,
+        sequence,
+        sender: "alice",
+        senderName: "Alice",
+        chatId: "huddle:porch",
+        audience: ["alice", "bob"],
+        params: { text: `aloud ${sequence}`, requestId: `r${sequence}` },
+        timestamp: sequence - 25,
+        copies: [],
+      });
+    const spoken = await page(undefined, "message.spoken");
+    expect(spoken.events.map((event) => event.payload.messageId)).toEqual([
+      "m28",
+      "m27",
+      "m26",
+    ]);
+    expect(spoken.hasMore).toBe(false);
+    const both = await page(undefined, "message.spoken,message.texted");
+    expect(both.events).toHaveLength(10);
   });
 
   it("serves Perception's recorded decisions without collapsing them", async () => {
@@ -594,5 +618,39 @@ describe("withJournalSeq", () => {
       withJournalSeq({ ...event, simTime: event.simTime + 1 }).seq,
     ).toBeGreaterThan(withJournalSeq(event).seq);
     expect(Number.isSafeInteger(withJournalSeq(event).seq)).toBe(true);
+  });
+
+  it("numbers events of any century as the client reads them", () => {
+    for (const year of ["1200", "3000"]) {
+      const at = {
+        ...event,
+        simTime: Date.parse(`${year}-05-20T12:00Z`),
+        kind: "message.sent",
+        payload: {
+          messageId: "m",
+          sequence: 1,
+          senderId: "blaidd",
+          preview: "Hm.",
+        },
+      };
+      const numbered = withJournalSeq(at);
+      expect(JournalEventSchema.safeParse(numbered).error).toBeUndefined();
+      expect(
+        withJournalSeq({ ...at, simTime: at.simTime + 1 }).seq,
+      ).toBeGreaterThan(numbered.seq);
+    }
+  });
+
+  it("tells every event of one millisecond apart, whatever their numbers", () => {
+    const simTime = Date.parse("1200-05-20T12:00Z");
+    const events = Array.from({ length: 300 }, (_, index) =>
+      withJournalSeq({
+        ...event,
+        simTime,
+        payload: { messageId: `m${index}` },
+      }),
+    );
+    expect(new Set(events.map(({ seq }) => seq)).size).toBeLessThan(300);
+    expect(new Set(events.map(({ id }) => id)).size).toBe(300);
   });
 });

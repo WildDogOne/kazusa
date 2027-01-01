@@ -62,7 +62,7 @@ classifies and cannot reason about a rubric (tried first, removed 2026-11-16).
 | `changedBy` | For                            | How                                                                                                  |
 | :---------- | :----------------------------- | :--------------------------------------------------------------------------------------------------- |
 | `character` | outfit, mood, HP               | Awake, in their own turn: `changes` on `start_task`, or `change_state` in the middle of an activity. |
-| `reviewed`  | regard, anything with a rubric | Going to sleep: the turn that goes over the day gives what moved, as `states` on `reflect`.          |
+| `reviewed`  | regard, anything with a rubric | When they look back (memory.md §7.8): the same question also asks what moved.                        |
 | `manual`    | STR, level, a chapter          | Nobody. The user and the system agent only.                                                          |
 
 The user (`POST /kazusa/stats/set`, by `user`) and the system agent
@@ -175,14 +175,12 @@ reads a process-wide copy of each character's outfit entry, filled at
   A character tool: it needs `contracts.tools` and `base.json`'s `alsoAllow`; a
   world made before it gets it at the next start (`allowNewCharacterTools`,
   `scripts/plugin-startup.mjs`).
-- **Sleep review** (`SleepDeps.states`, `stats.review`; memory.md §7.5): going
-  to bed shows each `reviewed` state as described, where their own stand, and
-  where those toward up to 12 people of the day stand (`reviewText`, in
-  `sleep-consolidation#states`). `reflect` carries `states`: about a person,
-  theirs toward that person; about `me`, their own. Only reviewed states, given
-  the way the state takes them, are applied (`reviewedChanges`), by `reviewed`,
-  and `reflect` answers with what moved. A failure never costs the night.
-  Undoing a night does not undo its state changes.
+- **Review** (`LookDeps.states`, `stats.review`; memory.md §7.8): when a
+  character looks back, the same question shows each `reviewed` state as
+  described, where their own stand, and where those toward the people who spoke
+  stand (`reviewText`, in `story-memory#states`). The answer carries `states`:
+  `own`, and `toward` each person. Only reviewed states, given the way the state
+  takes them, are applied (`reviewedChanges`), by `reviewed`.
 - **Prompt**: `### Your state` in the situation message, after How you feel
   (`statsText`): their own; `Toward <person>` for people with them or named in
   what arrived; other people's `everyone` states that differ from the initial;
@@ -237,15 +235,17 @@ never called in the run).
 Measured on replays (2026-11-17, `tools/quality/labs/state-lab/`, about 4,500
 replays on GLM-5.3-flash; its README says how). A replay is a captured prompt
 with one thing changed, so a night costs one model run instead of a simulated
-day. The harness applies states with this module's own functions.
+day. The harness applies states with this module's own functions. The nights are
+from when a character went over the day in the turn that goes to bed; looking
+back, which took its place, has the same rules and is not measured yet.
 
-- **A day moves a meter.** With bands about 8 steps apart and the
-  `sleep-consolidation#states` wording, a kept promise raised trust on all 24
-  nights it was tried, a broken one lowered it on 23 of 24, and twelve
-  uneventful days moved it 0.7 to 1.3 steps of 8. With bands 3 steps apart and
-  the earlier wording the same twelve days moved it 1.5 to 3 steps of 3: up to a
-  whole band on nothing. A 4-word `choice` rose on 24% of good days and fell on
-  3% of bad ones.
+- **A day moves a meter.** With bands about 8 steps apart and the wording
+  `story-memory#states` still has, a kept promise raised trust on all 24 nights
+  it was tried, a broken one lowered it on 23 of 24, and twelve uneventful days
+  moved it 0.7 to 1.3 steps of 8. With bands 3 steps apart and the earlier
+  wording the same twelve days moved it 1.5 to 3 steps of 3: up to a whole band
+  on nothing. A 4-word `choice` rose on 24% of good days and fell on 3% of bad
+  ones.
 - **What still leaks.** A slight or a broken word lowers liking only about one
   time in five: the character reasons that they still like the person, which is
   theirs to decide. About 15% of ordinary nights after a good day move up again.
@@ -275,7 +275,7 @@ Not built:
 - **A rule layer.** Nothing happens when a meter crosses a band. §0 needs it:
   something that reads a state and opens a scene, tells the system agent, or
   writes a line into the character's memory so that what they do follows.
-- **The reason with the change.** A night that moves a meter also writes why, in
+- **The reason with the change.** A day that moves a meter also writes why, in
   the page, but the change carries no reason and makes no timeline event, so the
   player sees a number move and not what moved it.
 - **Tallies.** A character keeps count on their own ("that's two you owe me
@@ -292,7 +292,7 @@ Not built:
 - A sticker or face of another outfit is not refused when sent, only not
   offered.
 - A state with bands moves one step per answer, but nothing in code stops two
-  answers in one night; a number without bands moves as far as the answer says.
+  answers in one day; a number without bands moves as far as the answer says.
   The description is the rule for both.
 
 ## 6. No states of the player

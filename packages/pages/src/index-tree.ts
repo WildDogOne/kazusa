@@ -6,6 +6,7 @@ export const SHELVES = [
   "people",
   "groups",
   "concepts",
+  "stories",
   "days",
 ] as const;
 export type Shelf = (typeof SHELVES)[number];
@@ -15,6 +16,7 @@ export const SHELF_LABEL: Readonly<Record<Shelf, string>> = {
   people: "Characters",
   groups: "Groups",
   concepts: "Concepts",
+  stories: "Stories",
   days: "Diary",
 };
 
@@ -33,6 +35,7 @@ export function shelvesOf(
 ): Shelf[] {
   if (page.kind === "person") return ["people"];
   if (page.kind === "day") return ["days"];
+  if (page.kind === "story") return ["stories"];
   const shelves: Shelf[] = [];
   if (page.place) shelves.push("places");
   if (page.group) shelves.push("groups");
@@ -75,8 +78,9 @@ const byName = (a: IndexNode, b: IndexNode) =>
 
 /**
  * A wiki's pages as shelves: places nested by the area each is in, diary days
- * newest first, everything else by name. While searching, the matches stand
- * flat on their shelves, so none is hidden in a closed area.
+ * and stories newest first (their ids begin with the date), everything else by
+ * name. While searching, the matches stand flat on their shelves, so none is
+ * hidden in a closed area.
  */
 export function buildIndex(pages: readonly PageItem[], query = ""): WikiIndex {
   const needle = query.trim().toLowerCase();
@@ -131,7 +135,7 @@ export function buildIndex(pages: readonly PageItem[], query = ""): WikiIndex {
     const children =
       shelf === "places" && !needle
         ? nest(list)
-        : shelf === "days"
+        : shelf === "days" || shelf === "stories"
           ? list.map(leaf(shelf)).sort((a, b) => b.value.localeCompare(a.value))
           : list.map(leaf(shelf)).sort(byName);
     items.push({

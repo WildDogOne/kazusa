@@ -8,6 +8,9 @@ const WAVES = [8, 12.8] as const;
 const LETTERED = [9, 22] as const;
 const SHADES = " .:-=+*#%@";
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+<>/=?";
+/** Named first: what `monospace` means depends on the page's language. */
+const FONT =
+  'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 /** Faint, the waves, a little lighter, then the primary colour's flicker. */
 const ALPHAS = [0.1, 0.3, 0.18, 1];
 
@@ -78,7 +81,10 @@ export function GlyphField({
       const style = getComputedStyle(canvas);
       const { width, height } = canvas.getBoundingClientRect();
       ctx.clearRect(0, 0, width, height);
-      ctx.font = `700 ${CELL / 0.6}px ui-monospace, monospace`;
+      // Fonts differ in width, and a cell holds one glyph.
+      ctx.font = `700 100px ${FONT}`;
+      const glyphWidth = ctx.measureText("0").width / 100 || 0.6;
+      ctx.font = `700 ${CELL / glyphWidth}px ${FONT}`;
       ctx.textBaseline = "middle";
       layers.forEach((layer, k) => {
         ctx.globalAlpha = bright ? Math.min(1, ALPHAS[k] * 4) : ALPHAS[k];

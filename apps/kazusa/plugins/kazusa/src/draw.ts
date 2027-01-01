@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import type sharp from "sharp";
 import type { SharpOptions } from "sharp";
 import { pictureBehind, type PictureSource } from "./pictures.ts";
 
@@ -13,6 +14,16 @@ const kept = new Map<string, Promise<Buffer | undefined>>();
 /** Three are drawn at a time: a page asks for thirty at once, megabytes each. */
 const lanes = Array<Promise<unknown>>(3).fill(Promise.resolve());
 let asked = 0;
+
+// Ignored: Next would leave a link to it in its build, and an installer can't
+// hold links.
+let loadSharp = async (): Promise<typeof sharp> =>
+  (await import(/* turbopackIgnore: true */ "sharp")).default;
+
+/** Has every picture drawn with the `sharp` this gives (`sharp.ts`). */
+export function drawWith(load: () => Promise<typeof sharp>): void {
+  loadSharp = load;
+}
 
 export interface Pixels {
   readonly data: Buffer;
@@ -34,9 +45,7 @@ async function bytesOf(file: string): Promise<Buffer | undefined> {
 
 /** A picture's pixels, four numbers each; `undefined` when it isn't one. */
 export async function pixelsOf(file: string): Promise<Pixels | undefined> {
-  // Ignored: Next would leave a link to it in its build, and an installer can't
-  // hold links.
-  const { default: sharp } = await import(/* turbopackIgnore: true */ "sharp");
+  const sharp = await loadSharp();
   const bytes = await bytesOf(file);
   // Never by its path: sharp would remember a picture replaced since.
   return (
@@ -69,7 +78,7 @@ function put(from: Pixels, onto: Pixels, left: number, top: number): void {
 
 async function draw(source: PictureSource): Promise<Buffer | undefined> {
   // Loaded by the first picture that needs it; most worlds have none.
-  const { default: sharp } = await import(/* turbopackIgnore: true */ "sharp");
+  const sharp = await loadSharp();
   const whole = await pixelsOf(source.file);
   if (!whole) return undefined;
   if (source.patch) {

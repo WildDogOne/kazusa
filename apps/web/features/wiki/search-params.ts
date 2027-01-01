@@ -12,7 +12,7 @@ export const PAGE_PARTS = [
 ] as const;
 export type PagePart = (typeof PAGE_PARTS)[number];
 
-export const WIKI_TABS = ["lint", "nights"] as const;
+export const WIKI_TABS = ["lint"] as const;
 export type WikiTab = (typeof WIKI_TABS)[number];
 
 /** Whose notes are being edited: the world's page, or the character's own. */

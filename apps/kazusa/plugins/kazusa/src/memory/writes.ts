@@ -94,9 +94,17 @@ export function plansOn(raw: string, date: string): string[] {
     .filter(Boolean);
 }
 
-/** The whole of a page that does not exist yet. */
-export function newPage(name: string, learned: string): string {
-  return `---\nname: ${JSON.stringify(name)}\nlearned: ${JSON.stringify(learned)}\n---\n\n# ${name}\n`;
+/**
+ * The whole of a page that does not exist yet; `personId` for someone whose id
+ * is not the page's (a visitor's `guest:<id>`).
+ */
+export function newPage(
+  name: string,
+  learned: string,
+  personId?: string,
+): string {
+  const peer = personId ? `peer_id: ${JSON.stringify(personId)}\n` : "";
+  return `---\nname: ${JSON.stringify(name)}\nlearned: ${JSON.stringify(learned)}\n${peer}---\n\n# ${name}\n`;
 }
 
 const OPENING = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
@@ -154,88 +162,8 @@ export function leadOf(raw: string): string {
   return (section < 0 ? rest : rest.slice(0, section)).trim();
 }
 
-/** How memory changes a view in a night: one line rewritten, or a new one. */
-export interface ViewEdit {
-  /** What they now know of them, joined to the view as its own paragraph. */
-  readonly add?: string;
-  /** A line of the view, as written, that stopped being true. */
-  readonly replace?: string;
-  /** What `replace` is now; empty lets the line go. */
-  readonly with?: string;
-}
-
-/**
- * `text` as a quote is matched: letters and digits, lower case, one space for
- * any run of space or line break, punctuation left out; `from` and `to` are
- * where each of its characters came from in `text`.
- */
-function matchable(text: string): {
-  readonly flat: string;
-  readonly from: number[];
-  readonly to: number[];
-} {
-  let flat = "";
-  const from: number[] = [];
-  const to: number[] = [];
-  let at = 0;
-  for (const char of text) {
-    const end = at + char.length;
-    if (/[\p{L}\p{N}]/u.test(char))
-      // One entry per UTF-16 unit, as `indexOf` and `length` count.
-      for (const unit of char.toLowerCase().split("")) {
-        flat += unit;
-        from.push(at);
-        to.push(end);
-      }
-    else if (/\s/.test(char) && flat && !flat.endsWith(" ")) {
-      flat += " ";
-      from.push(at);
-      to.push(end);
-    }
-    at = end;
-  }
-  return { flat, from, to };
-}
-
-const flat = (text: string): string => matchable(text).flat.trim();
-
-/** Letters a word goes on across: not scripts written without spaces. */
-const joined = (a = "", b = ""): boolean =>
-  /[\p{L}\p{N}]/u.test(a) &&
-  /[\p{L}\p{N}]/u.test(b) &&
-  !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(
-    a + b,
-  );
-
-/** Whether `text` has `words` whole, not as part of a longer word. */
-function said(text: string, words: string): boolean {
-  const at = wholeAt(text, words);
-  return (
-    at >= 0 &&
-    !joined(text[at - 1], words[0]) &&
-    !joined(words.at(-1), text[at + words.length])
-  );
-}
-
-/**
- * Where `words` stand whole in `text` (both matchable): not the start of a
- * longer word ("tea" in "teaching"); else where they stand at all; -1 for
- * nowhere.
- */
-function wholeAt(text: string, words: string): number {
-  if (!words) return -1;
-  const first = text.indexOf(words);
-  for (let at = first; at >= 0; at = text.indexOf(words, at + 1))
-    if (
-      !joined(text[at - 1], words[0]) &&
-      !joined(words.at(-1), text[at + words.length])
-    )
-      return at;
-  return first;
-}
-
 /** The body of one `##` section, or "". */
-function sectionOf(raw: string, title: string): string {
+export function sectionOf(raw: string, title: string): string {
   return (
     raw.match(
       new RegExp(
@@ -244,75 +172,6 @@ function sectionOf(raw: string, title: string): string {
       ),
     )?.[1] ?? ""
   );
-}
-
-/**
- * The view edited the way a night changes what someone knows (memory.md §7.5):
- * the rest stays word for word. `replace` is spliced exactly where its words
- * stand, across line breaks and whatever their case or punctuation. When it
- * isn't in the view, `missing` says where it is instead (an open thread, a
- * note) and the view keeps it; without `with`, the line is kept and `missing`
- * asks for it. `add` joins as its own paragraph unless the view says it
- * already.
- */
-export function withViewEdit(
-  raw: string,
-  edit: ViewEdit,
-): {
-  readonly raw: string;
-  readonly missing?: "thread" | "note" | "line" | "with";
-} {
-  let lead = leadOf(raw);
-  let missing: "thread" | "note" | "line" | "with" | undefined;
-  if (edit.replace?.trim()) {
-    const target = flat(edit.replace);
-    const view = matchable(lead);
-    const at = wholeAt(view.flat, target);
-    if (at < 0) {
-      const where = (body: string): boolean =>
-        Boolean(target) && flat(body).includes(target.slice(0, 60));
-      missing = where(sectionOf(raw, "Open threads"))
-        ? "thread"
-        : where(sectionOf(raw, "Notes"))
-          ? "note"
-          : "line";
-    } else if (edit.with === undefined) missing = "with";
-    else {
-      const start = view.from[at];
-      let end = view.to[at + target.length - 1];
-      const now = edit.with.trim();
-      // The line's own closing punctuation goes with it when what replaces it
-      // closes a sentence too, or when it is let go.
-      if (!now || /[.!?…。！？]["')\]」』）]*$/u.test(now))
-        end += /^[.!?…,;:。！？，；：]*["')\]」』）]*/u.exec(
-          lead.slice(end),
-        )![0].length;
-      if (now) lead = `${lead.slice(0, start)}${now}${lead.slice(end)}`;
-      else {
-        let before = lead.slice(0, start).replace(/[ \t]+$/, "");
-        const after = lead.slice(end).replace(/^[ \t]+/, "");
-        // A list item let go whole takes its marker with it.
-        const marker = /(?:^|\n)[ \t]*(?:[-*+]|\d+[.)])$/.exec(before);
-        if (marker && (!after || after.startsWith("\n")))
-          before = before.slice(0, marker.index);
-        const joint =
-          before && after && !before.endsWith("\n") && !after.startsWith("\n")
-            ? " "
-            : "";
-        lead = `${before}${joint}${after}`
-          .replace(/[ \t]+\n/g, "\n")
-          .replace(/\n{3,}/g, "\n\n")
-          .trim();
-      }
-    }
-  }
-  const added = edit.add?.trim();
-  if (added && !said(flat(lead), flat(added)))
-    lead = lead ? `${lead}\n\n${added}` : added;
-  return {
-    raw: lead === leadOf(raw) ? raw : withLead(raw, lead),
-    ...(missing ? { missing } : {}),
-  };
 }
 
 /** Replaces one `##` section's body, or adds the section before `## Notes`. */
@@ -338,8 +197,7 @@ export const THREADS_KEPT = 4;
 
 /**
  * One more thread left open with them, the newest last: the same thread said
- * again is not doubled, and past `cap` the oldest goes. A night rewrites the
- * list whole (`reflect`'s `openThreads`), closing what is settled.
+ * again is not doubled, and past `cap` the oldest goes.
  */
 export function withThread(
   raw: string,
@@ -359,30 +217,6 @@ export function withThread(
     "Open threads",
     kept.map((line) => `- ${line}`).join("\n"),
   );
-}
-
-/** Keeps the newest notes, and always what they have always known. */
-export function withNoteCap(raw: string, cap: number): string {
-  const heading = raw.match(/^## Notes[ \t]*\r?\n+/m);
-  if (heading?.index === undefined) return raw;
-  const start = heading.index + heading[0].length;
-  const next = raw.slice(start).search(/^## /m);
-  const end = next < 0 ? raw.length : start + next;
-  // A note is its `- date (…):` line and the indented lines wrapped under it.
-  const notes: string[][] = [];
-  for (const line of raw.slice(start, end).split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    if (/^\s/.test(line) && notes.length) notes[notes.length - 1].push(line);
-    else notes.push([line]);
-  }
-  if (notes.length <= cap) return raw;
-  const newest = [...notes].sort((a, b) =>
-    b[0].slice(2, 12).localeCompare(a[0].slice(2, 12)),
-  );
-  const kept = newest.filter(
-    (note, at) => at < cap || note[0].includes(" (always known, "),
-  );
-  return `${raw.slice(0, start)}${kept.map((note) => note.join("\n")).join("\n")}\n${next < 0 ? "" : "\n"}${raw.slice(end)}`;
 }
 
 /**

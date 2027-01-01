@@ -125,4 +125,21 @@ describe("rankRooms", () => {
     );
     expect(order).toEqual(["home", "yard", "hall", "cafe", "attic", "bench"]);
   });
+
+  it("puts a talk where nothing was said yet above a room without one", () => {
+    const talks = talksByPlace(
+      [],
+      [huddle("t1", "cafe", ["a", "b"]), talk("t2", "hall", -NOW)],
+      self,
+      {},
+    );
+    expect(
+      rankRooms(
+        [room("attic", 9), room("cafe", 2), room("hall", 2)],
+        talks,
+        undefined,
+        {},
+      ).map((r) => r.placeId),
+    ).toEqual(["hall", "cafe", "attic"]);
+  });
 });

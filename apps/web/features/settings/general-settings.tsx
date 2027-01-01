@@ -20,8 +20,9 @@ import { worldPictureUrl } from "@/lib/source/general/http";
 import { useSources } from "@/lib/source/provider";
 import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
-import { TextareaField, TextField } from "@/ui/field";
+import { DateField, TextareaField, TextField } from "@/ui/field";
 import { Note } from "@/ui/note";
+import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
 import {
   Callout,
@@ -40,6 +41,7 @@ import {
   type Nobody,
 } from "../characters/character-chooser";
 import { CastPicker } from "../setup/cast-picker";
+import { startNow } from "../setup/start-time-picker";
 import { DropTile, PictureTile } from "../wiki/pictures";
 import { Unavailable } from "./unavailable";
 
@@ -117,6 +119,7 @@ export function generalChanges(
     "defaultUserCharacter",
     "defaultGroups",
     "defaultCharacters",
+    "defaultStartDate",
   ] as const)
     if (JSON.stringify(saved[key]) !== JSON.stringify(draft[key]))
       change[key] = draft[key];
@@ -412,6 +415,72 @@ function StartsActive({
   );
 }
 
+const STARTS = ["today", "year", "date"] as const;
+
+/** The day a new game starts on. Its time is never asked: the player's own. */
+function StartDate({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string | null;
+  disabled: boolean;
+  onChange: (day: string | null) => void;
+}) {
+  const t = useTranslations("settingsPages.general.newGames.startDate");
+  const kind = value === null ? "today" : value.length > 4 ? "date" : "year";
+  /** The day in the field when another kind was picked, to come back to. */
+  const [left, setLeft] = useState<string>();
+  /** The day itself: `value`, or the rest of it from `left`, else today. */
+  const day =
+    value === null && left
+      ? left
+      : startNow(
+          value ?? undefined,
+          left ? new Date(`${left}T12:00`) : undefined,
+        ).split("T")[0];
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className={LABEL}>{t("label")}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented<(typeof STARTS)[number]>
+          aria-label={t("label")}
+          value={kind}
+          disabled={disabled}
+          onValueChange={(next) => {
+            if (value !== null) setLeft(day);
+            if (next === "today") onChange(null);
+            else if (next) onChange(next === "year" ? day.slice(0, 4) : day);
+          }}
+        >
+          {STARTS.map((one) => (
+            <SegmentedItem key={one} value={one}>
+              {t(`kinds.${one}.label`)}
+            </SegmentedItem>
+          ))}
+        </Segmented>
+        {kind === "today" ? null : (
+          <DateField
+            // Another kind is another field: neither keeps what was half typed.
+            key={kind}
+            label={t(`kinds.${kind}.label`)}
+            labelHidden
+            yearOnly={kind === "year"}
+            value={kind === "year" ? `${value}-01-01` : value}
+            disabled={disabled}
+            onValueChange={(date) => {
+              if (date) onChange(kind === "year" ? date.slice(0, 4) : date);
+            }}
+          />
+        )}
+      </div>
+      <p className="text-xs leading-relaxed text-pretty text-ui-soft">
+        {t(`kinds.${kind}.hint`)}
+      </p>
+    </div>
+  );
+}
+
 /** The languages offered; a world's `package.json` may name any other. */
 const CHARACTER_LANGUAGES = [
   "en",
@@ -666,6 +735,11 @@ function GeneralForm({
           <span className={LABEL}>{t("newGames.startsActiveLabel")}</span>
           <StartsActive draft={draft} disabled={locked} set={set} />
         </div>
+        <StartDate
+          value={draft.defaultStartDate}
+          disabled={locked}
+          onChange={(defaultStartDate) => set({ defaultStartDate })}
+        />
       </SettingsSection>
 
       <SaveBar

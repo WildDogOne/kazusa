@@ -3,7 +3,7 @@ import { cachedStore, type StateStore } from "../state.ts";
 
 /**
  * Two characters on each other's phones. A pair with no record is as the world
- * began: friends when each has always known the other (`knownFromStart`).
+ * began (`StartingFriends`).
  */
 export interface Friendship {
   readonly friends: boolean;
@@ -15,6 +15,16 @@ export interface Friendship {
   };
   /** Who ended it. The other finds out when a text doesn't go. */
   readonly endedBy?: string;
+}
+
+/**
+ * Who starts as friends, by the pages two characters have on each other: those
+ * who have always known each other, unless a page's `friends` says otherwise.
+ */
+export interface StartingFriends {
+  readonly are: (a: string, b: string) => boolean;
+  /** Writes it on the pages they have on each other; throws if there is none. */
+  readonly set: (a: string, b: string, friends: boolean) => void;
 }
 
 /** What adding or deleting someone came to. */
@@ -38,6 +48,12 @@ export interface FriendList {
   readonly incoming: readonly string[];
   /** They asked, and wait for one; a request turned down stays here. */
   readonly outgoing: readonly string[];
+  /** Who they start as friends with, whatever came of it in play. */
+  readonly starting: readonly string[];
+  /** Who play has a say on, so how they start no longer changes them now. */
+  readonly settled: readonly string[];
+  /** Who was a friend until one of them ended it. */
+  readonly ended: readonly string[];
 }
 
 /** A text, or a place in a group, refused for not being friends. */
@@ -50,8 +66,7 @@ export class Friends {
 
   constructor(
     store: StateStore<Friendship>,
-    /** Whether `a` has always known `b`: a page on them from the start. */
-    private readonly knownFromStart: (a: string, b: string) => boolean,
+    private readonly starting: StartingFriends,
   ) {
     this.store = cachedStore("friends", store);
   }
@@ -59,7 +74,7 @@ export class Friends {
   async between(a: string, b: string): Promise<Friendship> {
     return (
       (await this.store.lookup(pairKey(a, b))) ?? {
-        friends: this.knownFromStart(a, b) && this.knownFromStart(b, a),
+        friends: this.starting.are(a, b),
       }
     );
   }
@@ -117,18 +132,34 @@ export class Friends {
     );
   }
 
+  /**
+   * Whether they start as friends, as whoever runs the world decides. What came
+   * of it in play stays: only a pair with no record changes now.
+   */
+  setStart(a: string, b: string, friends: boolean): void {
+    this.starting.set(a, b, friends);
+  }
+
   async listOf(id: string, others: readonly string[]): Promise<FriendList> {
     const friends: string[] = [];
     const incoming: string[] = [];
     const outgoing: string[] = [];
+    const starting: string[] = [];
+    const settled: string[] = [];
+    const ended: string[] = [];
     for (const other of others) {
       if (other === id) continue;
-      const pair = await this.between(id, other);
+      const started = this.starting.are(id, other);
+      const played = await this.store.lookup(pairKey(id, other));
+      const pair: Friendship = played ?? { friends: started };
+      if (started) starting.push(other);
+      if (played) settled.push(other);
+      if (pair.endedBy) ended.push(other);
       if (pair.friends) friends.push(other);
       else if (pair.asked?.by === id) outgoing.push(other);
       else if (pair.asked && !pair.asked.declined) incoming.push(other);
     }
-    return { friends, incoming, outgoing };
+    return { friends, incoming, outgoing, starting, settled, ended };
   }
 
   private async change(

@@ -1,7 +1,10 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { formatClock, formatSimTime } from "./format.ts";
 import { estimateTokens } from "openclaw/plugin-sdk/agent-core";
 import type { SessionCatalogTranscriptItem } from "openclaw/plugin-sdk/session-catalog";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { CONTEXT_ENGINE_CONFIG, DIALOGUE } from "./config.ts";
 import {
   prepareContext,
@@ -544,6 +547,41 @@ describe("Context assembly", () => {
         .slice(0, -1)
         .every((tokens) => tokens > 0),
     ).toBe(true);
+  });
+
+  it("says that they act only through tool calls, right after who they are, even where a world rewords that", async () => {
+    const page = {
+      characterPage: "# Alice",
+      voice: { name: "Alice", who: "Alice is calm and dry." },
+    };
+    const reminder = "only through tool calls";
+    const plain = await assemble(page);
+    expect(
+      contentOf(plain.messages, "think and act as Alice").split("\n\n").at(-1),
+    ).toContain(reminder);
+
+    const world = await mkdtemp(path.join(tmpdir(), "kazusa-skills-"));
+    onTestFinished(() => rm(world, { recursive: true }));
+    await mkdir(path.join(world, "kazusa-deliveries"));
+    await writeFile(
+      path.join(world, "kazusa-deliveries", "SKILL.md"),
+      "## voice-anchor\n\nYou are {name}. {who}\n",
+    );
+    const reworded = await assemble({
+      ...page,
+      skillLoader: {
+        ...testSkillLoader,
+        getCandidateRoots: () => [world, sharedDir("skills")],
+      },
+    });
+    const own = contentOf(reworded.messages, "You are Alice. Alice is calm");
+    expect(own).not.toContain("think and act as Alice");
+    expect(own).toContain(reminder);
+
+    const console = await assemble({ ...page, outsideWorld: true });
+    const worn = contentOf(console.messages, "think and act as Alice");
+    expect(worn).toContain("Alice is calm and dry.");
+    expect(worn).not.toContain(reminder);
   });
 
   it("speaks of voice messages only on a turn offered one, and says whom it is for", async () => {

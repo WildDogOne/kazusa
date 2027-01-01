@@ -21,7 +21,7 @@ function harness(initialSpeed: number | undefined) {
     return Promise.resolve(true);
   };
   const takenBack = vi.fn();
-  let props = { on: false, waiting: 0 };
+  let props = { on: false, waiting: 0, loadingSave: false };
   const view = renderHook(
     (p: typeof props) =>
       useReadingClock({
@@ -143,6 +143,33 @@ describe("reading mode's clock, bound", () => {
     });
     expect(h.clock.leaving).toEqual([10]);
     expect(h.takenBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a loaded save paused, putting back no speed of the game before it", async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness(10);
+      h.set({ on: true, waiting: 1 });
+      // The Gateway is stopping: a speed set now fails, and would be retried.
+      h.clock.failing = true;
+      h.set({ waiting: 0 });
+      await act(async () => {});
+      h.set({ loadingSave: true });
+      expect(h.takenBack).toHaveBeenCalledTimes(1);
+      const before = [...h.clock.calls];
+      h.clock.failing = false;
+      await act(async () => {
+        vi.advanceTimersByTime(10_000);
+      });
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      h.set({ on: false });
+      expect(h.clock.calls).toEqual(before);
+      expect(h.clock.leaving).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not let a reply sent before it was turned off and on end a hold", () => {

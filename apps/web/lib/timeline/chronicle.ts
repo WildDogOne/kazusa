@@ -1,7 +1,8 @@
 import {
-  JOURNAL_KINDS,
+  TIMELINE_KINDS,
+  timelineKindOf,
   type JournalEvent,
-  type JournalKind,
+  type TimelineKind,
 } from "@kazusa/client";
 import { simDayStart, simPhase, type DayPhase } from "@/lib/time/sim";
 
@@ -9,7 +10,7 @@ export type TimelineFacetId = "task" | "social" | "chat" | "mind" | "world";
 
 export interface TimelineFacetSpec {
   readonly id: TimelineFacetId;
-  readonly kinds: readonly JournalKind[];
+  readonly kinds: readonly TimelineKind[];
 }
 
 export const TIMELINE_FACETS: readonly TimelineFacetSpec[] = [
@@ -28,7 +29,8 @@ export const TIMELINE_FACETS: readonly TimelineFacetSpec[] = [
       "chat.members_changed",
       "chat.renamed",
       "attention.decided",
-      "message.sent",
+      "message.spoken",
+      "message.texted",
     ],
   },
   {
@@ -45,7 +47,8 @@ export type TimelineKindKey =
   | "task_started"
   | "task_delayed"
   | "task_stopped"
-  | "message_sent"
+  | "message_spoken"
+  | "message_texted"
   | "chat_created"
   | "chat_renamed"
   | "chat_members_changed"
@@ -54,11 +57,12 @@ export type TimelineKindKey =
   | "location_noticed"
   | "memory_consolidated";
 
-export const KIND_KEY: Record<JournalKind, TimelineKindKey> = {
+export const KIND_KEY: Record<TimelineKind, TimelineKindKey> = {
   "task.started": "task_started",
   "task.delayed": "task_delayed",
   "task.stopped": "task_stopped",
-  "message.sent": "message_sent",
+  "message.spoken": "message_spoken",
+  "message.texted": "message_texted",
   "chat.created": "chat_created",
   "chat.renamed": "chat_renamed",
   "chat.members_changed": "chat_members_changed",
@@ -68,12 +72,13 @@ export const KIND_KEY: Record<JournalKind, TimelineKindKey> = {
   "memory.consolidated": "memory_consolidated",
 };
 
-export const KIND_FACET: Record<JournalKind, TimelineFacetId> = {
+export const KIND_FACET: Record<TimelineKind, TimelineFacetId> = {
   "task.started": "task",
   "task.delayed": "task",
   "task.stopped": "task",
   "location.noticed": "social",
-  "message.sent": "chat",
+  "message.spoken": "chat",
+  "message.texted": "chat",
   "chat.created": "chat",
   "chat.renamed": "chat",
   "chat.members_changed": "chat",
@@ -82,49 +87,57 @@ export const KIND_FACET: Record<JournalKind, TimelineFacetId> = {
   "clock.changed": "world",
 };
 
-export const HIGHLIGHT_KINDS: readonly JournalKind[] = [
+export const HIGHLIGHT_KINDS: readonly TimelineKind[] = [
   "task.started",
   "task.delayed",
   "memory.consolidated",
 ];
 
-const NOISE_IN_DEFAULT = new Set<JournalKind>([
+const NOISE_IN_DEFAULT = new Set<TimelineKind>([
   "clock.changed",
   "location.noticed",
   "task.stopped",
 ]);
 
-export const DEFAULT_TIMELINE_KINDS: readonly JournalKind[] =
-  JOURNAL_KINDS.filter((kind) => !NOISE_IN_DEFAULT.has(kind));
+export const DEFAULT_TIMELINE_KINDS: readonly TimelineKind[] =
+  TIMELINE_KINDS.filter((kind) => !NOISE_IN_DEFAULT.has(kind));
 
-export type TimelinePreset = "highlights" | "activity" | "everything";
+const PRESET_KINDS = {
+  highlights: HIGHLIGHT_KINDS,
+  activity: DEFAULT_TIMELINE_KINDS,
+  everything: TIMELINE_KINDS,
+  spoken: ["message.spoken"],
+  texted: ["message.texted"],
+} as const satisfies Record<string, readonly TimelineKind[]>;
 
-export function kindsForPreset(preset: TimelinePreset): readonly JournalKind[] {
-  if (preset === "highlights") return HIGHLIGHT_KINDS;
-  if (preset === "everything") return JOURNAL_KINDS;
-  return DEFAULT_TIMELINE_KINDS;
+export type TimelinePreset = keyof typeof PRESET_KINDS;
+
+/** In the order shown: how much of the world, then only what is said. */
+export const TIMELINE_PRESETS = Object.keys(PRESET_KINDS) as TimelinePreset[];
+
+export function kindsForPreset(
+  preset: TimelinePreset,
+): readonly TimelineKind[] {
+  return PRESET_KINDS[preset];
 }
 
 export function presetOfKinds(
-  kinds: readonly JournalKind[],
+  kinds: readonly TimelineKind[],
 ): TimelinePreset | null {
-  const same = (target: readonly JournalKind[]) =>
+  const same = (target: readonly TimelineKind[]) =>
     kinds.length === target.length && target.every((k) => kinds.includes(k));
-  if (same(HIGHLIGHT_KINDS)) return "highlights";
-  if (same(DEFAULT_TIMELINE_KINDS)) return "activity";
-  if (same(JOURNAL_KINDS)) return "everything";
-  return null;
+  return TIMELINE_PRESETS.find((preset) => same(PRESET_KINDS[preset])) ?? null;
 }
 
 export function effectiveTimelineKinds(
-  param: readonly JournalKind[],
-): readonly JournalKind[] {
+  param: readonly TimelineKind[],
+): readonly TimelineKind[] {
   return param.length ? param : DEFAULT_TIMELINE_KINDS;
 }
 
 export function timelineKindsParam(
-  kinds: readonly JournalKind[],
-): JournalKind[] | null {
+  kinds: readonly TimelineKind[],
+): TimelineKind[] | null {
   const isDefault =
     kinds.length === DEFAULT_TIMELINE_KINDS.length &&
     DEFAULT_TIMELINE_KINDS.every((kind) => kinds.includes(kind));
@@ -241,7 +254,7 @@ export function buildChronicle(
       currentPhase = phase;
       rows.push({
         type: "phase",
-        key: `phase-${dayStart}-${phase}-${event.seq}`,
+        key: `phase-${dayStart}-${phase}-${event.id}`,
         dayStart,
         phase,
       });
@@ -275,13 +288,13 @@ export function buildChronicle(
         if (above?.type === "heard")
           rows[rows.length - 1] = {
             ...above,
-            key: `heard-${messages[messages.length - 1].seq}`,
+            key: `heard-${messages[messages.length - 1].id}`,
             events: [...above.events, ...messages],
           };
         else
           rows.push({
             type: "heard",
-            key: `heard-${messages[messages.length - 1].seq}`,
+            key: `heard-${messages[messages.length - 1].id}`,
             events: messages,
             dayStart,
             phase,
@@ -294,7 +307,7 @@ export function buildChronicle(
       if (group.length >= 2 || (following?.size && messages.length > 0)) {
         rows.push({
           type: "burst",
-          key: `burst-${group[group.length - 1].seq}`,
+          key: `burst-${group[group.length - 1].id}`,
           category: sig.category,
           label: sig.label,
           chatId: sig.chatId,
@@ -309,7 +322,7 @@ export function buildChronicle(
 
     rows.push({
       type: "event",
-      key: `e-${event.seq}`,
+      key: `e-${event.id}`,
       event,
       dayStart,
       phase,
@@ -324,7 +337,7 @@ export interface EventNameLookup {
   readonly characterName: (id: string) => string;
   readonly placeName: (id: string) => string;
   readonly chatTitle: (id: string) => string;
-  readonly kindLabel: (kind: JournalKind) => string;
+  readonly kindLabel: (kind: TimelineKind) => string;
   readonly clockTerms: readonly string[];
 }
 
@@ -340,7 +353,7 @@ export function matchesEventQuery(
   const has = (text: string | undefined) =>
     Boolean(text && text.toLowerCase().includes(q));
 
-  if (has(names.kindLabel(event.kind))) return true;
+  if (has(names.kindLabel(timelineKindOf(event)))) return true;
   if (event.actors.some((id) => has(names.characterName(id)) || has(id)))
     return true;
   if (

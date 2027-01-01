@@ -1,7 +1,11 @@
-import type { JournalEvent, JournalKind } from "@kazusa/client";
+import {
+  timelineKindOf,
+  type JournalEvent,
+  type TimelineKind,
+} from "@kazusa/client";
 import { KIND_KEY, type TimelineKindKey } from "./chronicle";
 
-export const RECENT_KINDS: readonly JournalKind[] = [
+export const RECENT_KINDS: readonly TimelineKind[] = [
   "task.started",
   "task.delayed",
   "chat.created",
@@ -108,6 +112,6 @@ export function recentEventText(
       };
     }
     default:
-      return { title: t(`kinds.${KIND_KEY[event.kind]}`) };
+      return { title: t(`kinds.${KIND_KEY[timelineKindOf(event)]}`) };
   }
 }

@@ -13,7 +13,7 @@ import { useFormatters } from "@/lib/i18n/format";
 import { useRealtimeStore } from "@/lib/live/realtime-state";
 import { actionLine } from "@/lib/source/chats/display";
 import { serializeEntityRef } from "@/lib/state/entity-ref";
-import { useActivityLabel } from "@/hooks/use-activity-label";
+import { useActivityLabel, useActivityText } from "@/hooks/use-activity-label";
 import { taskIcon } from "@/lib/state/task-icon";
 import { markQuietSelection } from "@/lib/state/ui-store";
 import { IconButton } from "@/ui/button";
@@ -246,6 +246,7 @@ function PersonRow({
 function Activity({ character }: { character: CharacterSummary }) {
   const { status } = usePresence(character);
   const activityLabel = useActivityLabel();
+  const activityText = useActivityText();
   const plain = usePlainText();
   const task = status?.onstage === false ? undefined : status?.task;
   if (!task) return character.summary ? plain(character.summary) : null;
@@ -253,10 +254,12 @@ function Activity({ character }: { character: CharacterSummary }) {
   return (
     <>
       <Icon
-        aria-label={activityLabel(task.type, true)}
+        {...(task.description
+          ? { "aria-label": activityLabel(task.type, true) }
+          : { "aria-hidden": true })}
         className="me-1 inline size-3 align-[-0.125em]"
       />
-      {task.description}
+      {activityText(task)}
     </>
   );
 }

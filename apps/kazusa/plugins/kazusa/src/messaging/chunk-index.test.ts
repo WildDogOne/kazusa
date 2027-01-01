@@ -68,6 +68,17 @@ describe("chunk index across registrations", () => {
     expect(second.embedder.mock.calls.length).toBeGreaterThan(2);
   });
 
+  it("asks for no embedder until the models are ready", async () => {
+    let ready = false;
+    const only = registration(store());
+    startChunkIndex({ ...only, modelsReady: () => ready }, stop.signal);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(only.embedder).not.toHaveBeenCalled();
+    ready = true;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(only.embedder).toHaveBeenCalled();
+  });
+
   it("backs off when no registration is left", async () => {
     const only = registration(store(), true);
     startChunkIndex(only, stop.signal);

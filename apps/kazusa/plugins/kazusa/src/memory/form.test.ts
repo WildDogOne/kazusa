@@ -103,6 +103,26 @@ describe("a page in the Wiki's form", () => {
     );
   });
 
+  it("leaves how they know someone, and whether they start as friends, out of the text", () => {
+    const page = `---
+name: Bo
+learned: always known
+friends: false
+mood: sour
+---
+
+# Bo
+`;
+    const spot = { id: "bo", kind: "person", personal: true } as const;
+    const text = composePage(page, splitPage(page, spot), true, spot);
+    expect(parsePage(text, "characters/bo.md")).toMatchObject({
+      learned: "always known",
+      friends: false,
+    });
+    expect(text).toContain("- Mood: sour");
+    expect(text).not.toContain("- Learned:");
+  });
+
   it("keeps what the map owns on a place", () => {
     const place = `---
 place_id: rooftop

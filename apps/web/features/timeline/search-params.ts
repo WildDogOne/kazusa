@@ -1,4 +1,4 @@
-import { JOURNAL_KINDS } from "@kazusa/client";
+import { TIMELINE_KINDS } from "@kazusa/client";
 import {
   createParser,
   parseAsArrayOf,
@@ -14,7 +14,7 @@ const watchParser = createParser({
 
 export const timelineParsers = {
   "tl.actors": parseAsArrayOf(parseAsString).withDefault([]),
-  "tl.kinds": parseAsArrayOf(parseAsStringLiteral(JOURNAL_KINDS)).withDefault(
+  "tl.kinds": parseAsArrayOf(parseAsStringLiteral(TIMELINE_KINDS)).withDefault(
     [],
   ),
   "tl.watch": watchParser,

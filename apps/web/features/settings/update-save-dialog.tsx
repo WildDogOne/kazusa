@@ -1,7 +1,7 @@
 "use client";
 
 import { isRunning } from "@kazusa/client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useSaves } from "@/hooks/use-saves";
 import { WorldWarning } from "@/features/world/world-warning";
@@ -45,6 +45,7 @@ export function UpdateSaveDialog() {
   const newer = useNewerKazusa();
   const [busy, setBusy] = useState<"save" | "ask" | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
 
   async function askNow() {
     try {
@@ -117,9 +118,16 @@ export function UpdateSaveDialog() {
       <DialogPanel
         title={t("title")}
         description={t("description")}
+        // The answers, not a link in the notice.
+        initialFocus={() => cancel.current}
         footer={
           <>
-            <Button tone="ghost" disabled={busy !== null} onClick={close}>
+            <Button
+              ref={cancel}
+              tone="ghost"
+              disabled={busy !== null}
+              onClick={close}
+            >
               {ui("cancel")}
             </Button>
             <Button
@@ -158,7 +166,8 @@ export function UpdateSaveDialog() {
             update?.changes?.length
               ? {
                   title: t(update.changes.includes("code") ? "code" : "skills"),
-                  body: t("trust"),
+                  trust: t("trust"),
+                  explained: update.explained,
                 }
               : null
           }

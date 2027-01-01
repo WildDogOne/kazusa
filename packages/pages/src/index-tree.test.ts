@@ -70,6 +70,19 @@ describe("a wiki's index", () => {
     ]);
   });
 
+  it("lists stories newest first, on a shelf of their own", () => {
+    const { items, counts } = buildIndex([
+      page("2026-11-01-the-chase", { kind: "story", name: "The chase" }),
+      page("2026-11-03-a-bet", { kind: "story", name: "A bet" }),
+    ]);
+    expect(items.map((item) => item.value)).toEqual(["§stories"]);
+    expect(items[0].children?.map((child) => child.label)).toEqual([
+      "A bet",
+      "The chase",
+    ]);
+    expect(counts.stories).toBe(2);
+  });
+
   it("lays search matches out flat, by name, other names or summary", () => {
     const { items, counts } = buildIndex(pages, "lunch");
     expect(items).toHaveLength(1);

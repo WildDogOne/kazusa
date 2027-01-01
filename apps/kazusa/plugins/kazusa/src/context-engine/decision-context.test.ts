@@ -10,6 +10,7 @@ import {
   buildDecisionQuestions,
   parsePerceptionSkill,
   scoresReply,
+  quietConversation,
   quietConversationOf,
   textTokens,
   truncateText,
@@ -493,6 +494,15 @@ describe("Bounded decision evidence", () => {
     expect(
       batch({ chats: [{ ...lunch, lastSpokeAt: null }] }).state,
     ).toMatchObject({ quietIn: { quietMinutes: 11 } });
+    // Before 1970, sim time is negative.
+    const longAgo = Date.parse("1200-05-20T12:00Z");
+    expect(
+      quietConversation(
+        [{ ...lunch, lastSpokeAt: null, joinedAt: longAgo - 5 * 60_000 }],
+        [{ ...message, sessionKey: lunch.sessionKey }],
+        longAgo,
+      ),
+    ).toMatchObject({ quietMinutes: 5 });
 
     // No timer decides: just after their own line, and in a pair, too, with
     // how long they have been quiet and in it.

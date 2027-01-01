@@ -749,6 +749,10 @@ export class Bridge {
     const posting = previous.then(async (): Promise<boolean> => {
       try {
         const line = await lineOf(delivery, this.deps);
+        if (!line && delivery.params.type === "sticker")
+          this.deps.warn(
+            `Bridge: couldn't draw ${delivery.senderName}'s sticker "${delivery.params.sticker?.name}", so Discord doesn't show it.`,
+          );
         // Unlinked, relinked or disconnected while waiting its turn: dropped,
         // never sent to the channel the chat used to have.
         if (

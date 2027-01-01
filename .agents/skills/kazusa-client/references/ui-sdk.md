@@ -132,6 +132,12 @@ and `features/characters` give them this world's live data and its actions.
   provided, and `Starting` takes the whole screen (an iris in) until the Gateway
   answers: a `GlyphField` glitch, its title on a cleared band, and her face in
   brighter letters under the pointer.
+- `StartTimePicker` asks when the world's time begins, last before the model:
+  now on the viewer's own clock, on the world's `defaultStartDate` when it has
+  one (Settings → General sets it: a year, or a date). The date and time are
+  typed (`DateField`, `TimeField`), or picked from `MonthCalendar` and by moving
+  the sun along `DaySlider`. On a phone the step line names only the current
+  step.
 - The guide opens with `Intro` (the logo as a turning ASCII sculpture, three
   typed lines, "Skip intro"); its last line glides into `WorldPicker`'s heading.
   Worlds are portrait `RadioCard`s (a real radio group; two to a row on a phone,

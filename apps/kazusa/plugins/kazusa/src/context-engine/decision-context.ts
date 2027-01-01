@@ -356,15 +356,21 @@ export function namesOf(
 /**
  * Whether a chat line is meant for them: anything in a direct chat or a chat of
  * two, and elsewhere a line naming them (`@` or not; a Discord reply arrives as
- * `@Name`). Latin names match as whole words ("Ann" is not in "Anna"); other
- * scripts have no spaces to go by, so they match anywhere.
+ * `@Name`).
  */
-export function addressesThem(
+export const addressesThem = (
   text: string,
   chat: Pick<ChatFacts, "kind" | "memberCount">,
   names: readonly string[],
-): boolean {
-  if (chat.kind === "direct" || chat.memberCount <= PAIR) return true;
+): boolean =>
+  chat.kind === "direct" || chat.memberCount <= PAIR || namesThem(text, names);
+
+/**
+ * Whether a line has one of these names in it. Latin names match as whole words
+ * ("Ann" is not in "Anna"); other scripts have no spaces to go by, so they
+ * match anywhere.
+ */
+export function namesThem(text: string, names: readonly string[]): boolean {
   const lower = text.toLowerCase();
   return names.some((name) => {
     const wanted = name.toLowerCase();
@@ -584,7 +590,7 @@ export function quietConversation(
     const since =
       chat.lastSpokeAt === null && !chat.joinedAt
         ? chat.waitingSince
-        : Math.max(chat.lastSpokeAt ?? 0, chat.joinedAt ?? 0);
+        : Math.max(chat.lastSpokeAt ?? -Infinity, chat.joinedAt ?? -Infinity);
     if (since === null) continue;
     const minutes = (from: number) =>
       Math.max(0, Math.floor((simTime - from) / 60_000));

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** What a wiki page is about, which also picks its folder. */
-export const WikiKindSchema = z.enum(["person", "concept", "day"]);
+export const WikiKindSchema = z.enum(["person", "concept", "day", "story"]);
 export type WikiKind = z.infer<typeof WikiKindSchema>;
 
 /*

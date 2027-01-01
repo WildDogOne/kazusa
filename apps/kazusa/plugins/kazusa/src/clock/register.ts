@@ -33,6 +33,7 @@ function sharedClockCell(): ClockCell {
 /** `plugins.entries.kazusa.config.clock`: where a new world's time begins. */
 const CLOCK_CONFIG = z.strictObject({
   startAt: z.iso.datetime().optional(),
+  /** Unused: every world starts paused. Worlds made before that carry it. */
   speed: z.number().nonnegative().optional(),
 });
 
@@ -41,16 +42,17 @@ export function registerClock(api: OpenClawPluginApi): Clock {
     namespace: "clock",
     retention: "retained",
   });
-  const { startAt, speed } = CLOCK_CONFIG.parse(
+  const { startAt } = CLOCK_CONFIG.parse(
     (api.pluginConfig as { clock?: unknown } | undefined)?.clock ?? {},
   );
   const clock = new Clock({
     store,
     cell: sharedClockCell(),
     initialTime: startAt,
-    defaultSpeed: speed,
+    // Whoever plays starts time, once they and the models are there.
+    startPaused: true,
     // Set by the Gateway's owner after loading a save (`scripts/dev.mjs`).
-    startPaused: process.env.KAZUSA_START_PAUSED === "1",
+    loadedSave: process.env.KAZUSA_LOADED_SAVE === "1",
   });
 
   api.registerTool({

@@ -114,9 +114,9 @@ of life. The timeline shows what everyone did, and what they were thinking.
 ### They remember
 
 Every character keeps their own wiki: what they know about the world and
-everyone in it, in their own words. A night's sleep rewrites how they see
-someone, a line at a time, and old conversations come back to them when they
-matter.
+everyone in it, in their own words. What happens to them becomes stories they
+can tell, changes how they see someone and teaches them something, and old
+conversations come back to them when they matter.
 
 <picture>
   <img src=".github/assets/memory.jpg" alt="Kazusa's own notes on Reisa beside the world's page on her" />

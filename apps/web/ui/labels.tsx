@@ -32,6 +32,8 @@ export interface UiLabels {
   readonly showField: (label: string) => string;
   readonly decreaseField: (label: string) => string;
   readonly increaseField: (label: string) => string;
+  readonly previousMonth: string;
+  readonly nextMonth: string;
 }
 
 export const DEFAULT_UI_LABELS: UiLabels = {
@@ -64,6 +66,8 @@ export const DEFAULT_UI_LABELS: UiLabels = {
   showField: (label) => `Show ${label.toLowerCase()}`,
   decreaseField: (label) => `Decrease ${label}`,
   increaseField: (label) => `Increase ${label}`,
+  previousMonth: "Previous month",
+  nextMonth: "Next month",
 };
 
 const UiLabelsContext = createContext<UiLabels>(DEFAULT_UI_LABELS);

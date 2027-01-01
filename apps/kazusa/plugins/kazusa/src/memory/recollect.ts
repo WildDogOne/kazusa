@@ -4,11 +4,13 @@ import type {
   PageLink,
   RecallWeights,
 } from "../messaging/episodes.ts";
+import { pageIdOf } from "./familiarity.ts";
 import type { MemoryIndex } from "./index.ts";
 import {
   linkedPages,
   retrieve,
   searchConcerns,
+  STORY,
   type Entity,
   type RetrievalRequest,
   type Signal,
@@ -63,6 +65,11 @@ export interface RecallMode {
   readonly associations?: boolean;
   /** A reached note searches the conversation it came from (default on). */
   readonly noteSources?: boolean;
+  /**
+   * The story they are after has a place among the entities (`STORY.sought`),
+   * and brings what was said in it, as its page lists it (default off).
+   */
+  readonly storySources?: boolean;
 }
 
 /**
@@ -85,7 +92,15 @@ const DAY_MS = 86_400_000;
  * searches the conversation it came from, by the day it was written and who it
  * was heard from.
  */
-function wikiCues(index: MemoryIndex, entities: readonly Entity[]): PageLink[] {
+function wikiCues(
+  index: MemoryIndex,
+  agentId: string,
+  entities: readonly Entity[],
+): PageLink[] {
+  // A note says a visitor's name, and their messages the id they come by.
+  const visitors = [...index.personal(agentId).values()].flatMap(
+    ({ name, personId }) => (personId ? [{ name, personId }] : []),
+  );
   const cues: PageLink[] = [];
   for (const entity of entities) {
     const notes = [
@@ -106,7 +121,17 @@ function wikiCues(index: MemoryIndex, entities: readonly Entity[]): PageLink[] {
         source: {
           from,
           to: from + DAY_MS,
-          ...(who ? { speakers: [who, `user:${who}`] } : {}),
+          ...(who
+            ? {
+                speakers: [
+                  who,
+                  `user:${who}`,
+                  ...visitors.flatMap(({ name, personId }) =>
+                    name === who ? personId : [],
+                  ),
+                ],
+              }
+            : {}),
         },
       });
     }
@@ -130,8 +155,9 @@ export const ACTIVE_RECALL: RecallMode = {
     weights: { text: 1 },
     diversity: 1,
   },
-  signals: ["mention", "keyword", "semantic"],
+  signals: ["mention", "keyword", "semantic", "story"],
   maxEntities: 5,
+  storySources: true,
 };
 
 /** What the cues were embedded as, in `searchConcerns`' order. */
@@ -149,6 +175,19 @@ export interface Recollection {
   readonly entities: readonly Entity[];
   readonly episodes: readonly Episode[];
 }
+
+/** How near a story is to what they were after: one they named, nearest. */
+const nearness = ({ signals, recalled }: Entity): number =>
+  signals.includes("mention") ? Infinity : (recalled ?? 0);
+
+/** The story of theirs nearest to what they were after, if one came up. */
+export const nearestStory = (entities: readonly Entity[]): Entity | undefined =>
+  entities
+    .filter(({ personal }) => personal?.kind === "story")
+    .reduce<Entity | undefined>(
+      (best, one) => (best && nearness(best) >= nearness(one) ? best : one),
+      undefined,
+    );
 
 const present = (
   vectors: readonly (Float32Array | undefined)[],
@@ -189,26 +228,39 @@ export function recollect(
         : {}),
     });
     const signals = mode.signals;
-    return ranked
-      .filter(
-        (entity) =>
-          !signals || entity.signals.some((signal) => signals.includes(signal)),
-      )
-      .slice(0, mode.maxEntities ?? Infinity);
+    const found = ranked.filter(
+      (entity) =>
+        !signals || entity.signals.some((signal) => signals.includes(signal)),
+    );
+    const kept = found.slice(0, mode.maxEntities ?? Infinity);
+    // Whoever and whatever an event names ranks above the event itself.
+    const story =
+      mode.storySources && kept.length ? nearestStory(found) : undefined;
+    return !story || kept.includes(story) || nearness(story) < STORY.sought
+      ? kept
+      : [...kept.slice(0, -1), story];
   };
   if (!chats) return { entities: wiki([]), episodes: [] };
   // The notes the wiki reached search the conversations they came from
   //. Other passages searching the chats by their words and vectors
   // found more on the engineered set and cost precision on the real pool.
-  const cues =
-    mode.noteSources === false
-      ? []
-      : wikiCues(index, wiki([])).slice(0, MAX_NOTE_SOURCES);
+  const notes = mode.noteSources !== false;
+  const first = notes || mode.storySources ? wiki([]) : [];
+  const cues: PageLink[] = [
+    ...(notes ? wikiCues(index, agentId, first) : []).slice(
+      0,
+      MAX_NOTE_SOURCES,
+    ),
+    // So they tell it by what was said, not only by how they remember it.
+    ...(mode.storySources ? first : []).flatMap(({ id, personal }) =>
+      personal?.kind === "story" && personal.said.length
+        ? [{ id, names: [], said: personal.said }]
+        : [],
+    ),
+  ];
 
   const searched = concerns.map((concern) => concern.text);
-  const seeds = new Set(
-    (request.seeds ?? []).map((id) => id.replace(/^user:/, "")),
-  );
+  const seeds = new Set((request.seeds ?? []).map(pageIdOf));
   // Only pages they can see: a name or alias of a page they don't know
   // never searches their chats, and its passages never rank them.
   const pages = linkedPages(index, request, searched.join("\n"), seeds);
@@ -231,7 +283,7 @@ export function recollect(
               index.personal(agentId).get(page.id)
             )?.kind === "person",
         )
-        .flatMap((page) => [page.id, `user:${page.id}`]);
+        .flatMap((page) => [page.id, `user:${page.id}`, `guest:${page.id}`]);
   const context = mode.episodes.context?.length
     ? [...mode.episodes.context, concerns[0]?.named ?? ""].join("\n")
     : undefined;

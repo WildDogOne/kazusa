@@ -80,6 +80,26 @@ describe("mergeMarkdown", () => {
     expect(merged.text).toContain("Mine.");
   });
 
+  it("changes who starts as friends, unless this world has its own say", () => {
+    const base = page("name: Bo\nlearned: always known", "# Bo");
+    const template = page(
+      "name: Bo\nlearned: always known\nfriends: false",
+      "# Bo",
+    );
+    const live = page(
+      "name: Bo\nlearned: always known\nseen: 2026-11-01",
+      "# Bo\n\n## Notes\n\n- Met.",
+    );
+    const { text, conflicts } = mergeMarkdown(base, template, live, personal);
+    expect(conflicts).toEqual([]);
+    expect(text).toContain("friends: false");
+    expect(text).toContain("- Met.");
+    const own = page("name: Bo\nlearned: always known\nfriends: true", "# Bo");
+    expect(mergeMarkdown(base, template, own, personal).text).toContain(
+      "friends: true",
+    );
+  });
+
   it("keeps or resets an arranged map position", () => {
     const base = page("name: P", "# P");
     const template = page("name: P\nparent: q", "# P");

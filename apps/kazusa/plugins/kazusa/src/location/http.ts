@@ -98,8 +98,8 @@ export function registerLocationHttp(
     sendJson(res, 200, { records } satisfies LocationsResponse);
   });
 
-  // A played character has no activity, so they go straight there. Who moves
-  // is whoever the person plays, never the request.
+  // A played character goes straight there. Who moves is whoever the person
+  // plays, never the request.
   route("move", "POST", async (req, res, viewer) => {
     const { placeId } = MovePayloadSchema.parse(await readJsonBody(req));
     const actor = await deps.players.of(viewer).playing();

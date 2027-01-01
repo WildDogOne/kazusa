@@ -16,6 +16,7 @@ const SAVED = {
   defaultUserCharacter: "sensei",
   defaultGroups: ["club"],
   defaultCharacters: ["hoshino"],
+  defaultStartDate: "2031",
   pictures: {},
 };
 const CAST = [
@@ -34,6 +35,9 @@ describe("generalChanges", () => {
     expect(generalChanges(SAVED, { ...SAVED, defaultGroups: [] })).toEqual({
       defaultGroups: [],
     });
+    expect(generalChanges(SAVED, { ...SAVED, defaultStartDate: null })).toEqual(
+      { defaultStartDate: null },
+    );
   });
 });
 

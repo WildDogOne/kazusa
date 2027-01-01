@@ -141,11 +141,28 @@ describe("Clock", () => {
     expect(clock.now().hold).toBeUndefined();
   });
 
-  it("drops a hold that comes with a loaded save", async () => {
+  it("keeps why it was held through an ordinary start", async () => {
     const store = createInMemoryStore();
     const hold = { provider: "openrp", problem: "credit", at: 1 } as const;
     await store.register("primary", { simTime: 1_000, speed: 0, hold });
     const clock = new Clock({ store, startPaused: true });
+    await clock.init();
+    expect(clock.now()).toMatchObject({ speed: 0, hold });
+  });
+
+  it("stands still before the kept clock is read, when it starts paused", () => {
+    const clock = new Clock({
+      store: createInMemoryStore(),
+      startPaused: true,
+    });
+    expect(clock.now().speed).toBe(0);
+  });
+
+  it("drops a hold that comes with a loaded save", async () => {
+    const store = createInMemoryStore();
+    const hold = { provider: "openrp", problem: "credit", at: 1 } as const;
+    await store.register("primary", { simTime: 1_000, speed: 0, hold });
+    const clock = new Clock({ store, startPaused: true, loadedSave: true });
     await clock.init();
     expect(clock.now().hold).toBeUndefined();
     expect((await store.lookup("primary"))?.hold).toBeUndefined();

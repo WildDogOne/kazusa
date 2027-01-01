@@ -26,8 +26,10 @@ export interface ClockOptions {
   readonly store: ClockStore;
   readonly initialTime?: string | number;
   readonly defaultSpeed?: number;
-  /** Starts paused whatever speed was kept, as after loading a save. */
+  /** Starts paused, whatever speed was kept. */
   readonly startPaused?: boolean;
+  /** The kept clock is a loaded save's: why it was held then is stale. */
+  readonly loadedSave?: boolean;
   /** Shared state; when it is already initialized, the other options are unused. */
   readonly cell?: ClockCell;
 }
@@ -52,6 +54,7 @@ export class Clock {
   private readonly store: ClockStore;
   private readonly cell: ClockCell;
   private readonly startPaused: boolean;
+  private readonly loadedSave: boolean;
   /** Where the world's time begins, when its config says. */
   private readonly start: number | undefined;
 
@@ -64,6 +67,7 @@ export class Clock {
 
     this.store = options.store;
     this.startPaused = options.startPaused ?? false;
+    this.loadedSave = options.loadedSave ?? false;
     this.start =
       typeof options.initialTime === "number"
         ? options.initialTime
@@ -83,7 +87,7 @@ export class Clock {
         : options.initialTime
           ? new Date(options.initialTime).getTime()
           : Date.now();
-    this.cell.speed = options.defaultSpeed ?? 1;
+    this.cell.speed = this.startPaused ? 0 : (options.defaultSpeed ?? 1);
     this.cell.anchorTime = Date.now();
   }
 
@@ -100,13 +104,14 @@ export class Clock {
             cell.ran = loaded.ran === true || loaded.speed > 0;
             // A loaded save's reason is stale: the provider may be fine now.
             cell.hold =
-              loaded.speed === 0 && !this.startPaused ? loaded.hold : undefined;
+              loaded.speed === 0 && !this.loadedSave ? loaded.hold : undefined;
             cell.anchorTime = Date.now();
           }
           if (this.startPaused) cell.speed = 0;
           if (
             !loaded ||
-            (this.startPaused && (loaded.speed !== 0 || loaded.hold))
+            loaded.speed !== cell.speed ||
+            loaded.hold !== cell.hold
           )
             await this.persist();
         } catch (error) {

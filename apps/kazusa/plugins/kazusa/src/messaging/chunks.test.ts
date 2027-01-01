@@ -146,6 +146,18 @@ describe("episode chunks", () => {
     expect(second.firstSequence).toBe(
       lines.find((line) => line.id === first.ids.at(-CHUNK_OVERLAP))!.sequence,
     );
+    // A line they share is in each of them, and none is missed.
+    const over = (from: number, to: number) =>
+      store.chunksOver({ chatId: "group:g", from, to });
+    const all = over(0, 99);
+    expect(all.length).toBeGreaterThan(2);
+    for (const { sequence } of lines)
+      expect(over(sequence, sequence)).toEqual(
+        all.filter(
+          ({ firstSequence, lastSequence }) =>
+            firstSequence <= sequence && lastSequence >= sequence,
+        ),
+      );
   });
 
   it("finds closed chunks by words spread over their lines, and only those", async () => {

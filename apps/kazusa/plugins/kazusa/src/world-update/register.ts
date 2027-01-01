@@ -13,6 +13,7 @@ import { includesChanged, type Included } from "../world/release-files.ts";
 import {
   commitOf,
   downloadedRelease,
+  explainedAt,
   PLAY,
   standOn,
   versionOf,
@@ -387,7 +388,9 @@ export function registerWorldUpdate(
       };
       const stood = commitTree(git, base);
       const plan = planUpdate(world, template, stood, { layout });
-      const acts = includesChanged(git, base, release.commit);
+      const acts = explainedAt(git, release.commit)
+        ? []
+        : includesChanged(git, base, release.commit);
       // Whether the user can go back if it goes wrong.
       const saved = before
         ? { saved: { name: before.name, at: before.savedAt } }

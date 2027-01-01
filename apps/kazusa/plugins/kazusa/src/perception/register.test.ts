@@ -190,6 +190,25 @@ describe("Perception host integration", () => {
     expect(h.dispatchBrain).toHaveBeenCalledTimes(1);
   });
 
+  it("hands over what came before the models were ready, once they are", async () => {
+    let ready = false;
+    let waiting: (() => void) | undefined;
+    const h = setup({
+      models: {
+        ready: () => ready,
+        onceReady: (run) => {
+          waiting = run;
+        },
+      },
+    });
+    await h.hook("gateway_start")({}, {});
+    await h.dispatch();
+    expect(h.dispatchBrain).not.toHaveBeenCalled();
+    ready = true;
+    waiting?.();
+    await vi.waitFor(() => expect(h.dispatchBrain).toHaveBeenCalledTimes(1));
+  });
+
   it("ignores self-authored outgoing messages in before_dispatch", async () => {
     const h = setup();
     const result = await h.dispatch("Hello Bob", { senderId: "alice" });

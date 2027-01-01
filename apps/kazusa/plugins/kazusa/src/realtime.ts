@@ -54,15 +54,18 @@ export function journalKey(event: JournalIdentity): string {
 /**
  * Sim time first, so live events sort among history; the rest comes from the
  * event's identity, so the same event gets the same seq live and when reread.
+ * Two events can share a seq, so `id` is what tells them apart.
  */
 export function withJournalSeq<T extends JournalIdentity>(
   event: T,
-): T & { readonly seq: number } {
+): T & { readonly id: string; readonly seq: number } {
+  const id = journalKey(event);
   let hash = 0x811c9dc5;
-  for (const char of journalKey(event))
+  for (const char of id)
     hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
   return {
     ...event,
+    id,
     seq: Math.floor(event.simTime) * 1000 + ((hash >>> 0) % 1000),
   };
 }

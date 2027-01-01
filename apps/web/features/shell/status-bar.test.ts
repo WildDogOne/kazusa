@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   hold: undefined as ClockHold | undefined,
   shortages: [] as MachineResource[],
   openPlayDialog: vi.fn(),
+  openActivityDialog: vi.fn(),
   openVisitorWelcome: vi.fn(),
   openCastDialog: vi.fn(),
   openSettings: vi.fn(),
@@ -66,11 +67,13 @@ vi.mock("@/hooks/use-location", () => ({
 vi.mock("@/hooks/use-characters", () => ({
   useCast: () => CAST,
   useCharacters: () => ({ byId: new Map(CAST.map((c) => [c.id, c])) }),
+  useCharacterStatus: (id?: string) => id && mocks.statuses.get(id),
 }));
 
 vi.mock("@/lib/live/state", () => ({
   useLiveStore: (pick: (state: unknown) => unknown) =>
     pick({ statuses: mocks.statuses }),
+  updateStatuses: vi.fn(),
 }));
 
 vi.mock("@/lib/live/realtime-state", () => ({
@@ -80,6 +83,7 @@ vi.mock("@/lib/live/realtime-state", () => ({
 
 vi.mock("@/lib/state/ui-store", () => ({
   openPlayDialog: mocks.openPlayDialog,
+  openActivityDialog: mocks.openActivityDialog,
   openVisitorWelcome: mocks.openVisitorWelcome,
   openSavesDialog: vi.fn(),
   openCastDialog: mocks.openCastDialog,
@@ -241,6 +245,17 @@ describe("the status bar", () => {
     ).toBeNull();
     for (const button of within(footer).getAllByRole("button"))
       expect(button.className).toMatch(/text-ui-(primary|danger)/);
+  });
+
+  it("shows what you're doing only while there is something, and opens it", () => {
+    const view = render(wrap(createElement(StatusBar)));
+    expect(screen.queryByRole("button", { name: /Eating/ })).toBeNull();
+    mocks.statuses = new Map([
+      ["sensei", busy({ task: { id: "a1", type: "eating", startedAt: 0 } })],
+    ]);
+    view.rerender(wrap(createElement(StatusBar)));
+    fireEvent.click(screen.getByRole("button", { name: "Eating" }));
+    expect(mocks.openActivityDialog).toHaveBeenCalled();
   });
 
   it("keeps the same total while someone moves between thinking, writing and waiting", () => {

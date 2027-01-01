@@ -201,38 +201,7 @@
           },
           "sleep": {
             "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "enabled": {
-                "type": "boolean",
-                "default": true
-              },
-              "categories": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "minMinutes": {
-                "type": "integer",
-                "minimum": 0,
-                "default": 180
-              },
-              "everyMinutes": {
-                "type": "integer",
-                "minimum": 0,
-                "default": 720
-              },
-              "notesPerPage": {
-                "type": "integer",
-                "minimum": 1,
-                "default": 30
-              },
-              "model": {
-                "type": "string",
-                "description": "provider/model the night is gone over with, in a turn of its own after going to bed; unset: the same run, on the character's own model"
-              }
-            }
+            "description": "Going over the day at bedtime. deprecated: characters look back by day now; read and ignored"
           },
           "anchors": {
             "type": "object",
@@ -371,7 +340,7 @@
             "type": "integer",
             "minimum": 10,
             "maximum": 720,
-            "description": "World minutes between a slowed character's turns, at the least (default: 90)."
+            "description": "World minutes after a slowed character's turn before what waits, like other slowed characters' messages, wakes them. The end of an activity never waits (default: 90)."
           }
         }
       },
@@ -666,6 +635,46 @@
           }
         }
       },
+      "stories": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Long-term memory kept as stories: what happened to someone, as pages of their own wiki that come to mind like the rest of it, and what they learn from it.",
+        "properties": {
+          "characters": {
+            "anyOf": [
+              { "const": "everyone" },
+              { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            ],
+            "default": "everyone",
+            "description": "Ids of the characters whose stories are kept, or everyone."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "provider/model that looks back. Left out: the world's chat model."
+          },
+          "lookAfterChars": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 60000,
+            "default": 20000,
+            "description": "Characters of new lines after which someone looks back."
+          },
+          "restHours": {
+            "type": "number",
+            "minimum": 0,
+            "default": 3,
+            "description": "But not before their oldest new line is this old, in sim hours."
+          },
+          "lookAfterHours": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 48,
+            "default": 24,
+            "description": "Sim hours after which they look back anyway, if there is anything new."
+          }
+        }
+      },
       "voices": {
         "type": "object",
         "additionalProperties": false,
@@ -688,7 +697,7 @@
           "speed": {
             "type": "number",
             "minimum": 0,
-            "description": "Speed a new world starts at; 0 starts it paused. Default: 1."
+            "description": "Speed a new world starts at; 0 starts it paused. Default: 1. deprecated: every world starts paused."
           }
         }
       },
@@ -740,7 +749,6 @@
       "manage_friend",
       "recall",
       "remember",
-      "reflect",
       "wiki_lint",
       "world_audit",
       "memory_preview",
@@ -751,8 +759,6 @@
       "change_state",
       "continue_work",
       "knowledge_explain",
-      "memory_consolidate",
-      "memory_restore",
       "refresh_skills",
       "world_update",
       "character_voice",

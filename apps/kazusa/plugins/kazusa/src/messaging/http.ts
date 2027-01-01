@@ -8,6 +8,7 @@ import {
   ChatTypeSchema,
   FriendsQuerySchema,
   ManageFriendPayloadSchema,
+  StartingFriendsPayloadSchema,
   OpenGroupPayloadSchema,
   SentPictureSendPayloadSchema,
   type Agent,
@@ -593,14 +594,18 @@ export function registerMessagingHttp(
       ),
     );
     const cast = castOf(getConfig());
-    const { friends, incoming, outgoing } = await messaging.friendsOf(
-      character,
-      cast.includes(character) ? cast : [],
-    );
+    const { friends, incoming, outgoing, starting, settled, ended } =
+      await messaging.friendsOf(
+        character,
+        cast.includes(character) ? cast : [],
+      );
     sendJson(res, 200, {
       friends: [...friends],
       incoming: [...incoming],
       outgoing: [...outgoing],
+      starting: [...starting],
+      settled: [...settled],
+      ended: [...ended],
     } satisfies FriendsResponse);
   });
   route("friends/manage", "POST", async (req, res, viewer) => {
@@ -615,6 +620,17 @@ export function registerMessagingHttp(
         () => new Set(castOf(getConfig())),
       ),
     } satisfies ManageFriendResponse);
+  });
+  // The world's, whoever is played.
+  route("friends/start", "POST", async (req, res) => {
+    const { pair, friends } = StartingFriendsPayloadSchema.parse(
+      await readJsonBody(req),
+    );
+    const cast = castOf(getConfig());
+    if (!pair.every((id) => cast.includes(id)))
+      throw new Error("Only characters can be friends.");
+    messaging.setStartingFriends(pair[0], pair[1], friends);
+    sendJson(res, 200, { ok: true });
   });
   // An open group nobody is in yet, for people to join: anyone who plays can
   // make one, playing someone or only watching.

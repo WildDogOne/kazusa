@@ -9,11 +9,10 @@ import {
   FilePlusIcon,
   GlobeIcon,
   MapPinPlusIcon,
-  MoonIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useQueryStates } from "nuqs";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAccess } from "@/hooks/use-access";
 import { useCharacters } from "@/hooks/use-characters";
@@ -32,7 +31,7 @@ import {
 import { ContextMenu, type ContextAction } from "@/ui/context-menu";
 import { cx } from "@/ui/cx";
 import { SearchInput } from "@/ui/input";
-import { ListPane, ListRow } from "@/ui/list";
+import { ListPane } from "@/ui/list";
 import { Note } from "@/ui/note";
 import { CharacterAvatar } from "../characters/character-avatar";
 import { usePageTarget } from "./links";
@@ -58,8 +57,7 @@ const SHELF_KIND: Readonly<Partial<Record<Shelf, NewKind>>> = {
 /**
  * The index of one wiki: the World Wiki's, or one character's own while reading
  * as them. Pages stand on shelves, places inside their areas; a search lays the
- * matches out flat. Each night's changes sit at the foot in a character's
- * wiki.
+ * matches out flat.
  */
 export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
   const t = useTranslations("wiki");
@@ -146,21 +144,6 @@ export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
         )}
       </div>
 
-      {agent ? (
-        <div className="flex flex-col border-t border-ui-line pt-2">
-          <ListRow
-            current={params["wiki.tab"] === "nights"}
-            leading={
-              <FootIcon>
-                <MoonIcon />
-              </FootIcon>
-            }
-            title={t("sidebar.nights")}
-            onClick={() => go(wikiPatch(null, { agent, tab: "nights" }))}
-          />
-        </div>
-      ) : null}
-
       <NewPageDialog
         key={agent ?? ""}
         open={creating !== undefined}
@@ -181,17 +164,6 @@ export function WikiSidebar({ onNavigated }: SectionSidebarProps) {
         }
       />
     </ListPane>
-  );
-}
-
-function FootIcon({ children }: { children: ReactNode }) {
-  return (
-    <span
-      aria-hidden
-      className="grid size-8 shrink-0 place-items-center rounded-xl bg-ui-tint text-ui-soft [&_svg]:size-4"
-    >
-      {children}
-    </span>
   );
 }
 

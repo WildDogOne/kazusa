@@ -7,7 +7,6 @@ import { toast } from "@/ui/toast";
 import type {
   DecisionModelsResponse,
   EmbeddingModelsResponse,
-  NightModelsResponse,
   PictureModelsResponse,
   VoiceModelsResponse,
   VoiceSettings,
@@ -16,15 +15,12 @@ import type {
 import {
   DECISION_MODELS_KEY,
   EMBEDDING_MODELS_KEY,
-  NIGHT_MODELS_KEY,
   PICTURE_MODELS_KEY,
   fetchDecisionModels,
   fetchEmbeddingModels,
-  fetchNightModels,
   fetchPictureModels,
   selectDecisionModel,
   selectEmbeddingModel,
-  selectNightModel,
   selectPictureModel,
 } from "@/lib/source/models/http";
 import {
@@ -116,16 +112,6 @@ export function useEmbeddingModels() {
     fetchEmbeddingModels,
     selectEmbeddingModel,
     t("embeddingError"),
-  );
-}
-
-/** The night model: who goes over the day and writes what characters remember. */
-export function useNightModels() {
-  return useRole<NightModelsResponse>(
-    NIGHT_MODELS_KEY,
-    fetchNightModels,
-    selectNightModel,
-    "Couldn't change the night model",
   );
 }
 

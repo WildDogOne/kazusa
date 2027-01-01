@@ -690,7 +690,9 @@ workspaces/<id>/
     replaces a look; it then forgets the patch.
   - Whoever serves a packed look draws it (`draw.ts`, `sharp`): about 50 ms the
     first time, and the URL is cached forever. The body's own look, which is the
-    one a character rests in, is sent as its file.
+    one a character rests in, is sent as its file. The Gateway takes `sharp`
+    from beside the plugin (`sharp.ts`), since the copy OpenClaw makes of it
+    doesn't load on Linux.
   - Kivotos went from 1,010 MB of portraits to 105 MB, no 8 px cell further than
     7 out of 255 from the picture it was packed from.
 - **Stickers from portraits.** `placement.<outfit>.sticker` is

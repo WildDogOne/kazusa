@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process";
 import {
   createSetup,
   sdkScript,
+  SetupRequestSchema,
   SYSTEM_AGENT_INCLUDE,
   type Catalog,
   type KeyStore,
@@ -478,7 +479,6 @@ describe("setup", () => {
       cast: ["ann", "admin"],
     });
     expect(kazusa.clock).toEqual({
-      speed: 0,
       startAt: "2027-01-01T06:30:00.000Z",
     });
     expect(kazusa.memory).toEqual({ sleep: { enabled: true } });
@@ -584,10 +584,50 @@ describe("setup", () => {
   });
 
   it("leaves a world without a cast running with everyone onstage", async () => {
-    await createSetupHere(app).apply({ world: "starter", cast: [] });
+    await createSetupHere(app).apply({
+      world: "starter",
+      cast: [],
+      startAt: "2027-01-01T06:30",
+    });
     const kazusa = config().plugins.entries.kazusa.config;
     expect(kazusa.stage).toBeUndefined();
-    expect(kazusa.clock).toBeUndefined();
+    expect(kazusa.clock).toEqual({ startAt: "2027-01-01T06:30:00.000Z" });
+  });
+
+  it("takes a start only at a minute there is, in any year", () => {
+    const takes = (startAt: string) =>
+      SetupRequestSchema.safeParse({ world: "starter", startAt }).success;
+    expect(["1200-12-24T03:30", "2028-02-29T23:59"].every(takes)).toBe(true);
+    expect(
+      [
+        "2027-13-01T08:30",
+        "2027-02-29T08:30",
+        "2027-01-01T24:00",
+        "2027-01-01T08:30Z",
+        "2027-01-01T08:30:00",
+      ].some(takes),
+    ).toBe(false);
+  });
+
+  it("offers the start date a world's creator chose, if it is one", async () => {
+    const template = path.join(app, "worlds", "cast-world", "package.json");
+    const pkg = JSON.parse(readFileSync(template, "utf8")) as {
+      kazusa: { defaultStartDate?: string };
+    };
+    const offered = async (defaultStartDate: string) => {
+      pkg.kazusa.defaultStartDate = defaultStartDate;
+      writeFileSync(template, JSON.stringify(pkg));
+      const setup = createSetupHere(app, folderCatalog(app));
+      return (await setup.prepare("cast-world")).startDate;
+    };
+    expect(await offered("2031-04-08")).toBe("2031-04-08");
+    expect(await offered("2031")).toBe("2031");
+    expect(await offered("1200")).toBe("1200");
+    // No such year or day, and a time, which is never set.
+    expect(await offered("0000")).toBeUndefined();
+    expect(await offered("0000-01-01")).toBeUndefined();
+    expect(await offered("2031-02-30")).toBeUndefined();
+    expect(await offered("2031-04-08T07:30")).toBeUndefined();
   });
 
   it("saves the key for whichever offered provider was picked", async () => {

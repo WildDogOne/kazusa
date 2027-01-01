@@ -21,6 +21,7 @@ const DAY_1 = Date.UTC(2026, 10, 25, 0, 0);
 
 const events: JournalEvent[] = [
   {
+    id: "7",
     seq: 7,
     simTime: DAY_1 + 19 * HOUR + 15 * MINUTE, // Evening
     kind: "location.noticed",
@@ -36,6 +37,7 @@ const events: JournalEvent[] = [
     },
   },
   {
+    id: "6",
     seq: 6,
     simTime: DAY_1 + 14 * HOUR, // Afternoon
     kind: "task.started",
@@ -51,6 +53,7 @@ const events: JournalEvent[] = [
     },
   },
   {
+    id: "5",
     seq: 5,
     simTime: DAY_1 + 10 * HOUR, // Morning
     kind: "task.started",
@@ -65,6 +68,7 @@ const events: JournalEvent[] = [
     },
   },
   {
+    id: "4",
     seq: 4,
     simTime: DAY_1 + 9 * HOUR, // Morning
     kind: "task.started",
@@ -79,6 +83,7 @@ const events: JournalEvent[] = [
     },
   },
   {
+    id: "3",
     seq: 3,
     simTime: DAY_0 + 23 * HOUR, // Night (23:00)
     kind: "memory.consolidated",
@@ -94,6 +99,7 @@ const events: JournalEvent[] = [
     },
   },
   {
+    id: "2",
     seq: 2,
     simTime: DAY_0 + 10 * HOUR, // Morning
     kind: "clock.changed",
@@ -121,6 +127,7 @@ const names: EventNameLookup = {
 describe("chronicle helpers", () => {
   it("keeps a row the same row as new messages join it", () => {
     const message = (seq: number, chatId: string): JournalEvent => ({
+      id: String(seq),
       seq,
       simTime: DAY_1 + 9 * HOUR + seq * MINUTE,
       kind: "message.sent",
@@ -187,7 +194,9 @@ describe("chronicle helpers", () => {
 
   it("maps presets and defaults cleanly for tl.kinds", () => {
     expect(effectiveTimelineKinds([])).toEqual(DEFAULT_TIMELINE_KINDS);
-    expect(DEFAULT_TIMELINE_KINDS).toContain("message.sent");
+    expect(DEFAULT_TIMELINE_KINDS).toEqual(
+      expect.arrayContaining(["message.spoken", "message.texted"]),
+    );
     expect(DEFAULT_TIMELINE_KINDS).toContain("attention.decided");
     expect(DEFAULT_TIMELINE_KINDS).not.toContain("clock.changed");
     expect(DEFAULT_TIMELINE_KINDS).not.toContain("location.noticed");
@@ -201,6 +210,9 @@ describe("chronicle helpers", () => {
     expect(presetOfKinds(HIGHLIGHT_KINDS)).toBe("highlights");
     expect(presetOfKinds(DEFAULT_TIMELINE_KINDS)).toBe("activity");
     expect(presetOfKinds(kindsForPreset("everything"))).toBe("everything");
+    expect(presetOfKinds(["message.spoken"])).toBe("spoken");
+    expect(presetOfKinds(["message.texted"])).toBe("texted");
+    expect(presetOfKinds(["message.spoken", "message.texted"])).toBeNull();
     expect(presetOfKinds(["task.started"])).toBeNull();
   });
 });

@@ -87,7 +87,7 @@ import {
   REPEAT_WINDOW,
   replayed,
 } from "./repeats.ts";
-import { Friends, type Friendship } from "./friends.ts";
+import { Friends, type Friendship, type StartingFriends } from "./friends.ts";
 import { appendLedgerEntry } from "../ledger.ts";
 import { appendToLedger } from "../ledger-reads.ts";
 
@@ -331,8 +331,8 @@ export function registerMessaging(
     readonly namesFor?: MessagingDeps["namesFor"];
     /** Checks what characters said, after the fact (`speech-check.ts`). */
     readonly speechCheck?: SpeechCheck;
-    /** Whether someone has always known someone (`Friends`); absent, no lists. */
-    readonly knownFromStart?: (a: string, b: string) => boolean;
+    /** Who starts as friends (`Friends`); absent, no lists. */
+    readonly startingFriends?: StartingFriends;
     /** Lets go of anything frozen on a paused clock; the process's shutdown. */
     readonly release?: AbortSignal;
     /**
@@ -354,6 +354,7 @@ export function registerMessaging(
       description: string,
       at: number,
     ) => Promise<void>;
+    readonly modelsReady?: ChunkIndexDeps["modelsReady"];
     /** A line in a character's own records; `appendLedgerEntry` by default. */
     readonly appendLedger?: (
       entry: Parameters<typeof appendLedgerEntry>[1],
@@ -531,6 +532,7 @@ export function registerMessaging(
         embedder: deps.embedder,
         now: () => deps.clock.time(),
         warn: (message) => api.logger.warn(message),
+        ...(deps.modelsReady ? { modelsReady: deps.modelsReady } : {}),
         live: () => standing(api),
         forget: () => forgetRegistration(api),
       },
@@ -566,14 +568,14 @@ export function registerMessaging(
       namespace: "outbox",
       retention: "retained",
     }),
-    ...(deps.knownFromStart
+    ...(deps.startingFriends
       ? {
           friends: new Friends(
             api.runtime.state.openKeyedStore<Friendship>({
               namespace: "friends",
               retention: "retained",
             }),
-            deps.knownFromStart,
+            deps.startingFriends,
           ),
           friendsChanged: (pair: readonly string[]) =>
             deps.broadcaster?.broadcast({ type: "friends", pair: [...pair] }),
@@ -892,6 +894,10 @@ export function registerMessaging(
             ...(details.unheard === undefined
               ? []
               : [{ type: "text" as const, text: details.unheard }]),
+            // Who went before they finished.
+            ...(details.ended === undefined
+              ? []
+              : [{ type: "text" as const, text: details.ended }]),
           ],
           details,
         });

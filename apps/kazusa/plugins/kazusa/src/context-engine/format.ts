@@ -24,6 +24,14 @@ export function formatClock(timestamp: number, now: number): string {
     : at;
 }
 
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+/** A day (`YYYY-MM-DD`) as `Nov 22`. */
+export const shortDate = (date: string): string => {
+  const [, month, day] = date.split("-");
+  return `${MONTHS[Number(month) - 1]} ${Number(day)}`;
+};
+
 /**
  * How long ago, as a chat app lists a conversation: `just now`, `12 min ago`,
  * `3 h ago`, `yesterday`, else the date.

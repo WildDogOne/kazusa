@@ -32,6 +32,7 @@ const desire = (anchorAt: number): DesireRecord => ({
   drain: {},
 });
 const event = (seq: number): JournalEvent => ({
+  id: String(seq),
   seq,
   simTime: seq * 1000,
   kind: "clock.changed",

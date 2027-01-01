@@ -26,6 +26,8 @@ export type ReadingClockEvent =
     }
   /** Turned off, any way but the clock taken back. */
   | { readonly type: "leave" }
+  /** A save is being loaded: the clock will be another game's. */
+  | { readonly type: "load" }
   /** Lines waiting for the reader now. */
   | { readonly type: "waiting"; readonly waiting: number }
   /** A reply is being sent (the caller has shown what waited). */
@@ -41,7 +43,7 @@ export interface ReadingStep {
   readonly state: ReadingClock;
   /** Set the clock to this speed. */
   readonly set?: number;
-  /** Someone else changed the speed: reading mode let go of the clock. */
+  /** The clock is no longer its to hold: reading mode let go of it. */
   readonly takenBack?: true;
 }
 
@@ -74,6 +76,8 @@ function follow(state: ReadingClock, waiting: number): ReadingStep {
  *   if that was 0); a reply holds it until sent;
  * - Turned off, it puts back the speed it found, exactly, 0 included;
  * - A speed it did not set is the clock taken back: off, nothing put back;
+ * - A save being loaded takes the clock back too: that game starts paused, and
+ *   the speed found was this one's;
  * - A speed it could not set leaves the clock's speed unknown: the next step sets
  *   it again, and leaving puts back the speed found.
  */
@@ -94,6 +98,8 @@ export function stepReadingClock(
       return state.found === undefined || state.found === state.expected
         ? { state: READING_OFF }
         : { state: READING_OFF, set: state.found };
+    case "load":
+      return { state: READING_OFF, takenBack: true };
     case "waiting":
       return follow(state, event.waiting);
     case "send":

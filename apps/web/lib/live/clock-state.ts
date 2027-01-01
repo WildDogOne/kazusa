@@ -10,6 +10,7 @@ export interface ClockAnchor {
 
 interface ClockProjection {
   readonly clock: ClockAnchor | null;
+  /** 0 until the clock is known; a time before 1970 is negative. */
   readonly simNow: number;
 }
 

@@ -133,7 +133,7 @@ Knowledge eligibility does not guarantee retrieval.
 | Template manifests/plugins, setup, updates, saves, publishing and migrations               | [Worlds](references/worlds.md)                                                                                      |
 | World registries: their protocol, and what a published world may have                      | [Registry](references/registry.md)                                                                                  |
 | Browser auth, roles, server modes, Cloud boundary and recorded acceptance                  | [Auth](references/auth.md)                                                                                          |
-| Measuring chat quality: slop, drift, voice, turn endings, replayed nights                  | [`tools/quality/README.md`](../../../tools/quality/README.md)                                                       |
+| Measuring chat quality: slop, drift, voice, turn endings, replays                          | [`tools/quality/README.md`](../../../tools/quality/README.md)                                                       |
 | OpenClaw primitive mapping                                                                 | [Primitives](references/primitives_mapping.md)                                                                      |
 
 Read the implementation guide only for the relevant module/operating detail; it

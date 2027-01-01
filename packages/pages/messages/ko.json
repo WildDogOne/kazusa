@@ -29,6 +29,7 @@
     "people": "캐릭터",
     "groups": "그룹",
     "concepts": "개념",
+    "stories": "이야기",
     "days": "일기"
   },
   "missingPage": "아직 {id} 문서가 없습니다",
@@ -39,6 +40,7 @@
     "people": "캐릭터",
     "groups": "그룹",
     "concepts": "개념",
+    "stories": "이야기",
     "days": "일기"
   },
   "alsoA": "다른 유형: {kinds}",
@@ -47,6 +49,7 @@
     "people": "캐릭터",
     "groups": "그룹",
     "concepts": "개념",
+    "stories": "이야기",
     "days": "일기"
   },
   "pagesLabel": "문서",

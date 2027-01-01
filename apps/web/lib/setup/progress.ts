@@ -11,6 +11,7 @@ export const SETUP_STEPS = [
   "world",
   "cast",
   "play",
+  "time",
   "keys",
   "starting",
 ] as const;

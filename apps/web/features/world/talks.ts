@@ -61,8 +61,8 @@ export function talksByPlace(
         Number(a.alone) - Number(b.alone) ||
         lively(b) - lively(a) ||
         Number(b.mine) - Number(a.mine) ||
-        (b.chat.lastMessage?.timestamp ?? 0) -
-          (a.chat.lastMessage?.timestamp ?? 0),
+        (b.chat.lastMessage?.timestamp ?? -Infinity) -
+          (a.chat.lastMessage?.timestamp ?? -Infinity),
     );
   return byPlace;
 }
@@ -117,8 +117,11 @@ export function rankRooms<
     between(placeId).some((talk) => (speaking[talk.chat.id]?.length ?? 0) > 0);
   const latest = (placeId: string) =>
     Math.max(
-      -1,
-      ...between(placeId).map((talk) => talk.chat.lastMessage?.timestamp ?? 0),
+      -Infinity,
+      ...between(placeId).map(
+        // Nothing said yet: still above a room where nobody talks.
+        (talk) => talk.chat.lastMessage?.timestamp ?? -Number.MAX_VALUE,
+      ),
     );
   return [...rooms].sort(
     (a, b) =>

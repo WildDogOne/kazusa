@@ -1,4 +1,8 @@
-import type { JournalEvent, TimelineQuery } from "@kazusa/client";
+import {
+  timelineKindOf,
+  type JournalEvent,
+  type TimelineQuery,
+} from "@kazusa/client";
 
 /**
  * Events a page of the feed holds. The first screen shows about ten, and the
@@ -12,7 +16,8 @@ export function matchesTimelineQuery(
   event: JournalEvent,
   query: TimelineQuery,
 ) {
-  if (query.kinds?.length && !query.kinds.includes(event.kind)) return false;
+  if (query.kinds?.length && !query.kinds.includes(timelineKindOf(event)))
+    return false;
   const actors = query.actors;
   if (actors?.length && !event.actors.some((actor) => actors.includes(actor)))
     return false;

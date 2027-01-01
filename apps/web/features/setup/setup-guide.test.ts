@@ -57,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 const WORLD_WITH_DEFAULT: WorldOption = {
@@ -81,6 +82,7 @@ const WORLD_WITH_DEFAULT: WorldOption = {
   ],
   defaultCast: ["airi", "kazusa"],
   defaultUserCharacter: "kazusa",
+  startDate: "2027-04-08",
   characters: [
     {
       id: "airi",
@@ -137,7 +139,7 @@ function bodyJson<T>(init: RequestInit | undefined): T {
 }
 
 describe("SetupGuide", () => {
-  it("removes the time step, pre-selects defaultUserCharacter, and submits play as defaultUserCharacter", async () => {
+  it("pre-selects defaultUserCharacter, and submits who to play and when it starts", async () => {
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, _init?: RequestInit) => {
         if (urlOf(input) === "/setup") {
@@ -147,17 +149,17 @@ describe("SetupGuide", () => {
       },
     );
     vi.stubGlobal("fetch", fetchMock);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 28, 7, 30) });
 
     render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
 
-    // Step 1: World (initially 2 steps until a world with a cast is chosen)
+    // Step 1: World (the cast's own steps come with a world that has one)
     expect(
       screen
         .getByRole("button", { name: "World" })
         .getAttribute("aria-current"),
     ).toBe("step");
     expect(screen.queryByRole("button", { name: "Onstage" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Time" })).toBeNull();
 
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
     expect(screen.getByRole("button", { name: "Characters" })).toBeTruthy();
@@ -216,7 +218,21 @@ describe("SetupGuide", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    // Step 4: Connect a model provider (skip key)
+    // Step 4: Time (the world's own day at the player's own time)
+    expect(screen.getByText("When does the story begin?")).toBeTruthy();
+    const sun = screen.getByRole("slider", { name: "Time of day" });
+    expect(sun.getAttribute("aria-valuetext")).toBe("07:30");
+    expect(screen.getByText("Morning")).toBeTruthy();
+    fireEvent.keyDown(sun, { key: "PageUp" });
+    expect(sun.getAttribute("aria-valuetext")).toBe("08:30");
+    expect(screen.getByRole("grid", { name: "April 2027" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    fireEvent.click(
+      screen.getByRole("gridcell", { name: "Thursday, May 20, 2027" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Step 5: Connect a model provider (skip key)
     expect(screen.getByText("Connect a model provider")).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", {
@@ -245,7 +261,7 @@ describe("SetupGuide", () => {
     expect(body.world).toBe("kivotos");
     expect(body.cast.sort()).toEqual(["airi", "hifumi", "kazusa"]);
     expect(body.play).toBe("kazusa");
-    expect(body.startAt).toBeUndefined();
+    expect(body.startAt).toBe("2027-05-20T08:30");
   });
 
   it("applies defaultUserCharacter after downloading a fresh world", async () => {
@@ -284,6 +300,7 @@ describe("SetupGuide", () => {
     );
 
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    await screen.findByRole("button", { name: "Characters" });
     await waitFor(() => {
       expect(
         screen
@@ -303,7 +320,9 @@ describe("SetupGuide", () => {
     fireEvent.click(screen.getByRole("option", { name: /Observer/ }));
     expect(screen.getByRole("region", { name: "Observer" })).toBeTruthy();
 
-    // The key is saved: no model step, the role is the last.
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // The key is saved: no model step, the time is the last.
     expect(screen.queryByRole("button", { name: /Model/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
@@ -316,6 +335,34 @@ describe("SetupGuide", () => {
       expect(body.play).toBeUndefined();
       expect(body.key).toBeUndefined();
     });
+  });
+
+  it("opens on a year long past when the creator chose one", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ progress: null })),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({
+          worlds: [
+            {
+              ...WORLD_WITH_DEFAULT,
+              characters: [],
+              startDate: "1200-12-24",
+            },
+          ],
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("grid", { name: /December 1200/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(
+      "disabled",
+      false,
+    );
   });
 
   it("says a picked world was made with a newer Kazusa, and lets it start", () => {
@@ -351,13 +398,53 @@ describe("SetupGuide", () => {
     ).toBe(false);
   });
 
+  it("warns of a version nobody explained, though the list had one that was", async () => {
+    const listed: WorldOption = {
+      ...WORLD_WITH_DEFAULT,
+      id: "Bay",
+      title: "Bay",
+      downloaded: false,
+      includes: ["code"],
+      explained: "https://worlds.example.com/bay/code",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+        Response.json(
+          init?.method === "POST"
+            ? { ...listed, downloaded: true, explained: null }
+            : { progress: null },
+        ),
+      ),
+    );
+    render(
+      createElement(SetupGuide, {
+        intro: false,
+        status: makeStatus({ worlds: [listed] }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /Bay/ }));
+    await waitFor(() =>
+      expect(
+        screen.getByText("Only start it if you trust its creator."),
+      ).toBeTruthy(),
+    );
+    expect(screen.queryByRole("link", { name: "See what it does" })).toBeNull();
+  });
+
   it("warns of a world with code or skills of its own once it's picked", () => {
-    const world = (id: string, includes: WorldOption["includes"]) => ({
+    const world = (
+      id: string,
+      includes: WorldOption["includes"],
+      explained?: string,
+    ) => ({
       ...WORLD_WITH_DEFAULT,
       id,
       title: id,
       includes,
+      explained,
     });
+    const page = "https://worlds.example.com/bay/code";
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({ progress: null })),
@@ -369,6 +456,7 @@ describe("SetupGuide", () => {
           worlds: [
             world("Harbor", ["code", "skills"]),
             world("Inland", ["skills"]),
+            world("Bay", ["code"], page),
             world("Plain", []),
           ],
         }),
@@ -381,6 +469,13 @@ describe("SetupGuide", () => {
     expect(screen.getByText(trust)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Inland/ }));
     expect(screen.getByText("Uses its creator's AI skills")).toBeTruthy();
+    // It says so still, but nobody has to go by trust.
+    fireEvent.click(screen.getByRole("radio", { name: /Bay/ }));
+    expect(screen.getByText("Runs code on your computer")).toBeTruthy();
+    expect(screen.queryByText(trust)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "See what it does" }),
+    ).toHaveProperty("href", page);
     fireEvent.click(screen.getByRole("radio", { name: /Plain/ }));
     expect(screen.queryByText(trust)).toBeNull();
     expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty(
@@ -678,6 +773,7 @@ describe("SetupGuide", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByRole("button", { name: "Start" }));
     expect(await screen.findByText("The world couldn't be read.")).toBeTruthy();
   });
@@ -821,6 +917,18 @@ describe("SetupGuide", () => {
     expect(pickObserver.error).toBeUndefined();
     expect(pickObserver.ok).toBe(true);
 
+    const timeLabels = checkLabels();
+    expect(timeLabels).toContain("Date");
+    const pickTime = await agent.act({
+      steps: [
+        { ref: "Date", action: "setValue", args: ["2027-05-20"] },
+        { ref: "Time of day", action: "setValue", args: [18 * 60] },
+        { ref: "Continue", action: "press" },
+      ],
+    });
+    expect(pickTime.error).toBeUndefined();
+    expect(pickTime.ok).toBe(true);
+
     const keyLabels = checkLabels();
     expect(keyLabels).toContain("Model provider");
     expect(keyLabels).toContain("OpenRP API key");
@@ -948,6 +1056,7 @@ describe("SetupGuide", () => {
     render(createElement(SetupGuide, { status: makeStatus(), intro: false }));
 
     fireEvent.click(screen.getByRole("radio", { name: /Kivotos/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));

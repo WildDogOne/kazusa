@@ -17,6 +17,8 @@ export interface ChunkIndexDeps {
   /** Sim time, for closing chunks a silence has ended. */
   readonly now: () => number;
   readonly warn: (message: string) => void;
+  /** Whether models can be called yet (`models/ready.ts`). Absent: they can. */
+  readonly modelsReady?: () => boolean;
   /** Texts per `/embeddings` call. */
   readonly batch?: number;
   /**
@@ -51,6 +53,7 @@ export async function indexChunks(
   signal?: AbortSignal,
 ): Promise<number> {
   deps.store.closeQuiet(deps.now());
+  if (deps.modelsReady && !deps.modelsReady()) return 0;
   const embedder = await deps.embedder();
   if (!embedder) return 0;
   let embedded = 0;

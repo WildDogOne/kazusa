@@ -1,7 +1,7 @@
 /** What the index and the links know of a page. */
 export interface PageItem {
   readonly id: string;
-  readonly kind: "concept" | "person" | "day";
+  readonly kind: "concept" | "person" | "day" | "story";
   readonly name: string;
   /** Other names it goes by, so a search finds it by any of them. */
   readonly aliases: readonly string[];

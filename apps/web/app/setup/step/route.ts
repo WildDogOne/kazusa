@@ -3,7 +3,7 @@ import { requireMaintainer } from "../../../lib/auth/access";
 import { setupProgress } from "../../../lib/setup/progress";
 
 const StepSchema = z.object({
-  step: z.enum(["world", "cast", "play", "keys"]),
+  step: z.enum(["world", "cast", "play", "time", "keys"]),
 });
 
 /**

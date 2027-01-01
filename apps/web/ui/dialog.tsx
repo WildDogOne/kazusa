@@ -50,6 +50,7 @@ export function DialogPanel({
   size = "md",
   full = false,
   closable = false,
+  initialFocus,
   finalFocus,
   className,
   children,
@@ -61,6 +62,7 @@ export function DialogPanel({
   full?: boolean;
   /** A close button at the top right, for a dialog with no Cancel. */
   closable?: boolean;
+  initialFocus?: ComponentProps<typeof DialogContent>["initialFocus"];
   finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
   className?: string;
   children?: ReactNode;
@@ -70,6 +72,7 @@ export function DialogPanel({
     <>
       <DialogBackdrop className={cx(BACKDROP, FADE)} />
       <DialogContent
+        initialFocus={initialFocus}
         finalFocus={finalFocus}
         className={cx(
           SURFACE,

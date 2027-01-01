@@ -20,6 +20,7 @@ import { cx } from "@/ui/cx";
 import { Segmented, SegmentedItem } from "@/ui/segmented";
 import { PaneNavProvider, type PaneNav } from "@/ui/pane-nav";
 import { Toasts } from "@/ui/toast";
+import { ActivityDialog } from "../characters/activity-dialog";
 import { PlayAsDialog } from "../characters/play-as-dialog";
 import { CastDialog } from "../characters/stage-dialog";
 import { chatsParsers } from "../chats/search-params";
@@ -337,6 +338,7 @@ function Frame() {
       <WorldUpdateNotice />
       <UpdateSaveDialog />
       <PlayAsDialog />
+      <ActivityDialog />
       <CastDialog />
       <SavesDialog />
       <VisitorWelcome />

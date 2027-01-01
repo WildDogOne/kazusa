@@ -17,6 +17,7 @@ import type {
 } from "openclaw/plugin-sdk/decisions";
 import type { GetReplyOptions } from "openclaw/plugin-sdk/reply-runtime";
 import type { Clock } from "../clock/clock.ts";
+import { NEVER } from "../clock/types.ts";
 import {
   formatSessionHeader,
   formatSimTime,
@@ -534,6 +535,8 @@ export interface PerceptionDeps {
   readonly host?: () => Perception | undefined;
   /** This registration's runtime is gone: let the next one be host. */
   readonly forgetHost?: () => void;
+  /** Whether models can be called yet (`models/ready.ts`). Absent: they can. */
+  readonly modelsReady?: () => boolean;
   /** Whether the character is simulated. Absent: everyone is. */
   readonly onstage?: (agentId: string) => Promise<boolean>;
   /**
@@ -1088,8 +1091,6 @@ export class Perception {
     /** Their run, told apart: `waiting` was handed over and hasn't begun. */
     run?: "waiting" | "thinking";
     queued: number;
-    /** Slowed, with something waiting for their next turn. */
-    waits?: true;
     failure?: BrainFailure;
   }> {
     const state = await this.store.lookup(agentId);
@@ -1106,14 +1107,6 @@ export class Perception {
           : {}),
       brain: state?.brainRun ? "thinking" : "idle",
       queued: state?.pending?.length ?? 0,
-      ...(state?.pending.some((item) => item.paced) &&
-      ((await this.slowed(
-        agentId,
-        state,
-        await this.taskStore.lookup(agentId),
-      )) ?? 0) > this.deps.clock.time()
-        ? { waits: true as const }
-        : {}),
       ...(state?.failure ? { failure: state.failure } : {}),
     };
   }
@@ -1583,8 +1576,9 @@ export class Perception {
   }
 
   /**
-   * The clock runs again: take up whatever waited while it was paused. Only
-   * characters with something waiting: draining an empty inbox does nothing.
+   * The clock runs again, or the models are ready: take up whatever waited for
+   * it. Only characters with something waiting: draining an empty inbox does
+   * nothing.
    */
   async resume(): Promise<void> {
     const agents = (await this.store.entries())
@@ -1817,6 +1811,9 @@ export class Perception {
       // A person plays them: nothing waits for a model, paused or not.
       if (this.deps.played && (await this.deps.played(agentId)))
         return await this.toPlayer(agentId, state);
+      // Just started: a call now could fail on a model not listed yet. The
+      // console's too, though it runs while the world is paused.
+      if (this.deps.modelsReady && !this.deps.modelsReady()) return undefined;
       const systemAgent =
         this.deps.api?.runtime.config.current().agents?.defaults?.systemAgent
           ?.agentId === agentId;
@@ -2132,7 +2129,7 @@ export class Perception {
           const owed = (state.owed ??= {});
           // An older line may come late: the newest is what they owe.
           owed[chat] = Math.max(
-            owed[chat] ?? 0,
+            owed[chat] ?? -Infinity,
             item.burstAt ?? item.timestamp,
           );
         }
@@ -2363,7 +2360,8 @@ export class Perception {
   }
 
   /**
-   * Slowed, what isn't `prompt` waits for their next turn, never judged.
+   * Slowed, what isn't `prompt` waits for their next turn, never judged. The
+   * end of an activity never waits: they would stand there, doing nothing.
    * Whether anything changed.
    */
   private async pace(
@@ -2379,10 +2377,10 @@ export class Perception {
     let changed = false;
     for (const item of available) {
       if (item.paced) {
-        // Back at full pace, an activity's end is taken up at once; the rest
-        // comes with that turn or another, at its old time at the latest.
+        // Back at full pace, it comes with their next turn, at its old time at
+        // the latest.
         if (notBefore === undefined) {
-          if (!item.deadline && !item.idle && !never) continue;
+          if (!never) continue;
           unpace(item);
         } else if (item.until?.notBefore !== notBefore)
           item.until = { notBefore };
@@ -2392,17 +2390,23 @@ export class Perception {
         // Looked at in their own next turn at the earliest, and judged then,
         // which is what ends the looking. Nobody wonders at a slowed friend's
         // silence before that friend had a turn.
-        let look = notBefore ?? 0;
+        let look = notBefore ?? NEVER;
         const turn = await this.slowed(item.sender);
         if (turn !== undefined && turn > now) {
-          const { turnAt = 0 } = (await this.store.lookup(item.sender)) ?? {};
+          const { turnAt = NEVER } =
+            (await this.store.lookup(item.sender)) ?? {};
           if (turnAt < item.silence.since)
             look = Math.max(look, turn + FIRST_SILENCE_MS);
         }
         if (look <= now) continue;
         item.timestamp = look;
         item.foreseen = true;
-      } else if (notBefore !== undefined && !item.prompt) {
+      } else if (
+        notBefore !== undefined &&
+        !item.prompt &&
+        !item.deadline &&
+        !item.idle
+      ) {
         item.paced = true;
         item.action = "QUEUE_NEXT";
         item.until = { notBefore };

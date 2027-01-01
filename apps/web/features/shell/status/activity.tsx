@@ -4,6 +4,7 @@ import type { CharacterStatus, CharacterSummary } from "@kazusa/client";
 import { ChevronUpIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
+import { useActivityText } from "@/hooks/use-activity-label";
 import { useCast } from "@/hooks/use-characters";
 import { useSelection } from "@/hooks/use-selection";
 import { useLiveStore } from "@/lib/live/state";
@@ -60,16 +61,17 @@ export function ActivityList({ onPicked }: { onPicked?: () => void }) {
   const t = useTranslations("shell.status.activity");
   const { groups } = useActivity();
   const [, select] = useSelection();
+  const activityText = useActivityText();
   const detailOf = (key: Busy, status: CharacterStatus): string | undefined => {
     if (key === "waiting") {
       return status.task
         ? t("waitingWithTask", {
             count: status.queued,
-            task: status.task.description,
+            task: activityText(status.task),
           })
         : t("waitingCount", { count: status.queued });
     }
-    return status.task?.description;
+    return status.task && activityText(status.task);
   };
   if (groups.length === 0) return <PopoverText>{t("empty")}</PopoverText>;
   return (

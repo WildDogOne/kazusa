@@ -7,6 +7,7 @@ import type {
   MessageStore,
 } from "./message-database.ts";
 import type { ChatLine, MessageDelivery } from "./messaging.ts";
+import type { Said } from "../memory/said.ts";
 
 /** About how much one search returns, all its episodes together. */
 export const EPISODES_TOKENS = 1_500;
@@ -148,6 +149,11 @@ export interface PageLink {
     readonly to: number;
     readonly speakers?: readonly string[];
   };
+  /**
+   * What was said that a page comes from, as it lists it: the chunks that hold
+   * it, at most `LINKS_PER_PAGE`, the most relevant to the query first.
+   */
+  readonly said?: readonly Said[];
 }
 
 /** One stretch of one chat, as the character took it in. */
@@ -495,6 +501,25 @@ export function rankChunks(
     };
     pages.forEach((page, p) => {
       const lists = nearest.slice(at, (at += pageVectors[p].length));
+      if (page.said) {
+        const holding = new Map<number, Chunk>();
+        for (const stretch of page.said)
+          for (const chunk of store.chunksOver(stretch))
+            if (
+              chunk.lastAt >= (since ?? -Infinity) &&
+              heardLines(chunk).length &&
+              !shownMostly(chunk)
+            )
+              holding.set(chunk.n, chunk);
+        /** By vector and by words: a new world has no vectors yet. */
+        const bearing = (chunk: Chunk): number =>
+          Math.max(0, standing(chunk)) + (cues.get(chunk.n)?.words ?? 0);
+        for (const chunk of [...holding.values()]
+          .sort((a, b) => bearing(b) - bearing(a) || a.firstAt - b.firstAt)
+          .slice(0, limits.linksPerPage ?? LINKS_PER_PAGE))
+          cuesOf(chunk).source = true;
+        return;
+      }
       if (page.source) {
         const chunk = sourceOf(page, page.source, lists);
         if (chunk) cuesOf(chunk).source = true;

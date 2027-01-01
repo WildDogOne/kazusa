@@ -84,27 +84,22 @@ time is read as local.
     history, prompt, tools, the turn's stimuli), with its sim time and purpose.
     Each distinct system prompt is in `prompts/system/<sha256>.txt.gz`.
   - `calls.jsonl`: a line per model call (`call`) and per run with its token
-    usage (`run`), each with its purpose (`chat`, `task`, `night`, `idle`), plus
-    every Jev decision (`decision`, with the questions asked) and embedding
-    request (`embed`). Every line has `simTime` and `wallTime`.
+    usage (`run`), each with its purpose (`chat`, `task`, `idle`), plus every
+    Jev decision (`decision`, with the questions asked) and embedding request
+    (`embed`). Every line has `simTime` and `wallTime`.
   - `replies.jsonl`: for each send, its message ids, the lines in that chat that
     woke or steered the turn (`replyTo`), and the latest line by someone else
     they had read (`lastRead`).
   - `memory.jsonl` and `memory/<sha256>.md.gz`: every version of every
-    `MEMORY.md`, personal wiki page and World Wiki page, from start-up on,
-    nightly pruning included. Kazusa's own writes (memory tools, nightly
-    pruning, the Wiki editor) are kept as written; a change by anything else is
-    read 300 ms after it settles, so two such writes closer than that keep only
-    the last.
+    `MEMORY.md`, personal wiki page and World Wiki page, from start-up on.
+    Kazusa's own writes (memory tools, stories, the Wiki editor) are kept as
+    written; a change by anything else is read 300 ms after it settles, so two
+    such writes closer than that keep only the last.
 
 `labs/` replay one part of the simulation offline, from real captured prompts:
 
 - `state-lab/` checks whether states (mood, regard) move the right way over
   days, and whether a state changes what a character does. See its README.
-- `night-replay/` replays real nights with `reflect` and `remember` applied by
-  the plugin's own write functions to the pages as they were. Use it to try
-  night wording before it ships. `extract.py` cuts the nights out of a world,
-  and `replay.mts` runs them, with variants of the tool and result texts.
 
 ## Judging
 

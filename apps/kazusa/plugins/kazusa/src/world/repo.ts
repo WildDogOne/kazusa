@@ -406,6 +406,24 @@ export function setRegistryEntry(
   git(["config", `kazusa.${as}.registry`, entry.registry]);
 }
 
+/**
+ * The page where a registry this copy asks explains the code and skills of
+ * `commit`, so people are told of them rather than warned.
+ */
+export const explainedAt = (git: Git, commit: string): string | undefined =>
+  setting(git, `kazusa.${commit}.explained`);
+
+/** Keeps what the registry says of `commit` now: it may take a page back. */
+export function setExplained(
+  git: Git,
+  commit: string,
+  page: string | null | undefined,
+): void {
+  if (explainedAt(git, commit) === (page ?? undefined)) return;
+  const key = `kazusa.${commit}.explained`;
+  git(page ? ["config", key, page] : ["config", "--unset-all", key]);
+}
+
 /** `owner/name` of a repository on GitHub. */
 export const githubRepo = (url: string): string | undefined =>
   /^(?:[a-z+]+:\/\/)?(?:[^/@]+@)?(?:www\.)?github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(

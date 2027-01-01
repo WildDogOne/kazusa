@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import type { Clock } from "../clock/clock.ts";
 vi.mock("../ledger.ts", () => ({ appendLedgerEntry: vi.fn(async () => {}) }));
+import { StreamEventSchema } from "@kazusa/client";
 import { appendLedgerEntry } from "../ledger.ts";
 import { withJournalSeq, type KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { resetStateCaches } from "../state.ts";
@@ -10,6 +11,7 @@ import {
   resetTaskWakes,
   withEmptyObjects,
 } from "./register.ts";
+import type { PlayedActivity } from "../stage/stage.ts";
 import type { ActiveTask } from "./types.ts";
 
 const T0 = Date.parse("2026-10-27T16:00:00.000Z");
@@ -156,9 +158,22 @@ describe("taskman wakes", () => {
     } as unknown as Clock;
     const offstage = new Set<string>();
     const stage = { gate: undefined as Promise<void> | undefined };
+    const played = new Map<string, PlayedActivity>();
+    const broadcast = vi.fn();
     const taskman = registerTaskman(api, {
       clock,
+      broadcaster: { broadcast } as unknown as KazusaRealtimeBroadcaster,
       stage: {
+        setActivity: async (id, activity) => {
+          const before = played.get(id);
+          if (activity) played.set(id, activity);
+          else played.delete(id);
+          return {
+            onstage: true,
+            since: 0,
+            ...(before ? { activity: before } : {}),
+          };
+        },
         isSimulated: async (id) => {
           await stage.gate;
           return !offstage.has(id);
@@ -178,6 +193,8 @@ describe("taskman wakes", () => {
       listeners,
       tasks,
       stage,
+      played,
+      broadcast,
     };
   };
 
@@ -204,6 +221,52 @@ describe("taskman wakes", () => {
     await taskman.reschedule("alice");
     await vi.advanceTimersByTimeAsync(0);
     expect(woken).toEqual(["alice"]);
+  });
+
+  it("logs what a person has someone doing, and wakes nobody for it", async () => {
+    const { taskman, woken, tasks, played, broadcast } = setup();
+    tasks.clear();
+    vi.mocked(appendLedgerEntry).mockClear();
+    await expect(
+      taskman.setPlayed("alice", { type: "flying" }),
+    ).rejects.toThrow(/no activity "flying"/);
+    const changed: string[] = [];
+    taskman.onTaskChange((id) => changed.push(id));
+    await taskman.setPlayed("alice", {
+      type: "eating",
+      description: "Strawberry cake",
+    });
+    expect(played.get("alice")).toMatchObject({
+      type: "eating",
+      description: "Strawberry cake",
+      startedAt: T0,
+    });
+    await taskman.setPlayed("alice", {
+      type: "working",
+      description: undefined,
+    });
+    expect(played.get("alice")).not.toHaveProperty("description");
+    await taskman.setPlayed("alice", undefined);
+    // Nothing to end: no row for it.
+    await taskman.setPlayed("alice", undefined);
+    const rows = vi
+      .mocked(appendLedgerEntry)
+      .mock.calls.map(([, { text, metadata }]) => [
+        (metadata as { kind: string }).kind,
+        text,
+      ]);
+    expect(rows).toEqual([
+      ["task.started", 'Started eating.\n- Now: "Strawberry cake"'],
+      ["task.started", "Finished eating. Started working."],
+      ["task.stopped", "Finished working."],
+    ]);
+    for (const [event] of broadcast.mock.calls)
+      expect(StreamEventSchema.safeParse(event).error).toBeUndefined();
+    expect(broadcast).toHaveBeenCalledTimes(3);
+    expect(changed).toEqual(["alice", "alice", "alice"]);
+    expect(tasks.size).toBe(0);
+    await vi.advanceTimersByTimeAsync(24 * 3_600_000);
+    expect(woken).toEqual([]);
   });
 
   it("holds wakes while paused and keeps them when play resumes", async () => {

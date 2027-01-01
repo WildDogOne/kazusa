@@ -103,10 +103,9 @@ leave `to` out.
 
 That conversation is over. `speak` to start a new one here.
 
-## talk-ended
+## turned-away
 
-The conversation ended while you were speaking: the lines after the last one
-said weren't heard. `speak` to start a new one here if they still fit.
+{who} turned away before you finished, so they didn't hear the rest.
 
 ## text-only
 
@@ -309,81 +308,6 @@ Your {name} is already {value}.
 ## state-not-yours
 
 {name} cannot be changed directly by you.
-
-## night-dreamt
-
-You dreamt: {dream}
-
-## night-slept
-
-You slept on it.
-
-## looked-back
-
-You looked back on the last hours.
-
-## reflect-awake
-
-You only go over things like this as you fall asleep for the night, so this did
-not run. If something can't wait, note it with `remember`.
-
-## reflect-unread
-
-Nothing updated yet. Here is how you currently see {name}:
-
-{view}
-
-To rewrite a line, give it word for word as `replace`.
-
-## reflect-replace-missing
-
-That line isn't in how you see {name}: "{line}". Copy a line word for word as it
-stands in your view, or `add` instead.
-
-## reflect-replace-with
-
-That line of how you see {name} is kept: give what it is now as `with`, or an
-empty `with` to let it go.
-
-## reflect-replace-thread
-
-That's one of your open threads with {name}, not your view. Give `openThreads`
-as they stand now to settle it.
-
-## reflect-replace-note
-
-That's a note from an earlier day: it stays as the record of that day. To say
-what's true now, `replace` the line of your view it bears on, or `add` it.
-
-## reflect-view-kept
-
-Your view of {name} stays as it was. To change it, `add` what today showed you,
-or `replace` a line that stopped being true.
-
-## reflect-kept
-
-Kept, about {name}.
-
-## reflect-self
-
-Kept.
-
-## reflect-states
-
-Now {states}.
-
-## reflect-states-left
-
-Left as they were: {states}.
-
-## reflect-no-day
-
-Reflecting on `today` needs a `view` of how the day felt in a few natural
-sentences.
-
-## reflect-day
-
-The day is kept. You're asleep. End this turn now with `NO_REPLY`.
 
 ## page-unknown
 

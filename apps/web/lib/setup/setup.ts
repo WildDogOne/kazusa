@@ -25,7 +25,13 @@ import {
   includesOf,
   type Included,
 } from "../../../kazusa/plugins/kazusa/src/world/release-files.ts";
-import { isClone } from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
+import {
+  commitOf,
+  explainedAt,
+  isClone,
+  PLAY,
+  worldGit,
+} from "../../../kazusa/plugins/kazusa/src/world/repo.ts";
 import {
   runScript,
   tracking,
@@ -190,10 +196,7 @@ export const SetupRequestSchema = z.object({
    * Wall clock (`YYYY-MM-DDTHH:mm`) as picked. Sim time is shown in UTC, so it
    * is kept as UTC.
    */
-  startAt: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
-    .optional(),
+  startAt: z.iso.datetime({ local: true, precision: -1 }).length(16).optional(),
   key: z
     .object({
       provider: z.string().min(1),
@@ -231,6 +234,8 @@ export interface WorldOption {
   readonly cover?: string;
   /** What it brings that acts on its own, as far as is known by now. */
   readonly includes: readonly Included[];
+  /** The page that explains what that does, once an AI reviewed it. */
+  readonly explained?: string | null;
   /** The Kazusa it was made with, when it's newer than this one. */
   readonly newerKazusa?: string | null;
   /** Who the console is in its chat: who it wears, or itself. */
@@ -247,6 +252,8 @@ export interface WorldOption {
   readonly defaultCast: readonly string[];
   /** The template's `defaultUserCharacter`, when it is one of `characters`. */
   readonly defaultUserCharacter?: string;
+  /** The template's `defaultStartDate`: a date, or only its year. */
+  readonly startDate?: string;
 }
 
 /** A world on offer: `scripts/world.mjs list` gives one per source. */
@@ -259,6 +266,7 @@ const ListedSchema = z.object({
         bundled: z.boolean().optional(),
         cover: z.string().optional(),
         includes: z.array(z.enum(["code", "skills"])).optional(),
+        explained: z.string().optional(),
         newerKazusa: z.string().optional(),
         given: z.boolean().optional(),
         package: z.unknown(),
@@ -651,6 +659,7 @@ export function createSetup(
     if (systemAgent && !defaultCast.includes(systemAgent))
       defaultCast.push(systemAgent);
     const playAs = world.kazusa.defaultUserCharacter?.trim();
+    const startDate = world.kazusa.defaultStartDate;
     const files = await Promise.all(
       ["shared", "workspaces"].map(async (folder) =>
         (
@@ -667,12 +676,16 @@ export function createSetup(
           ),
       ),
     );
+    const git = worldGit(dir);
+    const commit = git && commitOf(git, PLAY);
     return {
       id,
       downloaded: true,
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
       includes: includesOf(files.flat(), world),
+      // Null too: what the list said may have been of another version.
+      explained: (commit && explainedAt(git, commit)) || null,
       systemAgent: systemAgent ?? CONSOLE_ID,
       characters,
       groups: fields.map(({ field, groups }) => ({
@@ -687,6 +700,7 @@ export function createSetup(
       ...(playAs && characters.some(({ id: one }) => one === playAs)
         ? { defaultUserCharacter: playAs }
         : {}),
+      ...(startDate ? { startDate } : {}),
     };
   }
 
@@ -714,6 +728,7 @@ export function createSetup(
       title: world.kazusa.title ?? world.displayName ?? world.name,
       description: world.description ?? "",
       includes: listed.includes ?? includesOf([], world),
+      ...(listed.explained ? { explained: listed.explained } : {}),
       systemAgent: world.kazusa.systemAgent ?? CONSOLE_ID,
       characters: [],
       groups: [],
@@ -772,7 +787,7 @@ export function createSetup(
     const downloaded = await current.done;
     return {
       ...(await worldOption(downloaded?.id ?? id)),
-      // Null too: what the list said may have been of another version.
+      // Null too, for the same reason.
       newerKazusa: downloaded?.newerKazusa ?? null,
       ...(downloaded?.cover ? { cover: downloaded.cover } : {}),
     };
@@ -882,8 +897,7 @@ export function createSetup(
       ...(kazusa.memory as object),
       ...(world.config.memory as object | undefined),
     };
-    // A chosen cast starts paused, so nobody spends anything before the player
-    // is ready. Whoever they play is onstage with it, played from the start.
+    // Whoever they play is onstage with the chosen cast, played from the start.
     const played =
       request.play && agents.includes(request.play) ? request.play : undefined;
     // The world's system agent is always active, whatever was picked.
@@ -905,14 +919,13 @@ export function createSetup(
                 ]),
               ],
             },
-            clock: {
-              speed: 0,
-              ...(request.startAt
-                ? { startAt: `${request.startAt}:00.000Z` }
-                : {}),
-            },
           }
         : {};
+    const own = { ...kazusa, ...world.config };
+    const clock = {
+      ...(own.clock as object | undefined),
+      ...(request.startAt ? { startAt: `${request.startAt}:00.000Z` } : {}),
+    };
     const config = {
       ...base.config,
       agents: {
@@ -930,9 +943,9 @@ export function createSetup(
           kazusa: {
             ...plugins.entries?.kazusa,
             config: {
-              ...kazusa,
-              ...world.config,
+              ...own,
               memory,
+              ...(Object.keys(clock).length ? { clock } : {}),
               ...chosen,
               // Who is played comes from the pick alone: nobody clears any
               // the template's config named.

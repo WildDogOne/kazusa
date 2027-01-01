@@ -27,25 +27,10 @@ export const MEMORY_CONFIG = z.strictObject({
     .record(z.string(), z.enum(["heard of", "familiar", "intimate"]))
     .optional(),
   /**
-   * Going over the day at bedtime (`sleep.ts`): a sleep of at least
-   * `minMinutes` in one of `categories`, and no more often than every
-   * `everyMinutes` of sim time, so a broken night gone back to isn't a second
-   * one.
+   * Deprecated: characters look back by day now (`stories/look.ts`). Read and
+   * ignored, so an older world's config still loads.
    */
-  sleep: z
-    .strictObject({
-      enabled: z.boolean().default(true),
-      categories: z.array(z.string()).default(["sleeping"]),
-      minMinutes: z.number().int().min(0).default(180),
-      everyMinutes: z.number().int().min(0).default(720),
-      notesPerPage: z.number().int().min(1).default(30),
-      /**
-       * `provider/model` to go over the day with, in a turn of its own after
-       * the one that goes to bed. Unset: that same run, on their own model.
-       */
-      model: z.string().trim().min(1).optional(),
-    })
-    .prefault({}),
+  sleep: z.unknown().optional(),
   /**
    * Your own OpenAI-compatible endpoint, run before `models.embedding` while
    * its key works; one of `EMBEDDING_MODELS` here is only one more choice. The

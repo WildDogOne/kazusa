@@ -1,6 +1,16 @@
+import { shortDate } from "../context-engine/format.ts";
+import { isGuest } from "../identity.ts";
 import { DEPTHS } from "./knowledge.ts";
 import { PASSAGE_FLOOR, type Entity, type Signal } from "./retrieve.ts";
-import { plainLinks, type Note, type Page } from "./page.ts";
+import {
+  LATELY,
+  LINKED,
+  paragraphsOf,
+  plainLinks,
+  type Note,
+  type Page,
+} from "./page.ts";
+import { LEARNED } from "./lessons.ts";
 
 export interface RenderOptions {
   /** Whole entities are kept or dropped, never cut. */
@@ -10,16 +20,12 @@ export interface RenderOptions {
   readonly nameOf: (id: string) => string | undefined;
 }
 
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const flatten = (text: string): string => text.replace(/\s+/g, " ").trim();
-
-const shortDate = (date: string): string => {
-  const [, month, day] = date.split("-");
-  return `${MONTHS[Number(month) - 1]} ${Number(day)}`;
-};
 
 const label = (entity: Entity): string => {
   const page = (entity.personal ?? entity.world)!;
+  if (page.kind === "story")
+    return page.date ? `${page.name} (${shortDate(page.date)})` : page.name;
   const name = entity.world?.name ?? page.name;
   const id = page.personId ?? entity.world?.personId ?? entity.id;
   return `${name} \`${id}\``;
@@ -40,6 +46,16 @@ function noteLine(note: Note, nameOf: RenderOptions["nameOf"]): string {
         }[note.source] ?? note.source);
   const hedge = note.certainty === "sure" ? "" : ` (${note.certainty})`;
   return `  - ${shortDate(note.date)}, ${how}: ${note.text}${hedge}`;
+}
+
+/** The first paragraph of a section, and of a story's, the rest one by one. */
+function paragraphsIn(
+  page: Page | undefined,
+  text: string,
+): [string, ...string[]] {
+  if (page?.kind !== "story") return [text];
+  const [first = "", ...account] = paragraphsOf(text);
+  return [first, ...account];
 }
 
 /**
@@ -120,9 +136,12 @@ export function renderEntity(
     if (open.length) lines.push(open.join("; "));
   }
   if (own) {
-    for (const section of own.sections)
-      if (keep(`${section.title}: ${flat(section.text)}`))
-        lines.push(`${section.title}: ${flat(section.text)}`);
+    for (const section of own.sections) {
+      const [first, ...rest] = paragraphsIn(own, section.text);
+      lines.push(
+        ...[`${section.title}: ${flat(first)}`, ...rest.map(flat)].filter(keep),
+      );
+    }
   }
   return lines.join("\n");
 }
@@ -137,7 +156,9 @@ export type PartKind =
   | "thread"
   | "note"
   | "history"
-  | "section";
+  | "section"
+  /** The rest of a story under its first words. */
+  | "account";
 
 /**
  * One part of what they know of an entity, as `renderEntity` words it: each
@@ -229,11 +250,11 @@ export function entityParts(
     for (const thread of canon.openThreads)
       parts.push({ kind: "thread", text: flat(thread), passage: thread });
   }
-  for (const section of own?.sections ?? [])
-    parts.push({
-      kind: "section",
-      text: `${section.title}: ${flat(section.text)}`,
-    });
+  for (const section of own?.sections ?? []) {
+    const [first, ...rest] = paragraphsIn(own, section.text);
+    parts.push({ kind: "section", text: `${section.title}: ${flat(first)}` });
+    for (const text of rest) parts.push({ kind: "account", text: flat(text) });
+  }
   return parts;
 }
 
@@ -322,6 +343,22 @@ export function inFocus(
         )
         .map((part) => part.text),
     );
+  // Something that happened to them, as they tell it: only what comes to mind
+  // easily enough (`STORY`), or was named. In a sentence, and what it is linked
+  // with: the rest is for those they still have in full (`renderOnYourMind`).
+  if (
+    entity.personal?.kind === "story" &&
+    (front || (entity.recalled ?? 0) >= PASSAGE_FLOOR)
+  )
+    return new Set(
+      parts
+        .filter(
+          ({ kind, text }) =>
+            kind !== "account" &&
+            (kind !== "section" || text.startsWith(`${LINKED}:`)),
+        )
+        .map((part) => part.text),
+    );
   // The newest notes a cue reached: by day 7 a friend's entry showed a dozen.
   const notes = new Set(
     parts
@@ -336,10 +373,15 @@ export function inFocus(
           part.kind === "name" ||
           notes.has(part) ||
           (part.kind === "thread" && isReached(part, entity, nameOf)) ||
-          // Someone in front of them: who they are to them, what is open,
-          // and what they think the other makes of them.
+          // Someone in front of them: who they are to them, how things are
+          // between them, what is open, and what they think the other makes
+          // of them.
           (front &&
             (part.kind === "summary" ||
+              (part.kind === "section" && part.text.startsWith(`${LATELY}:`)) ||
+              // What they learned of whom or what is at hand: to go by now.
+              (part.kind === "section" &&
+                part.text.startsWith(`${LEARNED}:`)) ||
               part.kind === "thread" ||
               part.kind === "guess")),
       )
@@ -378,6 +420,10 @@ export { PASSAGE_FLOOR };
  */
 export const MAX_PASSAGES = 3;
 
+/** Stories a turn shows at most, and in full: nobody tells two at once. */
+export const MAX_STORIES = 2;
+export const MAX_WHOLE_STORIES = 1;
+
 /** The name a page goes by, for `recall` on it. */
 export const entityName = (entity: Entity): string =>
   (entity.world ?? entity.personal)!.name;
@@ -396,6 +442,8 @@ export function renderOnYourMind(
   entities: readonly Entity[],
   options: RenderOptions & {
     readonly focus?: Focus;
+    /** Stories they still have in full (`wholeStories`). */
+    readonly whole?: ReadonlySet<string>;
     readonly more?: (entity: Entity, words: number) => string | undefined;
   },
 ): { readonly text: string; readonly ids: readonly string[] } {
@@ -407,6 +455,8 @@ export function renderOnYourMind(
   // showed five and a half whole days, each with its dream.
   let recentDayLeft = 1;
   let olderDayLeft = 1;
+  let storiesLeft = MAX_STORIES;
+  let wholeLeft = MAX_WHOLE_STORIES;
   for (const entity of entities) {
     if (options.focus && entity.personal?.kind === "day") {
       if (isRecentDay(entity, options.focus)) {
@@ -417,6 +467,8 @@ export function renderOnYourMind(
         olderDayLeft -= 1;
       }
     }
+    const isStory = entity.personal?.kind === "story";
+    if (options.focus && isStory && storiesLeft <= 0) continue;
     const shown = options.focus
       ? inFocus(entity, options.nameOf, options.focus)
       : undefined;
@@ -424,7 +476,7 @@ export function renderOnYourMind(
     // The passage the moment is most about, as it was cut: not for a day's
     // page, which shows whole, nor one already shown.
     const passage =
-      shown && passagesLeft > 0 && entity.personal?.kind !== "day"
+      shown && passagesLeft > 0 && !isStory && entity.personal?.kind !== "day"
         ? (entity.passages ?? [])
             .filter((candidate) => candidate.score >= PASSAGE_FLOOR)
             .map((candidate) =>
@@ -435,6 +487,26 @@ export function renderOnYourMind(
             .find((text) => !rendered.includes(text))
         : undefined;
     if (shown && shown.size <= 1 && !passage) continue;
+    // One they still have in full comes back so, if there is room for it, and
+    // any that is named: that is asking for it.
+    if (
+      shown &&
+      isStory &&
+      wholeLeft > 0 &&
+      (options.whole?.has(entity.id) || entity.signals.includes("mention"))
+    ) {
+      const whole = renderEntity(entity, options.nameOf);
+      const tokens =
+        options.estimate(whole) + (parts.length ? options.estimate("\n") : 0);
+      if (tokens <= remaining) {
+        parts.push(whole);
+        ids.push(entity.id);
+        remaining -= tokens;
+        storiesLeft -= 1;
+        wholeLeft -= 1;
+        continue;
+      }
+    }
     let text = passage ? `${rendered}\n  ${passage}` : rendered;
     if (shown && options.more) {
       // What `recall` shows of it: everything they know.
@@ -452,6 +524,7 @@ export function renderOnYourMind(
     ids.push(entity.id);
     remaining -= tokens;
     if (passage) passagesLeft -= 1;
+    if (isStory) storiesLeft -= 1;
   }
   return { text: parts.join("\n"), ids };
 }
@@ -473,6 +546,8 @@ export function renderRoster(
     .filter(
       (page) =>
         page.kind === "person" &&
+        // A visitor is known when they speak, but is nobody to go and find.
+        !isGuest(page.personId ?? page.id) &&
         !exclude.has(page.id) &&
         !(page.personId !== undefined && exclude.has(page.personId)),
     )
@@ -491,7 +566,7 @@ export function renderRoster(
 export const RECALL_ENTRY_WORDS = 120;
 
 /**
- * An entry as `recall` shows it: whole when they named it, else its first
+ * An entry as `recall` shows it: `whole` when they named it, else its first
  * `RECALL_ENTRY_WORDS` words, with `more` saying how much is left and how to
  * get it. Five whole pages led every recall, ahead of what was said.
  */
@@ -500,6 +575,8 @@ export function recallEntry(
   nameOf: RenderOptions["nameOf"],
   query: string,
   more: (words: number) => string | undefined,
+  /** The story they were after: all of it, whatever they called it. */
+  isSought = false,
 ): string {
   const whole = renderEntity(entity, nameOf);
   const page = entity.world ?? entity.personal;
@@ -507,7 +584,7 @@ export function recallEntry(
   const named = [page?.name, ...(page?.aliases ?? []), entity.id].some(
     (name) => name && name.length > 1 && asked.includes(name.toLowerCase()),
   );
-  if (named) return whole;
+  if (named || isSought) return whole;
   let count = 0;
   const kept: string[] = [];
   for (const line of whole.split("\n")) {

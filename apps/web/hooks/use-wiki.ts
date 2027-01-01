@@ -4,7 +4,6 @@ import { useCallback, useMemo } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import type {
   CharacterSummary,
-  MemoryRunsResponse,
   WikiDeletePayload,
   WikiEditResult,
   WikiKind,
@@ -17,7 +16,6 @@ import type {
 } from "@kazusa/client";
 import {
   deleteWikiPage,
-  fetchMemoryRuns,
   fetchWikiLint,
   fetchWikiList,
   fetchWikiPage,
@@ -91,13 +89,6 @@ export function useWikiPage(id: string | undefined, agent?: string) {
 /** Every wiki's problems, the characters' own included. */
 export function useWikiLint() {
   return useSWR<WikiLintResponse>(useWikiKey(["lint"]), () => fetchWikiLint());
-}
-
-export function useMemoryRuns(agent: string | undefined) {
-  return useSWR<MemoryRunsResponse>(
-    useWikiKey(["runs", agent], Boolean(agent)),
-    () => fetchMemoryRuns(agent ?? ""),
-  );
 }
 
 /**

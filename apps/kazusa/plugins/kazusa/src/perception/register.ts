@@ -127,6 +127,11 @@ export function registerPerception(
     readonly played?: PerceptionDeps["played"];
     readonly realtime?: PerceptionDeps["realtime"];
     readonly company?: PerceptionDeps["company"];
+    /** Nothing is judged or handed over before they are (Models). */
+    readonly models?: {
+      readonly ready: () => boolean;
+      readonly onceReady: (run: () => void) => void;
+    };
     /** The world's Simulation settings, as they are now. */
     readonly simulation?: PerceptionDeps["simulation"];
     /** Starts a turn's memory embedding at handoff (Memory). */
@@ -139,10 +144,6 @@ export function registerPerception(
     readonly model?: (agentId: string) => Promise<string | undefined>;
     /** The decision model; absent: OpenClaw's (`api.runtime.decisions`). */
     readonly evaluateDecision?: PerceptionDeps["evaluateDecision"];
-    /** A brain run of theirs began. */
-    readonly onRunStarted?: (agentId: string) => void;
-    /** A brain run of theirs is over, however it went. */
-    readonly onRunEnded?: (agentId: string) => Promise<void>;
     /**
      * Direct chats among a finished turn's where a person wrote last
      * (Messaging): handed back once (`unanswered.ts`).
@@ -189,6 +190,7 @@ export function registerPerception(
     outage: sharedBrainOutage(),
     replyTiming: () => sharedReplyTiming().current(),
     ...(deps.confirm ? { confirm: deps.confirm } : {}),
+    ...(deps.models ? { modelsReady: deps.models.ready } : {}),
     ...(deps.onstage ? { onstage: deps.onstage } : {}),
     ...(deps.played ? { played: deps.played } : {}),
     speaksAs: (agentId) => systemConsole.speaksAs(agentId),
@@ -224,8 +226,8 @@ export function registerPerception(
   // resumes (all share the lock and the store): live, a later per-turn
   // registration had no decision runtime, and every resume fell back. Kept per
   // registration so the listening outlives any one of them.
-  const unsubscribe = deps.clock.onClockChange((now, before) => {
-    if (before.speed > 0 || now.speed <= 0) return;
+  const takeUp = (): void => {
+    if (lifetime.signal.aborted) return;
     const host = HOSTS.current();
     if (host && host !== perception) return;
     // In the background: the play request that started the clock answers at
@@ -235,6 +237,9 @@ export function registerPerception(
       () => perception.resume(),
       (error) => api.logger.warn(`Perception: resume failed: ${String(error)}`),
     );
+  };
+  const unsubscribe = deps.clock.onClockChange((now, before) => {
+    if (before.speed <= 0 && now.speed > 0) takeUp();
   });
   api.lifecycle.onDispose?.(unsubscribe);
 
@@ -493,11 +498,6 @@ export function registerPerception(
         } catch (err: unknown) {
           api.logger.warn(`Perception started error: ${String(err)}`);
         }
-        try {
-          deps.onRunStarted?.(owner.agentId);
-        } catch (err: unknown) {
-          api.logger.warn(`Perception: as the run began: ${String(err)}`);
-        }
       } else {
         endBrainRun(event.runId);
         // What the turn was handed, read before `ended` forgets it.
@@ -517,11 +517,6 @@ export function registerPerception(
           );
         } catch (err: unknown) {
           api.logger.warn(`Perception ended error: ${String(err)}`);
-        }
-        try {
-          await deps.onRunEnded?.(owner.agentId);
-        } catch (err: unknown) {
-          api.logger.warn(`Perception: after the run: ${String(err)}`);
         }
         // Only here is the run truly over: `agent_end` also fires for each of
         // the host's retries, and what arrives then joins the expired run.
@@ -700,6 +695,9 @@ export function registerPerception(
       if (lifetime.signal.aborted) return;
       await chooseBrainLimit(api);
       await perception.recover();
+      // What came before the models were ready: play pressed at once, or a
+      // word to the console.
+      deps.models?.onceReady(takeUp);
     } catch (error) {
       if (lifetime.signal.aborted) return;
       throw error;

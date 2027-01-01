@@ -5,6 +5,7 @@ import { usePlainText } from "@kazusa/pages";
 import { InfoIcon, MapPinIcon, SpeechIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { useActivityText } from "@/hooks/use-activity-label";
 import { useCharacterStatus, useCharacters } from "@/hooks/use-characters";
 import { useSimNow } from "@/hooks/use-clock";
 import { usePlace, usePlayer, usePosition } from "@/hooks/use-location";
@@ -235,6 +236,7 @@ function Activity({ character }: { character: CharacterSummary | undefined }) {
   );
   const now = useSimNow();
   const plain = usePlainText();
+  const activityText = useActivityText();
   const task = status?.task;
   if (!task)
     return (
@@ -246,8 +248,8 @@ function Activity({ character }: { character: CharacterSummary | undefined }) {
   return (
     <>
       <Icon aria-hidden />
-      <span className="truncate">{task.description}</span>
-      {now > 0 && task.endAt > now ? (
+      <span className="truncate">{activityText(task)}</span>
+      {now !== 0 && task.endAt && task.endAt > now ? (
         <span className="shrink-0 tabular-nums">
           {t("timeLeft", { duration: format.duration(task.endAt - now) })}
         </span>

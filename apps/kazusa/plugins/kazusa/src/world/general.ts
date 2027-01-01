@@ -83,6 +83,7 @@ export function generalOf(
     defaultCharacters: (kazusa.defaultCharacters ?? []).filter((id) =>
       cast.includes(id),
     ),
+    defaultStartDate: kazusa.defaultStartDate ?? null,
     pictures: Object.fromEntries(
       WorldPictureKindSchema.options.flatMap((kind) => {
         const picture = dir ? worldPicture(dir, world, kind) : undefined;
@@ -147,6 +148,8 @@ export function applyGeneral(
   }
   if (change.defaultCharacters !== undefined)
     set(kazusa, "defaultCharacters", change.defaultCharacters.map(known));
+  if (change.defaultStartDate !== undefined)
+    set(kazusa, "defaultStartDate", change.defaultStartDate);
   const face = kazusa.systemAgent;
   if (face !== undefined && face === context.playing)
     throw new Error(

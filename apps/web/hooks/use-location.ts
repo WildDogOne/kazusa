@@ -46,7 +46,7 @@ export function usePosition(id: string | undefined): Position | undefined {
   const now = useSimNow();
   return useMemo(
     () =>
-      record && !offstage && now > 0 ? positionAt(record, now) : undefined,
+      record && !offstage && now !== 0 ? positionAt(record, now) : undefined,
     [record, offstage, now],
   );
 }

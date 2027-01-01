@@ -17,6 +17,12 @@ the plugin's own functions (`reviewText`, `reviewedChanges`, `statsText`). A
 change to those functions or to a state's wording is therefore under test as
 soon as it is saved.
 
+`nights.mjs` replays bedtime turns of a Kazusa from before stories, where
+`reflect` moved states. That is now asked when a character looks back
+(`story-memory#states`), and has no replay here yet. Run it on a checkout from
+before the change (8d6bedce or earlier): it reads the bedtime wording from
+there. The written days and their labels would serve it as they are.
+
 ## The capture
 
 The runners need `corpus/lab-2026-11-17.jsonl`, which is not in the repository:

@@ -28,8 +28,6 @@ export interface RecorderDeps {
     readonly keys: readonly string[];
     readonly sessionKeys: readonly string[];
   }>;
-  /** Set while a night is being gone over (`sleep.day`). */
-  readonly night: (agentId: string) => string | undefined;
   /** What a send into one chat answers (`Messaging.answering`). */
   readonly answering: (
     agentId: string,
@@ -58,15 +56,13 @@ export function recordingDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * Why a run of a character's happened, from what started it: `night` (going
- * over the day in bed), `chat` (lines someone said), `task` (an activity's wake
- * or end), or `idle` (a check-in with nothing handed in).
+ * Why a run of a character's happened, from what started it: `chat` (lines
+ * someone said), `task` (an activity's wake or end), or `idle` (a check-in with
+ * nothing handed in).
  */
 export function purposeOf(
   sessionKeys: readonly string[],
-  night: boolean,
-): "night" | "chat" | "task" | "idle" {
-  if (night) return "night";
+): "chat" | "task" | "idle" {
   if (sessionKeys.some((key) => key.includes(":chat:"))) return "chat";
   if (sessionKeys.some((key) => key.endsWith(":tasks"))) return "task";
   return "idle";
@@ -144,7 +140,7 @@ export function registerRecorder(
   const purposeFor = async (agentId: string, rest: string): Promise<string> => {
     if (rest !== "brain") return rest.split(":")[0] ?? rest;
     const input = await deps.runInput(agentId);
-    return purposeOf(input.sessionKeys, deps.night(agentId) !== undefined);
+    return purposeOf(input.sessionKeys);
   };
   const quietly = (work: () => Promise<void>) => {
     void work().catch((error: unknown) => {

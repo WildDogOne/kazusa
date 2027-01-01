@@ -91,6 +91,7 @@ const DAY_1 = Date.UTC(2026, 10, 25, 0, 0);
 
 const sampleEvents: JournalEvent[] = [
   {
+    id: "5",
     seq: 5,
     simTime: DAY_1 + 14 * 60 * 60_000,
     kind: "location.noticed",
@@ -106,6 +107,7 @@ const sampleEvents: JournalEvent[] = [
     },
   },
   {
+    id: "4",
     seq: 4,
     simTime: DAY_1 + 11 * 60 * 60_000,
     kind: "task.started",
@@ -121,6 +123,7 @@ const sampleEvents: JournalEvent[] = [
     },
   },
   {
+    id: "3",
     seq: 3,
     simTime: DAY_1 + 9 * 60 * 60_000 + 15 * 60_000,
     kind: "task.started",
@@ -135,6 +138,7 @@ const sampleEvents: JournalEvent[] = [
     },
   },
   {
+    id: "2",
     seq: 2,
     simTime: DAY_1 + 9 * 60 * 60_000,
     kind: "task.started",
@@ -149,6 +153,7 @@ const sampleEvents: JournalEvent[] = [
     },
   },
   {
+    id: "1",
     seq: 1,
     simTime: DAY_1 + 2 * 60 * 60_000,
     kind: "memory.consolidated",
@@ -340,21 +345,20 @@ describe("Timeline feature", () => {
     const activityKinds = [
       "task.started",
       "task.delayed",
-      "message.sent",
       "chat.created",
       "chat.renamed",
       "chat.members_changed",
       "attention.decided",
       "memory.consolidated",
+      "message.spoken",
+      "message.texted",
     ];
     expect(lastTimelineFilters).toHaveBeenLastCalledWith(
       expect.objectContaining({ kinds: activityKinds }),
     );
 
     const result = await agent.act({
-      steps: [
-        { ref: "Detail level", action: "setValue", args: ["Highlights"] },
-      ],
+      steps: [{ ref: "Show", action: "setValue", args: ["Highlights"] }],
     });
     expect(result.ok).toBe(true);
     await waitFor(() => {
@@ -366,13 +370,31 @@ describe("Timeline feature", () => {
     });
 
     await agent.act({
-      steps: [{ ref: "Detail level", action: "setValue", args: ["Activity"] }],
+      steps: [{ ref: "Show", action: "setValue", args: ["Activity"] }],
     });
     await waitFor(() => {
       expect(lastTimelineFilters).toHaveBeenLastCalledWith(
         expect.objectContaining({ kinds: activityKinds }),
       );
     });
+  });
+
+  it("narrows to what was said aloud or texted in one step", async () => {
+    render(createElement(TimelineHarness));
+    for (const [name, kind] of [
+      ["Spoken", "message.spoken"],
+      ["Texted", "message.texted"],
+    ] as const) {
+      fireEvent.click(screen.getByRole("radio", { name }));
+      await waitFor(() => {
+        expect(lastTimelineFilters).toHaveBeenLastCalledWith(
+          expect.objectContaining({ kinds: [kind] }),
+        );
+      });
+      expect(
+        screen.getByRole("radio", { name }).getAttribute("aria-checked"),
+      ).toBe("true");
+    }
   });
 
   it("exposes named stage and sidebar controls to an agent and collapses routine bursts", async () => {
@@ -394,7 +416,7 @@ describe("Timeline feature", () => {
     for (const expected of [
       "Search cast and clubs",
       "Search events",
-      "Detail level",
+      "Show",
       "Event types",
       "Show studying notes",
       "Encounter roll",
@@ -408,7 +430,7 @@ describe("Timeline feature", () => {
 
     const result = await agent.act({
       steps: [
-        { ref: "Detail level", action: "setValue", args: ["Everything"] },
+        { ref: "Show", action: "setValue", args: ["Everything"] },
         { ref: "Show studying notes", action: "open" },
         { ref: "Encounter roll", action: "open" },
       ],
@@ -429,7 +451,7 @@ describe("Timeline feature", () => {
     const lastSearch = onUrlUpdate.mock.calls.at(-1)?.[0].searchParams;
     expect(lastSearch?.get("tl.watch")).toBe("1");
     expect(lastSearch?.get("tl.q")).toBe("parfaits");
-    expect(lastSearch?.get("tl.kinds")).toContain("message.sent");
+    expect(lastSearch?.get("tl.kinds")).toContain("message.spoken");
   });
 
   it("shows what a followed character said, and folds what they only heard", async () => {
@@ -439,6 +461,7 @@ describe("Timeline feature", () => {
       chatId: string,
       preview: string,
     ): JournalEvent => ({
+      id: String(seq),
       seq,
       simTime: DAY_1 + 9 * 60 * 60_000 + seq * 60_000,
       kind: "message.sent",
@@ -470,13 +493,30 @@ describe("Timeline feature", () => {
     expect(await screen.findByText("Bring an umbrella.")).toBeDefined();
     unmount();
 
+    mockTimelineEvents = [
+      said(5, "airi", "direct:a", "On my way."),
+      said(4, "natsu", "group:b", "Who has the key?"),
+      said(3, "airi", "direct:a", "Two minutes."),
+      said(2, "natsu", "group:b", "Found it."),
+      said(1, "natsu", "group:c", "Practice is off."),
+    ];
+    const texts = render(
+      createElement(TimelineHarness, {
+        searchParams: "?view=timeline&tl.actors=airi",
+      }),
+    );
+    expect(screen.getByText("Others texted")).toBeDefined();
+    expect(screen.getByText("Others texted in 2 chats")).toBeDefined();
+    texts.unmount();
+
     // Following nobody, every chat is a row of its own, as before.
     render(createElement(TimelineHarness));
-    expect(screen.queryByText(/Others talked/)).toBeNull();
+    expect(screen.queryByText(/Others (talked|texted)/)).toBeNull();
   });
 
   it("keeps an unfolded row open as a new message joins it", async () => {
     const heard = (seq: number, chatId: string): JournalEvent => ({
+      id: String(seq),
       seq,
       simTime: DAY_1 + 9 * 60 * 60_000 + seq * 60_000,
       kind: "message.sent",
@@ -521,6 +561,7 @@ describe("Timeline feature", () => {
   it("doesn't fold away what the last person said while the next one's history loads", () => {
     mockTimelineEvents = [
       {
+        id: "1",
         seq: 1,
         simTime: DAY_1 + 9 * 60 * 60_000,
         kind: "message.sent",
@@ -620,7 +661,7 @@ describe("Timeline feature", () => {
     });
     expect(openPopover.error?.message).toBeUndefined();
     expect(openPopover.ok).toBe(true);
-    expect(screen.getByRole("checkbox", { name: "Messages" })).toBeDefined();
+    await screen.findByRole("checkbox", { name: "Spoken" });
 
     const loadRes = await agent.act({
       steps: [{ ref: "Load earlier events", action: "press" }],
@@ -644,7 +685,7 @@ describe("Timeline feature", () => {
       const dialog = await screen.findByRole("dialog", { name: "Event types" });
       expect(dialog.dataset.slot).toBe("drawer-content");
       expect(
-        within(dialog).getByRole("checkbox", { name: "Messages" }),
+        within(dialog).getByRole("checkbox", { name: "Spoken" }),
       ).toBeDefined();
     } finally {
       window.matchMedia = originalMatchMedia;
@@ -711,6 +752,7 @@ describe("Timeline feature", () => {
     // Simulate a newer event arriving for a newly selected character after scroll hold-back (seenSeq=5).
     mockTimelineEvents = [
       {
+        id: "12",
         seq: 12,
         simTime: DAY_1 + 15 * 60 * 60_000,
         kind: "task.started",
@@ -740,10 +782,38 @@ describe("Timeline feature", () => {
       expect(screen.getByText("Fresh event after filter switch")).toBeDefined();
     });
   });
+
+  it("marks as new what comes in later, not what other filters load", async () => {
+    mockTimelineEvents = [];
+    render(createElement(TimelineHarness));
+    const markers = () =>
+      document.querySelectorAll(
+        '[data-slot="timeline-item"] [class*="animate-ui-ping"]',
+      ).length;
+
+    mockTimelineEvents = sampleEvents;
+    fireEvent.click(screen.getByRole("button", { name: /Favorites/ }));
+    await waitFor(() =>
+      expect(lastTimelineFilters).toHaveBeenLastCalledWith(
+        expect.objectContaining({ actors: ["airi"] }),
+      ),
+    );
+    expect(screen.getByText("Best dessert in town.")).toBeDefined();
+    expect(markers()).toBe(0);
+
+    const latest = sampleEvents.find(({ kind }) => kind === "task.started")!;
+    mockTimelineEvents = [{ ...latest, id: "9", seq: 9 }, ...sampleEvents];
+    const search = await agent.act({
+      steps: [{ ref: "Search events", action: "setValue", args: ["a"] }],
+    });
+    expect(search.error).toBeUndefined();
+    expect(markers()).toBe(1);
+  });
 });
 
 describe("character recent activities", () => {
   const ignored: JournalEvent = {
+    id: "80",
     seq: 80,
     simTime: DAY_1 + 14 * 60 * 60_000,
     kind: "attention.decided",

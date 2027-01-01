@@ -23,6 +23,7 @@ import { CastPicker } from "./cast-picker";
 import { CastReveal } from "./cast-reveal";
 import { Intro } from "./intro";
 import { OBSERVER, PlayAsPicker } from "./play-as-picker";
+import { StartTimePicker, startNow } from "./start-time-picker";
 import {
   COVER_TRANSITION,
   PickedWorld,
@@ -42,7 +43,7 @@ const SLOW_START_MS = 300_000;
 const WELCOME_WAIT_MS = 5_000;
 const START_POLL_MS = 1_000;
 
-type StepId = "world" | "cast" | "play" | "keys";
+type StepId = "world" | "cast" | "play" | "time" | "keys";
 
 /**
  * Starting with no key is allowed: the world is there to look at, and any
@@ -228,6 +229,8 @@ export function SetupGuide({
   const [worldId, setWorldId] = useState(preset?.id ?? null);
   const [cast, setCast] = useState<ReadonlySet<string>>(new Set());
   const [playAs, setPlayAs] = useState(OBSERVER);
+  /** The start they picked; until then it is now, on the world's own day. */
+  const [pickedStart, setPickedStart] = useState<string | null>(null);
   // Offered in `models.providers` order (`apps/kazusa/base.json`).
   const [providerId, setProviderId] = useState(status.providers[0]?.id ?? "");
   const provider = status.providers.find(({ id }) => id === providerId);
@@ -250,6 +253,7 @@ export function SetupGuide({
   const downloadAbort = useRef<AbortController | null>(null);
   const downloadProgress = useSetupDownload(downloading);
   const world = worlds.find(({ id }) => id === worldId);
+  const startAt = pickedStart ?? startNow(world?.startDate);
   // One picked already isn't asked about again, unless it can't be downloaded
   // and they'd rather have another.
   const [picking, setPicking] = useState(!preset);
@@ -260,6 +264,7 @@ export function SetupGuide({
     () => [
       "world",
       ...(pickingCast ? (["cast", "play"] as const) : []),
+      "time",
       // A key saved already, by an earlier run or given with a container
       // (`scripts/provider-key.mjs`), leaves nothing to ask.
       ...(status.savedKey ? [] : (["keys"] as const)),
@@ -312,6 +317,7 @@ export function SetupGuide({
     setWorldId(option.id);
     setCast(new Set(option.defaultCast));
     setPlayAs(option.defaultUserCharacter ?? OBSERVER);
+    setPickedStart(null);
     setWorldError(null);
     if (option.downloaded) return;
     downloadAbort.current?.abort();
@@ -488,6 +494,8 @@ export function SetupGuide({
         world: world.id,
         cast: [...cast],
         ...(pickingCast && playAs !== OBSERVER ? { play: playAs } : {}),
+        // Now is when they press Start, not when they last saw the time.
+        startAt: pickedStart ?? startNow(world.startDate),
         ...(provider && typed
           ? { key: { provider: provider.id, value: typed } }
           : {}),
@@ -564,11 +572,14 @@ export function SetupGuide({
                 current && "text-ui-primary data-[on]:text-ui-primary",
               )}
             >
-              <span className="flex items-center gap-1">
+              <span className="flex min-h-lh items-center gap-1">
                 {done ? (
                   <CheckIcon aria-hidden className="size-3" strokeWidth={3} />
                 ) : null}
-                {t(`steps.${step}`)}
+                {/* Five names don't fit side by side on a phone. */}
+                <span className={cx(!current && "max-sm:sr-only")}>
+                  {t(`steps.${step}`)}
+                </span>
               </span>
             </Button>
           );
@@ -682,6 +693,15 @@ export function SetupGuide({
           </div>
         ) : null}
 
+        {activeStep === "time" ? (
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+            <h1 className={STORY_TITLE}>{t("time.title")}</h1>
+            <div className="flex flex-col sm:h-[min(58dvh,38rem)] sm:min-h-108">
+              <StartTimePicker value={startAt} onChange={setPickedStart} />
+            </div>
+          </div>
+        ) : null}
+
         {activeStep === "keys" ? (
           <div className="m-auto flex w-full max-w-xl flex-col gap-5">
             <h1 className={STORY_TITLE}>{t("keys.title")}</h1>
@@ -767,7 +787,7 @@ export function SetupGuide({
         ) : null}
       </div>
 
-      <footer className="sticky bottom-0 flex flex-col items-center gap-2 bg-ui-ground px-4 pt-3 pb-6 sm:pb-8">
+      <footer className="sticky bottom-0 flex flex-col items-center gap-2 bg-ui-ground px-4 pt-3 pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-linear-to-t before:from-ui-ground sm:pb-8 sm:before:hidden">
         {activeStep === "cast" && pickingCast ? (
           <span className="text-sm text-ui-soft tabular-nums">
             {t("cast.selectedCount", { count: cast.size })}
@@ -786,7 +806,7 @@ export function SetupGuide({
               worlds.some(
                 ({ includes, newerKazusa }) => includes.length && newerKazusa,
               )
-                ? "sm:min-h-31"
+                ? "sm:min-h-38"
                 : "sm:min-h-18",
             )}
           >
@@ -801,7 +821,8 @@ export function SetupGuide({
                           ? "worldWarning.code"
                           : "worldWarning.skills",
                       ),
-                      body: t("worldWarning.trust"),
+                      trust: t("worldWarning.trust"),
+                      explained: world.explained,
                     }
                   : null
               }

@@ -15,17 +15,19 @@ import { keptNights, turnsOfNights, type KeptNight } from "./saves.ts";
 /**
  * How each character started, kept in `.start/` for publishing (the kazusa
  * skill's `references/worlds.md`, "Publishing"): copied before their first
- * night, or put together from the nights an older Kazusa kept.
+ * story, or put together from the nights an older Kazusa kept.
  *
  * Imports only Node's own modules at run time, so `scripts/dev.mjs` uses it.
  */
 
-/** How many nights are kept of each character, latest first. */
+/** How many nights an older Kazusa kept of each character, latest first. */
 export const NIGHTS_KEPT = 7;
 
 /** A page a night can have changed, by its path in their folder. */
 const OWN_PAGE = /^(?:MEMORY|wiki\/(?:characters|concepts|entities)\/.+)\.md$/;
 const DIARY = "wiki/days";
+/** What playing made, and nobody publishes. */
+const LIVED = [DIARY, "wiki/stories"];
 
 /**
  * Copies `MEMORY.md` and `wiki/` of `workspace` to its `.start/`, all or
@@ -46,11 +48,11 @@ export function writeStart(
     existsSync(memory) ? readFileSync(memory, "utf8") : "",
   );
   const wiki = path.join(workspace, "wiki");
-  const diary = path.join(workspace, DIARY);
+  const lived = LIVED.map((folder) => path.join(workspace, folder));
   if (existsSync(wiki))
     cpSync(wiki, path.join(copy, "wiki"), {
       recursive: true,
-      filter: (file) => file !== diary,
+      filter: (file) => !lived.includes(file),
     });
   for (const [file, content] of before) {
     const to = path.join(copy, file);
@@ -150,7 +152,12 @@ export function recoverStarts(world: string): string[] {
   for (const entry of readdirSync(workspaces, { withFileTypes: true })) {
     const id = entry.name;
     const home = path.join(workspaces, id);
-    if (!entry.isDirectory() || existsSync(path.join(home, START))) continue;
+    // What stories wrote since is no night's, and would pass for how they began.
+    if (
+      !entry.isDirectory() ||
+      [START, "wiki/stories"].some((made) => existsSync(path.join(home, made)))
+    )
+      continue;
     const before = beforeNights(world, id, nights.get(id) ?? []);
     if (!before) continue;
     writeStart(home, before);

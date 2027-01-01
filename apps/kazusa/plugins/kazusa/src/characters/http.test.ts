@@ -10,11 +10,15 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk/core";
 import { loadCharacterData, registerCharactersHttp } from "./http.ts";
 import { KazusaRealtimeBroadcaster } from "../realtime.ts";
 import { fakePlayer } from "../player-fake.ts";
+import type { Players } from "../player.ts";
+import type { StageRecord } from "../stage/stage.ts";
 
 const watching = fakePlayer();
 import {
+  ACTIVITY_MAX_CHARS,
   CharactersResponseSchema,
   CharacterDetailResponseSchema,
+  PlayedActivityResponseSchema,
 } from "@kazusa/client";
 
 describe("loadCharacterData", () => {
@@ -346,6 +350,125 @@ describe("registerCharactersHttp", () => {
     } finally {
       cwd.mockRestore();
     }
+  });
+
+  it("says what the character they play is doing through POST /kazusa/player/activity", async () => {
+    const routes = new Map<
+      string,
+      (req: IncomingMessage, res: ServerResponse) => Promise<boolean>
+    >();
+    const api = {
+      config: {
+        gateway: { auth: { token: "test-service-token" } },
+        agents: { entries: { airi: {} } },
+      },
+      pluginConfig: {},
+      registerHttpRoute: vi.fn((opts) => routes.set(opts.path, opts.handler)),
+    } as unknown as OpenClawPluginApi;
+    Object.assign(api, {
+      runtime: { ...api.runtime, config: { current: () => api.config } },
+    });
+    let record: StageRecord = {
+      onstage: true,
+      since: 1,
+      playedBy: "user:sensei",
+    };
+    const setPlayed = vi.fn(
+      async (
+        _id: string,
+        activity?: { type: string; description?: string },
+      ) => {
+        const { activity: _before, ...rest } = record;
+        record = activity
+          ? { ...rest, activity: { id: "a1", startedAt: 5, ...activity } }
+          : rest;
+      },
+    );
+    const register = (players: Players) =>
+      registerCharactersHttp(api, {
+        taskman: {
+          // What the model had them doing before: never shown while played.
+          store: { lookup: vi.fn(async () => ({ id: "old", type: "gaming" })) },
+          onTaskChange: vi.fn(() => () => {}),
+          setPlayed,
+        } as never,
+        perception: {
+          getBrainState: vi.fn(async () => ({ brain: "idle", queued: 0 })),
+          onBrainStateChange: vi.fn(() => () => {}),
+        } as never,
+        messaging: {
+          getComposingChats: vi.fn(() => []),
+          onEvent: vi.fn(() => () => {}),
+        } as never,
+        broadcaster: new KazusaRealtimeBroadcaster(),
+        stage: { isOnstage: async () => true, lookup: async () => record },
+        setOnstage: vi.fn(async () => {}),
+        stopTurn: vi.fn(),
+        removePage: vi.fn(() => []),
+        hasPageOn: vi.fn(() => false),
+        forget: vi.fn(async () => {}),
+        players,
+        absence: { expect: vi.fn() },
+        play: vi.fn(async () => {}),
+      });
+    const post = async (body: unknown) => {
+      const req = Object.assign(
+        Readable.from([Buffer.from(JSON.stringify(body))]),
+        {
+          method: "POST",
+          url: "/kazusa/player/activity",
+          headers: { authorization: "Bearer test-service-token" },
+          socket: new Socket(),
+        },
+      );
+      let status = 0;
+      let json = "";
+      await routes.get("/kazusa/player/activity")!(
+        req as unknown as IncomingMessage,
+        {
+          writeHead: (code: number) => (status = code),
+          setHeader: vi.fn(),
+          end: (data: string) => (json = data),
+        } as unknown as ServerResponse,
+      );
+      return { status, json: JSON.parse(json) };
+    };
+
+    register(fakePlayer("airi"));
+    const set = await post({
+      activity: { type: "eating", description: "  Strawberry\n cake " },
+    });
+    expect(setPlayed).toHaveBeenLastCalledWith("airi", {
+      type: "eating",
+      description: "Strawberry cake",
+    });
+    expect(set.status).toBe(200);
+    expect(PlayedActivityResponseSchema.parse(set.json).status.task).toEqual({
+      id: "a1",
+      type: "eating",
+      description: "Strawberry cake",
+      startedAt: 5,
+    });
+    // The words are optional, and so is doing anything.
+    await post({ activity: { type: "sleeping", description: " " } });
+    expect(record.activity).toEqual({
+      id: "a1",
+      type: "sleeping",
+      startedAt: 5,
+    });
+    const cleared = await post({ activity: null });
+    expect(setPlayed).toHaveBeenLastCalledWith("airi", undefined);
+    expect(cleared.json.status).not.toHaveProperty("task");
+    const tooLong = "x".repeat(ACTIVITY_MAX_CHARS + 1);
+    expect(
+      (await post({ activity: { type: "eating", description: tooLong } }))
+        .status,
+    ).toBe(400);
+
+    setPlayed.mockClear();
+    register(watching);
+    expect((await post({ activity: { type: "eating" } })).status).toBe(409);
+    expect(setPlayed).not.toHaveBeenCalled();
   });
 
   it("sends a character offstage through POST /kazusa/character/stage", async () => {

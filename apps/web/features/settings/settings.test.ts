@@ -64,6 +64,7 @@ const mocks = vi.hoisted(() => ({
   machine: [] as MachineResource[],
   releaseStatus: "current",
   updateUrl: null as string | null,
+  worldUpdate: undefined as undefined | Record<string, unknown>,
   newerKazusa: null as string | null,
   saveGeneral: vi.fn(),
   setPicture: vi.fn(),
@@ -164,6 +165,7 @@ vi.mock("@/hooks/use-general", () => ({
       defaultUserCharacter: "sensei",
       defaultGroups: [],
       defaultCharacters: [],
+      defaultStartDate: null,
       pictures: mocks.pictures,
     },
     error: undefined,
@@ -291,11 +293,6 @@ vi.mock("@/hooks/use-model-roles", () => ({
       current: undefined,
       options: [],
     },
-    error: undefined,
-    select: vi.fn(),
-  }),
-  useNightModels: () => ({
-    data: { options: [] },
     error: undefined,
     select: vi.fn(),
   }),
@@ -535,7 +532,7 @@ vi.mock("@/hooks/use-world-update", () => ({
     unknown: string,
   ) => version.version ?? version.commit?.slice(0, 7) ?? unknown,
   useWorldUpdate: () => ({
-    update: undefined,
+    update: mocks.worldUpdate,
     admin: "System",
     known: false,
     canAsk: true,
@@ -821,6 +818,73 @@ describe("GeneralSettings and ContextSettings", () => {
     });
     expect(result.ok).toBe(true);
     expect(mocks.saveGeneral).toHaveBeenCalledWith({ language: "zh-Hans" });
+  });
+
+  it("lets an agent choose the day new games start on, or its year alone", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+
+    const byDate = await agent.act({
+      steps: [
+        { ref: "Starts on", action: "setValue", args: ["date"] },
+        { ref: "Date", action: "setValue", args: ["2031-04-08"] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(byDate.error).toBeUndefined();
+    expect(mocks.saveGeneral).toHaveBeenLastCalledWith({
+      defaultStartDate: "2031-04-08",
+    });
+
+    const byYear = await agent.act({
+      steps: [
+        { ref: "Starts on", action: "setValue", args: ["year"] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(byYear.error).toBeUndefined();
+    expect(mocks.saveGeneral).toHaveBeenLastCalledWith({
+      defaultStartDate: "2031",
+    });
+  });
+
+  it("takes a start date in any year", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+    await agent.act({
+      steps: [
+        { ref: "Starts on", action: "setValue", args: ["date"] },
+        { ref: "Date", action: "setValue", args: ["1200-12-24"] },
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(mocks.saveGeneral).toHaveBeenCalledWith({
+      defaultStartDate: "1200-12-24",
+    });
+  });
+
+  it("keeps the day picked while looking at the other kinds", async () => {
+    mocks.saveGeneral.mockResolvedValue(undefined);
+    render(wrapSWR(createElement(GeneralSettings)));
+    const pick = (kind: string) => ({
+      ref: "Starts on",
+      action: "setValue",
+      args: [kind],
+    });
+    const result = await agent.act({
+      steps: [
+        pick("date"),
+        { ref: "Date", action: "setValue", args: ["1200-05-03"] },
+        pick("year"),
+        pick("today"),
+        pick("date"),
+        { ref: "Save changes", action: "press" },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(mocks.saveGeneral).toHaveBeenLastCalledWith({
+      defaultStartDate: "1200-05-03",
+    });
   });
 
   it("shows the world's cover and takes a display picture dropped in", async () => {
@@ -1337,6 +1401,30 @@ describe("UpdateSaveDialog", () => {
     render(wrapSWR(createElement(UpdateSaveDialog)));
     expect(screen.getByText("Made with Kazusa 0.13.0")).toBeTruthy();
     expect(screen.getByText(/Update Kazusa first/)).toBeTruthy();
+  });
+
+  it("says what new code does where somebody explained it", async () => {
+    const trust = "Only update if you trust its creator.";
+    mocks.worldUpdate = { changes: ["code"] };
+    render(wrapSWR(createElement(UpdateSaveDialog)));
+    act(() => openUpdateSaveDialog());
+    expect(screen.getByText("Runs new code on your computer")).toBeTruthy();
+    expect(screen.getByText(trust)).toBeTruthy();
+    cleanup();
+    const page = "https://worlds.example.com/harbor/code";
+    mocks.worldUpdate = { changes: ["code"], explained: page };
+    render(wrapSWR(createElement(UpdateSaveDialog)));
+    expect(screen.getByText("Runs new code on your computer")).toBeTruthy();
+    expect(screen.queryByText(trust)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "See what it does" }),
+    ).toHaveProperty("href", page);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Cancel" }),
+      ),
+    );
+    mocks.worldUpdate = undefined;
   });
 
   it("asks the system agent straight away without saving", async () => {

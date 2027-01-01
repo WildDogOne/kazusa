@@ -19,14 +19,15 @@ activity once they've talked with someone during it, then `noted`, the lines
 their turns ended on in it (`noted-row`, the first and the newest that fit,
 timed only after 15 minutes as records are, else `noted-row-same`);
 `voice-anchor` comes last before the turn, with the card's name and every part
-of it only they know, each under its title, and `voice-message` follows it on a
-turn offered a voice message; `language-header` follows the roleplay conventions
-and `language-footer` ends that message and the nightly text, where the world
-picks a language; `mind-entry-more` ends the first line of an On your mind entry
-that shows less than they know of it, `{words}` held back and `{name}` the
-page's name; `plans-day` heads each day of plans in their memories, `{when}`
-like `today`, `tomorrow` or `in 3 days` and `{date}` like `Sun 2026-11-22`). A
-section cannot hold a line starting `## `, so days use `# `.
+of it only they know, each under its title, then `voice-tools`, and
+`voice-message` on a turn offered a voice message; `language-header` follows the
+roleplay conventions and `language-footer` ends that message and the nightly
+text, where the world picks a language; `mind-entry-more` ends the first line of
+an On your mind entry that shows less than they know of it, `{words}` held back
+and `{name}` the page's name; `plans-day` heads each day of plans in their
+memories, `{when}` like `today`, `tomorrow` or `in 3 days` and `{date}` like
+`Sun 2026-11-22`). A section cannot hold a line starting `## `, so days use
+`# `.
 
 ## tuned-out
 
@@ -208,6 +209,11 @@ earn that.
 What others do happened the way they wrote it. When someone's action makes the
 coffee, pays, or picks something up, it's done: don't do it again or tell it as
 yours, even if you meant to do it yourself; take it from there.
+
+## voice-tools
+
+You speak, text and act only through tool calls. Anything else you write is
+private: nobody hears or sees it.
 
 ## voice-message
 

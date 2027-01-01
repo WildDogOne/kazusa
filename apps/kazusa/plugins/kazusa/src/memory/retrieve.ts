@@ -1,4 +1,5 @@
 import type { PageLink } from "../messaging/episodes.ts";
+import { pageIdOf } from "./familiarity.ts";
 import { DEPTHS, type Depth, type Knowledge } from "./knowledge.ts";
 import {
   cosine,
@@ -28,6 +29,8 @@ export interface RetrievalRequest {
   readonly plans?: readonly string[];
   /** How familiar each page is to them (`familiarity.ts`), by page id. */
   readonly familiarity?: ReadonlyMap<string, number>;
+  /** How easily each of their stories comes to mind (`familiarity.ts`). */
+  readonly stories?: ReadonlyMap<string, number>;
   /** One query vector, for callers with a single concern. */
   readonly queryVector?: Float32Array;
   /** One vector for each independently searched concern. */
@@ -52,6 +55,8 @@ export type Signal =
   | "graph"
   | "salience"
   | "familiarity"
+  /** Something that happened to them, near what is happening now. */
+  | "story"
   /** Named in a conversation that came to mind with it. */
   | "episode";
 
@@ -78,6 +83,11 @@ export interface Entity {
    * are compared by.
    */
   readonly passages?: readonly ScoredPassage[];
+  /**
+   * On a story a cue reached: how near it is to the moment, and how easily it
+   * comes to mind, in one number (`STORY`).
+   */
+  readonly recalled?: number;
   /** Dated world events they have seen or heard, newest first. */
   readonly history: readonly HistoryLine[];
   /** A person's groups that they know well enough to know who is in them. */
@@ -106,7 +116,41 @@ export const WEIGHTS: Readonly<Record<Signal, number>> = {
   episode: 1,
   salience: 0.5,
   familiarity: 0.5,
+  story: 1.5,
 };
+
+/**
+ * What brings a story to mind, added up on the scale of cosine: how near it is
+ * to the moment, then how easily it is recalled. The one place to tune it.
+ */
+export const STORY = {
+  /**
+   * For each point of `storyActivation`: about 0.1 between a big day a week ago
+   * and a small one a month ago, as much as between a passage on the subject
+   * and one that only shares its tone.
+   */
+  activation: 0.03,
+  /** Someone in it is in front of them, or named. */
+  company: 0.03,
+  /** Beside its cosine, for the words it shares with the moment. */
+  words: 0.05,
+  /** In place of a cosine, when there is none. */
+  wordsAlone: 0.55,
+  /**
+   * Of the words worth searching for, the share it needs: two at least, or the
+   * only one there is.
+   */
+  share: 0.4,
+  /**
+   * From here on it is what `recall` was after, and shows whatever else the
+   * words name. Asked about 25 events in someone else's words, their own story
+   * of it was in the first five 9 times; of what else they were asked, a fifth
+   * is this near to one (2026-12-05).
+   */
+  sought: 0.55,
+  /** At most this many a turn. */
+  count: 4,
+} as const;
 export const RANK_CONSTANT = 10;
 /** Keyword hits this far below the best are noise. */
 export const KEYWORD_FLOOR = 0.3;
@@ -354,8 +398,6 @@ export function sendersOf(stimulus: string): string[] {
 const notesByDate = (page: Page): Note[] =>
   [...page.notes].sort((a, b) => b.date.localeCompare(a.date));
 
-const stripPlayerPrefix = (id: string): string => id.replace(/^user:/, "");
-
 /** What one character can know of the wiki, as every signal checks it. */
 export interface Sight {
   /** How well they know a page, by id. */
@@ -386,7 +428,7 @@ export function sightOf(
   const world = index.world();
   const personal = index.personal(agentId);
   const scope = personalScope(agentId);
-  const contact = new Set((request.contact ?? []).map(stripPlayerPrefix));
+  const contact = new Set((request.contact ?? []).map(pageIdOf));
   const knowledgeOf = (id: string): Knowledge => {
     const known = world.depth(agentId, id, personal.has(id));
     return contact.has(id) && DEPTHS.indexOf(known.depth) < 2
@@ -525,7 +567,7 @@ export function retrieve(
 
   lists.set(
     "seed",
-    [...new Set((request.seeds ?? []).map(stripPlayerPrefix))].filter(
+    [...new Set((request.seeds ?? []).map(pageIdOf))].filter(
       (id) => pageOf(id) && eligible(id),
     ),
   );
@@ -533,9 +575,9 @@ export function retrieve(
   const searched = searchText(request);
   const backticked = [
     ...`${request.stimulus}\n${request.background ?? ""}`.matchAll(
-      /`((?:user:)?[a-z0-9][a-z0-9_-]*)`/g,
+      /`((?:user:|guest:)?[a-z0-9][a-z0-9_-]*)`/g,
     ),
-  ].map((match) => stripPlayerPrefix(match[1]));
+  ].map((match) => pageIdOf(match[1]));
   lists.set("mention", [
     ...new Set([
       ...mentionsIn(searched, candidates.values()),
@@ -566,10 +608,35 @@ export function retrieve(
       ).flat(),
     ),
   ];
+  // Their stories are searched and ranked on their own (`STORY`), so that
+  // hundreds of them never take the places of what else they know.
+  const isStory = (id: string): boolean => personal.get(id)?.kind === "story";
+  const hasStories = [...personal.keys()].some(isStory);
+  /** The words each story shares with the moment, against its best match. */
+  const storyWords = new Map<string, number>();
+  const storyNear = new Map<string, number>();
+  const raise = (to: Map<string, number>, id: string, value: number): void => {
+    if (value > (to.get(id) ?? -Infinity)) to.set(id, value);
+  };
   const keywordLists = searchTexts(request).map((query) => {
-    const hits = index
-      .search(agentId, query)
-      .filter(visible)
+    const found = index.search(agentId, query).filter(visible);
+    const stories = hasStories
+      ? index.search(agentId, query, { stories: true }).filter(visible)
+      : [];
+    const top = Math.max(found[0]?.score ?? 0, stories[0]?.score ?? 0);
+    const told = stories.filter((hit) => hit.score >= top * KEYWORD_FLOOR);
+    const shared = index.wordsMatched(agentId, query, [
+      ...new Set(told.map((hit) => hit.pageId)),
+    ]);
+    const asked = searchWords(query).length;
+    const needed = Math.min(
+      asked,
+      Math.max(MIN_KEYWORD_WORDS, asked * STORY.share),
+    );
+    for (const { pageId, score } of told)
+      if ((shared.get(pageId) ?? 0) >= needed)
+        raise(storyWords, pageId, score / top);
+    const hits = found
       .map((hit) =>
         hit.scope === scope
           ? { ...hit, score: hit.score * PERSONAL_BOOST }
@@ -585,7 +652,6 @@ export function retrieve(
       ),
     ];
     const words = index.wordsMatched(agentId, query, ids);
-    const asked = searchWords(query).length;
     const kept = ids
       .filter(
         (id) =>
@@ -616,6 +682,11 @@ export function retrieve(
     interleave(
       vectors.map((vector) => {
         const ids: string[] = [];
+        if (hasStories)
+          for (const { pageId, score } of index
+            .nearest(agentId, vector, { stories: true })
+            .filter(visible))
+            raise(storyNear, pageId, score);
         for (const hit of index.nearest(agentId, vector).filter(visible)) {
           if (hit.score < SEMANTIC_FLOOR) break;
           reach(hit.pageId, hit.text);
@@ -654,7 +725,9 @@ export function retrieve(
         .map((page) => page.id),
     ]
       .map((reference) => world.resolve(reference) ?? reference)
-      .filter((id) => id !== source && pageOf(id) && eligible(id));
+      .filter(
+        (id) => id !== source && pageOf(id) && !isStory(id) && eligible(id),
+      );
     for (const id of new Set(neighbors))
       graph.set(id, (graph.get(id) ?? 0) + 1);
   }
@@ -672,7 +745,11 @@ export function retrieve(
         const hits = index
           .search(agentId, passage.text)
           .filter(
-            (hit) => hit.pageId !== id && hit.layer !== "L0" && visible(hit),
+            (hit) =>
+              hit.pageId !== id &&
+              hit.layer !== "L0" &&
+              !isStory(hit.pageId) &&
+              visible(hit),
           );
         const best = hits[0]?.score ?? 0;
         const near = hits.filter((hit) => hit.score >= best * KEYWORD_FLOOR);
@@ -706,7 +783,7 @@ export function retrieve(
   lists.set("salience", [
     ...new Set([
       ...(request.unanswered ?? [])
-        .map(stripPlayerPrefix)
+        .map(pageIdOf)
         .filter((id) => pageOf(id) && eligible(id)),
       ...[...personal.values()]
         .filter(
@@ -743,6 +820,36 @@ export function retrieve(
       .map(({ id }) => id)
       .filter((id, at, ids) => ids.indexOf(id) === at)
       .slice(0, MAX_NEWS_PAGES),
+  );
+
+  // What happened to them: near the moment first, then what is easy to recall.
+  const company = new Set(sources);
+  const recalled = new Map<string, number>();
+  for (const id of new Set([...storyWords.keys(), ...storyNear.keys()])) {
+    const page = personal.get(id)!;
+    const cosine = storyNear.get(id);
+    const words = storyWords.get(id) ?? 0;
+    const near =
+      cosine === undefined
+        ? words * STORY.wordsAlone
+        : cosine + words * STORY.words;
+    const theirs = [...page.touched, ...page.links].some((one) =>
+      company.has(world.resolve(one) ?? one),
+    );
+    if (near < SEMANTIC_FLOOR) continue;
+    recalled.set(
+      id,
+      near +
+        (request.stories?.get(id) ?? 0) * STORY.activation +
+        (theirs ? STORY.company : 0),
+    );
+  }
+  lists.set(
+    "story",
+    [...recalled]
+      .sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))
+      .slice(0, STORY.count)
+      .map(([id]) => id),
   );
 
   // Of what this moment brings up, what they know best comes easiest: never
@@ -828,6 +935,7 @@ export function retrieve(
         ...(text ? { matched: text } : {}),
         ...(reached.has(id) ? { reached: [...reached.get(id)!] } : {}),
         ...(passages.length ? { passages } : {}),
+        ...(recalled.has(id) ? { recalled: recalled.get(id)! } : {}),
         history: (canon?.history ?? [])
           .filter((line) => heardOf(id, line))
           .sort((a, b) => b.date.localeCompare(a.date)),

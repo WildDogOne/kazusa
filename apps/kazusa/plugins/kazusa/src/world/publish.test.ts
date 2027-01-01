@@ -147,6 +147,21 @@ describe("authoredPage", () => {
     ).toBe("# Ana\n\n## Long-Term Goals\n\n- Bake.\n");
   });
 
+  it("leaves out which chats a page comes from", () => {
+    expect(
+      authoredPage('---\nname: Ben\nsaid: ["direct:ben#3-9"]\n---\n\n# Ben\n'),
+    ).toBe("---\nname: Ben\n---\n\n# Ben\n");
+    // As the page's form writes it, and by hand.
+    for (const said of [
+      "said:\n  - direct:ben#3-9\n  - group:dock#4-5",
+      "said:\n- direct:ben#3-9",
+      'said: [\n  "direct:ben#3-9",\n\n  ]',
+    ])
+      expect(
+        authoredPage(`---\n${said}\nname: Ben\n---\n\n# Ben\n\n- Bakes.\n`),
+      ).toBe("---\nname: Ben\n---\n\n# Ben\n\n- Bakes.\n");
+  });
+
   it("leaves no empty Notes heading behind", () => {
     expect(
       authoredPage("# Ben\n\n## Notes\n\n- 2026-10-20 (seen it, sure): Hi.\n"),
@@ -551,6 +566,20 @@ describe("readRelease", () => {
     expect(release.files.filter(({ path }) => /days|dee/.test(path))).toEqual(
       [],
     );
+  });
+
+  it("never sends a story, or the page it made of who was in it", () => {
+    put("workspaces/ana/wiki/stories/2027-01-02-a-bet.md", "A secret bet.\n");
+    put(
+      "workspaces/ana/wiki/characters/discord-1.md",
+      '---\nname: "Visitor"\nlearned: "seen it"\npeer_id: "guest:discord-1"\n---\n\n# Visitor\n',
+    );
+    for (const current of [false, true])
+      expect(
+        readRelease(world, { current }).files.filter(({ path }) =>
+          /stories|discord/.test(path),
+        ),
+      ).toEqual([]);
   });
 
   it("leaves out whoever's transcript can't be read", () => {

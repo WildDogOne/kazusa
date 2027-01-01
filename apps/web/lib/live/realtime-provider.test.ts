@@ -252,6 +252,7 @@ describe("SWR snapshots and SSE lifecycle", () => {
 
   it("does not refetch on sparse journal sequences and refreshes mounted history after reconnect", async () => {
     const journal = (seq: number): JournalEvent => ({
+      id: String(seq),
       seq,
       simTime: seq,
       kind: "clock.changed",

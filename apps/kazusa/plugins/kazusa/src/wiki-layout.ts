@@ -43,7 +43,7 @@ export const newPlaceDir = (wikiRoot: string): string =>
 
 /**
  * In a character's folder: `MEMORY.md` and `wiki/` as they were before their
- * first night (`memory/sleep.ts`). Publishing sends these, and nothing else
+ * first story (`memory/register.ts`). Publishing sends these, and nothing else
  * reads them.
  */
 export const START = ".start";

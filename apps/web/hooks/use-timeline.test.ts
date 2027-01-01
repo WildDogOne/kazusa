@@ -40,6 +40,7 @@ it("includes live events when recent events has no kind filter", async () => {
   act(() =>
     mergeJournal([
       {
+        id: "1",
         seq: 1,
         simTime: 0,
         kind: "task.started",
@@ -59,6 +60,7 @@ it("includes live events when recent events has no kind filter", async () => {
 
 it("keeps previous events visible without re-entering skeleton loading when filters change", async () => {
   const firstEvent = {
+    id: "10",
     seq: 10,
     simTime: 1000,
     kind: "task.started" as const,
@@ -107,6 +109,7 @@ it("skips fetching and returns no events when disabled", async () => {
   vi.mocked(fetchTimeline).mockClear();
   mergeJournal([
     {
+      id: "20",
       seq: 20,
       simTime: 2000,
       kind: "task.started",
@@ -134,6 +137,7 @@ it("skips fetching and returns no events when disabled", async () => {
 
 it("adds from the live tail only what is newer than the pages loaded", async () => {
   const started = (seq: number) => ({
+    id: String(seq),
     seq,
     simTime: seq,
     kind: "task.started" as const,
@@ -162,6 +166,7 @@ it("asks again for only the page that failed", async () => {
   const page = (seq: number) => ({
     events: [
       {
+        id: String(seq),
         seq,
         simTime: seq,
         kind: "clock.changed" as const,
@@ -194,6 +199,7 @@ it("asks again for only the page that failed", async () => {
 
 it("never shows one person's history as another's when theirs fails", async () => {
   const event = {
+    id: "10",
     seq: 10,
     simTime: 10,
     kind: "clock.changed" as const,

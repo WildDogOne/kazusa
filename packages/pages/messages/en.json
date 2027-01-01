@@ -29,6 +29,7 @@
     "people": "Character",
     "groups": "Group",
     "concepts": "Concept",
+    "stories": "Story",
     "days": "Diary day"
   },
   "missingPage": "No page called {id} yet",
@@ -39,6 +40,7 @@
     "people": "Characters",
     "groups": "Groups",
     "concepts": "Concepts",
+    "stories": "Stories",
     "days": "Diary"
   },
   "alsoA": "Also a {kinds}",
@@ -47,6 +49,7 @@
     "people": "character",
     "groups": "group",
     "concepts": "concept",
+    "stories": "story",
     "days": "diary day"
   },
   "pagesLabel": "Pages",

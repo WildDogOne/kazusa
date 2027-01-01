@@ -13,6 +13,7 @@ const DEFAULT_RENOWN: Readonly<Record<Page["kind"], Renown>> = {
   person: "local",
   concept: "known",
   day: "private",
+  story: "private",
 };
 /** What a page left unsaid meant: places were known to their own. */
 const defaultRenown = (page: Page): Renown =>

@@ -7,6 +7,7 @@ import {
   CircleXIcon,
   EyeIcon,
   MenuIcon,
+  PersonStandingIcon,
   SaveIcon,
   SearchIcon,
   SettingsIcon,
@@ -23,7 +24,10 @@ import { useSelection } from "@/hooks/use-selection";
 import { useRealtimeStore } from "@/lib/live/realtime-state";
 import { satisfies } from "@/lib/source/capabilities";
 import { useSources } from "@/lib/source/provider";
-import { openSavesDialog } from "@/lib/state/ui-store";
+import { openActivityDialog, openSavesDialog } from "@/lib/state/ui-store";
+import { useActivityText } from "@/hooks/use-activity-label";
+import { useMyActivity } from "@/hooks/use-my-activity";
+import { taskIcon } from "@/lib/state/task-icon";
 import { Fold, Folds } from "@/ui/fold";
 import { Button, buttonClass, TextButton } from "@/ui/button";
 import { Dialog, DialogClose, DialogPanel } from "@/ui/dialog";
@@ -125,6 +129,7 @@ export function MoreMenu({
                 onOpenDetails={onOpenDetails}
               />
             ) : null}
+            <MyActivityRow onDone={() => setOpen(false)} />
 
             <div className="px-1">
               <Folds>
@@ -317,6 +322,36 @@ function IosInstallSteps({
         </ol>
       </DialogPanel>
     </Dialog>
+  );
+}
+
+/** What who you play is doing; opens the dialog that changes it. */
+function MyActivityRow({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("characters.activity");
+  const { activity, change } = useMyActivity();
+  const activityText = useActivityText();
+  if (!change) return null;
+  const ActivityIcon = activity ? taskIcon(activity.type) : PersonStandingIcon;
+  return (
+    <ListRow
+      leading={
+        <Icon>
+          <ActivityIcon aria-hidden />
+        </Icon>
+      }
+      title={
+        activity ? (
+          <span className="line-clamp-2">{activityText(activity)}</span>
+        ) : (
+          t("set")
+        )
+      }
+      sub={activity ? t("change") : undefined}
+      onClick={() => {
+        onDone();
+        openActivityDialog();
+      }}
+    />
   );
 }
 
