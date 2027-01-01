@@ -2399,6 +2399,37 @@ describe("chats awaiting a reply", () => {
     });
   });
 
+  it("waits on no one they have spoken to since, in person", async () => {
+    // Live: Kurumi met Sensei a minute after his "I can head over now" and
+    // handed the report over; the text, still "unreplied", had her answer it
+    // an hour and a half later (2027-01-01).
+    const h = setup();
+    h.places.set("alice", "office");
+    h.places.set("bob", "office");
+    const first = await h.send({ requestId: "dm", text: "On my way" });
+    await read(h, "bob", bobsChat, first.messageId);
+    expect((await h.messaging.inbox("bob", NOW, NOW))[0]?.awaiting).toEqual({
+      sender: "alice",
+      senderName: "ALICE",
+      timestamp: NOW,
+    });
+    h.setNow(NOW + 60_000);
+    await h.send(
+      {
+        requestId: "aloud",
+        aloud: true,
+        members: ["alice"],
+        text: "Here it is.",
+      },
+      "bob",
+    );
+    const dm = (await h.messaging.inbox("bob", NOW, NOW)).find(
+      (row) => row.sessionKey === bobsChat,
+    );
+    expect(dm).toMatchObject({ last: { text: "On my way" } });
+    expect(dm?.awaiting).toBeUndefined();
+  });
+
   it("keeps a chat whose last line is their own for a shorter while", async () => {
     const h = setup();
     await h.send();

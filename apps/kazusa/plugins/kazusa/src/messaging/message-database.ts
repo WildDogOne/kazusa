@@ -237,6 +237,11 @@ export interface MessageStore {
    */
   unansweredBursts(participant: string, chatId: string, gapMs: number): number;
   /**
+   * Whether `listener` received anything `speaker` said after sim time `after`,
+   * in any chat: in person included.
+   */
+  spokeTo(speaker: string, listener: string, after: number): boolean;
+  /**
    * The newest `limit` messages of a chat before sequence `before`: only those
    * `participant` received, when given.
    */
@@ -891,6 +896,15 @@ function createStore({
   const unfinished = db.prepare(
     `SELECT ${MESSAGE} FROM unsettled u JOIN messages m ON m.n = u.n ${CHAT}
      ORDER BY m.sequence, m.id`,
+  );
+  const spokenTo = db.prepare(
+    `SELECT 1 FROM messages m
+     WHERE m.sender = ? AND m.timestamp > ?
+       AND EXISTS (
+         SELECT 1 FROM received r
+         WHERE r.participant = ? AND r.chat = m.chat
+           AND r.sequence = m.sequence AND r.n = m.n)
+     LIMIT 1`,
   );
   const lastOwn = db.prepare(
     `SELECT sequence, timestamp FROM received
@@ -1623,6 +1637,9 @@ function createStore({
         later = timestamp;
       }
       return bursts;
+    },
+    spokeTo(speaker, listener, after) {
+      return spokenTo.get(speaker, after, listener) !== undefined;
     },
     conversation(participant, chatId, from) {
       const chat = numberOf(chatId);

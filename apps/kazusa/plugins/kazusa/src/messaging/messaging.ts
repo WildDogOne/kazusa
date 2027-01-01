@@ -3063,7 +3063,11 @@ export class Messaging {
    * v6 a hidden unread line was gone for good once Perception let it pass ("7
    * unread" and no way to read them); `list_chats` opens one. `awaiting` is the
    * newest message from someone else after their own latest line that they have
-   * read (`markRead`): one never shown to their brain is not read.
+   * read (`markRead`): one never shown to their brain is not read. Nor does it
+   * wait once they have said anything that person heard since, in person or in
+   * another chat: live, Kurumi answered Sensei's "I can head over now" in
+   * person a minute later, and an hour and a half on texted him "Too late"
+   * about it (2027-01-01).
    */
   async inbox(
     agentId: string,
@@ -3087,11 +3091,16 @@ export class Messaging {
       const unread = this.deps.store
         .unreadFrom(agentId, chat.id)
         .filter((delivery) => !read(delivery)).length;
-      const waiting = this.deps.store.conversation(
+      const lastRead = this.deps.store.conversation(
         agentId,
         chat.id,
         since,
       ).lastRead;
+      const waiting =
+        lastRead &&
+        !this.deps.store.spokeTo(agentId, lastRead.sender, lastRead.timestamp)
+          ? lastRead
+          : undefined;
       rows.push({
         sessionKey: chatSummary(chat, agentId).sessionKey,
         kind: chat.kind,
