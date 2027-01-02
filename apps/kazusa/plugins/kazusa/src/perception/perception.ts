@@ -83,7 +83,12 @@ export interface PendingItem extends Stimulus {
   atPause?: boolean;
   /** Recheck chat coverage once the ongoing reply has finished. */
   reviewAfterRun?: boolean;
-  until?: { taskId?: string; notBefore?: number };
+  until?: {
+    taskId?: string;
+    notBefore?: number;
+    /** Timed as among characters only: nobody a person plays was waiting. */
+    unattended?: true;
+  };
   /** Keys of the later messages of a burst, whose text is in this item. */
   burstKeys?: string[];
   /** When the burst's latest message was sent. */
@@ -2265,9 +2270,11 @@ export class Perception {
         const notBefore = this.deps.clock.time() + delayMs;
         for (const item of current) {
           item.action = "QUEUE_NEXT";
-          item.until = activeTask
-            ? { notBefore, taskId: activeTask.id }
-            : { notBefore };
+          item.until = {
+            notBefore,
+            ...(activeTask ? { taskId: activeTask.id } : {}),
+            ...(reacts && realtime && !someone ? { unattended: true } : {}),
+          };
         }
         await this.save(agentId, state);
         continue;
@@ -2620,7 +2627,10 @@ export class Perception {
    *
    * A line that waits because they are slowed (`paced`) is no reaction. Live,
    * Sensei walked up to three slowed characters in a café, and what Sensei said
-   * joined such a line and waited the hour with it (2027-01-02).
+   * joined such a line and waited the hour with it (2027-01-02). Nor does a
+   * person's line join a reaction timed as among characters only, which can be
+   * minutes off: it is judged, and answered at a person's pace. Of several
+   * reactions there, a line joins the soonest.
    */
   private async joinScheduled(
     agentId: string,
@@ -2635,7 +2645,8 @@ export class Perception {
         !item.paced &&
         item.until?.notBefore !== undefined &&
         item.until.notBefore > now &&
-        !scheduled.has(item.sessionKey)
+        item.until.notBefore <
+          (scheduled.get(item.sessionKey)?.notBefore ?? Infinity)
       )
         scheduled.set(item.sessionKey, item.until);
     if (!scheduled.size) return 0;
@@ -2643,6 +2654,13 @@ export class Perception {
     for (const item of happened) {
       const until = scheduled.get(item.sessionKey);
       if (!until || item.foreseen || item.deadline) continue;
+      if (
+        until.unattended &&
+        (item.byPlayer ||
+          isOutsider(item.sender) ||
+          (await this.played(item.sender)))
+      )
+        continue;
       if (!(await this.deps.realtime?.(agentId, item))) continue;
       item.action = "QUEUE_NEXT";
       item.until = { ...until };

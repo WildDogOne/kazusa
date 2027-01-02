@@ -4161,6 +4161,58 @@ describe("Human reply timing and task boundaries", () => {
     expect(h.evaluateDecision).toHaveBeenCalledTimes(3);
   });
 
+  it("doesn't keep a person waiting out the time characters take among themselves", async () => {
+    let attended = false;
+    const h = setup({
+      assembleDecisionContext,
+      readinessPollMs: 10,
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+      company: async () => ({ characters: 2, attended }),
+      reactionDelayMs: {
+        inPerson: { minMs: 4_000, maxMs: 4_000 },
+        unattended: { minMs: 180_000, maxMs: 180_000 },
+        remote: { minMs: 30_000, maxMs: 30_000 },
+      },
+      conversationFatigue: {
+        windowMs: 0,
+        perReply: 1,
+        max: 1,
+        attended: { perReply: 1, max: 1 },
+      },
+    });
+    const said = (id: string, sender: string, at: number) => ({
+      ...stimulus(id),
+      sessionKey: "agent:alice:chat:huddle:cafe",
+      sender,
+      timestamp: NOW + at,
+    });
+    h.evaluateDecision.mockResolvedValue(answer("WAKE", 0));
+    await h.router.receive("alice", said("hey", "natsu", 0));
+    // Another character's line still waits with that reaction.
+    h.setTime(NOW + 1_000);
+    await h.router.receive("alice", said("and", "yoshimi", 1_000));
+    expect(h.evaluateDecision).toHaveBeenCalledOnce();
+
+    // Someone a person plays walks up: theirs is answered at their pace.
+    attended = true;
+    h.setTime(NOW + 2_000);
+    await h.router.receive("alice", said("hello", "user:jo", 2_000));
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(2);
+    h.setTime(NOW + 3_000);
+    // What follows joins the sooner reaction, not the slow one.
+    await h.router.receive("alice", said("oh", "yoshimi", 3_000));
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(2);
+    h.setTime(NOW + 6_000);
+    await vi.waitFor(() =>
+      expect(h.deliveries[0]?.ids.toSorted()).toEqual([
+        "and",
+        "hello",
+        "hey",
+        "oh",
+      ]),
+    );
+  });
+
   it("tells a listener how many others in the group are about to reply", async () => {
     const h = setup({
       assembleDecisionContext,
