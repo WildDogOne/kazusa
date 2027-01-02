@@ -637,6 +637,49 @@ describe("remember", () => {
     );
   });
 
+  it("crosses off what a note settles, in the plans and with them", async () => {
+    const memory = () =>
+      readFileSync(path.join(root, "agents/mara-vell/MEMORY.md"), "utf8");
+    const promise = "Promised Tobin a plum cake this afternoon.";
+    await call("remember", "mara-vell", { about: "me", note: promise });
+    await call("remember", "mara-vell", {
+      about: "Tobin",
+      note: promise,
+      open: true,
+    });
+    const done = { about: "Tobin", note: "We ate the plum cake at noon." };
+    await expect(
+      call("remember", "mara-vell", { ...done, settled: "the regatta" }),
+    ).rejects.toThrow(/nothing open is "the regatta"[\s\S]*plum cake/);
+    expect(page("mara-vell", "characters/tobin-vell.md")).not.toContain(
+      done.note,
+    );
+
+    const said = await call("remember", "mara-vell", {
+      ...done,
+      settled: "plum cake",
+    });
+    expect(said).toContain(`crossed off: "${promise}"`);
+    expect(memory()).not.toContain("plum cake");
+    const open = page("mara-vell", "characters/tobin-vell.md").split(
+      "## Open threads",
+    )[1];
+    expect(open.split("\n## ")[0]).not.toContain("plum cake");
+    expect(page("mara-vell", "characters/tobin-vell.md")).toContain(done.note);
+  });
+
+  it("crosses off a plan of their own without writing another", async () => {
+    const memory = () =>
+      readFileSync(path.join(root, "agents/mara-vell/MEMORY.md"), "utf8");
+    await call("remember", "mara-vell", { about: "me", note: "Buy flour." });
+    await call("remember", "mara-vell", {
+      about: "me",
+      note: "Bought it.",
+      settled: "buy flour",
+    });
+    expect(memory()).not.toMatch(/Buy flour|Bought it/);
+  });
+
   it("refuses a made-up source or teller", async () => {
     await expect(
       call("remember", "mara-vell", {

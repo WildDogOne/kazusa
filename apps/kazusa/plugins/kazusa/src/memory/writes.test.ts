@@ -10,6 +10,11 @@ import {
   withNote,
   plansOn,
   withPlan,
+  linesMeant,
+  planDays,
+  threadsOf,
+  withoutPlan,
+  withoutThread,
   withThread,
 } from "./writes.ts";
 
@@ -188,6 +193,43 @@ describe("withField", () => {
     expect(withField("# Bare\n", "seen", "2026-11-27")).toBe(
       "---\nseen: 2026-11-27\n---\n\n# Bare\n",
     );
+  });
+});
+
+describe("crossing off what is done", () => {
+  const PARFAIT =
+    "[HARD_BLOCK] Sensei's birthday is January 1st — promised an extra-tall parfait at Desert Rose.";
+  const SHOP = "Sweets shop with Sensei on Saturday.";
+
+  it("finds the line meant by a few of its words, or none", () => {
+    const lines = [SHOP, PARFAIT];
+    expect(linesMeant(lines, "the birthday parfait")).toEqual([PARFAIT]);
+    expect(linesMeant(lines, "Sensei")).toEqual(lines);
+    expect(linesMeant(lines, "the ramen debt")).toEqual([]);
+    expect(linesMeant(lines, "it is done")).toEqual([]);
+  });
+
+  it("takes one thread off a page, and leaves the rest", () => {
+    let raw = withThread(newPage("Sensei", "seen it"), PARFAIT);
+    raw = withNote(withThread(raw, SHOP), note);
+    const next = withoutThread(raw, PARFAIT);
+    const page = parsePage(next, "characters/sensei.md");
+    expect(page.openThreads).toEqual([SHOP]);
+    expect(page.notes).toHaveLength(1);
+    expect(threadsOf(withoutThread(next, SHOP))).toEqual([]);
+    expect(withoutThread(raw, "Something else.")).toBe(raw);
+  });
+
+  it("takes one plan off its day, and the heading with the last", () => {
+    const raw =
+      "# Memory\n\n## Plans recorded for 2027-01-01\n\n- Parfait.\n- Ramen\n  at three.\n\n## Goals\n\n- Pass.\n";
+    const next = withoutPlan(raw, "2027-01-01", "Parfait.");
+    expect(plansOn(next, "2027-01-01")).toEqual(["Ramen at three."]);
+    expect(next).toContain("## Goals\n\n- Pass.\n");
+    expect(withoutPlan(next, "2027-01-01", "Ramen at three.")).toBe(
+      "# Memory\n\n## Goals\n\n- Pass.\n",
+    );
+    expect(planDays(raw)).toEqual(["2027-01-01"]);
   });
 });
 

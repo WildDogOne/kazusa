@@ -110,8 +110,13 @@ import {
   newPage,
   withField,
   withNote,
-  withThread,
+  linesMeant,
+  planDays,
   plansOn,
+  threadsOf,
+  withoutPlan,
+  withoutThread,
+  withThread,
   withPlan,
 } from "./writes.ts";
 import { MEMORY_CONFIG } from "./config.ts";
@@ -1297,6 +1302,7 @@ export function registerMemory(
           certainty: { type: "string", enum: [...CERTAINTIES] },
           on: { type: "string" },
           open: { type: "boolean" },
+          settled: { type: "string" },
           new: { type: "boolean" },
         },
         required: ["about", "note"],
@@ -1319,6 +1325,7 @@ export function registerMemory(
             .regex(/^\d{4}-\d{2}-\d{2}$/)
             .optional(),
           open: z.boolean().optional(),
+          settled: z.string().optional(),
           new: z.boolean().optional(),
         })
         .parse(input);
@@ -1326,8 +1333,74 @@ export function registerMemory(
         currentConfig(api),
         agentId,
       );
+      // What is done is crossed off where it was written down: their plans,
+      // and what they kept open with whom it is about. Nothing else did, and
+      // live, Nonomi had Sensei's birthday parfait with them at lunch, found
+      // it still promised "this afternoon" and went to have it again
+      // (2027-01-02).
+      const memoryFile = path.join(workspace, "MEMORY.md");
+      const settled = args.settled?.trim();
+      const settles = (threads: readonly string[]) => {
+        if (!settled) return undefined;
+        const raw = existsSync(memoryFile)
+          ? readFileSync(memoryFile, "utf8")
+          : "";
+        const plans = planDays(raw).flatMap((date) =>
+          plansOn(raw, date).map((plan) => ({ date, plan })),
+        );
+        // A plan for a later day only when none up to today is meant.
+        const meantOf = (some: typeof plans) => {
+          const meant = linesMeant(
+            some.map(({ plan }) => plan),
+            settled,
+          );
+          return some.filter(({ plan }) => meant.includes(plan));
+        };
+        const today = simDate();
+        const due = meantOf(plans.filter(({ date }) => date <= today));
+        const plan = due.length
+          ? due
+          : meantOf(plans.filter(({ date }) => date > today));
+        const thread = linesMeant(threads, settled);
+        const list = (lines: readonly string[]) =>
+          [...new Set(lines)].map((line) => `- ${line}`).join("\n");
+        if (plan.length > 1 || thread.length > 1)
+          throw new Error(
+            `Nothing noted yet: "${settled}" could be more than one of these. Say which in \`settled\`, in its own words:\n${list([...thread, ...plan.map((one) => one.plan)])}`,
+          );
+        const open = [...threads, ...plans.map((one) => one.plan)];
+        if (!plan.length && !thread.length && open.length)
+          throw new Error(
+            `Nothing noted yet: nothing open is "${settled}". Leave \`settled\` out, or name one of these in its own words:\n${list(open)}`,
+          );
+        return { plan: plan[0], thread: thread[0] };
+      };
+      const crossOffPlan = (found: ReturnType<typeof settles>) => {
+        const plan = found?.plan;
+        if (plan)
+          writeOwn(agentId, memoryFile, (raw) =>
+            withoutPlan(raw ?? "", plan.date, plan.plan),
+          );
+      };
+      const crossedOff = (found: ReturnType<typeof settles>): string => {
+        const lines = [
+          ...new Set(
+            [found?.thread, found?.plan?.plan].filter(
+              (line): line is string => line !== undefined,
+            ),
+          ),
+        ];
+        return lines.length
+          ? ` Settled, so crossed off: ${lines.map((line) => `"${line}"`).join(" and ")}. If part of that still stands, note that part again.`
+          : "";
+      };
       if (["me", "myself"].includes(args.about.trim().toLowerCase())) {
-        writeOwn(agentId, path.join(workspace, "MEMORY.md"), (raw) =>
+        if (settled) {
+          const found = settles([]);
+          crossOffPlan(found);
+          return plain(crossedOff(found).trim() || "No plans were open.");
+        }
+        writeOwn(agentId, memoryFile, (raw) =>
           withPlan(raw ?? "", args.on ?? simDate(), args.note),
         );
         return plain("Noted in your plans.");
@@ -1356,8 +1429,14 @@ export function registerMemory(
         readSource(path.join(workspace, "wiki"), id, kind).path,
       );
       const certainty: Certainty = args.certainty;
+      const found = settles(
+        existsSync(file) ? threadsOf(readFileSync(file, "utf8")) : [],
+      );
+      crossOffPlan(found);
       writeOwn(agentId, file, (raw) => {
-        const noted = withNote(raw ?? newPage(name, source, personId), {
+        const page = raw ?? newPage(name, source, personId);
+        const left = found?.thread ? withoutThread(page, found.thread) : page;
+        const noted = withNote(left, {
           date: simDate(),
           source,
           certainty,
@@ -1367,9 +1446,9 @@ export function registerMemory(
         return args.open ? withThread(noted, args.note) : noted;
       });
       return plain(
-        args.open
+        (args.open
           ? `Noted, about ${name}, and kept open until it's settled.`
-          : `Noted, about ${name}.`,
+          : `Noted, about ${name}.`) + crossedOff(found),
       );
     },
   }));

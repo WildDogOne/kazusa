@@ -232,7 +232,8 @@ flavor", "Promise to Ren", "That weird arcade guy".
 Jot down one lasting note you'll actually care about past today: a real
 `[HARD_BLOCK]` or `[SOFT_GOAL]` plan or promise, meeting someone new, or a
 surprise that shifts how you see someone. Skip everyday small talk and minor
-props.
+props. Once a plan or promise is done or called off, cross it off with
+`settled`.
 
 ## remember.about
 
@@ -263,7 +264,13 @@ With `about: "me"`: the date a plan happens as `YYYY-MM-DD`.
 `true` when it is still to settle between you and them: a bet, a debt, a promise
 either of you made, a question waiting on an answer, something to give back. It
 stays with them as an open thread, in front of you whenever they are, until you
-sleep on it and close it.
+cross it off with `settled`.
+
+## remember.settled
+
+The plan or promise this note settles, in a few of its own words, when it's done
+or called off: it's crossed off your plans and what's open with them. E.g.
+"birthday parfait", with the note "Had the birthday parfait together at lunch."
 
 ## remember.new
 

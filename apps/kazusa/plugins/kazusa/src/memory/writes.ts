@@ -219,6 +219,85 @@ export function withThread(
   );
 }
 
+/** Words that tell no promise from another. */
+const COMMON = new Set(
+  "a an and are as at be been by did do done for from had has have i in is it its me my of on or our she he they the their them this that to us was we were will with you your hard_block soft_goal".split(
+    " ",
+  ),
+);
+
+const tellingWords = (text: string): Set<string> =>
+  new Set(
+    (
+      text
+        .toLowerCase()
+        .replace(/['’]s\b/gu, "")
+        .match(/[\p{L}\p{N}_]+/gu) ?? []
+    ).filter((word) => !COMMON.has(word)),
+  );
+
+/** How much of what someone called it a line must hold to be meant. */
+const MEANT_SHARE = 0.6;
+
+/**
+ * The lines `words` mean, as someone names what is done ("the birthday
+ * parfait"): those holding the most of its telling words, and enough of them.
+ * More than one when they fit equally well.
+ */
+export function linesMeant(lines: readonly string[], words: string): string[] {
+  const wanted = [...tellingWords(words)];
+  if (!wanted.length) return [];
+  const shares = lines.map((line) => {
+    const held = tellingWords(line);
+    return wanted.filter((word) => held.has(word)).length / wanted.length;
+  });
+  const best = Math.max(0, ...shares);
+  return best < MEANT_SHARE
+    ? []
+    : lines.filter((_line, at) => shares[at] === best);
+}
+
+/** The threads a page leaves open, each one line. */
+export function threadsOf(raw: string): string[] {
+  return sectionOf(raw, "Open threads")
+    .split(/\r?\n(?=\s*[-*]\s)/)
+    .map((line) => oneLine(line.replace(/^\s*[-*]\s+/, "")))
+    .filter(Boolean);
+}
+
+/** The page with `thread` (as `threadsOf` gives it) no longer open. */
+export function withoutThread(raw: string, thread: string): string {
+  const open = threadsOf(raw);
+  const kept = open.filter((line) => line !== thread);
+  if (kept.length === open.length) return raw;
+  return withSection(
+    raw,
+    "Open threads",
+    kept.map((line) => `- ${line}`).join("\n"),
+  );
+}
+
+/** The days `MEMORY.md` records plans for. */
+export function planDays(raw: string): string[] {
+  return [...raw.matchAll(/^## Plans recorded for (\d{4}-\d{2}-\d{2})/gm)].map(
+    (match) => match[1],
+  );
+}
+
+/** `MEMORY.md` without `plan` (as `plansOn` gives it) on `date`. */
+export function withoutPlan(raw: string, date: string, plan: string): string {
+  const plans = plansOn(raw, date);
+  const kept = plans.filter((line) => line !== plan);
+  if (kept.length === plans.length) return raw;
+  const at = raw.indexOf(`## Plans recorded for ${date}`);
+  const next = raw.slice(at + 3).search(/^## /m);
+  const after = next < 0 ? "" : raw.slice(at + 3 + next);
+  const before = raw.slice(0, at);
+  if (!kept.length) return after ? before + after : `${before.trimEnd()}\n`;
+  const lines = kept.map((line) => `- ${line}`).join("\n");
+  return `${before}## Plans recorded for ${date}\n\n${lines}\n${after ? `\n${after}` : ""}`;
+}
+
 /**
  * `MEMORY.md` with each `## Plans recorded for <date>` heading replaced by
  * `heading(date)`: how the day reads to the character now. The file keeps the
