@@ -2617,6 +2617,10 @@ export class Perception {
    * its conversation face to face (an idle wake waiting out its delay), so it
    * is heard with that reaction rather than judged on its own. Returns how many
    * lines joined. Foreseen lines and deadlines are judged as ever.
+   *
+   * A line that waits because they are slowed (`paced`) is no reaction. Live,
+   * Sensei walked up to three slowed characters in a café, and what Sensei said
+   * joined such a line and waited the hour with it (2027-01-02).
    */
   private async joinScheduled(
     agentId: string,
@@ -2628,6 +2632,7 @@ export class Perception {
     for (const item of available)
       if (
         item.action === "QUEUE_NEXT" &&
+        !item.paced &&
         item.until?.notBefore !== undefined &&
         item.until.notBefore > now &&
         !scheduled.has(item.sessionKey)

@@ -5559,6 +5559,26 @@ describe.each([
     expect(h.snapshot().playerAt).toBe(NOW + 6 * MINUTE);
   });
 
+  it("answers a player in person, though what others said there waits", async () => {
+    const h = slowed(undefined, {
+      realtime: async (_id, item) => item.sessionKey.includes(":huddle:"),
+    });
+    const here = { sessionKey: "agent:alice:chat:huddle:cafe" };
+    await h.router.receive("alice", {
+      ...fromBob("waits", h.at(5)),
+      ...here,
+    });
+    expect(h.deliveries).toEqual([]);
+    await h.router.receive("alice", {
+      ...fromBob("player", h.at(6)),
+      ...here,
+      sender: "user:jo",
+    });
+    await vi.waitFor(() => expect(h.deliveries).not.toEqual([]));
+    expect(h.deliveries[0].ids).toContain("player");
+    expect(h.evaluateDecision).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [
       "a character who isn't minor",
